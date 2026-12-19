@@ -1,0 +1,64 @@
+%global debug_package %{nil}
+%global kver %{version}.0-pixel6a.%{release}.%{_arch}
+
+Name:           kernel-pixel6a
+Version:        7.3
+Release:        1%{?dist}
+Summary:        Linux kernel and Device Tree for Google Pixel 6a
+License:        GPL-2.0-only
+URL:            https://www.kernel.org/
+Source0:        https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-%{version}.tar.xz
+Source1:        bluejay_defconfig
+Patch1:         0001-dt-bindings-add-bluejay.patch
+Patch2:         0002-dts-add-bluejay.patch
+ExclusiveArch:  aarch64
+
+BuildRequires:  gcc
+BuildRequires:  make
+BuildRequires:  clang
+BuildRequires:  lld
+BuildRequires:  llvm
+BuildRequires:  bc
+BuildRequires:  bison
+BuildRequires:  flex
+BuildRequires:  m4
+BuildRequires:  lz4
+BuildRequires:  kmod
+Requires:       kmod
+
+%description
+The arm64 Linux kernel, modules, and Device Tree for the Google Pixel 6a.
+
+%prep
+%autosetup -n linux-%{version} -p1
+cp %{SOURCE1} arch/arm64/configs/bluejay_defconfig
+
+%build
+export KBUILD_BUILD_USER=fedora KBUILD_BUILD_HOST=build
+export KBUILD_BUILD_TIMESTAMP="$(date -u -d "@${SOURCE_DATE_EPOCH:-0}")"
+export KBUILD_BUILD_VERSION=1
+make ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" bluejay_defconfig
+for setting in DRM_SIMPLEDRM USB_GADGET USB_CONFIGFS USB_CONFIGFS_ECM USB_CONFIGFS_RNDIS USB_DWC3_EXYNOS TYPEC_TCPCI_MAXIM SECURITY_SELINUX RD_LZ4; do
+    grep -qx "CONFIG_${setting}=y" .config || { echo "Set CONFIG_${setting}=y."; exit 1; }
+done
+grep -qx 'CONFIG_USB_ETH=m' .config
+test "$(make -s ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" kernelrelease)" = "%{kver}"
+%make_build ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" Image.lz4 modules exynos/google/gs101-bluejay.dtb
+
+%install
+make ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" INSTALL_MOD_PATH=%{buildroot}%{_prefix} INSTALL_MOD_STRIP=1 modules_install
+dir="%{buildroot}%{_prefix}/lib/modules/%{kver}"
+unlink "$dir/build"
+install -m 0644 arch/arm64/boot/Image "$dir/vmlinuz"
+install -m 0644 arch/arm64/boot/Image.lz4 "$dir/Image.lz4"
+install -m 0644 .config "$dir/config"
+install -D -m 0644 arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb "$dir/dtb/exynos/google/gs101-bluejay.dtb"
+/usr/sbin/depmod -b "%{buildroot}%{_prefix}" "%{kver}"
+
+%files
+%license COPYING
+%{_prefix}/lib/modules/%{kver}/
+
+%changelog
+* Sat Dec 19 2026 Fedora Pixel 6a contributors - 7.3-1
+- Add the initial Bluejay kernel.
