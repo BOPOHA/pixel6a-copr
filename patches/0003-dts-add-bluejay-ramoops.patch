@@ -1,0 +1,21 @@
+Subject: [PATCH] arm64: dts: exynos: Add the Bluejay ramoops region
+
+Use the address and zone sizes from the stock Bluejay Device Tree.
+This lets GrapheneOS read the Fedora kernel console after a warm reboot.
+
+diff --git a/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts b/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
+--- a/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
++++ b/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
+@@ -35,3 +35,12 @@ &framebuffer0 {
+ 
+ 	status = "okay";
+ };
++
++&{/reserved-memory} {
++	ramoops@fd3ff000 {
++		compatible = "ramoops";
++		reg = <0x0 0xfd3ff000 0x00400000>;
++		console-size = <0x00200000>;
++		pmsg-size = <0x00200000>;
++	};
++};
