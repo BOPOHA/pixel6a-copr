@@ -10,9 +10,25 @@ make srpm
 make clean
 ```
 
-Use the `fedora-45-aarch64` COPR chroot and the custom SRPM method. Set the
-SRPM build file to `.copr/Makefile`. The files go in `out/`. Clean removes
-build output and keeps the downloaded kernel archive.
+The builds are in `out/`. Clean removes build output and keeps the
+downloaded kernel archive.
+
+On Fedora 45 aarch64, enable the COPR repository and install the kernel.
+[COPR project](https://copr.fedorainfracloud.org/coprs/vorona/pixel6a-copr/)
+
+```sh
+sudo dnf copr enable vorona/pixel6a-copr
+sudo dnf install kernel-pixel6a
+```
+
+COPR pulls `main` from Git and uses `make_srpm` to run `.copr/Makefile`.
+The source worker verifies the Linux archive and builds the source RPM.
+The `fedora-45-aarch64` chroot then builds the binary RPM. To request a
+build after pushing a change, run this command.
+
+```sh
+copr-cli build-package --name kernel-pixel6a vorona/pixel6a-copr
+```
 
 The RPM puts `vmlinuz`, `Image.lz4`, `config`, and
 `dtb/exynos/google/gs101-bluejay.dtb` in `/usr/lib/modules/<release>/`.
