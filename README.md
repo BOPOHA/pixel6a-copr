@@ -4,7 +4,7 @@ Build an aarch64 RPM with the Linux v7.3 kernel, matching modules, and the
 Bluejay Device Tree. The kernel source archive is checked by SHA-256.
 
 ```sh
-sudo dnf install rpm-build gcc make clang lld llvm bc bison flex m4 lz4 kmod curl
+sudo dnf install rpm-build gcc make clang lld llvm bc bison flex m4 perl-interpreter lz4 kmod curl
 make build
 make srpm
 make clean

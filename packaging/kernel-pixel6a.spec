@@ -22,6 +22,7 @@ BuildRequires:  bc
 BuildRequires:  bison
 BuildRequires:  flex
 BuildRequires:  m4
+BuildRequires:  perl-interpreter
 BuildRequires:  lz4
 BuildRequires:  kmod
 Requires:       kmod
