@@ -7,8 +7,8 @@ Fedora 45. Community sources enter the build only through RPM patches.
 
 ## Current device results
 
-COPR build [11565809](https://copr.fedorainfracloud.org/coprs/build/11565809)
-supplied the first native kernel `7.3-18`. Fedora 45 now boots from installed
+COPR build [11566777](https://copr.fedorainfracloud.org/coprs/build/11566777)
+supplies the tested native kernel `7.3-21`. Fedora 45 now boots from installed
 OS slot `a` with writable userdata ext4. Repeated normal boot, USB ECM
 SSH, persistent files, visible Phosh, and physical touch passed.
 The user opened Calculator after enabling Phoc's `drm,libinput` backends.
@@ -20,7 +20,8 @@ boot flag update. The image repository verifies the tested `devinfo`
 format and changes only the successful bit. Firmware, calibration data,
 and GPT entries are unchanged. Android `super`, encryption `metadata`,
 and OS slot `b` remain. Native SELinux is permissive. The charge-limit transition,
-CPU thermal protection, and long use remain untested. No host source
+CPU thermal protection, and long use remain untested. The optional ACPM
+monitor reads CPU temperatures; it has no trips or cooling controls. No host source
 RPM build was used. The current desktop uses simpledrm and Pixman.
 
 ## Charging and thermal candidates
@@ -48,14 +49,17 @@ Kernel `7.3-20` adds an optional `pixel6a_tmu_monitor` module. It uses
 the upstream ACPM temperature-read API on the Google GS101 channel `9`.
 It reads BIG, MID, and LITTLE CPU sensors. Load it manually for the first
 test. It has no thermal trips or cooling controls. It does not change
-firmware thermal controls or calibration. Compilation and device readings
-remain pending. This module does not supply CPU thermal protection.
+firmware thermal controls or calibration. COPR builds `11566765` and `11566777` passed. Kernel 21 passed manual
+load, removal, reload, and native service startup. Idle CPU readings were
+about 38–43 degrees C; battery temperature was about 30 degrees C. This module does not supply CPU thermal protection.
 
 Kernel `7.3-21` fixes the standard charge-voltage reporting unit. The
 register ranges use millivolts. Kernel 19 reports `4300` where the
 power-supply property requires `4300000` microvolts. The patch converts
 only the returned value. Hardware voltage settings remain unchanged.
-Its COPR build and device readback remain pending.
+COPR build `11566777` and kernel 21 readback passed. The property now
+reports `4300000` microvolts. RAM boot, cold Fastboot return, and normal
+Fedora boot passed. The image rootfs was retained.
 
 ## Earlier RAM tests
 
@@ -270,3 +274,11 @@ SSH, read-only battery, visible Phosh, and UFS enumeration passed.
 Active-display restart returned to GrapheneOS. Power off returned a
 successful command result, dark panel, and no USB connection for more
 than 90 seconds. Hardware power state was not measured independently.
+
+## Kernel 21 shutdown limit
+
+Normal native power off failed after Phosh stop and display-module
+removal. The command returned, but USB remained present and the host
+camera showed the last desktop frame. A timed USB descriptor read
+completed. A manual reset was requested. The failure point is not yet
+known. CPU measurements do not supply thermal shutdown protection.
