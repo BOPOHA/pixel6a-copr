@@ -109,3 +109,18 @@ as unresolved. The framebuffer handoff needs a separate test.
 Release `7.3-9` also enables `/dev/fb0` support and debugfs. These
 interfaces will help compare the DRM buffer with the physical panel.
 They do not add a native panel driver or prove visible display output.
+
+COPR build `11564441` completed kernel `7.3-9`. Its Bluejay RAM boot
+and USB SSH tests passed. `/dev/fb0` is present. The GS101 power-off
+driver is bound. No systemd unit had failed in the initial boot test.
+The read-only MAX77759 fuel gauge module probed successfully. It read
+98% charge, about 4.26 V, and about 31 degrees C. It reported battery
+presence and `Good` health. UPower detected the battery in the Fedora
+RAM rootfs. Charging status was `Unknown` in the kernel interface.
+Charging control is not verified. Cycle-count units need correction.
+
+The signed `7.3-9` RPM also updated an existing Fedora RAM rootfs from
+`7.3-7`. The test did not replace the full rootfs image or write a phone
+partition. Module removal is disabled in the `7.3-9` configuration.
+The physical panel still shows the Google logo. A host camera confirmed
+this while USB SSH and the Fedora desktop service were active.
