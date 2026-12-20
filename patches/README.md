@@ -235,3 +235,12 @@ Header source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdh
   Release 11 excludes `0042` and `0043`. The TCM test still stalled, and
   the host capability test failed at firmware start. These two files
   remain as test records. Hardware validation for `0044` is pending.
+
+- `0045` provides the BCM4389 version 7 host trap DMA buffer before
+  advertising version 7. The pinned Google ABI uses offsets 84 and 88
+  and a 4096-byte trap buffer. It does not set phase, wake, extended trap,
+  or host-ready capability flags. It skips legacy ring update fields,
+  which are SCB fields in version 7. Other chips and versions keep their
+  existing path. Allocation failure and removal free the new buffer.
+  The production helper test checks exact offsets, size, all version
+  values, and other chips. Hardware validation remains pending.

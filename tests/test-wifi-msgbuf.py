@@ -38,6 +38,14 @@ int main(void)
         .msgtype = 0x11, .ifidx = 7, .flags = 0x80, .request_id = 0x12345678,
     };
 
+    assert(BRCMF_SHARED_HOST_CAP_OFFSET == 84);
+    assert(BRCMF_SHARED_HOST_TRAP_ADDR_OFFSET == 88);
+    assert(BRCMF_DMA_HOST_TRAP_BUF_LEN == 4096);
+    assert(brcmf_pcie_bcm4389_hostcap(BRCM_CC_4389_CHIP_ID, 7) == 7);
+    assert(brcmf_pcie_bcm4389_hostcap(0x4356, 7) == 0);
+    for (unsigned version = 0; version <= 255; version++)
+        if (version != 7)
+            assert(brcmf_pcie_bcm4389_hostcap(BRCM_CC_4389_CHIP_ID, version) == 0);
     test_init_chip(&bus, &devinfo);
     assert(bus.chip == BRCM_CC_4389_CHIP_ID && bus.chiprev == 3);
     brcmf_msgbuf_set_h2d_epoch(&msgbuf, &rx, &packet);
@@ -98,11 +106,10 @@ int main(void)
 
 def function(source, name):
     """Read one complete production function."""
-    start = source.index("static ", source.index("/* The caller holds"))
-    match = re.search(r"static (?:void|u32) " + name + r"\(", source[start:])
+    match = re.search(r"static (?:void|u8|u32) " + name + r"\(", source)
     if match is None:
         raise ValueError("Missing production helper: " + name)
-    start += match.start()
+    start = match.start()
     brace = source.index("{", start)
     depth = 1
     end = brace + 1
@@ -140,6 +147,13 @@ def main():
     helpers = function(source, "brcmf_msgbuf_set_h2d_epoch")
     helpers += function(source, "brcmf_msgbuf_set_h2d_phase")
     helpers += function(source, "brcmf_msgbuf_rx_data_limit")
+    for name in ("BRCMF_SHARED_HOST_CAP_OFFSET", "BRCMF_SHARED_HOST_TRAP_ADDR_OFFSET",
+                 "BRCMF_DMA_HOST_TRAP_BUF_LEN", "BRCMF_PCIE_SHARED_VERSION_7"):
+        match = re.search(r"^#define " + name + r"\s+[0-9]+$", pcie, re.MULTILINE)
+        if match is None:
+            raise ValueError("Missing production constant: " + name)
+        constants += match.group() + "\n"
+    helpers += function(pcie, "brcmf_pcie_bcm4389_hostcap")
     with tempfile.TemporaryDirectory(prefix="pixel6a-msgbuf-") as directory:
         path = pathlib.Path(directory)
         (path / "test.c").write_text(

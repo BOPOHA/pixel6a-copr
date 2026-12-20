@@ -4,7 +4,7 @@
 
 Name:           pixel6a-wifi
 Version:        7.3
-Release:        11%{?dist}
+Release:        12%{?dist}
 Summary:        BCM4389 Wi-Fi driver test for Pixel 6a kernel 31
 License:        ISC AND GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -26,6 +26,7 @@ Patch39:        0039-wifi-use-bcm4389-extended-join-v1.patch
 Patch40:        0040-wifi-set-bcm4389-ring-phase.patch
 Patch41:        0041-wifi-report-bcm4389-ring-state.patch
 Patch44:        0044-wifi-initialize-bcm4389-flow-create.patch
+Patch45:        0045-wifi-use-bcm4389-version7-shared-buffers.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -59,7 +60,9 @@ Release 8 found a full transmit ring with few completions. Release 9
 repeated the stall with TCM indices. Release 10 failed at firmware start.
 This candidate removes both failed tests and initializes the complete
 BCM4389 flow creation request. It records old numeric fields for diagnosis.
-Stable data transfer remains pending.
+Release 11 cleared stale flow fields but still filled the transmit ring.
+This candidate provides the version 7 trap buffer and correct shared
+fields before advertising the protocol version. Stable transfer is pending.
 
 %prep
 %autosetup -n linux-%{version} -p1
@@ -95,6 +98,10 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-12
+- Provide the BCM4389 version 7 host trap buffer and shared fields.
+- Preserve the legacy buffer path for other chips and versions.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-11
 - Remove the failed TCM index and host capability tests.
 - Initialize BCM4389 flow creation fields in reused control slots.

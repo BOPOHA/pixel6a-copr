@@ -19,7 +19,12 @@ release 10 passed SCM build `11567474` and the signed native update.
 Its host capability test failed at firmware start. No Wi-Fi interface
 appeared. USB SSH and Phosh stayed active. Release 11 removes the failed
 TCM and host capability tests. It initializes all BCM4389 flow creation
-fields in reused control slots. Its hardware test remains pending. Kernel 31, the rootfs, and boot images are reused. No further
+fields in reused control slots. Build `11567484`, the signed update,
+association, DHCP, direct IP HTTP, and ping passed. The 1 MiB transfer
+still stopped after 640 KiB. The log found stale priority and interrupt
+vector fields. Clearing them did not fix the full transmit ring.
+Release 12 tests correct version 7 shared buffer fields and a 4 KiB host
+trap buffer. It does not set phase or wake capability flags. Kernel 31, the rootfs, and boot images are reused. No further
 DNS checks are used. Stable transfers and reconnect remain pending.
 
 The following records describe earlier tests.

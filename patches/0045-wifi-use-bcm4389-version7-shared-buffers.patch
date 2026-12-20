@@ -1,0 +1,103 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] brcmfmac: test BCM4389 version 7 shared buffer fields
+
+Provide the version 7 host trap DMA buffer before advertising version 7.
+Use the pinned Google limit of 4096 bytes and its shared structure offsets.
+Do not advertise phase, device wake, extended trap, or host-ready flags.
+
+Skip legacy ring update buffer fields on BCM4389 version 7. Those offsets
+are host SCB fields in the Google version 7 structure. Other chips and
+versions retain the existing scratch and ring update buffer path. Free
+the new buffer through the existing allocation failure and remove paths.
+
+Reference: kernel/google-modules/wlan/bcmdhd/bcm4389 commit
+  de86f6ec77fd3ea86aba02b8c045a4f9fac69732
+  include/bcmpcie.h: pciedev_shared_t, BCMPCIE_EXT_TRAP_DATA_MAXLEN
+  dhd_msgbuf.c: dhd_prot_attach, dhd_set_host_cap, dhd_prot_init
+Source: original Fedora change against Linux 7.3 using the documented ABI.
+---
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
+@@ -242,6 +242,9 @@
+ #define BRCMF_SHARED_DMA_SCRATCH_ADDR_OFFSET	56
+ #define BRCMF_SHARED_DMA_RINGUPD_LEN_OFFSET	64
+ #define BRCMF_SHARED_DMA_RINGUPD_ADDR_OFFSET	68
++#define BRCMF_SHARED_HOST_CAP_OFFSET		84
++#define BRCMF_SHARED_HOST_TRAP_ADDR_OFFSET	88
++#define BRCMF_DMA_HOST_TRAP_BUF_LEN		4096
+ 
+ #define BRCMF_RING_H2D_RING_COUNT_OFFSET	0
+ #define BRCMF_RING_D2H_RING_COUNT_OFFSET	1
+@@ -321,6 +324,8 @@
+ 	dma_addr_t scratch_dmahandle;
+ 	void *ringupd;
+ 	dma_addr_t ringupd_dmahandle;
++	void *fwtrap;
++	dma_addr_t fwtrap_dmahandle;
+ 	u8 version;
+ };
+ 
+@@ -1493,6 +1498,13 @@
+ 				  devinfo->shared.scratch_dmahandle);
+ 		devinfo->shared.scratch = NULL;
+ 	}
++	if (devinfo->shared.fwtrap) {
++		dma_free_coherent(&devinfo->pdev->dev,
++				  BRCMF_DMA_HOST_TRAP_BUF_LEN,
++				  devinfo->shared.fwtrap,
++				  devinfo->shared.fwtrap_dmahandle);
++		devinfo->shared.fwtrap = NULL;
++	}
+ 	if (devinfo->shared.ringupd) {
+ 		dma_free_coherent(&devinfo->pdev->dev,
+ 				  BRCMF_DMA_D2H_RINGUPD_BUF_LEN,
+@@ -1502,11 +1514,20 @@
+ 	}
+ }
+ 
++static u32 brcmf_pcie_bcm4389_hostcap(u32 chip, u8 version)
++{
++	if (chip != BRCM_CC_4389_CHIP_ID || version != BRCMF_PCIE_SHARED_VERSION_7)
++		return 0;
++
++	return version;
++}
++
+ static int brcmf_pcie_init_scratchbuffers(struct brcmf_pciedev_info *devinfo)
+ {
+ 	struct brcmf_bus *bus = dev_get_drvdata(&devinfo->pdev->dev);
+ 	u64 address;
+ 	u32 addr;
++	u32 hostcap;
+ 
+ 	devinfo->shared.scratch =
+ 		dma_alloc_coherent(&devinfo->pdev->dev,
+@@ -1524,6 +1545,28 @@
+ 	addr = devinfo->shared.tcm_base_address +
+ 	       BRCMF_SHARED_DMA_SCRATCH_LEN_OFFSET;
+ 	brcmf_pcie_write_tcm32(devinfo, addr, BRCMF_DMA_D2H_SCRATCH_BUF_LEN);
++
++	hostcap = brcmf_pcie_bcm4389_hostcap(devinfo->ci->chip,
++						   devinfo->shared.version);
++	if (hostcap) {
++		devinfo->shared.fwtrap = dma_alloc_coherent(&devinfo->pdev->dev,
++			BRCMF_DMA_HOST_TRAP_BUF_LEN,
++			&devinfo->shared.fwtrap_dmahandle, GFP_KERNEL);
++		if (!devinfo->shared.fwtrap)
++			goto fail;
++		memset(devinfo->shared.fwtrap, 0, BRCMF_DMA_HOST_TRAP_BUF_LEN);
++		addr = devinfo->shared.tcm_base_address +
++		       BRCMF_SHARED_HOST_TRAP_ADDR_OFFSET;
++		address = (u64)devinfo->shared.fwtrap_dmahandle;
++		brcmf_pcie_write_tcm32(devinfo, addr, lower_32_bits(address));
++		brcmf_pcie_write_tcm32(devinfo, addr + 4, upper_32_bits(address));
++		brcmf_pcie_write_tcm32(devinfo, devinfo->shared.tcm_base_address +
++			BRCMF_SHARED_HOST_CAP_OFFSET, hostcap);
++		pci_info(devinfo->pdev,
++			 "BCM4389 host protocol %u, trap buffer %u bytes.\n",
++			 hostcap, BRCMF_DMA_HOST_TRAP_BUF_LEN);
++		return 0;
++	}
+ 
+ 	devinfo->shared.ringupd =
+ 		dma_alloc_coherent(&devinfo->pdev->dev,

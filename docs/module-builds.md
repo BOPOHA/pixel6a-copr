@@ -119,3 +119,10 @@ Release 10 build `11567474` passed. Source and RPM builds each took
 failed at firmware start and created no Wi-Fi interface. Release 11
 excludes the failed TCM and host capability patches. It tests complete
 flow creation message initialization against the release 8 transport.
+
+Release 11 build `11567484` passed. Source build took 34 seconds and RPM
+build took 37 seconds. The signed native update, direct IP HTTP, and ping
+passed. The transfer stopped after 640 KiB. The log proved stale priority
+and interrupt vector fields in a reused control slot. Clearing the fields
+did not fix the full transmit ring. Release 12 tests the version 7 shared
+buffer ABI and host trap storage. It reuses kernel 31 development files.
