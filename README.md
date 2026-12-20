@@ -301,30 +301,19 @@ reset. The native recovery timer and marker are active again.
 
 ## Driver work order
 
-The user requests Wi-Fi first, then Bluetooth, then audio. GUI power off
-and desktop colors are deferred. Kernel 21 remains the tested boot image.
-Kernel 22 adds a manual PCIe port 1 candidate and upstream radio and sound
-module support. The current Linux 7.3 brcmfmac driver has no BCM4389 entry.
-PCIe support and firmware integration must pass before a Wi-Fi claim.
-See [Patch sources](patches/README.md). Use public COPR SCM builds only.
+Test Wi-Fi, then Bluetooth, then audio. GUI power off and desktop colors
+are deferred. Kernel 21 remains the installed and tested boot image.
+Use public COPR SCM builds. See [Patch sources](patches/README.md).
 
-COPR build `11566856` stopped at the `CONFIG_SND=m` check. Kernel 23
-adds `CONFIG_SOUND=y`. No kernel 22 RPM or device test was produced.
+Kernel 26 is the first radio hardware candidate. Public COPR build
+`11566907` builds source commit `6958f3c`. The manual PCIe port 1 driver
+uses the Google GS101 PHY setup and current DesignWare APIs. BCM4389 C1
+IDs and a disabled Bluetooth UART node are included. No radio driver
+has passed a device test yet.
 
-COPR kernel 23 build `11566861` passed the module configuration checks.
-It stopped at missing OpenSSL build headers. Kernel 24 adds that
-BuildRequires, BCM4389 C1 test IDs, and a disabled Bluetooth UART node.
-Load its PCIe and Bluetooth tests manually. Firmware, Wi-Fi scan, and
-Bluetooth HCI results remain pending. Kernel 21 is still installed.
-
-Kernel 25 removes an unverified SYSREG clock-control write from the
-PCIe candidate. The newer Google controller source uses a separate
-SoC resource for that register. Use kernel 25 for the first driver test.
-Kernel 24 must not be used for a PCIe probe. No PCIe register write
-was tested on the phone. The GS101 PHY sequence stays a separate source.
-
-Kernel 24 compiled in COPR build `11566876`. Kernel 25 is still a build
-check. Source review found incorrect PCIe address and interrupt cell
-counts in both candidates. Kernel 26 corrects them and checks the
-compiled values. Use kernel 26 for the first hardware probe. No PCIe
-probe ran on kernels 24 or 25. Kernel 21 remains installed.
+Kernel 22 stopped at a missing sound-menu setting. Kernel 23 stopped at
+missing OpenSSL headers. Kernel 24 compiled in build `11566876`. Kernel 25
+removes an unverified SYSREG write. Source review then found incorrect
+PCIe resource cell counts in both candidates. Kernel 26 corrects them.
+It checks the compiled PCIe register and interrupt values. Local Device
+Tree compilation passed. No PCIe probe ran on kernels 24 or 25.
