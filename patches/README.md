@@ -284,3 +284,9 @@ Header source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdh
   The first command timed out. Its private dump has no CPU trap record
   and retains capability `0x1507`. Fedora reports a crash on any setup
   failure. Tests check both doorbells and other chips. Hardware is pending.
+
+Release 16 passed public SCM build `11567615` and the signed update.
+PCIe passed. The first firmware command timed out before scan.
+Release 17 excludes patches `0045` and `0048`. It keeps patches `0047`
+and `0049` to test the legacy doorbells against the working start path.
+No IP test passed in release 16. USB SSH and Phosh stayed active.

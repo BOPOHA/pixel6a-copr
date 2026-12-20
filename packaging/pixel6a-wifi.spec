@@ -4,7 +4,7 @@
 
 Name:           pixel6a-wifi
 Version:        7.3
-Release:        16%{?dist}
+Release:        17%{?dist}
 Summary:        BCM4389 Wi-Fi driver test for Pixel 6a kernel 31
 License:        ISC AND GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -26,10 +26,8 @@ Patch39:        0039-wifi-use-bcm4389-extended-join-v1.patch
 Patch40:        0040-wifi-set-bcm4389-ring-phase.patch
 Patch41:        0041-wifi-report-bcm4389-ring-state.patch
 Patch44:        0044-wifi-initialize-bcm4389-flow-create.patch
-Patch45:        0045-wifi-use-bcm4389-version7-shared-buffers.patch
 Patch46:        0046-wifi-use-bcm4389-transmit-flow-header.patch
 Patch47:        0047-wifi-use-bcm4389-host-ready-value.patch
-Patch48:        0048-wifi-set-bcm4389-host-ready-capability.patch
 Patch49:        0049-wifi-use-bcm4389-legacy-doorbells.patch
 ExclusiveArch:  aarch64
 
@@ -52,11 +50,11 @@ Test with USB SSH and timed recovery. Firmware remains a private input.
 Scan, association, DHCP, direct IP HTTP, and ping passed in release 13.
 A large transfer still filled the transmit ring. Releases 10 and 12
 trapped in version 7 host setup. The firmware checks host-ready bit 0x400.
-This candidate supplies that capability with the implemented phase path
-and no OOB wake. It keeps the trap buffer, version 7 shared fields,
-transmit flow header, and Google host-ready signal. Stable transfer
-remains pending. Release 15 timed out without a CPU trap record. This
-candidate uses the Google legacy doorbell registers for BCM4389.
+Release 16 still timed out before scan. This candidate excludes the
+version 7 host capability and trap buffer changes. It tests the legacy
+doorbells against the last working scan and association path. Keep the
+Google host-ready value and transmit flow header. Stable transfer
+remains pending.
 
 %prep
 %autosetup -n linux-%{version} -p1
@@ -92,6 +90,10 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-17
+- Isolate legacy doorbells against the working firmware start path.
+- Exclude the failed version 7 host capability and trap buffer test.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-16
 - Use legacy BCM4389 submission and host-ready doorbell registers.
 - Keep the interrupt register setup and other chips unchanged.

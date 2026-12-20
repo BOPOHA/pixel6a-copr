@@ -44,7 +44,12 @@ The private dump has no CPU trap record and retains hostcap `0x1507`.
 Fedora reports a crash when setup fails. Release 16 tests legacy
 doorbell registers `0x140` and `0x144` with Google value `0x12345678`.
 The Google driver uses this path when DAR is not active. The interrupt
-register setup remains unchanged. Hardware is pending.
+register setup remains unchanged. Build `11567615` and the signed update
+passed. PCIe passed, but the first firmware command still timed out.
+No scan or IP test passed. USB SSH and Phosh stayed active. Release 17
+excludes the version 7 host capability and trap buffer changes. It tests
+the legacy doorbells against the last working firmware start path.
+Hardware validation for release 17 is pending.
 Stable transfer is not proved.
 Kernel 31, the rootfs, and boot images are reused. No further
 DNS checks are used. Stable transfers and reconnect remain pending.
