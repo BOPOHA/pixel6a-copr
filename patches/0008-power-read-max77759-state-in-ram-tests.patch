@@ -1,0 +1,72 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] power: Read the existing MAX77759 gauge state in RAM tests
+
+Use the upstream MAX77759 fuel gauge driver without initialization,
+configuration writes, or IRQ alert setup. Block regmap writes.
+Expose read-only properties. Return an error when initialization is needed.
+
+--- a/drivers/power/supply/max17042_battery.c
++++ b/drivers/power/supply/max17042_battery.c
+@@ -1396,11 +1396,16 @@
+ 	.n_yes_ranges = ARRAY_SIZE(max77759_fg_registers),
+ };
+ 
++static bool max77759_fg_no_write(struct device *dev, unsigned int reg)
++{
++	return false;
++}
++
+ static const struct regmap_config max77759_fg_regmap_cfg = {
+ 	.reg_bits = 8,
+ 	.val_bits = 16,
+ 	.max_register = 0xff,
+-	.wr_table = &max77759_fg_write_table,
++	.writeable_reg = max77759_fg_no_write,
+ 	.rd_table = &max77759_fg_rd_table,
+ 	.val_format_endian = REGMAP_ENDIAN_NATIVE,
+ 	.cache_type = REGCACHE_NONE,
+@@ -1486,7 +1491,8 @@
+ 	if (chip->r_sns == 0)
+ 		chip->r_sns = MAX17042_DEFAULT_SNS_RESISTOR;
+ 
+-	if (!chip->enable_current_sense) {
++	if (!chip->enable_current_sense &&
++	    chip->chip_type != MAXIM_DEVICE_TYPE_MAX77759) {
+ 		regmap_write(chip->regmap, MAX17042_CGAIN, 0x0000);
+ 		regmap_write(chip->regmap, MAX17042_MiscCFG, 0x0003);
+ 		regmap_write(chip->regmap, MAX17042_LearnCFG, 0x0007);
+@@ -1503,11 +1509,34 @@
+ 	dev_dbg(dev, "task period: %#.4x (%d)\n", chip->task_period,
+ 		chip->task_period);
+ 
++	/* Read the existing gauge state during the Bluejay RAM test. */
++	if (chip->chip_type == MAXIM_DEVICE_TYPE_MAX77759) {
++		struct power_supply_desc *read_only;
++
++		ret = regmap_read(chip->regmap, MAX17042_STATUS, &val);
++		if (ret)
++			return dev_err_probe(dev, ret, "Cannot read gauge status.\n");
++		if (val & STATUS_POR_BIT)
++			return dev_err_probe(dev, -EAGAIN, "The gauge needs initialization.\n");
++		read_only = devm_kmemdup(dev, max17042_desc,
++					 sizeof(*read_only), GFP_KERNEL);
++		if (!read_only)
++			return -ENOMEM;
++		read_only->set_property = NULL;
++		read_only->property_is_writeable = NULL;
++		read_only->init = NULL;
++		max17042_desc = read_only;
++		WRITE_ONCE(chip->init_complete, true);
++	}
++
+ 	chip->battery = devm_power_supply_register(dev, max17042_desc,
+ 						   &psy_cfg);
+ 	if (IS_ERR(chip->battery))
+ 		return dev_err_probe(dev, PTR_ERR(chip->battery),
+ 				     "failed: power supply register\n");
++
++	if (chip->chip_type == MAXIM_DEVICE_TYPE_MAX77759)
++		return 0;
+ 
+ 	/*
+ 	 * Some firmwares do not set FullSOCThr, Enable End-of-Charge Detection

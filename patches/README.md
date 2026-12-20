@@ -14,3 +14,9 @@ The spec applies the patches in order on upstream Linux v7.3.
 The touchscreen patch is an experiment. Load it only after USB SSH and a
 recovery timer are active. Do not load the original driver for a RAM test.
 It can update touchscreen firmware during probe.
+
+- `0008` uses the upstream MAX77759 fuel gauge driver in a read-only mode for RAM tests. It blocks regmap writes. It skips gauge initialization, configuration changes, and IRQ alert setup. It exposes only read-only properties. It returns an error if the gauge needs initialization.
+
+Release `7.3-9` disables the touchscreen module. Build `11564432` failed
+because Linux `7.3` has removed the legacy `linux/of_gpio.h` header.
+The source patch stays separate from the battery test.

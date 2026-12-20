@@ -92,3 +92,16 @@ Release `7.3-8` adds an experimental Bluejay ST SPI touchscreen module.
 It imports the Nura driver through RPM patches. A separate patch blocks
 firmware writes and removes diagnostic interfaces. The boot initramfs
 does not load the module. COPR build and manual device probe are pending.
+
+Release `7.3-8` did not complete COPR build `11564432`. The ST source
+uses the removed legacy GPIO API. Release `7.3-9` disables that module
+and tests battery support first. It builds the upstream MAX77759 fuel
+gauge as a module. Patch `0008` blocks gauge writes and initialization.
+Load this module manually after USB SSH and recovery are active.
+GPIO keys are also a module. Squashfs extended attributes are enabled.
+The COPR build and device tests for this release are pending.
+
+The user reports that the physical panel still shows the Google logo
+on a black background. The captured DRM screenshots show Phosh, but
+they do not prove that the panel updates. Treat physical display output
+as unresolved. The framebuffer handoff needs a separate test.
