@@ -22,13 +22,19 @@ An explicit load used the correct firmware paths and created interfaces.
 USB SSH then stopped answering. The user found the phone powered off and
 started Fedora again. No vendor scan or Internet test has passed.
 Release 3 removes the PCI module alias and requires an explicit first load.
-Public COPR build `11567880` is in progress.
+Public COPR build `11567880` passed. Its signed update and clean PCIe
+test passed. Firmware and NVRAM upload passed. The first firmware
+command timed out. NetworkManager isolation kept USB SSH and Phosh
+available during a repeat test. No vendor scan or Internet test passed.
+Release 4 registers and checks the real PCI interrupt before firmware
+commands. Its hardware test is pending.
 
 Kernel 32 prepares the [Bluetooth clock and UART candidate](docs/bluetooth-bring-up.md).
 Three separate RPM patches correct verified APM selector fields, add
 BCM4389C1 firmware transfer, and preserve bootloader radio addresses.
 Bluetooth hardware validation remains pending. The boot and image
 repositories remain independent.
+Public kernel 32 build `11567884` passed.
 
 Wi-Fi release 22 passed public SCM build `11567749`, all four source
 tests, signatures, native update, PCIe, scan, association, and DHCP.
