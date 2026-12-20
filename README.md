@@ -52,7 +52,10 @@ devices read-only. `systemctl --force --reboot-argument=bootloader reboot`
 was accepted, but Android booted instead of bootloader Fastboot. This
 does not pass the recovery test required before the userdata format.
 
-Kernel `7.3-18` enables the upstream `CONFIG_NVMEM_REBOOT_MODE` driver.
+COPR build [11565809](https://copr.fedorainfracloud.org/coprs/build/11565809)
+completed kernel `7.3-18`. Its RPM signature passed with the project
+key. The packaged configuration contains `CONFIG_NVMEM_REBOOT_MODE=y`.
+This kernel enables the upstream NVMEM reboot-mode driver.
 The Pixel Device Tree already describes a MAX77759 reboot-mode cell
 with the bootloader value `0x800000fc`. Kernel 17 enabled the separate
 PMU syscon driver but omitted the NVMEM driver. This correction is a
