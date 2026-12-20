@@ -195,4 +195,12 @@ Header source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdh
   association fields from the pinned Google definition. It keeps the
   reference's zero header fields. The host test checks exact offsets,
   message length, zero or one channel, allocation failure, and other chips.
-  Release 6 COPR and device tests remain pending.
+  Release 6 COPR, association, DHCP, and ping passed. A large transfer
+  stalled. Stable data transfer remains pending.
+
+- `0040` sets the BCM4389 H2D common header phase bit. The pinned Google
+  driver toggles this bit at the first ring slot, including initial use.
+  Each ring keeps its own phase. The test checks three 512-slot cycles,
+  separate rings, other header flags, and other chips. Release 7 tests
+  this missing protocol handling. It does not prove the cause of the
+  release 6 transfer stall. COPR and device results remain pending.

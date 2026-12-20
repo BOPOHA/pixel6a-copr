@@ -4,6 +4,16 @@ This SCM build uses `kernel-pixel6a-devel` for kernel 31. It compiles
 brcmfmac and brcmutil. It does not compile another full kernel.
 The kernel and Device Tree stay at `7.3.0-pixel6a.31.fc45.aarch64`.
 
+Release 6 passed COPR build `11567324` in 37 seconds of build time.
+All three production tests, signatures, native DNF upgrade, and cold
+RAM boot passed. Association and DHCP passed twice. All three ping
+packets passed. A larger SSH transfer then stopped Wi-Fi data traffic.
+DNS queries and reconnect failed after the stall. Release 7 tests
+the missing H2D common header phase bit. Host ring-wrap tests pass.
+Build and device results remain pending.
+
+The following records describe earlier tests.
+
 Release 4 passed public COPR build `11567248`. Its build phase took
 37 seconds. The signed RPM passed native DNF upgrade, module selection,
 and PCIe tests. Wi-Fi scan passed on Bluejay. Fedora created `wlp1s0`

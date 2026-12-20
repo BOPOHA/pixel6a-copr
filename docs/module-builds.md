@@ -84,6 +84,12 @@ ID allocation warnings. Association failed at the firmware join format.
 Release 6 adds a message layout test and the BCM4389-only join conversion.
 The full kernel, rootfs, and boot images remain unchanged.
 
+Release 6 build `11567324` passed in 37 seconds of build time. Its three
+production tests and native signed update passed. Association, DHCP,
+and ping passed on Bluejay. A larger TCP transfer stalled. Release 7
+tests common header phase changes on ring wrap. It uses the same kernel
+31 development package and does not rebuild the full kernel.
+
 The packaged host tools are aarch64 executables from the native COPR
 build. Use an aarch64 build root. A cross build on an x86_64 host needs
 separate native host tools. It is not the initial reuse path.

@@ -4,7 +4,7 @@
 
 Name:           pixel6a-wifi
 Version:        7.3
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        BCM4389 Wi-Fi driver test for Pixel 6a kernel 31
 License:        ISC AND GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -23,6 +23,7 @@ Patch36:        0036-wifi-reserve-bcm4389-control-buffer-ids.patch
 Patch37:        0037-wifi-copy-detected-pcie-chip-identity.patch
 Patch38:        0038-wifi-reserve-inflight-control-buffer-ids.patch
 Patch39:        0039-wifi-use-bcm4389-extended-join-v1.patch
+Patch40:        0040-wifi-set-bcm4389-ring-phase.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -47,7 +48,9 @@ It copies the detected PCIe chip identity before the protocol starts.
 Release 4 passed interface creation and scanning. This candidate leaves
 space for in-flight control buffers and logs rejected firmware commands.
 It converts BCM4389 join requests to the Google extended join v1 layout.
-Wi-Fi association and data transfer remain pending.
+Release 6 passed association, DHCP, and ping. A large transfer stalled.
+This candidate sets the common header phase bit on each ring wrap.
+Stable data transfer remains pending.
 
 %prep
 %autosetup -n linux-%{version} -p1
@@ -83,6 +86,10 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-7
+- Set the BCM4389 submission phase bit on each ring wrap.
+- Test phase wrap, separate rings, and other header flags.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-6
 - Convert BCM4389 requests to the extended join v1 layout.
 - Test join message offsets, lengths, and error paths.

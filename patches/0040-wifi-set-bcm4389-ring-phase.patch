@@ -1,0 +1,109 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] brcmfmac: Set BCM4389 H2D message phase on ring wrap
+
+The pinned Google driver changes the common header phase bit when the
+first ring slot is reserved. Its initial zero phase becomes 0x80 at the
+first slot, then changes on each wrap. Apply this to BCM4389 submissions.
+Keep each ring independent and preserve other header flags. Initialize
+phase with ring configuration. Other chips keep their existing headers.
+
+Release6 passed association, DHCP, and ping. A large transfer then stopped
+Wi-Fi data traffic. This candidate tests the missing ring phase handling.
+It does not prove that the phase bit is the only data path fault.
+
+Reference: https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/+/de86f6ec77fd3ea86aba02b8c045a4f9fac69732/dhd_msgbuf.c
+
+---
+diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/commonring.h b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/commonring.h
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/commonring.h
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/commonring.h
+@@ -13,6 +13,7 @@
+ 	u16 depth;
+ 	u16 item_len;
+ 	u8 h2d_epoch;
++	u8 h2d_phase;
+ 
+ 	void *buf_addr;
+ 
+diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/commonring.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/commonring.c
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/commonring.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/commonring.c
+@@ -46,6 +46,7 @@
+ 		commonring->cr_write_wptr(commonring->cr_ctx);
+ 	commonring->f_ptr = 0;
+ 	commonring->h2d_epoch = 1;
++	commonring->h2d_phase = 0;
+ }
+ 
+ 
+diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/msgbuf.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/msgbuf.c
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/msgbuf.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/msgbuf.c
+@@ -304,6 +304,19 @@
+ 		commonring->h2d_epoch = 0;
+ }
+ 
++/* The caller holds the ring lock. Toggle phase at the first ring slot. */
++static void brcmf_msgbuf_set_h2d_phase(struct brcmf_msgbuf *msgbuf,
++				     struct brcmf_commonring *commonring,
++				     struct msgbuf_common_hdr *header)
++{
++	if (msgbuf->drvr->bus_if->chip != BRCM_CC_4389_CHIP_ID)
++		return;
++
++	if ((void *)header == commonring->buf_addr)
++		commonring->h2d_phase ^= 0x80;
++	header->flags = (header->flags & 0x7f) | commonring->h2d_phase;
++}
++
+ /* Leave IDs for posted control buffers and replacement buffers. */
+ static u32 brcmf_msgbuf_rx_data_limit(u32 chip, u32 requested)
+ {
+@@ -482,6 +495,7 @@
+ 	brcmf_msgbuf_set_h2d_epoch(msgbuf, commonring, &request->msg);
+ 	request->msg.ifidx = (u8)ifidx;
+ 	request->msg.flags = 0;
++	brcmf_msgbuf_set_h2d_phase(msgbuf, commonring, &request->msg);
+ 	request->msg.request_id = cpu_to_le32(BRCMF_IOCTL_REQ_PKTID);
+ 	request->cmd = cpu_to_le32(cmd);
+ 	request->output_buf_len = cpu_to_le16(len);
+@@ -675,6 +689,7 @@
+ 	create = (struct msgbuf_tx_flowring_create_req *)ret_ptr;
+ 	create->msg.msgtype = MSGBUF_TYPE_FLOW_RING_CREATE;
+ 	brcmf_msgbuf_set_h2d_epoch(msgbuf, commonring, &create->msg);
++	brcmf_msgbuf_set_h2d_phase(msgbuf, commonring, &create->msg);
+ 	create->msg.ifidx = work->ifidx;
+ 	create->msg.request_id = 0;
+ 	create->tid = brcmf_flowring_tid(msgbuf->flow, flowid);
+@@ -798,6 +813,7 @@
+ 
+ 		tx_msghdr->msg.msgtype = MSGBUF_TYPE_TX_POST;
+ 		brcmf_msgbuf_set_h2d_epoch(msgbuf, commonring, &tx_msghdr->msg);
++		brcmf_msgbuf_set_h2d_phase(msgbuf, commonring, &tx_msghdr->msg);
+ 		tx_msghdr->msg.request_id = cpu_to_le32(pktid + 1);
+ 		tx_msghdr->msg.ifidx = brcmf_flowring_ifidx_get(flow, flowid);
+ 		tx_msghdr->flags = BRCMF_MSGBUF_PKT_FLAGS_FRAME_802_3;
+@@ -1022,6 +1038,7 @@
+ 		}
+ 		rx_bufpost->msg.msgtype = MSGBUF_TYPE_RXBUF_POST;
+ 		brcmf_msgbuf_set_h2d_epoch(msgbuf, commonring, &rx_bufpost->msg);
++		brcmf_msgbuf_set_h2d_phase(msgbuf, commonring, &rx_bufpost->msg);
+ 		rx_bufpost->msg.request_id = cpu_to_le32(pktid);
+ 
+ 		address = (u64)physaddr;
+@@ -1123,6 +1140,7 @@
+ 			rx_bufpost->msg.msgtype =
+ 				MSGBUF_TYPE_IOCTLRESP_BUF_POST;
+ 		brcmf_msgbuf_set_h2d_epoch(msgbuf, commonring, &rx_bufpost->msg);
++		brcmf_msgbuf_set_h2d_phase(msgbuf, commonring, &rx_bufpost->msg);
+ 		rx_bufpost->msg.request_id = cpu_to_le32(pktid);
+ 
+ 		address = (u64)physaddr;
+@@ -1518,6 +1536,7 @@
+ 
+ 	delete->msg.msgtype = MSGBUF_TYPE_FLOW_RING_DELETE;
+ 	brcmf_msgbuf_set_h2d_epoch(msgbuf, commonring, &delete->msg);
++	brcmf_msgbuf_set_h2d_phase(msgbuf, commonring, &delete->msg);
+ 	delete->msg.ifidx = ifidx;
+ 	delete->msg.request_id = 0;
+ 

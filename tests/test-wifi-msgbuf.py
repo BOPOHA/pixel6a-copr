@@ -20,7 +20,7 @@ struct brcmf_chip { u32 chip, chiprev; };
 struct brcmf_pciedev_info { u32 coreid; struct brcmf_chip *ci; };
 struct brcmf_pub { struct brcmf_bus *bus_if; };
 struct brcmf_msgbuf { struct brcmf_pub *drvr; };
-struct brcmf_commonring { u8 h2d_epoch; };
+struct brcmf_commonring { u8 h2d_epoch, h2d_phase; void *buf_addr; };
 struct msgbuf_common_hdr { u8 msgtype, ifidx, flags, rsvd0; u32 request_id; };
 '''
 
@@ -64,7 +64,28 @@ int main(void)
            2 * (BRCMF_MSGBUF_MAX_EVENTBUF_POST + BRCMF_MSGBUF_MAX_IOCTLRESPBUF_POST)
            == NR_RX_PKTIDS);
 
+    struct msgbuf_common_hdr slots[512] = {0};
+    struct msgbuf_common_hdr control_slots[4] = {0};
+    struct brcmf_commonring tx_ring = {.buf_addr = slots};
+    struct brcmf_commonring ctl_ring = {.buf_addr = control_slots};
+    for (unsigned pass = 0; pass < 3; pass++) {
+        for (unsigned slot = 0; slot < 512; slot++) {
+            slots[slot].flags = 0x23;
+            slots[slot].request_id = slot + 1;
+            brcmf_msgbuf_set_h2d_phase(&msgbuf, &tx_ring, &slots[slot]);
+            assert(slots[slot].flags == (0x23 | (pass % 2 ? 0 : 0x80)));
+            assert(slots[slot].request_id == slot + 1);
+        }
+    }
+    brcmf_msgbuf_set_h2d_phase(&msgbuf, &ctl_ring, &control_slots[0]);
+    assert(control_slots[0].flags == 0x80 && tx_ring.h2d_phase == 0x80);
+    brcmf_msgbuf_set_h2d_phase(&msgbuf, &ctl_ring, &control_slots[1]);
+    assert(control_slots[1].flags == 0x80);
+
     bus.chip = 0x4356;
+    slots[0].flags = 0x6a;
+    brcmf_msgbuf_set_h2d_phase(&msgbuf, &tx_ring, &slots[0]);
+    assert(slots[0].flags == 0x6a && tx_ring.h2d_phase == 0x80);
     packet.rsvd0 = 0xa5;
     brcmf_msgbuf_set_h2d_epoch(&msgbuf, &rx, &packet);
     assert(packet.rsvd0 == 0xa5 && rx.h2d_epoch == 2);
@@ -117,6 +138,7 @@ def main():
             raise ValueError("Missing production constant: " + name)
         constants += match.group() + "\n"
     helpers = function(source, "brcmf_msgbuf_set_h2d_epoch")
+    helpers += function(source, "brcmf_msgbuf_set_h2d_phase")
     helpers += function(source, "brcmf_msgbuf_rx_data_limit")
     with tempfile.TemporaryDirectory(prefix="pixel6a-msgbuf-") as directory:
         path = pathlib.Path(directory)

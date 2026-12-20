@@ -7,6 +7,19 @@ Fedora 45. Community sources enter the build only through RPM patches.
 
 ## Current device results
 
+Driver release 6 passed public COPR build
+[11567324](https://copr.fedorainfracloud.org/coprs/build/11567324).
+Its build phase took 37 seconds. All three production tests, RPM
+signature checks, and native DNF upgrade passed. Clean kernel 31 RAM
+boot passed association and DHCP. A second boot passed association,
+DHCP, and all three ping packets. A larger SSH transfer then stalled
+Wi-Fi data traffic. DNS queries and reconnect also failed after that
+stall. DNS settings from DHCP and `systemd-resolved` are present.
+Release 7 tests the missing submission-ring phase bit. Host tests pass.
+Stable data transfer, DNS, and reconnect remain pending.
+
+The following records describe earlier tests.
+
 Driver release 5 passed public COPR build
 [11567304](https://copr.fedorainfracloud.org/coprs/build/11567304).
 Its build phase took 36 seconds and reused kernel 31 development files.
