@@ -11,8 +11,7 @@ Do not log command payloads or network credentials.
 diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/msgbuf.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/msgbuf.c
 --- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/msgbuf.c
 +++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/msgbuf.c
-@@ -304,11 +304,12 @@
- 		commonring->h2d_epoch = 0;
+@@ -305,9 +305,10 @@
  }
  
 -/* Leave packet IDs for event and IOCTL response buffers. */
@@ -26,9 +25,7 @@ diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/msgbuf.c b/drivers
 +		     BRCMF_MSGBUF_MAX_IOCTLRESPBUF_POST);
  
  	if (chip == BRCM_CC_4389_CHIP_ID)
- 		return min_t(u32, requested, available);
-@@ -551,5 +552,8 @@
- 	brcmu_pkt_buf_free_skb(skb);
+@@ -552,4 +553,7 @@
  
  	*fwerr = msgbuf->ioctl_resp_status;
 +	if (drvr->bus_if->chip == BRCM_CC_4389_CHIP_ID && *fwerr)
