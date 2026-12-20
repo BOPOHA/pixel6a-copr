@@ -8,7 +8,7 @@ Fedora 45. Community sources enter the build only through RPM patches.
 ## Current device results
 
 COPR build [11565809](https://copr.fedorainfracloud.org/coprs/build/11565809)
-supplies the tested kernel `7.3-18`. Fedora 45 now boots from installed
+supplied the first native kernel `7.3-18`. Fedora 45 now boots from installed
 OS slot `a` with writable userdata ext4. Repeated normal boot, USB ECM
 SSH, persistent files, visible Phosh, and physical touch passed.
 The user opened Calculator after enabling Phoc's `drm,libinput` backends.
@@ -34,8 +34,9 @@ The signed RPM passed a kernel-only DNF install beside kernel 18. Kernel
 19 RAM boot with the existing ext4 root passed USB SSH and Phosh. At 99%,
 the charger reports external power and `inhibit-charge`. The Fedora policy
 service passed. An invalid policy returned `EINVAL` without a state change.
-The 78–80% transition and unplugged use remain untested. Kernel 18 remains
-the installed OS boot image at this point.
+The 78–80% transition and unplugged use remain untested. Kernel 19 is now installed in OS slot `a`. Normal boot passed the same
+checks. The guarded slot-success update passed again. Kernel 18 remains
+available in the saved recovery artifacts.
 
 The kernel 18 native power-off request stopped SSH, but its USB gadget
 stayed present for more than 90 seconds. A manual reset restored Fedora.
@@ -49,6 +50,12 @@ It reads BIG, MID, and LITTLE CPU sensors. Load it manually for the first
 test. It has no thermal trips or cooling controls. It does not change
 firmware thermal controls or calibration. Compilation and device readings
 remain pending. This module does not supply CPU thermal protection.
+
+Kernel `7.3-21` fixes the standard charge-voltage reporting unit. The
+register ranges use millivolts. Kernel 19 reports `4300` where the
+power-supply property requires `4300000` microvolts. The patch converts
+only the returned value. Hardware voltage settings remain unchanged.
+Its COPR build and device readback remain pending.
 
 ## Earlier RAM tests
 

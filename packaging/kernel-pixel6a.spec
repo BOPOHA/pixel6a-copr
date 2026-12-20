@@ -3,7 +3,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        20%{?dist}
+Release:        21%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -31,6 +31,7 @@ Patch20:        0020-input-fix-st-class-cleanup-for-reload.patch
 Patch21:        0021-drm-restore-bluejay-frame-trigger-on-restart.patch
 Patch22:        0022-power-add-max77759-charge-inhibit.patch
 Patch23:        0023-thermal-add-bluejay-acpm-monitor.patch
+Patch24:        0024-power-fix-max77759-voltage-report-units.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  gcc
@@ -85,6 +86,10 @@ install -D -m 0644 arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb "$dir/dtb
 %{_prefix}/lib/modules/%{kver}/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-21
+- Report MAX77759 charge voltage in microvolts.
+- Keep the hardware voltage setting unchanged.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-20
 - Add an optional ACPM CPU temperature monitor.
 - Keep firmware thermal controls unchanged.
