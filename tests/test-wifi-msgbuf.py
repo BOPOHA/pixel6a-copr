@@ -15,7 +15,9 @@ typedef uint8_t u8;
 typedef uint32_t u32;
 #define BRCM_CC_4389_CHIP_ID 0x4389
 #define min_t(t, a, b) ((t)(a) < (t)(b) ? (t)(a) : (t)(b))
-struct brcmf_bus { u32 chip; };
+struct brcmf_bus { u32 chip, chiprev; };
+struct brcmf_chip { u32 chip, chiprev; };
+struct brcmf_pciedev_info { u32 coreid; struct brcmf_chip *ci; };
 struct brcmf_pub { struct brcmf_bus *bus_if; };
 struct brcmf_msgbuf { struct brcmf_pub *drvr; };
 struct brcmf_commonring { u8 h2d_epoch; };
@@ -25,7 +27,9 @@ struct msgbuf_common_hdr { u8 msgtype, ifidx, flags, rsvd0; u32 request_id; };
 SUFFIX = r'''
 int main(void)
 {
-    struct brcmf_bus bus = {.chip = BRCM_CC_4389_CHIP_ID};
+    struct brcmf_bus bus = {0};
+    struct brcmf_chip chip = {.chip = BRCM_CC_4389_CHIP_ID, .chiprev = 3};
+    struct brcmf_pciedev_info devinfo = {.ci = &chip};
     struct brcmf_pub pub = {.bus_if = &bus};
     struct brcmf_msgbuf msgbuf = {.drvr = &pub};
     struct brcmf_commonring rx = {.h2d_epoch = 1};
@@ -34,6 +38,8 @@ int main(void)
         .msgtype = 0x11, .ifidx = 7, .flags = 0x80, .request_id = 0x12345678,
     };
 
+    test_init_chip(&bus, &devinfo);
+    assert(bus.chip == BRCM_CC_4389_CHIP_ID && bus.chiprev == 3);
     brcmf_msgbuf_set_h2d_epoch(&msgbuf, &rx, &packet);
     assert(packet.rsvd0 == 1 && rx.h2d_epoch == 2);
     assert(packet.msgtype == 0x11 && packet.ifidx == 7);
@@ -87,9 +93,21 @@ def function(source, name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=pathlib.Path)
+    parser.add_argument("--pcie-source", type=pathlib.Path, required=True)
     parser.add_argument("--cc", default="clang")
     args = parser.parse_args()
     source = args.source.read_text()
+    pcie = args.pcie_source.read_text()
+    probe = pcie[pcie.index("brcmf_pcie_probe(struct pci_dev *pdev"):]
+    probe = probe[:probe.index("ret = brcmf_alloc(")]
+    assignments = re.findall(r"bus->chip(?:rev)?\s*=[^;]+;", probe)
+    if not assignments:
+        raise ValueError("Missing PCIe chip identity initialization.")
+    initialization = (
+        "static void test_init_chip(struct brcmf_bus *bus, "
+        "struct brcmf_pciedev_info *devinfo) {\n" +
+        "\n".join(assignments) + "\n}\n"
+    )
     constants = ""
     for name in ("NR_RX_PKTIDS", "BRCMF_MSGBUF_MAX_EVENTBUF_POST",
                  "BRCMF_MSGBUF_MAX_IOCTLRESPBUF_POST"):
@@ -101,7 +119,9 @@ def main():
     helpers += function(source, "brcmf_msgbuf_rx_data_limit")
     with tempfile.TemporaryDirectory(prefix="pixel6a-msgbuf-") as directory:
         path = pathlib.Path(directory)
-        (path / "test.c").write_text(PREFIX + constants + helpers + SUFFIX)
+        (path / "test.c").write_text(
+            PREFIX + constants + initialization + helpers + SUFFIX
+        )
         subprocess.run([args.cc, "-std=c11", "-Wall", "-Wextra", "-Werror",
                         str(path / "test.c"),
                         "-o", str(path / "test")], check=True)

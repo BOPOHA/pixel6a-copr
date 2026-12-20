@@ -4,7 +4,7 @@
 
 Name:           pixel6a-wifi
 Version:        7.3
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        BCM4389 Wi-Fi driver test for Pixel 6a kernel 31
 License:        ISC AND GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -19,6 +19,7 @@ Patch33:        0033-wifi-request-bcm4389-backplane-power.patch
 Patch34:        0034-wifi-skip-uninitialized-reset-work.patch
 Patch35:        0035-wifi-set-bcm4389-h2d-message-epoch.patch
 Patch36:        0036-wifi-reserve-bcm4389-control-buffer-ids.patch
+Patch37:        0037-wifi-copy-detected-pcie-chip-identity.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -39,6 +40,7 @@ only the Wi-Fi modules. It does not change the kernel or Device Tree.
 Test the modules with USB SSH and timed recovery. Firmware remains a
 separate private input. Release 2 passed radio core initialization.
 This candidate sets the host message epoch and reserves control buffers.
+It copies the detected PCIe chip identity before the protocol starts.
 Wi-Fi interface and scan tests remain pending.
 
 %prep
@@ -54,7 +56,8 @@ make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$PWD/%{driver_dir}" \
 
 %check
 python3 %{SOURCE1} %{driver_dir}/brcmfmac/pcie.c --cc clang
-python3 %{SOURCE2} %{driver_dir}/brcmfmac/msgbuf.c --cc clang
+python3 %{SOURCE2} %{driver_dir}/brcmfmac/msgbuf.c \
+    --pcie-source %{driver_dir}/brcmfmac/pcie.c --cc clang
 test -s %{driver_dir}/brcmfmac/brcmfmac.ko
 test -s %{driver_dir}/brcmutil/brcmutil.ko
 for module in %{driver_dir}/brcmfmac/brcmfmac.ko %{driver_dir}/brcmutil/brcmutil.ko; do
@@ -72,6 +75,10 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-4
+- Copy the detected PCIe chip ID and revision into the bus fields.
+- Test chip identity initialization with the message helpers.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-3
 - Set the BCM4389 host message epoch for each submission ring.
 - Reserve receive packet IDs for control buffers.

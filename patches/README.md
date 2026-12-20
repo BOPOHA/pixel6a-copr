@@ -172,3 +172,9 @@ Window source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdh
 Epoch source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/+/de86f6ec77fd3ea86aba02b8c045a4f9fac69732/dhd_msgbuf.c
 
 Header source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/+/de86f6ec77fd3ea86aba02b8c045a4f9fac69732/include/bcmmsgbuf.h
+
+- `0037` copies the detected PCIe chip ID and revision into the bus
+  fields. The existing probe uses an unset `coreid` field. This prevents
+  the BCM4389 message epoch and buffer limits from running. The host
+  regression test rejects the old initialization. Device tests remain
+  pending.

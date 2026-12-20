@@ -15,7 +15,11 @@ Firmware upload, readback, and all three radio sections initialized.
 The earlier core reset fault and Linux cleanup warning are gone.
 Firmware then trapped on an H2D message. No Wi-Fi interface or scan
 passed. USB SSH and Phosh remained active. Release 3 tests the missing
-host message epoch and reserves control buffer IDs. See the
+host message epoch and reserves control buffer IDs. It passed COPR
+build `11567234` in 37 seconds of build time. Native tests found that
+the PCIe bus chip ID came from an unset field. The BCM4389 message
+checks did not run. Release 4 copies the detected chip identity and
+tests that initialization with the protocol helpers. See the
 [driver build](drivers/wifi/README.md).
 
 The following records describe earlier kernel candidates.

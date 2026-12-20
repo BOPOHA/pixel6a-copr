@@ -71,6 +71,19 @@ hardware results remain pending. COPR build `11567227` failed because
 the new log statement used an absent helper. The statement now uses
 standard `wiphy_info`. No device test ran from that failed build.
 
+The corrected release 3 passed COPR build `11567234`. Its build phase
+took 37 seconds. Both production helper tests and module vermagic passed.
+The signed RPM passed native DNF upgrade and PCIe tests. Firmware still
+reported the same H2D livelock. Control buffer IDs remained exhausted.
+No Wi-Fi interface or scan passed. USB SSH and Phosh stayed active.
+
+The device result showed that the BCM4389 message checks did not run.
+PCIe probe copies an unset `coreid` field into the bus chip ID. Release 4
+adds Patch 37 to copy the detected chip ID and revision. The host test
+now includes the production PCIe identity assignments. It rejects the
+old initialization and passes the new initialization with the message
+helpers. Release 4 build and hardware results remain pending.
+
 The user requested reference review of
 https://github.com/Rocho-EL-Locho/bcmdhd-gs101.
 It adapts Google's downstream driver for another project's GS101 kernel.
