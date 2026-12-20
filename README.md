@@ -316,3 +316,9 @@ It stopped at missing OpenSSL build headers. Kernel 24 adds that
 BuildRequires, BCM4389 C1 test IDs, and a disabled Bluetooth UART node.
 Load its PCIe and Bluetooth tests manually. Firmware, Wi-Fi scan, and
 Bluetooth HCI results remain pending. Kernel 21 is still installed.
+
+Kernel 25 removes an unverified SYSREG clock-control write from the
+PCIe candidate. The newer Google controller source uses a separate
+SoC resource for that register. Use kernel 25 for the first driver test.
+Kernel 24 must not be used for a PCIe probe. No PCIe register write
+was tested on the phone. The GS101 PHY sequence stays a separate source.

@@ -40,7 +40,7 @@ diff --git a/drivers/pci/controller/dwc/pcie-gs101.c b/drivers/pci/controller/dw
 new file mode 100644
 --- /dev/null
 +++ b/drivers/pci/controller/dwc/pcie-gs101.c
-@@ -0,0 +1,255 @@
+@@ -0,0 +1,244 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * GS101 PCIe port 1 bring-up driver.
@@ -84,11 +84,9 @@ new file mode 100644
 +	void __iomem *phy;
 +	void __iomem *pcs;
 +	u32 saved_pmu;
-+	u32 saved_nclk;
 +	bool clocks_on;
 +	bool supplies_on;
 +	bool pmu_set;
-+	bool nclk_set;
 +	bool host_on;
 +};
 +
@@ -177,8 +175,6 @@ new file mode 100644
 +	gpiod_set_value_cansleep(pcie->wlan, 0);
 +	if (pcie->supplies_on)
 +		regulator_bulk_disable(ARRAY_SIZE(pcie->supplies), pcie->supplies);
-+	if (pcie->nclk_set)
-+		regmap_update_bits(pcie->sysreg, 0x4000, 0x1f, pcie->saved_nclk);
 +	if (pcie->pmu_set)
 +		regmap_update_bits(pcie->pmu, GS101_PHY_CONTROL,
 +				   GS101_PHY_MASK, pcie->saved_pmu);
@@ -257,13 +253,6 @@ new file mode 100644
 +	if (ret)
 +		return ret;
 +	pcie->pmu_set = true;
-+	ret = regmap_read(pcie->sysreg, 0x4000, &pcie->saved_nclk);
-+	if (ret)
-+		return ret;
-+	ret = regmap_update_bits(pcie->sysreg, 0x4000, 0x1f, 0x15);
-+	if (ret)
-+		return ret;
-+	pcie->nclk_set = true;
 +	id = dw_pcie_readl_dbi(&pcie->pci, PCI_VENDOR_ID);
 +	dev_info(dev, "PCIe port 1: ID %#x, LTSSM %#x, %d clocks.\n", id,
 +		 readl(pcie->pci.elbi_base + GS101_LTSSM_STATE) & 0x3f,
