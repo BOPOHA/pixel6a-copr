@@ -34,8 +34,12 @@ The next test requests that mode and uses its separate transmit header.
 Common ring epochs stay unchanged. Build `11567530`, the signed update,
 scan, association, DHCP, direct IP HTTP 403, and ping passed. The firmware
 accepted the flow phase mode. The 1 MiB transfer still stopped after
-632 KiB with 510 packets pending. Release 14 tests the Google host-ready
-DoorBell1 value. Stable transfer is not proved.
+632 KiB with 510 packets pending. Release 14 tests the Google host-ready DoorBell1 value. Its hardware
+test was deferred after the firmware map identified a missing capability.
+The version 7 setup function requires host-ready bit `0x400`. Releases
+10 and 12 omitted it. Release 15 supplies this bit with the phase path,
+no OOB wake, trap buffer, and correct shared fields. Hardware is pending.
+Stable transfer is not proved.
 Kernel 31, the rootfs, and boot images are reused. No further
 DNS checks are used. Stable transfers and reconnect remain pending.
 

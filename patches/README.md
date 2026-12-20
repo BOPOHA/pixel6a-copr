@@ -263,3 +263,14 @@ Header source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdh
   the existing firmware support guard and call order. Other chips keep
   `1`. No host capability or protocol version changes. Production
   tests check the BCM4389 value and other chips. Hardware is pending.
+
+- `0048` supplies the required BCM4389 version 7 host-ready capability.
+  The retained firmware map places the earlier caller at `0x23053b` in
+  `pciedev_init_sharedbufs_hostcap_rev7`. Its check at `0x23049e` tests
+  host-ready bit `0x400` and enters the die path when it is absent.
+  Releases 10 and 12 omitted this bit. Release 15 uses capability value
+  `0x1507`: version 7, phase, host ready, and no OOB wake. It requires
+  the firmware host-ready support flag. It restores `0045` with this
+  capability fix. No in-band wake, IDMA, SCB, extended trap, or offload
+  capability is advertised. Tests check offsets, buffer size, all
+  versions, unsupported firmware, and other chips. Hardware is pending.

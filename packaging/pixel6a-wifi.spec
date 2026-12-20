@@ -4,7 +4,7 @@
 
 Name:           pixel6a-wifi
 Version:        7.3
-Release:        14%{?dist}
+Release:        15%{?dist}
 Summary:        BCM4389 Wi-Fi driver test for Pixel 6a kernel 31
 License:        ISC AND GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -26,8 +26,10 @@ Patch39:        0039-wifi-use-bcm4389-extended-join-v1.patch
 Patch40:        0040-wifi-set-bcm4389-ring-phase.patch
 Patch41:        0041-wifi-report-bcm4389-ring-state.patch
 Patch44:        0044-wifi-initialize-bcm4389-flow-create.patch
+Patch45:        0045-wifi-use-bcm4389-version7-shared-buffers.patch
 Patch46:        0046-wifi-use-bcm4389-transmit-flow-header.patch
 Patch47:        0047-wifi-use-bcm4389-host-ready-value.patch
+Patch48:        0048-wifi-set-bcm4389-host-ready-capability.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -45,27 +47,14 @@ Requires:       kmod
 The brcmfmac and brcmutil module test for BCM4389 on Pixel 6a.
 The package uses the exact kernel 31 development files. It rebuilds
 only the Wi-Fi modules. It does not change the kernel or Device Tree.
-Test the modules with USB SSH and timed recovery. Firmware remains a
-separate private input. Release 2 passed radio core initialization.
-This candidate sets the host message epoch and reserves control buffers.
-It copies the detected PCIe chip identity before the protocol starts.
-Release 4 passed interface creation and scanning. This candidate leaves
-space for in-flight control buffers and logs rejected firmware commands.
-It converts BCM4389 join requests to the Google extended join v1 layout.
-Release 6 passed association, DHCP, and ping. A large transfer stalled.
-This candidate sets the common header phase bit on each ring wrap.
-Release 7 passed association, DHCP, ping, and an initial DNS query.
-A large transfer still stalled. The debug build option was already
-enabled. Release 8 adds BCM4389 buffer counts and ring state.
-Release 8 found a full transmit ring with few completions. Release 9
-repeated the stall with TCM indices. Release 10 failed at firmware start.
-This candidate removes both failed tests and initializes the complete
-BCM4389 flow creation request. It records old numeric fields for diagnosis.
-Release 11 cleared stale flow fields but still filled the transmit ring.
-Release 12 trapped at firmware start. This candidate excludes that change.
-It requests the firmware flow phase mode and uses the transmit flow header.
-Release 13 still filled the transmit ring. This candidate tests the Google
-host-ready DoorBell1 value. Stable transfer is pending.
+Test with USB SSH and timed recovery. Firmware remains a private input.
+Scan, association, DHCP, direct IP HTTP, and ping passed in release 13.
+A large transfer still filled the transmit ring. Releases 10 and 12
+trapped in version 7 host setup. The firmware checks host-ready bit 0x400.
+This candidate supplies that capability with the implemented phase path
+and no OOB wake. It keeps the trap buffer, version 7 shared fields,
+transmit flow header, and Google host-ready signal. Stable transfer
+remains pending.
 
 %prep
 %autosetup -n linux-%{version} -p1
@@ -101,6 +90,10 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-15
+- Supply the required BCM4389 version 7 host-ready capability.
+- Keep the trap buffer and correct shared fields with supported wake mode.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-14
 - Use the Google BCM4389 host-ready value with the existing support guard.
 - Keep other chips and host capability fields unchanged.
