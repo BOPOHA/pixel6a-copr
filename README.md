@@ -41,6 +41,8 @@ keeps USI7 disabled. Controller initialization and tag tests are pending.
 The GPU, modem, GPS, and camera need separate power and transport work.
 Candidate 29 also guards the Wi-Fi failure dump memory limit. Windowed
 Wi-Fi memory access remains pending.
+Public SCM build [11567059](https://copr.fedorainfracloud.org/coprs/build/11567059)
+is pending. No local source RPM build is used.
 
 COPR build [11566777](https://copr.fedorainfracloud.org/coprs/build/11566777)
 supplies the tested native kernel `7.3-21`. Fedora 45 now boots from installed
