@@ -10,10 +10,12 @@ Fedora 45. Community sources enter the build only through RPM patches.
 The user now prefers Google's BCM4389 vendor driver with Fedora patches.
 The [source review and plan](docs/vendor-wifi-review.md) verifies the
 community import against Google and checks today's driver commit.
-Two native build checks found an authorization API mismatch, missing
-legacy GPIO support, and logging declarations. Custom PCIe interfaces
-are also required. No vendor module has been loaded on Bluejay.
-The next driver target is the vendor module with matching PCIe support.
+The new [vendor driver RPM](drivers/wifi-vendor/README.md) builds the complete
+Google protocol and a separate GS101 PCIe support module. Four RPM Patch
+sources separate Google, community, and Fedora changes. Both modules
+passed native compilation, exact kernel version checks, and dependency
+checks. The corrected Wi-Fi rebuild took 9.459 seconds with ccache.
+Public COPR and Bluejay hardware tests are the next checks.
 
 Wi-Fi release 22 passed public SCM build `11567749`, all four source
 tests, signatures, native update, PCIe, scan, association, and DHCP.

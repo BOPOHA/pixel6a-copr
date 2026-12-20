@@ -101,3 +101,23 @@ The vendor driver is a suitable candidate. It is not yet a working
 Bluejay replacement. The first target is a complete module build with
 all required interfaces. The next target is sustained direct Wi-Fi
 traffic. A stable Wi-Fi ETA needs evidence from those tests.
+
+## Fedora module implementation
+
+Four new RPM Patch sources implement the candidate. Patch 55 imports
+Google source. Patch 56 imports the reviewed community driver changes.
+Patch 57 imports the PCIe support code. Patch 58 adapts both modules to
+kernel 31. See [the vendor RPM](../drivers/wifi-vendor/README.md).
+
+The Fedora change selects the five-argument authorization API, GPIO
+descriptors, and kernel time conversion without RTC support. The PCIe
+module uses the existing PMU and HSI2 resources, WLAN enable GPIO, and
+shared interrupt. It restores the tested NCLK selection when link power
+stops. The first candidate supports channel 1 only. Out-of-band wake,
+automatic PCIe runtime idle, and L1 substates remain disabled.
+
+Both modules built with exact kernel 31 development files. The Wi-Fi
+build took 83.295 seconds. The corrected build took 9.459 seconds with
+ccache. Exact module version and dependency checks passed. Source and
+objects used 43 MB on the phone. Public COPR and hardware tests remain
+pending. No phone partition was flashed.
