@@ -5,7 +5,7 @@
 
 Name:           pixel6a-wifi-vendor
 Version:        7.3
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Google BCM4389 vendor driver test for Pixel 6a
 License:        GPL-2.0-only
 URL:            https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/
@@ -15,6 +15,7 @@ Patch56:        0056-wifi-import-gs101-vendor-port.patch
 Patch57:        0057-pci-import-gs101-vendor-control.patch
 Patch58:        0058-wifi-adapt-vendor-modules-to-fedora31.patch
 Patch62:        0062-wifi-register-vendor-pci-interrupt-before-start.patch
+Patch63:        0063-pci-use-bluejay-intx-for-vendor-wifi.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -76,6 +77,10 @@ modinfo -F depends %{driver_dir}/bcmdhd4389.ko | grep -q pixel6a_vendor_pcie
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi-vendor/
 
 %changelog
+* Mon Dec 21 2026 Fedora Pixel 6a contributors - 7.3-5
+- Use the verified Bluejay INTx line instead of the MSI line.
+- Keep the current kernel and boot partitions for the external test.
+
 * Mon Dec 21 2026 Fedora Pixel 6a contributors - 7.3-4
 - Register and check the real PCI interrupt before firmware commands.
 - Preserve explicit polling mode and report the interrupt state.

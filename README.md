@@ -27,7 +27,11 @@ test passed. Firmware and NVRAM upload passed. The first firmware
 command timed out. NetworkManager isolation kept USB SSH and Phosh
 available during a repeat test. No vendor scan or Internet test passed.
 Release 4 registers and checks the real PCI interrupt before firmware
-commands. Its hardware test is pending.
+commands. Public COPR build `11567899` passed. Native registration passed,
+but firmware commands still timed out. The IRQ count stayed at zero.
+The Bluejay bootloader tree uses SPI 509 for INTx. The current test tree
+uses SPI 510 for MSI. Vendor release 5 selects the verified INTx line.
+Its hardware test is pending. The external fix keeps kernel 31.
 
 Kernel 32 prepares the [Bluetooth clock and UART candidate](docs/bluetooth-bring-up.md).
 Three separate RPM patches correct verified APM selector fields, add
