@@ -49,7 +49,9 @@ panel driver, brightness control, GPU acceleration, or suspend support.
 A normal restart after the active display test left the screen black
 and USB absent. Android boot completion and power off are not confirmed.
 Kernel `7.3-17` adds a callback to restore the trigger before restart
-and power off. COPR build `11564962` and its device test are pending.
+and power off. COPR build [11564962](https://copr.fedorainfracloud.org/coprs/build/11564962)
+completed successfully. Its RPM signature passed with the project key.
+Its device test is pending because USB is absent.
 Until that test passes, remove the display module before restart or
 power off. Root SysRq recovery and watchdog status files are also enabled
 in kernel 17.
@@ -153,12 +155,12 @@ change.
 Kernel `7.3-15` adds a manual module through patch `0019`. Its default
 mode only reads the display setup. The `enable=1` option checks that
 setup before it changes two trigger bits. Removal restores those bits.
-COPR build and device tests are pending. Keep kernel `7.3-14` as the
-verified battery and USB input.
+The kernel 15 build was cancelled. Kernel 16 contains this module and
+passed the physical display test. Kernel 14 passed battery and USB tests.
 
 Kernel `7.3-15` build `11564933` was cancelled to include the ST cleanup
 fix in one build. Kernel `7.3-16` includes the frame trigger module and
-patch `0020`. Its COPR build and device tests are pending. USB SSH stayed
+patch `0020`. Its COPR build and device tests passed. USB SSH stayed
 available after the kernel `7.3-14` touchscreen error. Do not treat that
 reload test as a pass.
 
@@ -178,5 +180,18 @@ again. Native panel, brightness, and suspend support remain absent.
 A normal restart after the display test left the screen black and USB
 absent. Android boot completion and power off are not confirmed. Kernel
 `7.3-17` restores the trigger through a reboot notifier. It also enables
-root SysRq recovery and watchdog status files. Its build and device
-tests are pending. Do not describe the kernel 16 restart as a pass.
+root SysRq recovery and watchdog status files. COPR build `11564962`
+passed. Its device test is pending because USB is absent. Do not describe the kernel 16 restart as a pass.
+
+## Kernel 17 artifacts
+
+COPR built `kernel-pixel6a-7.3-17.fc45.aarch64.rpm` from public Git
+commit `7613771`. The isolated RPM key check passed. The key fingerprint
+is `E862739C4EC481D7AE90F7A8EC0B7E96A069ACA0`. The binary RPM is in
+`out/`. COPR built the source RPM. The host did not build a source RPM.
+
+The independent boot builder passed header-v4 and AVB hash checks for
+kernel 17. The Fedora Phosh image build uses the same RPM. These new
+artifacts do not have a device test. The last running device kernel was
+16. Its normal restart left a black screen and no USB connection.
+The cause is not confirmed. Final shutdown is not confirmed.
