@@ -4,6 +4,14 @@ This SCM build uses `kernel-pixel6a-devel` for kernel 31. It compiles
 brcmfmac and brcmutil. It does not compile another full kernel.
 The kernel and Device Tree stay at `7.3.0-pixel6a.31.fc45.aarch64`.
 
+Release 22 tests DMA index ordering for BCM4389. Firmware can poll
+coherent indices before a doorbell. The candidate orders ring access
+before an index write and ring data reads after an index read. It uses
+single index loads and stores. A new numeric report reads current
+firmware indices without changing cached ring pointers. Four source
+tests check production helpers. Hardware validation remains pending.
+
+
 Release 20 passed public SCM build `11567720` and the signed native
 update. PCIe passed, but the first firmware command timed out. Release
 21 returns to the release 19 start path. It excludes receive packet ID

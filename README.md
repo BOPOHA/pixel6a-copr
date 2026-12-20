@@ -49,6 +49,14 @@ They do not prove the current firmware index. A five-second firmware
 console capture showed ongoing event records, with no new trap text.
 The debug settings were restored. Stable browser use remains pending.
 
+
+Release 22 tests DMA index ordering for BCM4389. Firmware can poll
+coherent indices before a doorbell. The candidate orders ring access
+before an index write and ring data reads after an index read. It uses
+single index loads and stores. A new numeric report reads current
+firmware indices without changing cached ring pointers. Four source
+tests check production helpers. Hardware validation remains pending.
+
 The following records describe earlier tests.
 
 Release 17 passed public COPR build

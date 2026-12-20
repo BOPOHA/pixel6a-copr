@@ -370,3 +370,15 @@ stayed active. The RX and TX ring counters in `msgbuf_stats` are cached.
 They do not prove the current firmware index. A five-second firmware
 console capture showed ongoing event records, with no new trap text.
 The debug settings were restored. Stable browser use remains pending.
+
+
+- `0054` orders BCM4389 coherent DMA index access. It uses `READ_ONCE`,
+  `WRITE_ONCE`, `dma_rmb`, and `dma_mb`. Firmware can poll an index
+  before a doorbell. Complete host ring reads and writes before index
+  publication. Read DMA ring contents after the producer index. Barriers
+  apply to BCM4389 only. A production test records memory operation order
+  and checks each aligned index offset and other chip behavior.
+  The `pcie_ring_indices` debug file reads current numeric firmware
+  indices. It does not change cached ring pointers or include payloads.
+  The report is a snapshot. Firmware can change indices during the read.
+  Hardware validation remains pending.

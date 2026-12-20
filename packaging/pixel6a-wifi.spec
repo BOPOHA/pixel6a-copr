@@ -4,7 +4,7 @@
 
 Name:           pixel6a-wifi
 Version:        7.3
-Release:        21%{?dist}
+Release:        22%{?dist}
 Summary:        BCM4389 Wi-Fi driver test for Pixel 6a kernel 31
 License:        ISC AND GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -12,6 +12,7 @@ Source0:        https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-%{version}.ta
 Source1:        test-wifi-windows.py
 Source2:        test-wifi-msgbuf.py
 Source3:        test-wifi-join.py
+Source4:        test-wifi-dma.py
 Patch26:        0026-wifi-add-bcm4389-c1-test-entry.patch
 Patch28:        0028-wifi-use-bcm4389-sysmem-bank-fields.patch
 Patch31:        0031-wifi-check-mapped-memory-dump-limit.patch
@@ -30,6 +31,7 @@ Patch46:        0046-wifi-use-bcm4389-transmit-flow-header.patch
 Patch47:        0047-wifi-use-bcm4389-host-ready-value.patch
 Patch51:        0051-wifi-preserve-bcm4389-scb-fields.patch
 Patch53:        0053-wifi-exclude-bcm4389-receive-packet-id-zero.patch
+Patch54:        0054-wifi-order-bcm4389-dma-index-access.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -51,10 +53,10 @@ Test with USB SSH and timed recovery. Firmware remains a private input.
 Scan, association, DHCP, direct IP HTTP, and ping passed in release 13.
 A large transfer still filled the transmit ring. Releases 10 and 12
 trapped in version 7 host setup. The firmware checks host-ready bit 0x400.
-Release 19 passed initial IP and Google requests. Repeated Internet
-traffic failed. Release 20 timed out at firmware start. This candidate
-uses the release 19 start path and excludes receive packet ID zero,
-which the Google driver reserves as invalid. Stable transfer is pending.
+Release 21 passed initial IP and Google requests, but repeated traffic
+failed. This candidate orders DMA index access for BCM4389. It adds
+current firmware index reports without changing cached ring pointers.
+Stable data transfer remains pending.
 
 %prep
 %autosetup -n linux-%{version} -p1
@@ -68,6 +70,7 @@ make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 CONFIG_BRCMDBG=y M="$PWD/%{dr
     INSTALL_MOD_STRIP=1 DEPMOD=/usr/bin/true modules_install
 
 %check
+python3 %{SOURCE4} %{driver_dir}/brcmfmac/pcie.c --cc clang
 python3 %{SOURCE1} %{driver_dir}/brcmfmac/pcie.c --cc clang
 python3 %{SOURCE2} %{driver_dir}/brcmfmac/msgbuf.c \
     --pcie-source %{driver_dir}/brcmfmac/pcie.c --cc clang
@@ -90,6 +93,9 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-22
+- Order BCM4389 DMA index access and report current firmware indices.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-21
 - Exclude BCM4389 receive packet ID zero and reserve one extra ID.
 - Use the release 19 start path for the traffic test.

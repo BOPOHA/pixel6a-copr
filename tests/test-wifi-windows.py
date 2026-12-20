@@ -29,7 +29,12 @@ typedef u32 __le32;
 #define cpu_to_le16(v) (v)
 #define cpu_to_le32(v) (v)
 struct pci_dev { int unused; };
-struct brcmf_chip { u32 rambase; };
+struct brcmf_chip { u32 rambase, chip; };
+#define BRCM_CC_4389_CHIP_ID 0x4389
+#define READ_ONCE(v) (v)
+#define WRITE_ONCE(v, n) ((v) = (n))
+#define dma_rmb() ((void)0)
+#define dma_mb() ((void)0)
 struct brcmf_pciedev_info {
     struct pci_dev *pdev;
     void *tcm, *idxbuf;
