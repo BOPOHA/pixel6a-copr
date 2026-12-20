@@ -208,5 +208,13 @@ Header source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdh
 - `0041` extends the existing debugfs ring report with BCM4389 receive
   buffer counts, epoch, phase, and outstanding transmit counts. It reads
   host state only. It does not copy packet data or firmware memory.
-  Release 8 enables the upstream debug build option for the Wi-Fi module.
+  Release 8 explicitly keeps the upstream debug build option. The base
+  kernel configuration already enables that option.
   This is a diagnostic change. A large-transfer fix is still pending.
+
+- `0042` uses the existing TCM ring index path for BCM4389 only. Release 8
+  filled the transmit ring while its completion count stayed almost
+  unchanged. This test separates DMA index handling from the packet
+  protocol. It keeps both advertised DMA index sizes for other chips.
+  The production helper test checks all flag combinations. No protocol
+  version or firmware memory layout is changed.

@@ -4,7 +4,7 @@
 
 Name:           pixel6a-wifi
 Version:        7.3
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        BCM4389 Wi-Fi driver test for Pixel 6a kernel 31
 License:        ISC AND GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -25,6 +25,7 @@ Patch38:        0038-wifi-reserve-inflight-control-buffer-ids.patch
 Patch39:        0039-wifi-use-bcm4389-extended-join-v1.patch
 Patch40:        0040-wifi-set-bcm4389-ring-phase.patch
 Patch41:        0041-wifi-report-bcm4389-ring-state.patch
+Patch42:        0042-wifi-test-bcm4389-tcm-ring-indices.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -52,8 +53,10 @@ It converts BCM4389 join requests to the Google extended join v1 layout.
 Release 6 passed association, DHCP, and ping. A large transfer stalled.
 This candidate sets the common header phase bit on each ring wrap.
 Release 7 passed association, DHCP, ping, and an initial DNS query.
-A large transfer still stalled. This candidate enables the existing
-debugfs reports and adds BCM4389 buffer counts and ring state.
+A large transfer still stalled. The debug build option was already
+enabled. Release 8 adds BCM4389 buffer counts and ring state.
+Release 8 found a full transmit ring with few completions. This candidate
+tests the existing TCM ring index path for BCM4389 only.
 Stable data transfer remains pending.
 
 %prep
@@ -90,6 +93,10 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-9
+- Test the existing TCM ring index path for BCM4389.
+- Check both DMA index sizes and other chip behavior.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-8
 - Enable the existing driver debugfs reports for the transfer test.
 - Report BCM4389 receive buffer counts and per-ring message state.

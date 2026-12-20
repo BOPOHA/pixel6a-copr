@@ -10,8 +10,12 @@ Association, DHCP, ping, and an initial DNS query passed. A 1 MiB SSH
 transfer stopped after 648 KiB. USB SSH and Phosh stayed active.
 A clean RAM boot returned HTTP status 403 from `13.35.254.95`.
 The common header phase change did not correct the transfer stall.
-Release 8 enables the existing debugfs reports and adds BCM4389 buffer
-counts and ring state. Its build and device tests remain pending.
+Release 8 passed build `11567458`, the signed update, and direct IP HTTP.
+Its 1 MiB transfer stopped after 632 KiB. The ring held 510 outstanding
+transmit packets and 209 queued packets. Receive buffers still had space.
+The base debug build option was already enabled. Release 8 adds counters
+to the existing report. Release 9 tests the TCM ring index fallback.
+Its build and device tests remain pending.
 
 The following records describe earlier tests.
 

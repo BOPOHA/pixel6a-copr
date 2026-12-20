@@ -17,8 +17,12 @@ The next DNS query failed. USB SSH and Phosh stayed active.
 A clean RAM boot returned `HTTP/1.1 403 Forbidden` from the user test
 address `http://13.35.254.95`. This proves an initial Internet connection
 without DNS. The ring phase change did not correct the large-transfer
-stall. Driver release 8 enables the existing debugfs reports and adds
-BCM4389 buffer counts and ring state. Stable data transfer and reconnect
+stall. Driver release 8 passed COPR build `11567458`, the signed native update,
+and the direct IP HTTP test. Its 1 MiB transfer stopped after 632 KiB.
+The counters found 510 outstanding transmit packets and 209 queued
+packets. Receive buffers still had space. The base debug option was
+already enabled. Release 8 adds buffer and ring counters to its reports.
+Release 9 tests the existing TCM ring index path for BCM4389 only. Stable data transfer and reconnect
 remain pending. Kernel 31, the rootfs, and boot images are reused.
 
 The following records describe earlier tests.

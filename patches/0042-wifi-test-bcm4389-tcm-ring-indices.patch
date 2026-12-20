@@ -1,0 +1,46 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] brcmfmac: test TCM ring indices on BCM4389
+
+Use the existing TCM index path for BCM4389. A native transfer test fills
+the transmit ring while its completion count stays almost unchanged.
+This test separates DMA index handling from the packet protocol. Other
+chips keep their advertised DMA index size. No protocol version changes.
+
+Source: original Fedora bring-up change against Linux 7.3.
+---
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
+@@ -1723,6 +1723,15 @@
+ }
+ 
+ 
++static u8 brcmf_pcie_dma_index_size(u32 chip, u32 flags)
++{
++	if (chip == BRCM_CC_4389_CHIP_ID ||
++	    !(flags & BRCMF_PCIE_SHARED_DMA_INDEX))
++		return 0;
++
++	return flags & BRCMF_PCIE_SHARED_DMA_2B_IDX ? sizeof(u16) : sizeof(u32);
++}
++
+ static int
+ brcmf_pcie_init_share_ram_info(struct brcmf_pciedev_info *devinfo,
+ 			       u32 sharedram_addr)
+@@ -1744,13 +1753,10 @@
+ 		return -EINVAL;
+ 	}
+ 
+-	/* check firmware support dma indicies */
+-	if (shared->flags & BRCMF_PCIE_SHARED_DMA_INDEX) {
+-		if (shared->flags & BRCMF_PCIE_SHARED_DMA_2B_IDX)
+-			devinfo->dma_idx_sz = sizeof(u16);
+-		else
+-			devinfo->dma_idx_sz = sizeof(u32);
+-	}
++	devinfo->dma_idx_sz = brcmf_pcie_dma_index_size(devinfo->ci->chip,
++						     shared->flags);
++	if (devinfo->ci->chip == BRCM_CC_4389_CHIP_ID)
++		pci_info(devinfo->pdev, "BCM4389 uses TCM ring indices for this test.\n");
+ 
+ 	addr = sharedram_addr + BRCMF_SHARED_MAX_RXBUFPOST_OFFSET;
+ 	shared->max_rxbufpost = brcmf_pcie_read_tcm16(devinfo, addr);

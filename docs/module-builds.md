@@ -93,11 +93,17 @@ tests common header phase changes on ring wrap. It uses the same kernel
 Release 7 build `11567445` passed in 36 seconds of RPM build time.
 Association, DHCP, ping, and an initial DNS query passed. The 1 MiB
 transfer stopped after 648 KiB. A clean boot returned HTTP status 403
-from the user test IP address. Release 8 enables `CONFIG_BRCMDBG=y` in
-the external module build only. It adds receive buffer counts and ring
+from the user test IP address. Release 8 explicitly keeps `CONFIG_BRCMDBG=y` in
+the external module build. The base configuration already enables it. It adds receive buffer counts and ring
 state to the existing debugfs report. It reuses kernel 31 development
 files. No full kernel or local source RPM build is needed.
 
 The packaged host tools are aarch64 executables from the native COPR
 build. Use an aarch64 build root. A cross build on an x86_64 host needs
 separate native host tools. It is not the initial reuse path.
+
+Release 8 build `11567458` and the signed native update passed. Direct IP
+HTTP returned status 403. The 1 MiB transfer stopped after 632 KiB.
+The transmit ring held 510 outstanding packets and 209 queued packets.
+Release 9 tests the existing TCM ring index fallback for BCM4389 only.
+Its production helper test passes. Hardware results remain pending.
