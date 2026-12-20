@@ -66,3 +66,11 @@ The first native PCIe test hit a kernel fault at an added HSI2 syscon
 clock access. USB SSH stayed available. Release 2 removes this invalid
 access. Do not load release 1. Hardware checks remain pending. The fault
 log stays private in the independent image test repository.
+
+Public COPR release 2 build `11567850`, signature checks, offline native
+DNF installation, exact module checks, and signed PCIe enumeration
+passed. The Wi-Fi module auto-loaded with default firmware paths. The
+explicit reload returned interface information, then USB SSH stopped
+answering. The user found the phone powered off and started Fedora again.
+No vendor scan, association, or Internet test has passed. Release 3
+removes the automatic PCI module alias for a clean first firmware test.

@@ -5,7 +5,7 @@
 
 Name:           pixel6a-wifi-vendor
 Version:        7.3
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Google BCM4389 vendor driver test for Pixel 6a
 License:        GPL-2.0-only
 URL:            https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/
@@ -75,6 +75,9 @@ modinfo -F depends %{driver_dir}/bcmdhd4389.ko | grep -q pixel6a_vendor_pcie
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi-vendor/
 
 %changelog
+* Mon Dec 21 2026 Fedora Pixel 6a contributors - 7.3-3
+- Disable automatic PCI loading for the initial firmware test.
+
 * Mon Dec 21 2026 Fedora Pixel 6a contributors - 7.3-2
 - Remove the invalid HSI2 syscon clock access.
 

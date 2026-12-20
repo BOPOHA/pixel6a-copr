@@ -268,6 +268,17 @@ The full vendor firmware message protocol remains unchanged.
  	return 0;
  }
  
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/dhd_pcie_linux.c
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/dhd_pcie_linux.c
+@@ -246,7 +246,7 @@
+ #endif /* BCMPCI_DEV_ID != PCI_ANY_ID && BCMPCI_NOOTP_DEV_ID */
+ 	{ 0, 0, 0, 0, 0, 0, 0}
+ };
+-MODULE_DEVICE_TABLE(pci, dhdpcie_pci_devid);
++/* Load the initial Fedora candidate with explicit firmware paths. */
+ 
+ /* Power Management Hooks */
+ #ifdef DHD_PCIE_RUNTIMEPM
 --- a/drivers/net/wireless/broadcom/bcmdhd4389/dhd_pktlog.c
 +++ b/drivers/net/wireless/broadcom/bcmdhd4389/dhd_pktlog.c
 @@ -34,6 +34,7 @@
