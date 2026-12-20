@@ -15,7 +15,7 @@ diff --git a/drivers/pci/controller/dwc/Kconfig b/drivers/pci/controller/dwc/Kco
 @@ -392,6 +392,14 @@
  	  Enables support for the DesignWare PCIe controller in the
  	  Rockchip SoC (except RK3399) to work in endpoint mode.
- 
+
 +config PCIE_GS101_TEST
 +	tristate "Manual Google GS101 PCIe port 1 test"
 +	depends on ARCH_EXYNOS && PCI_MSI
@@ -377,19 +377,19 @@ new file mode 100644
 +	writel(0x80, phy_base_regs + 0x104);
 +	writel(0x38, phy_base_regs + 0x140);
 +	writel(0xA4, phy_base_regs + 0x180);
-+	writel(0x03, phy_base_regs + 0x188); 
++	writel(0x03, phy_base_regs + 0x188);
 +	writel(0x38, phy_base_regs + 0x2A8);
 +	writel(0x12, phy_base_regs + 0x2E4);
-+	
++
 +	writel(0x80, phy_base_regs + 0x400);
 +	writel(0x20, phy_base_regs + 0x408);
 +	writel(0x00, phy_base_regs + 0x550);
 +	writel(0x00, phy_base_regs + 0x5A8);
 +	writel(0xFF, phy_base_regs + 0x5EC);
 +
-+	writel(0x02, phy_base_regs + 0x458); 
-+	writel(0x34, phy_base_regs + 0x5B0); 
-+	writel(0x20, phy_base_regs + 0x450); 
++	writel(0x02, phy_base_regs + 0x458);
++	writel(0x34, phy_base_regs + 0x5B0);
++	writel(0x20, phy_base_regs + 0x450);
 +
 +	for (i = 0; i < num_lanes; i++) {
 +		phy_base_regs += (i * 0x800);
@@ -425,11 +425,11 @@ new file mode 100644
 +		writel(0x02, phy_base_regs + 0xA40);
 +		writel(0x26, phy_base_regs + 0xA70);
 +		writel(0x00, phy_base_regs + 0xA74);
-+		writel(0x06, phy_base_regs + 0xB40);	
++		writel(0x06, phy_base_regs + 0xB40);
 +		writel(0x06, phy_base_regs + 0xB44);
-+		writel(0x04, phy_base_regs + 0xB48);	
-+		writel(0x03, phy_base_regs + 0xB4C);	
-+		writel(0x03, phy_base_regs + 0xB50);	
++		writel(0x04, phy_base_regs + 0xB48);
++		writel(0x03, phy_base_regs + 0xB4C);
++		writel(0x03, phy_base_regs + 0xB50);
 +		writel(0x03, phy_base_regs + 0xB54);
 +		writel(0x03, phy_base_regs + 0xB58);
 +		writel(0x03, phy_base_regs + 0xB5C);
@@ -461,10 +461,10 @@ new file mode 100644
 +		writel(0x60, phy_base_regs + 0x830);
 +		writel(0x7E, phy_base_regs + 0x834);
 +
-+		writel(0x10, phy_base_regs + 0x824); 
-+		writel(0x4F, phy_base_regs + 0x82C); 
-+		writel(0x1F, phy_base_regs + 0x818); 
-+		writel(0x00, phy_base_regs + 0x820); 
++		writel(0x10, phy_base_regs + 0x824);
++		writel(0x4F, phy_base_regs + 0x82C);
++		writel(0x1F, phy_base_regs + 0x818);
++		writel(0x00, phy_base_regs + 0x820);
 +
 +		writel(0x3D, phy_base_regs + 0x928);
 +		writel(0xCA, phy_base_regs + 0x920);
@@ -520,7 +520,7 @@ new file mode 100644
 +	val |= (0x1 << 4);
 +	val &= ~(0x1 << 3);
 +	writel(val, phy_base_regs + 0x5D0);
-+	
++
 +
 +	dev_info(pcie->pci.dev, "Restarted PHY AFC calibration.\n");
 +	writel(0x4, phy_base_regs + 0xBF4);
@@ -531,7 +531,7 @@ diff --git a/arch/arm64/boot/dts/exynos/google/gs101-pixel-common.dtsi b/arch/ar
 @@ -355,7 +355,7 @@
  				regulator-max-microvolt = <1300000>;
  			};
- 
+
 -			ldo17m {
 +			bluejay_pcie_vdd085: ldo17m {
  				regulator-name = "vdd085_pcie1";
@@ -540,7 +540,7 @@ diff --git a/arch/arm64/boot/dts/exynos/google/gs101-pixel-common.dtsi b/arch/ar
 @@ -367,7 +367,7 @@
  				regulator-max-microvolt = <1950000>;
  			};
- 
+
 -			ldo19m {
 +			bluejay_pcie_vdd18: ldo19m {
  				regulator-name = "vdd18_pcie1";
@@ -603,9 +603,9 @@ diff --git a/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts b/arch/arm64/bo
 +++ b/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
 @@ -9,6 +9,7 @@
  /dts-v1/;
- 
+
  #include "gs101-pixel-common.dtsi"
 +#include "gs101-bluejay-pcie-test.dtsi"
- 
+
  / {
  	model = "Bluejay";
