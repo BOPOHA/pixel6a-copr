@@ -3,7 +3,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        26%{?dist}
+Release:        27%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -95,6 +95,11 @@ install -D -m 0644 arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb "$dir/dtb
 %{_prefix}/lib/modules/%{kver}/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-27
+- Use the original GS101 PHY isolation mask.
+- Prepare the PHY and controller resets before DesignWare setup.
+- Check PHY PLL and offset calibration with bounded waits.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-26
 - Match PCIe resources to the GS101 parent address and interrupt cells.
 - Check the compiled PCIe resource values before packaging.

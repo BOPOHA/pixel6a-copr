@@ -317,3 +317,12 @@ removes an unverified SYSREG write. Source review then found incorrect
 PCIe resource cell counts in both candidates. Kernel 26 corrects them.
 It checks the compiled PCIe register and interrupt values. Local Device
 Tree compilation passed. No PCIe probe ran on kernels 24 or 25.
+
+Kernel 27 is the first radio hardware candidate. It uses the original
+GS101 PHY isolation mask, bit 0 only. It prepares the PHY and controller
+power and non-sticky resets before DesignWare setup. PLL and offset
+calibration waits are bounded. It omits two writes absent from the pinned
+GS101 controller sequence. Kernels 24 through 26 remain compile checks.
+No PCIe probe has run on the device.
+
+Controller source: https://android.googlesource.com/kernel/gs/+/993d11ecb15948d2af1bbf1414e73ba00343d57b/drivers/pci/controller/dwc/pcie-exynos-rc.c
