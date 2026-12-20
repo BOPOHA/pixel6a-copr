@@ -3,7 +3,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        18%{?dist}
+Release:        19%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -29,6 +29,7 @@ Patch18:        0018-input-guard-disabled-st-debugfs-cleanup.patch
 Patch19:        0019-drm-test-bluejay-bootloader-frame-trigger.patch
 Patch20:        0020-input-fix-st-class-cleanup-for-reload.patch
 Patch21:        0021-drm-restore-bluejay-frame-trigger-on-restart.patch
+Patch22:        0022-power-add-max77759-charge-inhibit.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  gcc
@@ -83,6 +84,10 @@ install -D -m 0644 arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb "$dir/dtb
 %{_prefix}/lib/modules/%{kver}/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-19
+- Add standard MAX77759 charge inhibit control.
+- Keep charging inhibited until Fedora sets a charge policy.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-18
 - Enable the upstream NVMEM reboot-mode driver for Pixel recovery.
 

@@ -7,6 +7,36 @@ Fedora 45. Community sources enter the build only through RPM patches.
 
 ## Current device results
 
+COPR build [11565809](https://copr.fedorainfracloud.org/coprs/build/11565809)
+supplies the tested kernel `7.3-18`. Fedora 45 now boots from installed
+OS slot `a` with writable userdata ext4. Repeated normal boot, USB ECM
+SSH, persistent files, visible Phosh, and physical touch passed.
+The user opened Calculator after enabling Phoc's `drm,libinput` backends.
+Cold reset with `reboot=c` returned directly to bootloader Fastboot from
+RAM and native Fedora. The NVMEM reboot-mode driver is bound.
+
+Fastboot reports OS slot `a` as successful after the guarded userspace
+boot flag update. The image repository verifies the tested `devinfo`
+format and changes only the successful bit. Firmware, calibration data,
+and GPT entries are unchanged. Android `super`, encryption `metadata`,
+and OS slot `b` remain. Native SELinux is permissive. Charging control,
+CPU thermal protection, and long use remain untested. No host source
+RPM build was used. The current desktop uses simpledrm and Pixman.
+
+## Earlier RAM tests
+
+Kernel `7.3-19` adds standard MAX77759 charge-behaviour control. It
+starts with charging inhibited until Fedora sets a policy. Google
+defines buck mode `0x4` for the input power path without charging.
+The patch does not change gauge or calibration registers. COPR and RAM
+device tests are pending. Kernel 18 remains installed for recovery.
+
+The kernel 18 native power-off request stopped SSH, but its USB gadget
+stayed present for more than 90 seconds. A manual reset restored Fedora.
+Treat native power off as failed. The earlier kernel 17 RAM result below
+is separate. The physical clock now avoids the front camera opening
+through an image-layer GTK style rule.
+
 COPR build [11564962](https://copr.fedorainfracloud.org/coprs/build/11564962)
 completed kernel `7.3-17` on 2026-12-20. The project RPM signature check
 passed. Bluejay RAM boot, USB ECM SSH, and the clean Fedora 45 Phosh
@@ -59,13 +89,14 @@ This kernel enables the upstream NVMEM reboot-mode driver.
 The Pixel Device Tree already describes a MAX77759 reboot-mode cell
 with the bootloader value `0x800000fc`. Kernel 17 enabled the separate
 PMU syscon driver but omitted the NVMEM driver. This correction is a
-candidate until a device test confirms Fastboot return. It does not
+correction that passed cold Fastboot return on the device. It does not
 change the read-only battery gauge or EEPROM driver.
 
 Kernel 18 passed RAM boot and USB SSH. No systemd unit failed. The
 NVMEM reboot-mode driver was bound. Warm reboot to bootloader left USB
 absent for more than two minutes. A cold reset image is built with the
-same kernel and initramfs. Its device test is pending. Manual recovery
+same kernel and initramfs. It passed RAM boot, USB SSH, the four-byte
+reboot-mode cell read, and direct Fastboot return. Manual recovery
 with Power and Volume Down reached Fastboot. No partition write started.
 
 Restart with the display module active and UFS loaded returned to

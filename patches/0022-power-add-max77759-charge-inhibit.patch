@@ -1,0 +1,235 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] power: supply: Add MAX77759 charge inhibit control
+
+Expose the standard charge_behaviour property with auto and inhibit-charge.
+Keep charging inhibited at probe until Fedora sets its charge policy.
+Use buck mode 0x4 to keep the input power path active without charging.
+Keep the policy active when TCPM reports another power event.
+Serialize policy changes with mode transitions. Reject OTG policy changes.
+Keep existing current, voltage, JEITA, and gauge settings unchanged.
+
+Google defines buck mode 0x4 and charging buck mode 0x5 in max77759_regs.h.
+Link: https://android.googlesource.com/kernel/google-modules/bms/+/refs/heads/android-gs-bluejay-6.1-android16/max77759_regs.h
+---
+--- a/drivers/power/supply/max77759_charger.c
++++ b/drivers/power/supply/max77759_charger.c
+@@ -84,6 +84,8 @@
+ 	int irqs[NUM_IRQS];
+ 	struct mutex lock; /* protects the state below */
+ 	enum max77759_chgr_mode mode;
++	bool charge_inhibited;
++	bool initialized;
+ };
+ 
+ static inline int unlock_prot_regs(struct max77759_charger *chg, bool unlock)
+@@ -122,13 +124,19 @@
+ 	guard(mutex)(&chg->lock);
+ 
+ 	return (val & MAX77759_CHGR_REG_CHG_DETAILS_02_CHGIN_STS) &&
+-		(chg->mode == MAX77759_CHGR_MODE_CHG_BUCK_ON);
++		(chg->mode == MAX77759_CHGR_MODE_CHG_BUCK_ON ||
++		 chg->mode == MAX77759_CHGR_MODE_BUCK_ON);
+ }
+ 
+ static int get_status(struct max77759_charger *chg)
+ {
+ 	u32 val;
+ 	int ret;
++
++	scoped_guard(mutex, &chg->lock) {
++		if (chg->charge_inhibited && chg->mode == MAX77759_CHGR_MODE_BUCK_ON)
++			return POWER_SUPPLY_STATUS_NOT_CHARGING;
++	}
+ 
+ 	ret = regmap_read(chg->regmap, MAX77759_CHGR_REG_CHG_DETAILS_01, &val);
+ 	if (ret)
+@@ -363,6 +371,7 @@
+ 	POWER_SUPPLY_PROP_PRESENT,
+ 	POWER_SUPPLY_PROP_STATUS,
+ 	POWER_SUPPLY_PROP_CHARGE_TYPE,
++	POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR,
+ 	POWER_SUPPLY_PROP_HEALTH,
+ 	POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT_MAX,
+ 	POWER_SUPPLY_PROP_CONSTANT_CHARGE_VOLTAGE_MAX,
+@@ -386,6 +395,13 @@
+ 	case POWER_SUPPLY_PROP_STATUS:
+ 		ret = get_status(chg);
+ 		break;
++	case POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR: {
++		guard(mutex)(&chg->lock);
++		ret = chg->charge_inhibited
++			? POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE
++			: POWER_SUPPLY_CHARGE_BEHAVIOUR_AUTO;
++		break;
++	}
+ 	case POWER_SUPPLY_PROP_CHARGE_TYPE:
+ 		ret = get_charge_type(chg);
+ 		break;
+@@ -407,6 +423,93 @@
+ 
+ 	pval->intval = ret;
+ 	return ret < 0 ? ret : 0;
++}
++
++
++static int charger_set_mode_locked(struct max77759_charger *chg,
++			    enum max77759_chgr_mode mode)
++{
++	int ret;
++
++	lockdep_assert_held(&chg->lock);
++
++	if (chg->charge_inhibited && mode == MAX77759_CHGR_MODE_CHG_BUCK_ON)
++		mode = MAX77759_CHGR_MODE_BUCK_ON;
++
++	if (chg->mode == mode)
++		return 0;
++
++	/* Resume charging through the existing OFF mode transition. */
++	if (mode == MAX77759_CHGR_MODE_CHG_BUCK_ON &&
++	    chg->mode == MAX77759_CHGR_MODE_BUCK_ON) {
++		ret = regmap_update_bits(chg->regmap, MAX77759_CHGR_REG_CHG_CNFG_00,
++					 MAX77759_CHGR_REG_CHG_CNFG_00_MODE,
++					 MAX77759_CHGR_MODE_OFF);
++		if (ret)
++			return ret;
++		chg->mode = MAX77759_CHGR_MODE_OFF;
++	}
++
++	if ((mode == MAX77759_CHGR_MODE_CHG_BUCK_ON ||
++	     mode == MAX77759_CHGR_MODE_OTG_BOOST_ON) &&
++	    chg->mode != MAX77759_CHGR_MODE_OFF) {
++		dev_err(chg->dev, "Invalid mode transition from %d to %d\n",
++			chg->mode, mode);
++		return -EINVAL;
++	}
++
++	ret = regmap_update_bits(chg->regmap, MAX77759_CHGR_REG_CHG_CNFG_00,
++				 MAX77759_CHGR_REG_CHG_CNFG_00_MODE, mode);
++	if (ret)
++		return ret;
++
++	chg->mode = mode;
++	return 0;
++}
++
++static int charger_set_mode(struct max77759_charger *chg,
++			    enum max77759_chgr_mode mode)
++{
++	guard(mutex)(&chg->lock);
++
++	return charger_set_mode_locked(chg, mode);
++}
++
++static int max77759_charger_set_property(struct power_supply *psy,
++					enum power_supply_property psp,
++					const union power_supply_propval *pval)
++{
++	struct max77759_charger *chg = power_supply_get_drvdata(psy);
++	enum max77759_chgr_mode mode;
++	bool inhibited;
++	int ret;
++
++	if (psp != POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR ||
++	    (pval->intval != POWER_SUPPLY_CHARGE_BEHAVIOUR_AUTO &&
++	     pval->intval != POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE))
++		return -EINVAL;
++
++	guard(mutex)(&chg->lock);
++	if (!chg->initialized)
++		return -EAGAIN;
++	mode = chg->mode;
++	if (mode != MAX77759_CHGR_MODE_OFF && mode != MAX77759_CHGR_MODE_BUCK_ON &&
++	    mode != MAX77759_CHGR_MODE_CHG_BUCK_ON)
++		return -EBUSY;
++	inhibited = chg->charge_inhibited;
++	chg->charge_inhibited = pval->intval == POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE;
++	if (mode == MAX77759_CHGR_MODE_BUCK_ON)
++		mode = MAX77759_CHGR_MODE_CHG_BUCK_ON;
++	ret = charger_set_mode_locked(chg, mode);
++	if (ret)
++		chg->charge_inhibited = inhibited;
++	return ret;
++}
++
++static int max77759_charger_property_is_writeable(struct power_supply *psy,
++						 enum power_supply_property psp)
++{
++	return psp == POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR;
+ }
+ 
+ static const struct power_supply_desc max77759_charger_desc = {
+@@ -415,34 +518,12 @@
+ 	.properties = max77759_charger_props,
+ 	.num_properties = ARRAY_SIZE(max77759_charger_props),
+ 	.get_property = max77759_charger_get_property,
+-};
+-
+-static int charger_set_mode(struct max77759_charger *chg,
+-			    enum max77759_chgr_mode mode)
+-{
+-	int ret;
+-
+-	guard(mutex)(&chg->lock);
+-
+-	if (chg->mode == mode)
+-		return 0;
+-
+-	if ((mode == MAX77759_CHGR_MODE_CHG_BUCK_ON ||
+-	     mode == MAX77759_CHGR_MODE_OTG_BOOST_ON) &&
+-	    chg->mode != MAX77759_CHGR_MODE_OFF) {
+-		dev_err(chg->dev, "Invalid mode transition from %d to %d\n",
+-			chg->mode, mode);
+-		return -EINVAL;
+-	}
+-
+-	ret = regmap_update_bits(chg->regmap, MAX77759_CHGR_REG_CHG_CNFG_00,
+-				 MAX77759_CHGR_REG_CHG_CNFG_00_MODE, mode);
+-	if (ret)
+-		return ret;
+-
+-	chg->mode = mode;
+-	return 0;
+-}
++	.set_property = max77759_charger_set_property,
++	.property_is_writeable = max77759_charger_property_is_writeable,
++	.charge_behaviours = BIT(POWER_SUPPLY_CHARGE_BEHAVIOUR_AUTO) |
++			     BIT(POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE),
++};
++
+ 
+ static int enable_chgin_otg(struct regulator_dev *rdev)
+ {
+@@ -696,6 +777,8 @@
+ 
+ 	platform_set_drvdata(pdev, chg);
+ 	chg->dev = dev;
++	/* Keep charging inhibited until Fedora sets a charge policy. */
++	chg->charge_inhibited = true;
+ 	chg->regmap = dev_get_regmap(dev->parent, "charger");
+ 	if (!chg->regmap)
+ 		return dev_err_probe(dev, -ENODEV, "Missing regmap\n");
+@@ -747,7 +830,12 @@
+ 		return dev_err_probe(dev, ret,
+ 				     "Failed to add devm action to unregister psy notifier\n");
+ 
+-	return max77759_init_irqhandler(chg);
++	ret = max77759_init_irqhandler(chg);
++	if (!ret) {
++		guard(mutex)(&chg->lock);
++		chg->initialized = true;
++	}
++	return ret;
+ }
+ 
+ static const struct platform_device_id max77759_charger_id[] = {
+--- a/include/linux/mfd/max77759.h
++++ b/include/linux/mfd/max77759.h
+@@ -205,6 +205,7 @@
+ 
+ enum max77759_chgr_mode {
+ 	MAX77759_CHGR_MODE_OFF = 0x0,
++	MAX77759_CHGR_MODE_BUCK_ON = 0x4,
+ 	MAX77759_CHGR_MODE_CHG_BUCK_ON = 0x5,
+ 	MAX77759_CHGR_MODE_OTG_BOOST_ON = 0xA,
+ };
