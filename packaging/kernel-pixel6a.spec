@@ -3,7 +3,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        30%{?dist}
+Release:        31%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -142,6 +142,9 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 %{_prefix}/lib/modules/%{kver}/build
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-31
+- Export the exact release suffix to the Kbuild version script.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-30
 - Package the matching kernel development files for driver-only builds.
 - Compile an external module against the packaged files in COPR.

@@ -17,6 +17,9 @@ configuration, generated headers, Kconfig files, module symbols, and
 Kbuild tools for the exact Pixel kernel release. The files are under
 `/usr/src/kernels/KERNEL_RELEASE`. The standard `build` link points there.
 The exported Makefile keeps the same local version by default.
+Candidate 31 exports that setting to the Kbuild version script.
+Build 30 stopped because the script did not receive the release suffix.
+The package check must pass before a driver-only RPM uses these files.
 
 The package omits the full kernel image and driver object tree. The
 runtime kernel package does not require the development package.

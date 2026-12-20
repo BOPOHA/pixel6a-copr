@@ -26,7 +26,7 @@ cp -a -- "$source_tree/.config" "$source_tree/Module.symvers" \
 )
 
 # Keep the same release when an external module uses the default command.
-printf 'override LOCALVERSION := %s\n' "$local_version" > "$destination/Makefile"
+printf 'override LOCALVERSION := %s\nexport LOCALVERSION\n' "$local_version" > "$destination/Makefile"
 cat "$source_tree/Makefile" >> "$destination/Makefile"
 test -s "$destination/Module.symvers"
 test -s "$destination/include/generated/autoconf.h"
