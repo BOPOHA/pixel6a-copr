@@ -50,9 +50,13 @@ both drivers. Release `7.3-5` returned to GrapheneOS through the kernel
 restart operation. The bootloader argument still needs verification.
 
 Release `7.3-6` adds Squashfs, overlayfs, and loop modules for a compressed
-Phosh rootfs in RAM. It also enables evdev and the uinput module. The
-Phosh device test is pending. The kernel does not yet have a Bluejay
-touchscreen driver.
+Phosh rootfs in RAM. It also enables evdev and the uinput module.
+[COPR build 11564027](https://copr.fedorainfracloud.org/coprs/build/11564027)
+completed this release. On 2026-12-20, Bluejay passed Fedora RAM boot and
+USB SSH with this kernel. A Zstd Squashfs mount and a writable overlayfs
+test passed in RAM. The uinput device was present. Simpledrm reported a
+connected `1080x2400` output. The Phosh session test is still pending.
+The kernel does not yet have a Bluejay touchscreen driver.
 
 The GS101 USB node uses `google,gs101-dwusb3`. The upstream
 `CONFIG_USB_DWC3_EXYNOS` driver supports this node. The
