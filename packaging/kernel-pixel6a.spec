@@ -3,7 +3,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        13%{?dist}
+Release:        14%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -25,6 +25,7 @@ Patch14:        0014-dts-link-bluejay-gauge-to-usb-power.patch
 Patch15:        0015-input-port-bluejay-st-spi-gpio-api.patch
 Patch16:        0016-input-omit-st-ram-firmware-tables.patch
 Patch17:        0017-power-read-max77759-nominal-full-capacity.patch
+Patch18:        0018-input-guard-disabled-st-debugfs-cleanup.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  gcc
@@ -79,6 +80,9 @@ install -D -m 0644 arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb "$dir/dtb
 %{_prefix}/lib/modules/%{kver}/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-14
+- Guard ST debugfs cleanup when the interface is disabled.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-13
 - Omit firmware table parsing in the ST RAM test.
 - Report M5 nominal full capacity with the Google register choice.

@@ -40,3 +40,6 @@ a record of the failed framebuffer address test.
 
 - `0016` omits firmware table parsing in the ST RAM test. Bluejay has no such table. The firmware update and diagnostic paths are disabled, so the driver does not need it. Hardware GPIO and coordinate checks remain active.
 - `0017` reads MAX77759 full capacity from `FullCAPNom` after five cycles. It uses `DesignCap` during the first five cycles. This matches the Google M5 reporting choice. It keeps the existing capacity units and does not write the gauge.
+
+
+- `0018` guards ST debugfs cleanup when `FTS_DEBUG_FS` is disabled. Build `11564746` failed on the absent structure field. The patch keeps the debugfs interface disabled.

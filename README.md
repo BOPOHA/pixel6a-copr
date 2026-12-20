@@ -156,3 +156,11 @@ Release `7.3-13` omits unused ST firmware tables in the RAM driver. It
 also uses the Google M5 register choice for nominal full capacity.
 COPR and device tests are pending. Gauge and EEPROM writes remain
 blocked. Touchscreen firmware writes remain blocked.
+
+
+Kernel `7.3-12` did not complete COPR build `11564746`. The ST cleanup
+code referenced a debugfs field that the RAM safety patch disables.
+Kernel `7.3-14` adds the matching cleanup guard. Build `11564778` was
+cancelled because it contained the same error. Source build `11564710`
+was cancelled after it remained in the source stage. Kernel `7.3-14`
+contains its battery work. COPR and device tests are pending.

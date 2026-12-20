@@ -1,0 +1,20 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] input: Guard ST debugfs cleanup when the interface is disabled
+
+The RAM safety patch disables FTS_DEBUG_FS. Its structure field is then
+absent. Use the same guard around the cleanup code. Keep the debugfs
+interface disabled.
+
+--- a/drivers/input/touchscreen/fts_spi/fts.c
++++ b/drivers/input/touchscreen/fts_spi/fts.c
+@@ -4864,8 +4864,10 @@
+ 	destroy_workqueue(info->fwu_workqueue);
+ #endif
+ 	device_destroy(info->fts_tp_class, DCHIP_ID_0);
++#ifdef FTS_DEBUG_FS
+ 	if (info->debugfs)
+ 		debugfs_remove(info->debugfs);
++#endif
+ 
+ 	fts_enable_reg(info, false);
+ 	fts_get_reg(info, false);
