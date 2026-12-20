@@ -3,12 +3,13 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        29%{?dist}
+Release:        30%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
 Source0:        https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-%{version}.tar.xz
 Source1:        bluejay_defconfig
+Source2:        export-kernel-devel.sh
 Patch1:         0001-dt-bindings-add-bluejay.patch
 Patch2:         0002-dts-add-bluejay.patch
 Patch3:         0003-dts-add-bluejay-ramoops.patch
@@ -56,9 +57,21 @@ BuildRequires:  perl-interpreter
 BuildRequires:  lz4
 BuildRequires:  kmod
 Requires:       kmod
+Provides:       kernel-pixel6a-uname-r = %{kver}
 
 %description
 The arm64 Linux kernel, modules, and Device Tree for the Google Pixel 6a.
+
+%package devel
+Summary:        Module build files for the exact Pixel 6a kernel
+Requires:       make
+Requires:       perl-interpreter
+Provides:       kernel-pixel6a-devel-uname-r = %{kver}
+
+%description devel
+The completed configuration, generated headers, module symbols, and
+Kbuild tools for %{kver}. Use these files to build external driver RPMs
+for this exact kernel. The package does not rebuild the full kernel.
 
 %prep
 %autosetup -n linux-%{version} -p1
@@ -96,12 +109,43 @@ install -m 0644 arch/arm64/boot/Image.lz4 "$dir/Image.lz4"
 install -m 0644 .config "$dir/config"
 install -D -m 0644 arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb "$dir/dtb/exynos/google/gs101-bluejay.dtb"
 /usr/sbin/depmod -b "%{buildroot}%{_prefix}" "%{kver}"
+bash %{SOURCE2} "$PWD" "%{buildroot}%{_usrsrc}/kernels/%{kver}" "%{kver}"
+ln -s "%{_usrsrc}/kernels/%{kver}" "$dir/build"
+
+%check
+# Build against the packaged files to detect a missing header or tool.
+devel="%{buildroot}%{_usrsrc}/kernels/%{kver}"
+test "$(make -s -C "$devel" ARCH=arm64 LLVM=1 kernelrelease)" = "%{kver}"
+mkdir devel-check
+cat > devel-check/Makefile <<'KBUILD'
+obj-m := pixel6a_devel_check.o
+KBUILD
+cat > devel-check/pixel6a_devel_check.c <<'MODULE'
+#include <linux/module.h>
+static int __init pixel6a_devel_check_init(void) { return 0; }
+static void __exit pixel6a_devel_check_exit(void) { }
+module_init(pixel6a_devel_check_init);
+module_exit(pixel6a_devel_check_exit);
+MODULE_LICENSE("GPL");
+MODULE
+make -C "$devel" ARCH=arm64 LLVM=1 M="$PWD/devel-check" modules
+test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1)" = "%{kver}"
 
 %files
 %license COPYING
 %{_prefix}/lib/modules/%{kver}/
+%exclude %{_prefix}/lib/modules/%{kver}/build
+
+%files devel
+%license COPYING
+%{_usrsrc}/kernels/%{kver}/
+%{_prefix}/lib/modules/%{kver}/build
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-30
+- Package the matching kernel development files for driver-only builds.
+- Compile an external module against the packaged files in COPR.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-29
 - Add a manual Bluejay NFC bus and direct NCI transport test.
 - Check the mapped Wi-Fi memory dump limit before reading.

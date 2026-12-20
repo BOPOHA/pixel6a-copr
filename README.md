@@ -44,6 +44,16 @@ Wi-Fi memory access remains pending.
 Public SCM build [11567059](https://copr.fedorainfracloud.org/coprs/build/11567059)
 is pending. No local source RPM build is used.
 
+## Kernel development package
+
+Candidate 30 adds `kernel-pixel6a-devel` for driver-only COPR builds.
+It exports the exact configuration, generated headers, module symbols,
+and Kbuild tools. The runtime kernel remains a separate minimal RPM.
+COPR compiles an external test module against the packaged development
+files and checks its vermagic. This check is pending.
+The recorded full build uses four native Clang compiler jobs. It has
+no verified persistent ccache. See [module build reuse](docs/module-builds.md).
+
 COPR build [11566777](https://copr.fedorainfracloud.org/coprs/build/11566777)
 supplies the tested native kernel `7.3-21`. Fedora 45 now boots from installed
 OS slot `a` with writable userdata ext4. Repeated normal boot, USB ECM

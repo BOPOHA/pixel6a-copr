@@ -1,0 +1,65 @@
+# Kernel and driver build reuse
+
+## Current limit
+
+COPR builds each kernel in a clean build directory. The recorded kernel
+28 build used native aarch64 Clang and four compiler jobs. The spec has
+no ccache configuration. No persistent compiler cache is verified.
+Do not claim that repeated full kernel builds reuse compiled objects.
+
+The rootfs and boot sysroot are reused on the host. A kernel-only DNF
+update keeps the device rootfs. These steps do not reuse kernel objects.
+
+## Matching development package
+
+Kernel candidate 30 adds `kernel-pixel6a-devel`. It contains the completed
+configuration, generated headers, Kconfig files, module symbols, and
+Kbuild tools for the exact Pixel kernel release. The files are under
+`/usr/src/kernels/KERNEL_RELEASE`. The standard `build` link points there.
+The exported Makefile keeps the same local version by default.
+
+The package omits the full kernel image and driver object tree. The
+runtime kernel package does not require the development package.
+Install the development package only in a driver build environment.
+A standard Fedora `kernel-devel` package has a different release and
+configuration. It cannot replace these matching build files.
+
+COPR compiles a small external module against the packaged directory.
+The check verifies that Kbuild can find its headers and tools. It also
+checks the module vermagic. A package build is not complete until that
+check passes. The test module is not installed or loaded on the phone.
+
+## Driver-only RPM path
+
+Use the matching development RPM in the COPR aarch64 build root.
+An external driver spec must require the exact build release:
+
+```spec
+BuildRequires: kernel-pixel6a-devel-uname-r = KERNEL_RELEASE
+BuildRequires: clang
+BuildRequires: lld
+BuildRequires: llvm
+BuildRequires: make
+Requires: kernel-pixel6a-uname-r = KERNEL_RELEASE
+```
+
+Use external Kbuild for a driver that supports it:
+
+```sh
+make -C /usr/src/kernels/KERNEL_RELEASE ARCH=arm64 LLVM=1 \
+    M="$PWD" modules
+```
+
+Keep the kernel release fixed for these driver builds. Kernel ABI,
+configuration, built-in driver, and Device Tree changes still need a
+full kernel build. An external module cannot add an absent kernel API.
+The development package does not supply missing Device Tree nodes.
+
+Keep downstream imports in documented RPM `Patch` sources. Submit
+driver RPMs through public COPR SCM builds. Do not build a source RPM
+on the user's host. Driver-only source packaging remains the next step
+after the development package passes its COPR check.
+
+The packaged host tools are aarch64 executables from the native COPR
+build. Use an aarch64 build root. A cross build on an x86_64 host needs
+separate native host tools. It is not the initial reuse path.
