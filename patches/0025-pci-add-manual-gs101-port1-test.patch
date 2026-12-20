@@ -546,18 +546,18 @@ new file mode 100644
 +/ {
 +	pcie_bluejay: pcie@14520000 {
 +		compatible = "google,gs101-pcie-test";
-+		reg = <0 0x14520000 0 0x2000>,
-+		      <0 0x14550000 0 0x2000>,
-+		      <0 0x14540000 0 0x1000>,
-+		      <0 0x14800000 0 0x301000>,
-+		      <0 0x60ffe000 0 0x2000>;
++		reg = <0 0x14520000 0x2000>,
++		      <0 0x14550000 0x2000>,
++		      <0 0x14540000 0x1000>,
++		      <0 0x14800000 0x301000>,
++		      <0 0x60ffe000 0x2000>;
 +		reg-names = "elbi", "phy", "pcs", "dbi", "config";
 +		device_type = "pci";
 +		#address-cells = <3>;
 +		#size-cells = <2>;
 +		bus-range = <0 255>;
 +		ranges = <0x82000000 0 0x60000000 0 0x60000000 0 0xff0000>;
-+		interrupts = <GIC_SPI 510 IRQ_TYPE_LEVEL_HIGH>;
++		interrupts = <GIC_SPI 510 IRQ_TYPE_LEVEL_HIGH 0>;
 +		interrupt-names = "msi0";
 +		num-lanes = <1>;
 +		max-link-speed = <1>;

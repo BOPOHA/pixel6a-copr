@@ -3,7 +3,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        25%{?dist}
+Release:        26%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -37,6 +37,7 @@ Patch26:        0026-wifi-add-bcm4389-c1-test-entry.patch
 Patch27:        0027-bluetooth-add-manual-bluejay-uart-test.patch
 ExclusiveArch:  aarch64
 
+BuildRequires:  dtc
 BuildRequires:  openssl-devel
 BuildRequires:  gcc
 BuildRequires:  make
@@ -73,6 +74,10 @@ for setting in PIXEL6A_BT_TEST PCIE_GS101_TEST CFG80211 BRCMFMAC BT BT_HCIUART S
 done
 test "$(make -s ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" kernelrelease)" = "%{kver}"
 make ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" exynos/google/gs101-bluejay.dtb
+dtb=arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb
+# Check resource lengths before a hardware probe.
+test "$(fdtget -t x "$dtb" /pcie@14520000 reg)" = "0 14520000 2000 0 14550000 2000 0 14540000 1000 0 14800000 301000 0 60ffe000 2000"
+test "$(fdtget -t x "$dtb" /pcie@14520000 interrupts)" = "0 1fe 4 0"
 %make_build ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" Image.lz4 modules exynos/google/gs101-bluejay.dtb
 
 %install
@@ -90,6 +95,10 @@ install -D -m 0644 arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb "$dir/dtb
 %{_prefix}/lib/modules/%{kver}/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-26
+- Match PCIe resources to the GS101 parent address and interrupt cells.
+- Check the compiled PCIe resource values before packaging.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-25
 - Omit the unverified SYSREG clock-control write in the PCIe test.
 

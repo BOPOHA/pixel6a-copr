@@ -89,3 +89,9 @@ is SPI 509. No modem PCIe port is added.
   Keep the Device Tree change until reboot. The initial test module
   cannot be removed. No firmware, HCI controller, scan, or pairing test
   has passed yet. Bluetooth uses a physical UART, not AOC IPC.
+
+Kernel 24 compiled in COPR build `11566876`. Kernel 25 is still a build
+check. Source review found incorrect PCIe address and interrupt cell
+counts in both candidates. Kernel 26 corrects them and checks the
+compiled values. Use kernel 26 for the first hardware probe. No PCIe
+probe ran on kernels 24 or 25. Kernel 21 remains installed.

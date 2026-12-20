@@ -322,3 +322,9 @@ PCIe candidate. The newer Google controller source uses a separate
 SoC resource for that register. Use kernel 25 for the first driver test.
 Kernel 24 must not be used for a PCIe probe. No PCIe register write
 was tested on the phone. The GS101 PHY sequence stays a separate source.
+
+Kernel 24 compiled in COPR build `11566876`. Kernel 25 is still a build
+check. Source review found incorrect PCIe address and interrupt cell
+counts in both candidates. Kernel 26 corrects them and checks the
+compiled values. Use kernel 26 for the first hardware probe. No PCIe
+probe ran on kernels 24 or 25. Kernel 21 remains installed.
