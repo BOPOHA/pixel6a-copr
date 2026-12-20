@@ -15,7 +15,10 @@ transfer stopped after 56 KiB. HTTP failed after the stall. USB SSH and
 Phosh stayed active. The legacy doorbells did not fix data transfer.
 Release 18 tests explicit host IPC version 6 with matching completion
 sizes. It retains the trap buffer and correct shared fields. It uses
-the existing doorbell bank. Hardware validation is pending.
+the existing doorbell bank. Build `11567647` and the signed update passed. PCIe passed, but the
+first firmware command timed out. No scan or IP test passed. USB SSH
+and Phosh stayed active. Signed release 13 will be restored for the
+requested Google website test.
 
 The following records describe earlier tests.
 

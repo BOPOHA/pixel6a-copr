@@ -305,3 +305,8 @@ failed. The legacy doorbells did not fix data transfer.
   wake, but no phase validation or host-ready gating. Other chips keep
   their existing version and sizes. Source tests cover all versions
   and other chips. Hardware validation remains pending.
+
+Release 18 passed public SCM build `11567647`, all three source tests,
+and the signed native update. PCIe passed. The first firmware command
+timed out before scan. No IP or website test passed. USB SSH and Phosh
+stayed active. The explicit version 6 test did not fix firmware start.
