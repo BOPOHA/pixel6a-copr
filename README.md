@@ -307,3 +307,6 @@ Kernel 22 adds a manual PCIe port 1 candidate and upstream radio and sound
 module support. The current Linux 7.3 brcmfmac driver has no BCM4389 entry.
 PCIe support and firmware integration must pass before a Wi-Fi claim.
 See [Patch sources](patches/README.md). Use public COPR SCM builds only.
+
+COPR build `11566856` stopped at the `CONFIG_SND=m` check. Kernel 23
+adds `CONFIG_SOUND=y`. No kernel 22 RPM or device test was produced.

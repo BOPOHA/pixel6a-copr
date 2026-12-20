@@ -3,7 +3,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        22%{?dist}
+Release:        23%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -87,6 +87,9 @@ install -D -m 0644 arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb "$dir/dtb
 %{_prefix}/lib/modules/%{kver}/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-23
+- Enable the sound menu required by the ALSA modules.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-22
 - Add a manual GS101 PCIe port 1 driver test.
 - Enable upstream Wi-Fi, Bluetooth, and sound module support.
