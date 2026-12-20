@@ -66,6 +66,10 @@ The recorded full build uses four native Clang compiler jobs. It has
 no verified persistent ccache. See [module build reuse](docs/module-builds.md).
 Public SCM build [11567067](https://copr.fedorainfracloud.org/coprs/build/11567067)
 failed at the release check. COPR builds the source RPM and both binary RPMs.
+Candidate 31 is in public SCM build
+[11567081](https://copr.fedorainfracloud.org/coprs/build/11567081).
+The upstream Kbuild version script returned the exact release with the
+exported setting. The external-module package check remains pending.
 
 COPR build [11566777](https://copr.fedorainfracloud.org/coprs/build/11566777)
 supplies the tested native kernel `7.3-21`. Fedora 45 now boots from installed
