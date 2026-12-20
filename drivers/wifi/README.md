@@ -67,7 +67,9 @@ for event and IOCTL response buffers. Release 2 exhausted those IDs with
 data buffers. Host tests execute the production helpers. They check
 sequence wrap, separate rings, buffer limits, and other chip behavior.
 Ring phase and completion synchronization still need review. Build and
-hardware results remain pending.
+hardware results remain pending. COPR build `11567227` failed because
+the new log statement used an absent helper. The statement now uses
+standard `wiphy_info`. No device test ran from that failed build.
 
 The user requested reference review of
 https://github.com/Rocho-EL-Locho/bcmdhd-gs101.

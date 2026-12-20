@@ -44,7 +44,7 @@ diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/msgbuf.c b/drivers
  		  msgbuf->max_rxbufpost, msgbuf->max_eventbuf,
  		  msgbuf->max_ioctlrespbuf);
 +	if (drvr->bus_if->chip == BRCM_CC_4389_CHIP_ID)
-+		bphy_info(drvr, "BCM4389 RX buffers requested %u, data %u, event %u, IOCTL %u.\n",
++		wiphy_info(drvr->wiphy, "BCM4389 RX buffers requested %u, data %u, event %u, IOCTL %u.\n",
 +			  if_msgbuf->max_rxbufpost, msgbuf->max_rxbufpost,
 +			  msgbuf->max_eventbuf, msgbuf->max_ioctlrespbuf);
  	count = 0;
