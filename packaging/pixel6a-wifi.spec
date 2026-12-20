@@ -4,7 +4,7 @@
 
 Name:           pixel6a-wifi
 Version:        7.3
-Release:        9%{?dist}
+Release:        10%{?dist}
 Summary:        BCM4389 Wi-Fi driver test for Pixel 6a kernel 31
 License:        ISC AND GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -26,6 +26,7 @@ Patch39:        0039-wifi-use-bcm4389-extended-join-v1.patch
 Patch40:        0040-wifi-set-bcm4389-ring-phase.patch
 Patch41:        0041-wifi-report-bcm4389-ring-state.patch
 Patch42:        0042-wifi-test-bcm4389-tcm-ring-indices.patch
+Patch43:        0043-wifi-test-bcm4389-host-capabilities.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -55,8 +56,9 @@ This candidate sets the common header phase bit on each ring wrap.
 Release 7 passed association, DHCP, ping, and an initial DNS query.
 A large transfer still stalled. The debug build option was already
 enabled. Release 8 adds BCM4389 buffer counts and ring state.
-Release 8 found a full transmit ring with few completions. This candidate
-tests the existing TCM ring index path for BCM4389 only.
+Release 8 found a full transmit ring with few completions. Release 9
+repeated the stall with TCM indices. This candidate restores advertised
+DMA indices and tests version 7 host capabilities for BCM4389 only.
 Stable data transfer remains pending.
 
 %prep
@@ -93,6 +95,10 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-10
+- Test the active protocol version and phase capability on BCM4389.
+- Advertise no out-of-band device wake and restore DMA index selection.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-9
 - Test the existing TCM ring index path for BCM4389.
 - Check both DMA index sizes and other chip behavior.

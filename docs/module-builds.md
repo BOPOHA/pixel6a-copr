@@ -107,3 +107,9 @@ HTTP returned status 403. The 1 MiB transfer stopped after 632 KiB.
 The transmit ring held 510 outstanding packets and 209 queued packets.
 Release 9 tests the existing TCM ring index fallback for BCM4389 only.
 Its production helper test passes. Hardware results remain pending.
+
+Release 9 build `11567465` passed. Source build took 55 seconds and RPM
+build took 38 seconds. All three production tests and the signed native
+update passed. TCM indices repeated the full transmit ring and transfer
+stall. Release 10 restores advertised DMA indices and tests the BCM4389
+version 7 host capability field. No full kernel rebuild is needed.

@@ -1,0 +1,83 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] brcmfmac: test BCM4389 version 7 host capabilities
+
+Advertise the active protocol version, existing H2D phase handling, and
+absence of out-of-band device wake. The pinned Google driver writes these
+host capabilities before protocol initialization. Do not advertise host
+ready, firmware trap storage, or extended packet formats. Restrict the
+write to BCM4389 with shared protocol version 7.
+
+The TCM index test still filled the transmit ring. Restore advertised
+DMA index sizes. This candidate tests host capabilities against that
+original index path. No phone partition is written.
+
+Reference: kernel/google-modules/wlan/bcmdhd/bcm4389 commit
+  de86f6ec77fd3ea86aba02b8c045a4f9fac69732
+  include/bcmpcie.h: pciedev_shared_t, HOSTCAP definitions
+  dhd_msgbuf.c: dhd_set_host_cap
+Source: original Fedora change against Linux 7.3 using the documented ABI.
+---
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
+@@ -242,6 +242,9 @@
+ #define BRCMF_SHARED_DMA_SCRATCH_ADDR_OFFSET	56
+ #define BRCMF_SHARED_DMA_RINGUPD_LEN_OFFSET	64
+ #define BRCMF_SHARED_DMA_RINGUPD_ADDR_OFFSET	68
++#define BRCMF_SHARED_HOST_CAP_OFFSET		84
++#define BRCMF_HOSTCAP_H2D_VALID_PHASE		0x00000100
++#define BRCMF_HOSTCAP_DS_NO_OOB_DW		0x00001000
+ 
+ #define BRCMF_RING_H2D_RING_COUNT_OFFSET	0
+ #define BRCMF_RING_D2H_RING_COUNT_OFFSET	1
+@@ -1723,13 +1726,21 @@
+ }
+ 
+ 
+-static u8 brcmf_pcie_dma_index_size(u32 chip, u32 flags)
+-{
+-	if (chip == BRCM_CC_4389_CHIP_ID ||
+-	    !(flags & BRCMF_PCIE_SHARED_DMA_INDEX))
++static u8 brcmf_pcie_dma_index_size(u32 flags)
++{
++	if (!(flags & BRCMF_PCIE_SHARED_DMA_INDEX))
+ 		return 0;
+ 
+ 	return flags & BRCMF_PCIE_SHARED_DMA_2B_IDX ? sizeof(u16) : sizeof(u32);
++}
++
++static u32 brcmf_pcie_bcm4389_hostcap(u32 chip, u8 version)
++{
++	if (chip != BRCM_CC_4389_CHIP_ID || version != BRCMF_PCIE_SHARED_VERSION_7)
++		return 0;
++
++	return version | BRCMF_HOSTCAP_H2D_VALID_PHASE |
++		BRCMF_HOSTCAP_DS_NO_OOB_DW;
+ }
+ 
+ static int
+@@ -1739,6 +1750,7 @@
+ 	struct brcmf_bus *bus = dev_get_drvdata(&devinfo->pdev->dev);
+ 	struct brcmf_pcie_shared_info *shared;
+ 	u32 addr;
++	u32 hostcap;
+ 
+ 	shared = &devinfo->shared;
+ 	shared->tcm_base_address = sharedram_addr;
+@@ -1753,10 +1765,13 @@
+ 		return -EINVAL;
+ 	}
+ 
+-	devinfo->dma_idx_sz = brcmf_pcie_dma_index_size(devinfo->ci->chip,
+-						     shared->flags);
+-	if (devinfo->ci->chip == BRCM_CC_4389_CHIP_ID)
+-		pci_info(devinfo->pdev, "BCM4389 uses TCM ring indices for this test.\n");
++	hostcap = brcmf_pcie_bcm4389_hostcap(devinfo->ci->chip, shared->version);
++	if (hostcap) {
++		brcmf_pcie_write_tcm32(devinfo,
++			sharedram_addr + BRCMF_SHARED_HOST_CAP_OFFSET, hostcap);
++		pci_info(devinfo->pdev, "BCM4389 host capabilities %#x.\n", hostcap);
++	}
++	devinfo->dma_idx_sz = brcmf_pcie_dma_index_size(shared->flags);
+ 
+ 	addr = sharedram_addr + BRCMF_SHARED_MAX_RXBUFPOST_OFFSET;
+ 	shared->max_rxbufpost = brcmf_pcie_read_tcm16(devinfo, addr);

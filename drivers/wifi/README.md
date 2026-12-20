@@ -17,6 +17,16 @@ The base debug build option was already enabled. Release 8 adds counters
 to the existing report. Release 9 tests the TCM ring index fallback.
 Its build and device tests remain pending.
 
+Release 9 passed public COPR build `11567465`. Its source build took
+55 seconds and its RPM build took 38 seconds. All three production tests
+and the signed native update passed. Direct IP HTTP and gateway ping
+passed. The first laptop ping failed. A reverse ping established the
+neighbor entry, and the next laptop ping passed. The 1 MiB transfer then
+stopped after 584 KiB. The transmit ring again held 510 pending packets.
+TCM indices did not fix the stall. Release 10 restores advertised DMA
+indices and tests version 7 host capabilities for BCM4389. Its production
+helper test passes. The build and hardware test remain pending.
+
 The following records describe earlier tests.
 
 Release 4 passed public COPR build `11567248`. Its build phase took

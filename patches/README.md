@@ -218,3 +218,11 @@ Header source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdh
   protocol. It keeps both advertised DMA index sizes for other chips.
   The production helper test checks all flag combinations. No protocol
   version or firmware memory layout is changed.
+
+- `0043` writes the BCM4389 version 7 host capability field at the pinned
+  Google ABI offset. It advertises the active version, existing H2D phase
+  handling, and no out-of-band device wake. Other chips and versions
+  receive no write. The TCM test still stalled, so this candidate restores
+  advertised DMA indices. It does not enable extended packet formats or
+  host-ready signaling. The production test checks all version values,
+  the exact field offset, and the capability bits. Hardware is pending.
