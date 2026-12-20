@@ -65,6 +65,18 @@ reboot returned the phone to GrapheneOS. The 180-second recovery timer
 also passed.
 The kernel does not yet have a Bluejay touchscreen driver.
 
+Linux v7.3 makes `CONFIG_FB_SIMPLE` depend on
+`!CONFIG_DRM_SIMPLEDRM`. The two drivers cannot be enabled together.
+This build uses `CONFIG_DRM_SIMPLEDRM=y` and DRM framebuffer emulation.
+The Phosh test uses DRM directly. USB SSH is the primary debug console.
+
+The next device step is a reviewed Bluejay touchscreen patch. The Nura
+ST SPI reference enables firmware update during probe. A RAM test patch
+must remove automatic firmware updates and flash interfaces before the
+driver is loaded. Keep the verified `7.3-6` USB SSH images for recovery.
+GPU acceleration, battery reporting, modem, audio, and suspend still
+need separate tests.
+
 The GS101 USB node uses `google,gs101-dwusb3`. The upstream
 `CONFIG_USB_DWC3_EXYNOS` driver supports this node. The
 `CONFIG_USB_DWC3_GOOGLE` driver supports `google,lga-dwc3` on a later
