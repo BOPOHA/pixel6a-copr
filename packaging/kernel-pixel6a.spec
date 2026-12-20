@@ -3,7 +3,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        31%{?dist}
+Release:        32%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -40,6 +40,9 @@ Patch28:        0028-wifi-use-bcm4389-sysmem-bank-fields.patch
 Patch29:        0029-bluetooth-defer-first-bcm4389-baud-update.patch
 Patch30:        0030-nfc-add-manual-bluejay-direct-nci-test.patch
 Patch31:        0031-wifi-check-mapped-memory-dump-limit.patch
+Patch59:        0059-clk-correct-gs101-apm-selector-fields.patch
+Patch60:        0060-bluetooth-add-bcm4389-uart-firmware-transfer.patch
+Patch61:        0061-arm64-preserve-bluejay-radio-address-properties.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc
@@ -142,6 +145,12 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 %{_prefix}/lib/modules/%{kver}/build
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-32
+- Correct the two Google APM clock selector fields.
+- Add normal RTS mode and BCM4389C1 UART firmware transfer.
+- Preserve only bounded bootloader radio address properties.
+- Keep Bluetooth disabled until a timed manual test starts.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-31
 - Export the exact release suffix to the Kbuild version script.
 

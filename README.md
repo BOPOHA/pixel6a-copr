@@ -15,7 +15,20 @@ Google protocol and a separate GS101 PCIe support module. Four RPM Patch
 sources separate Google, community, and Fedora changes. Both modules
 passed native compilation, exact kernel version checks, and dependency
 checks. The corrected Wi-Fi rebuild took 9.459 seconds with ccache.
-Public COPR and Bluejay hardware tests are the next checks.
+Signed vendor release 2 passed public COPR build `11567850`, signature
+checks, native DNF installation, Gen1 x1 PCIe link, and BCM4389 enumeration.
+Its automatic first load selected default firmware names and failed.
+An explicit load used the correct firmware paths and created interfaces.
+USB SSH then stopped answering. The user found the phone powered off and
+started Fedora again. No vendor scan or Internet test has passed.
+Release 3 removes the PCI module alias and requires an explicit first load.
+Public COPR build `11567880` is in progress.
+
+Kernel 32 prepares the [Bluetooth clock and UART candidate](docs/bluetooth-bring-up.md).
+Three separate RPM patches correct verified APM selector fields, add
+BCM4389C1 firmware transfer, and preserve bootloader radio addresses.
+Bluetooth hardware validation remains pending. The boot and image
+repositories remain independent.
 
 Wi-Fi release 22 passed public SCM build `11567749`, all four source
 tests, signatures, native update, PCIe, scan, association, and DHCP.

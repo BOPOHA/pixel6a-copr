@@ -1,0 +1,63 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] arm64: Preserve Bluejay bootloader radio address properties
+
+The bootloader stores radio addresses in /chosen/config. The Fedora
+handoff currently copies only properties in /chosen. Preserve bt_addr
+and wlan_mac1 from the original device tree. Copy bounded strings only.
+Do not copy other identity properties, child nodes, or phandles.
+No device address is stored in this patch. Hardware validation is pending.
+---
+--- a/arch/arm64/kernel/pixel6a-fdt.c
++++ b/arch/arm64/kernel/pixel6a-fdt.c
+@@ -156,6 +156,41 @@
+ 	return node == -FDT_ERR_NOTFOUND ? 0 : node;
+ }
+ 
++/* Preserve only bounded radio address strings from the bootloader. */
++static int __init pixel6a_copy_radio_config(const void *source)
++{
++	static const char * const names[] = { "bt_addr", "wlan_mac1" };
++	int node, chosen, target = -1, index;
++
++	node = fdt_path_offset(source, "/chosen/config");
++	if (node == -FDT_ERR_NOTFOUND)
++		return 0;
++	if (node < 0)
++		return node;
++	chosen = fdt_path_offset(pixel6a_fdt, "/chosen");
++	if (chosen < 0)
++		return chosen;
++	for (index = 0; index < ARRAY_SIZE(names); index++) {
++		const char *value;
++		int length, ret;
++
++		value = fdt_getprop(source, node, names[index], &length);
++		if (!value || length < 2 || length > 64 || value[length - 1])
++			continue;
++		if (target < 0) {
++			target = fdt_add_subnode(pixel6a_fdt, chosen, "config");
++			if (target == -FDT_ERR_EXISTS)
++				target = fdt_path_offset(pixel6a_fdt, "/chosen/config");
++			if (target < 0)
++				return target;
++		}
++		ret = fdt_setprop(pixel6a_fdt, target, names[index], value, length);
++		if (ret)
++			return ret;
++	}
++	return 0;
++}
++
+ int __init pixel6a_fixup_fdt(void *firmware, int capacity)
+ {
+ 	const char *bootargs;
+@@ -194,6 +229,9 @@
+ 	ret = fdt_setprop_string(pixel6a_fdt, target, "bootargs", pixel6a_bootargs);
+ 	if (ret)
+ 		return ret;
++	ret = pixel6a_copy_radio_config(firmware);
++	if (ret)
++		return ret;
+ 	ret = fdt_pack(pixel6a_fdt);
+ 	if (ret)
+ 		return ret;

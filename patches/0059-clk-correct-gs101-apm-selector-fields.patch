@@ -1,0 +1,27 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] clk: Correct the GS101 APM clock selector fields
+
+Google CAL defines both APM selectors at bit 0 with width 2.
+Linux 7.3 reads different bits and can report the wrong UART clock.
+Keep the real parent clock rates. Do not use a fixed factor workaround.
+The community Pixel 6 test record found a factor of 16 in UART baud.
+Bluejay hardware validation remains pending.
+
+Source: https://android.googlesource.com/kernel/gs/+/dc4f2a1370b8853b485f8e8e0713aa686334c749/drivers/soc/google/cal-if/gs101/cmucal-sfr.c
+Reference: Rocho-EL-Locho/linux-gs101 commit
+6128a6d38e88848ea4b3d9ce2ece221c9b46de50.
+---
+--- a/drivers/clk/samsung/clk-gs101.c
++++ b/drivers/clk/samsung/clk-gs101.c
+@@ -1663,9 +1663,9 @@
+ 
+ static const struct samsung_mux_clock apm_mux_clks[] __initconst = {
+ 	MUX(CLK_MOUT_APM_FUNC, "mout_apm_func", mout_apm_func_p,
+-	    CLK_CON_MUX_MUX_CLKCMU_APM_FUNC, 4, 1),
++	    CLK_CON_MUX_MUX_CLKCMU_APM_FUNC, 0, 2),
+ 	MUX(CLK_MOUT_APM_FUNCSRC, "mout_apm_funcsrc", mout_apm_funcsrc_p,
+-	    CLK_CON_MUX_MUX_CLKCMU_APM_FUNCSRC, 3, 1),
++	    CLK_CON_MUX_MUX_CLKCMU_APM_FUNCSRC, 0, 2),
+ };
+ 
+ static const struct samsung_div_clock apm_div_clks[] __initconst = {
