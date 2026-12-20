@@ -1,0 +1,254 @@
+Subject: [PATCH] arm64: Use the Fedora Bluejay DTB after stock bootloader setup
+
+The Bluejay bootloader applies its installed DTBO to the staged base DTB.
+The stock retail overlay cannot apply to the mainline GS101 Device Tree.
+
+Keep the stock base DTB through bootloader setup. During Linux setup,
+copy the firmware memory ranges, reserved ranges, chosen properties,
+initramfs addresses, and EFI parameters into the packaged Fedora DTB.
+Replace the firmware DTB in its original buffer before Linux scans it.
+
+Build the packaged DTB into the kernel with the normal kernel linker.
+This includes the DTB and working buffers in both arm64 and EFI images.
+The fixup applies only to the stock Bluejay compatible.
+---
+diff --git a/arch/arm64/kernel/Makefile b/arch/arm64/kernel/Makefile
+--- a/arch/arm64/kernel/Makefile
++++ b/arch/arm64/kernel/Makefile
+@@ -90,3 +90,6 @@
+ 
+ # for cleaning
+ subdir- += vdso vdso32
++
++obj-$(CONFIG_ARCH_EXYNOS) += pixel6a-fdt.o pixel6a-dtb.o
++$(obj)/pixel6a-dtb.o: $(objtree)/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb
+diff --git a/arch/arm64/kernel/setup.c b/arch/arm64/kernel/setup.c
+--- a/arch/arm64/kernel/setup.c
++++ b/arch/arm64/kernel/setup.c
+@@ -55,6 +55,10 @@
+ #include <asm/xen/hypervisor.h>
+ #include <asm/mmu_context.h>
+ 
++#ifdef CONFIG_ARCH_EXYNOS
++#include "pixel6a-fdt.h"
++#endif
++
+ static int num_standard_resources;
+ static struct resource *standard_resources;
+ 
+@@ -176,6 +180,15 @@
+ 	if (dt_virt)
+ 		memblock_reserve(dt_phys, size);
+ 
++#ifdef CONFIG_ARCH_EXYNOS
++	if (dt_virt) {
++		int ret = pixel6a_fixup_fdt(dt_virt, size);
++
++		if (ret)
++			pr_warn("pixel6a: Device Tree handoff failed (%d)\n", ret);
++	}
++#endif
++
+ 	/*
+ 	 * dt_virt is a fixmap address, hence __pa(dt_virt) can't be used.
+ 	 * Pass dt_phys directly.
+diff --git a/arch/arm64/kernel/pixel6a-fdt.c b/arch/arm64/kernel/pixel6a-fdt.c
+new file mode 100644
+--- /dev/null
++++ b/arch/arm64/kernel/pixel6a-fdt.c
+@@ -0,0 +1,168 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#include <linux/errno.h>
++#include <linux/init.h>
++#include <linux/kernel.h>
++#include <linux/libfdt.h>
++#include <linux/printk.h>
++#include <linux/string.h>
++#include <asm/setup.h>
++
++#include "pixel6a-fdt.h"
++
++extern const unsigned char pixel6a_builtin_dtb[];
++
++static unsigned char pixel6a_fdt[524288] __initdata __aligned(8);
++static char pixel6a_bootargs[COMMAND_LINE_SIZE] __initdata;
++
++static int __init pixel6a_copy_properties(void *dest, int target,
++					const void *source, int node)
++{
++	int offset;
++
++	fdt_for_each_property_offset(offset, source, node) {
++		const char *name;
++		const void *value;
++		int length, ret;
++
++		value = fdt_getprop_by_offset(source, offset, &name, &length);
++		if (!value)
++			return length;
++		if (!strcmp(name, "phandle") || !strcmp(name, "linux,phandle"))
++			continue;
++		ret = fdt_setprop(dest, target, name, value, length);
++		if (ret)
++			return ret;
++	}
++	return offset == -FDT_ERR_NOTFOUND ? 0 : offset;
++}
++
++static int __init pixel6a_copy_memory(const void *source)
++{
++	int node, count = 0;
++
++	if (fdt_address_cells(source, 0) != 2 ||
++	    fdt_size_cells(source, 0) != 1)
++		return -FDT_ERR_BADNCELLS;
++
++	fdt_for_each_subnode(node, source, 0) {
++		const char *type;
++		const void *reg;
++		int length, target, ret;
++
++		type = fdt_getprop(source, node, "device_type", &length);
++		if (!type || length != sizeof("memory") ||
++		    memcmp(type, "memory", length))
++			continue;
++		reg = fdt_getprop(source, node, "reg", &length);
++		if (!reg || length <= 0 || length % (3 * sizeof(fdt32_t)))
++			return -FDT_ERR_BADVALUE;
++		target = fdt_add_subnode(pixel6a_fdt, 0,
++					 fdt_get_name(source, node, NULL));
++		if (target < 0)
++			return target;
++		ret = pixel6a_copy_properties(pixel6a_fdt, target, source, node);
++		if (ret)
++			return ret;
++		count++;
++	}
++	if (node != -FDT_ERR_NOTFOUND)
++		return node;
++	return count ? 0 : -FDT_ERR_NOTFOUND;
++}
++
++static int __init pixel6a_copy_reservations(const void *source)
++{
++	int count = fdt_num_mem_rsv(source);
++	int parent, node, index, ret;
++
++	if (count < 0)
++		return count;
++	for (index = 0; index < count; index++) {
++		uint64_t address, size;
++
++		ret = fdt_get_mem_rsv(source, index, &address, &size);
++		if (ret)
++			return ret;
++		ret = fdt_add_mem_rsv(pixel6a_fdt, address, size);
++		if (ret)
++			return ret;
++	}
++
++	parent = fdt_path_offset(source, "/reserved-memory");
++	if (parent < 0)
++		return parent;
++	if (fdt_address_cells(source, parent) != 2 ||
++	    fdt_size_cells(source, parent) != 1)
++		return -FDT_ERR_BADNCELLS;
++
++	fdt_for_each_subnode(node, source, parent) {
++		const fdt32_t *reg;
++		int length;
++
++		reg = fdt_getprop(source, node, "reg", &length);
++		if (!reg)
++			continue;
++		if (length <= 0 || length % (3 * sizeof(*reg)))
++			return -FDT_ERR_BADVALUE;
++		for (index = 0; index < length / sizeof(*reg); index += 3) {
++			uint64_t address = (uint64_t)fdt32_to_cpu(reg[index]) << 32 |
++					   fdt32_to_cpu(reg[index + 1]);
++			uint32_t size = fdt32_to_cpu(reg[index + 2]);
++
++			if (!size)
++				continue;
++			ret = fdt_add_mem_rsv(pixel6a_fdt, address, size);
++			if (ret)
++				return ret;
++		}
++	}
++	return node == -FDT_ERR_NOTFOUND ? 0 : node;
++}
++
++int __init pixel6a_fixup_fdt(void *firmware, int capacity)
++{
++	const char *bootargs;
++	int source, target, length, ret;
++
++	if (fdt_node_check_compatible(firmware, 0, "google,GS101 BLUEJAY"))
++		return 0;
++
++	ret = fdt_open_into(pixel6a_builtin_dtb, pixel6a_fdt,
++			    sizeof(pixel6a_fdt));
++	if (ret)
++		return ret;
++	ret = pixel6a_copy_memory(firmware);
++	if (ret)
++		return ret;
++	ret = pixel6a_copy_reservations(firmware);
++	if (ret)
++		return ret;
++
++	source = fdt_path_offset(firmware, "/chosen");
++	target = fdt_path_offset(pixel6a_fdt, "/chosen");
++	if (source < 0 || target < 0)
++		return -FDT_ERR_NOTFOUND;
++	ret = pixel6a_copy_properties(pixel6a_fdt, target, firmware, source);
++	if (ret)
++		return ret;
++	bootargs = fdt_getprop(firmware, source, "bootargs", &length);
++	if (!bootargs || length <= 0 || bootargs[length - 1])
++		return -FDT_ERR_BADVALUE;
++	ret = snprintf(pixel6a_bootargs, sizeof(pixel6a_bootargs),
++		       "%s clk_ignore_unused regulator_ignore_unused", bootargs);
++	if (ret < 0 || ret >= sizeof(pixel6a_bootargs))
++		return -FDT_ERR_NOSPACE;
++	ret = fdt_setprop_string(pixel6a_fdt, target, "bootargs", pixel6a_bootargs);
++	if (ret)
++		return ret;
++	ret = fdt_pack(pixel6a_fdt);
++	if (ret)
++		return ret;
++	length = fdt_totalsize(pixel6a_fdt);
++	if (length > capacity)
++		return -FDT_ERR_NOSPACE;
++
++	memcpy(firmware, pixel6a_fdt, length);
++	pr_info("pixel6a: Use the Fedora Device Tree after stock bootloader setup\n");
++	return 0;
++}
+diff --git a/arch/arm64/kernel/pixel6a-dtb.S b/arch/arm64/kernel/pixel6a-dtb.S
+new file mode 100644
+--- /dev/null
++++ b/arch/arm64/kernel/pixel6a-dtb.S
+@@ -0,0 +1,8 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#include <linux/linkage.h>
++
++	.section .init.rodata, "a"
++	.balign 8
++	.global pixel6a_builtin_dtb
++pixel6a_builtin_dtb:
++	.incbin "arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb"
+diff --git a/arch/arm64/kernel/pixel6a-fdt.h b/arch/arm64/kernel/pixel6a-fdt.h
+new file mode 100644
+--- /dev/null
++++ b/arch/arm64/kernel/pixel6a-fdt.h
+@@ -0,0 +1,9 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef PIXEL6A_FDT_H
++#define PIXEL6A_FDT_H
++
++#include <linux/init.h>
++
++int __init pixel6a_fixup_fdt(void *firmware, int capacity);
++
++#endif

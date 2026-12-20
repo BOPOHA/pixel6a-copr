@@ -3,7 +3,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -12,6 +12,7 @@ Source1:        bluejay_defconfig
 Patch1:         0001-dt-bindings-add-bluejay.patch
 Patch2:         0002-dts-add-bluejay.patch
 Patch3:         0003-dts-add-bluejay-ramoops.patch
+Patch4:         0004-arm64-use-fedora-bluejay-dtb-after-stock-handoff.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  gcc
@@ -45,6 +46,7 @@ for setting in DRM_SIMPLEDRM USB_GADGET USB_CONFIGFS USB_CONFIGFS_ECM USB_CONFIG
 done
 grep -qx 'CONFIG_USB_ETH=m' .config
 test "$(make -s ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" kernelrelease)" = "%{kver}"
+make ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" exynos/google/gs101-bluejay.dtb
 %make_build ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" Image.lz4 modules exynos/google/gs101-bluejay.dtb
 
 %install
@@ -62,6 +64,9 @@ install -D -m 0644 arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb "$dir/dtb
 %{_prefix}/lib/modules/%{kver}/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-4
+- Use the packaged Device Tree after stock bootloader setup.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-3
 - Keep early kernel console logs in the stock ramoops region.
 
