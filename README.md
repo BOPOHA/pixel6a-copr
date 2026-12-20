@@ -37,12 +37,21 @@ Radio tests stopped. Do not install kernel 28 as the normal boot kernel.
 Kernel candidate 29 adds a manual Bluejay NFC bus and direct Linux NCI
 transport. It uses the verified I2C address, GPIOs, and PMU clock-pad bit.
 Its source patches apply without fuzz. Its Device Tree compiles and
-keeps USI7 disabled. Controller initialization and tag tests are pending.
+keeps USI7 disabled. Manual registration and controller initialization
+passed on the phone. Linux received NCI reset and initialization replies.
+Device up and down passed twice. A physical tag test remains pending.
 The GPU, modem, GPS, and camera need separate power and transport work.
 Candidate 29 also guards the Wi-Fi failure dump memory limit. Windowed
 Wi-Fi memory access remains pending.
 Public SCM build [11567059](https://copr.fedorainfracloud.org/coprs/build/11567059)
-is pending. No local source RPM build is used.
+passed. The signed RPM and matching kernel 29 RAM boot passed with the
+existing Fedora ext4 root and USB SSH. No boot partition was written.
+No local source RPM build is used.
+
+The active framebuffer name is `simpledrmdrmfb`. The DRM card uses the
+bootloader framebuffer through simpledrm. Legacy simplefb is not active.
+Phoc uses Pixman. Native GS101 display control and GPU acceleration
+remain pending.
 
 ## Kernel development package
 
@@ -53,6 +62,8 @@ COPR compiles an external test module against the packaged development
 files and checks its vermagic. This check is pending.
 The recorded full build uses four native Clang compiler jobs. It has
 no verified persistent ccache. See [module build reuse](docs/module-builds.md).
+Public SCM build [11567067](https://copr.fedorainfracloud.org/coprs/build/11567067)
+is pending. COPR builds the source RPM and both binary RPMs.
 
 COPR build [11566777](https://copr.fedorainfracloud.org/coprs/build/11566777)
 supplies the tested native kernel `7.3-21`. Fedora 45 now boots from installed
