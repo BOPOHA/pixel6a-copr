@@ -105,3 +105,7 @@ The user reports that the physical panel still shows the Google logo
 on a black background. The captured DRM screenshots show Phosh, but
 they do not prove that the panel updates. Treat physical display output
 as unresolved. The framebuffer handoff needs a separate test.
+
+Release `7.3-9` also enables `/dev/fb0` support and debugfs. These
+interfaces will help compare the DRM buffer with the physical panel.
+They do not add a native panel driver or prove visible display output.
