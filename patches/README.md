@@ -204,3 +204,9 @@ Header source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdh
   separate rings, other header flags, and other chips. Release 7 tests
   this missing protocol handling. It does not prove the cause of the
   release 6 transfer stall. COPR and device results remain pending.
+
+- `0041` extends the existing debugfs ring report with BCM4389 receive
+  buffer counts, epoch, phase, and outstanding transmit counts. It reads
+  host state only. It does not copy packet data or firmware memory.
+  Release 8 enables the upstream debug build option for the Wi-Fi module.
+  This is a diagnostic change. A large-transfer fix is still pending.

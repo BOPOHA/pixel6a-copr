@@ -7,16 +7,19 @@ Fedora 45. Community sources enter the build only through RPM patches.
 
 ## Current device results
 
-Driver release 6 passed public COPR build
-[11567324](https://copr.fedorainfracloud.org/coprs/build/11567324).
-Its build phase took 37 seconds. All three production tests, RPM
-signature checks, and native DNF upgrade passed. Clean kernel 31 RAM
-boot passed association and DHCP. A second boot passed association,
-DHCP, and all three ping packets. A larger SSH transfer then stalled
-Wi-Fi data traffic. DNS queries and reconnect also failed after that
-stall. DNS settings from DHCP and `systemd-resolved` are present.
-Release 7 tests the missing submission-ring phase bit. Host tests pass.
-Stable data transfer, DNS, and reconnect remain pending.
+Driver release 7 passed public COPR build
+[11567445](https://copr.fedorainfracloud.org/coprs/build/11567445).
+Its RPM build took 36 seconds. All three production tests, signature
+checks, and the native update passed. Association, DHCP, ping, and an
+initial DNS query passed. A 1 MiB SSH download stopped after 648 KiB.
+The next DNS query failed. USB SSH and Phosh stayed active.
+
+A clean RAM boot returned `HTTP/1.1 403 Forbidden` from the user test
+address `http://13.35.254.95`. This proves an initial Internet connection
+without DNS. The ring phase change did not correct the large-transfer
+stall. Driver release 8 enables the existing debugfs reports and adds
+BCM4389 buffer counts and ring state. Stable data transfer and reconnect
+remain pending. Kernel 31, the rootfs, and boot images are reused.
 
 The following records describe earlier tests.
 

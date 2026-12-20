@@ -4,13 +4,14 @@ This SCM build uses `kernel-pixel6a-devel` for kernel 31. It compiles
 brcmfmac and brcmutil. It does not compile another full kernel.
 The kernel and Device Tree stay at `7.3.0-pixel6a.31.fc45.aarch64`.
 
-Release 6 passed COPR build `11567324` in 37 seconds of build time.
-All three production tests, signatures, native DNF upgrade, and cold
-RAM boot passed. Association and DHCP passed twice. All three ping
-packets passed. A larger SSH transfer then stopped Wi-Fi data traffic.
-DNS queries and reconnect failed after the stall. Release 7 tests
-the missing H2D common header phase bit. Host ring-wrap tests pass.
-Build and device results remain pending.
+Release 7 passed COPR build `11567445` in 36 seconds of RPM build time.
+All three production tests, signatures, and the native update passed.
+Association, DHCP, ping, and an initial DNS query passed. A 1 MiB SSH
+transfer stopped after 648 KiB. USB SSH and Phosh stayed active.
+A clean RAM boot returned HTTP status 403 from `13.35.254.95`.
+The common header phase change did not correct the transfer stall.
+Release 8 enables the existing debugfs reports and adds BCM4389 buffer
+counts and ring state. Its build and device tests remain pending.
 
 The following records describe earlier tests.
 
