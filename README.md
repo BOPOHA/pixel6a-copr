@@ -7,13 +7,15 @@ Fedora 45. Community sources enter the build only through RPM patches.
 
 ## Current device results
 
-Driver-only COPR build [11567167](https://copr.fedorainfracloud.org/coprs/build/11567167)
-passed for `pixel6a-wifi` against `kernel-pixel6a-devel` 31. Its build
-phase took 38 seconds. The signed 140 KiB RPM passed native offline DNF
-installation and module selection. Firmware upload, readback, and startup
-passed. The firmware then reported a D11 core reset failure and an AXI
-fault. No Wi-Fi interface or scan passed. USB SSH and Phosh remained
-active. Chip power sequencing is the next step. See the
+Driver-only COPR build [11567199](https://copr.fedorainfracloud.org/coprs/build/11567199)
+passed `pixel6a-wifi` release 2 against `kernel-pixel6a-devel` 31. Its
+build phase took 40 seconds. The signed RPM passed native offline DNF
+upgrade and module selection. All five chip power domains became ready.
+Firmware upload, readback, and all three radio sections initialized.
+The earlier core reset fault and Linux cleanup warning are gone.
+Firmware then trapped on an H2D message. No Wi-Fi interface or scan
+passed. USB SSH and Phosh remained active. Release 3 tests the missing
+host message epoch and reserves control buffer IDs. See the
 [driver build](drivers/wifi/README.md).
 
 The following records describe earlier kernel candidates.

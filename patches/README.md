@@ -141,7 +141,8 @@ NFC board source: https://android.googlesource.com/kernel/devices/google/gs101/+
   lock. Firmware, NVRAM, shared rings, and failure dumps use the same
   helpers. Firmware first and last word readback must pass. The
   `pixel6a-wifi` spec uses this patch against kernel 31 development files.
-  The full kernel spec does not use it yet. Device tests are pending.
+  The full kernel spec does not use it yet. Firmware upload, readback,
+  and startup passed on kernel 31. No Wi-Fi scan has passed.
 
 Window source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/+/de86f6ec77fd3ea86aba02b8c045a4f9fac69732/dhd_pcie.c
 
@@ -150,8 +151,24 @@ Window source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdh
   100 ms limit. It sets and verifies CA7 coherent BAR access. This manual
   candidate keeps power requested until chip reset. Runtime power
   management remains pending. Firmware core reset and AXI faults from
-  the first driver-only test are the reason for this candidate.
+  the first driver-only test are the reason for this candidate. Release 2
+  passed all five domains and all three radio sections on the phone.
+  The earlier reset fault is gone. Firmware then trapped on a host message.
 - `0034` checks reset work initialization before cancellation. Firmware
   setup can fail before `brcmf_bus_started` initializes that work item.
   The existing schedule path uses the same guard. This prevents the
-  cleanup warning seen after the kernel 31 Wi-Fi firmware test.
+  cleanup warning seen after the kernel 31 Wi-Fi firmware test. Release 2
+  passed this cleanup without the warning.
+
+- `0035` sets the BCM4389 H2D message epoch. Each submission ring starts
+  at one and advances modulo 253. It uses the fourth message header byte.
+  Other chips keep the existing behavior. Host tests check sequence wrap
+  and separate rings. Device tests remain pending.
+- `0036` reserves sixteen receive packet IDs for event and IOCTL response
+  buffers. BCM4389 data buffers use at most 1008 of the 1024 IDs. Smaller
+  firmware limits and other chips remain unchanged. It records shared
+  protocol flags and buffer limits. Device tests remain pending.
+
+Epoch source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/+/de86f6ec77fd3ea86aba02b8c045a4f9fac69732/dhd_msgbuf.c
+
+Header source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/+/de86f6ec77fd3ea86aba02b8c045a4f9fac69732/include/bcmmsgbuf.h

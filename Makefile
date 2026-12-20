@@ -30,7 +30,7 @@ sources: $(source)
 	ln -f "$(source)" "$(top)/SOURCES/linux-7.3.tar.xz"
 	install -m 0644 config/bluejay_defconfig patches/*.patch "$(top)/SOURCES/"
 	install -m 0644 scripts/export-kernel-devel.sh "$(top)/SOURCES/"
-	install -m 0644 tests/test-wifi-windows.py "$(top)/SOURCES/"
+	install -m 0644 tests/test-wifi-windows.py tests/test-wifi-msgbuf.py "$(top)/SOURCES/"
 
 $(source):
 	install -d build

@@ -65,9 +65,11 @@ Keep downstream imports in documented RPM `Patch` sources. Submit
 driver RPMs through public COPR SCM builds. Do not build a source RPM
 on the user's host. `packaging/pixel6a-wifi.spec` is the first driver-only
 candidate. The root SCM entry selects it by spec name. Public build
-`11567167` passed. Its build phase took 38 seconds. Firmware upload,
-readback, and startup passed on kernel 31. A firmware core reset failure
-and AXI fault stopped Wi-Fi setup. No interface or scan passed.
+`11567167` passed. Its build phase took 38 seconds. Release 2 build
+`11567199` passed in 40 seconds of build time. Native signed DNF upgrade,
+module selection, and all three firmware radio sections passed on
+kernel 31. Firmware then trapped on an H2D message. No interface or scan
+passed. Release 3 tests the message epoch and reserves control buffers.
 It keeps the kernel 31 release fixed. See `drivers/wifi/README.md`.
 
 The packaged host tools are aarch64 executables from the native COPR

@@ -51,10 +51,23 @@ uninitialized reset work item. Chip power sequencing and that cleanup
 guard are the next candidate changes. Firmware protocol acceptance did
 not block this test.
 
-Release 2 adds Patch 33 for bounded backplane power requests and CA7
-coherent BAR access. Patch 34 guards uninitialized reset work during
-cleanup. These changes remain device test candidates. The full kernel
-and Device Tree stay at kernel 31.
+Release 2 passed public COPR build `11567199`. Its build phase took
+40 seconds. The signed RPM passed native offline DNF upgrade and module
+selection. All five backplane power domains became ready. Coherent BAR
+readback passed. Firmware initialized all three radio sections and
+ThreadX. The earlier D11 reset fault and Linux cleanup warning are gone.
+Firmware then reported an H2D message livelock and trap. The first control
+query timed out. No Wi-Fi interface or scan passed. USB SSH and Phosh
+remained active. The full kernel and Device Tree stay at kernel 31.
+
+Release 3 is the next candidate. Patch 35 sets the BCM4389 host message
+epoch for each submission ring. The pinned Google source starts at one
+and advances modulo 253. Patch 36 reserves sixteen receive packet IDs
+for event and IOCTL response buffers. Release 2 exhausted those IDs with
+data buffers. Host tests execute the production helpers. They check
+sequence wrap, separate rings, buffer limits, and other chip behavior.
+Ring phase and completion synchronization still need review. Build and
+hardware results remain pending.
 
 The user requested reference review of
 https://github.com/Rocho-EL-Locho/bcmdhd-gs101.

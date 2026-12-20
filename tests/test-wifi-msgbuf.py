@@ -1,0 +1,112 @@
+#!/usr/bin/python3
+"""Test BCM4389 message helpers from the patched driver source."""
+import argparse
+import pathlib
+import re
+import subprocess
+import tempfile
+
+
+PREFIX = r'''
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+typedef uint8_t u8;
+typedef uint32_t u32;
+#define BRCM_CC_4389_CHIP_ID 0x4389
+#define min_t(t, a, b) ((t)(a) < (t)(b) ? (t)(a) : (t)(b))
+struct brcmf_bus { u32 chip; };
+struct brcmf_pub { struct brcmf_bus *bus_if; };
+struct brcmf_msgbuf { struct brcmf_pub *drvr; };
+struct brcmf_commonring { u8 h2d_epoch; };
+struct msgbuf_common_hdr { u8 msgtype, ifidx, flags, rsvd0; u32 request_id; };
+'''
+
+SUFFIX = r'''
+int main(void)
+{
+    struct brcmf_bus bus = {.chip = BRCM_CC_4389_CHIP_ID};
+    struct brcmf_pub pub = {.bus_if = &bus};
+    struct brcmf_msgbuf msgbuf = {.drvr = &pub};
+    struct brcmf_commonring rx = {.h2d_epoch = 1};
+    struct brcmf_commonring control = {.h2d_epoch = 1};
+    struct msgbuf_common_hdr packet = {
+        .msgtype = 0x11, .ifidx = 7, .flags = 0x80, .request_id = 0x12345678,
+    };
+
+    brcmf_msgbuf_set_h2d_epoch(&msgbuf, &rx, &packet);
+    assert(packet.rsvd0 == 1 && rx.h2d_epoch == 2);
+    assert(packet.msgtype == 0x11 && packet.ifidx == 7);
+    assert(packet.flags == 0x80 && packet.request_id == 0x12345678);
+    brcmf_msgbuf_set_h2d_epoch(&msgbuf, &control, &packet);
+    assert(packet.rsvd0 == 1 && control.h2d_epoch == 2 && rx.h2d_epoch == 2);
+    for (unsigned index = 2; index <= 253; index++) {
+        brcmf_msgbuf_set_h2d_epoch(&msgbuf, &rx, &packet);
+        assert(packet.rsvd0 == index % 253);
+    }
+    brcmf_msgbuf_set_h2d_epoch(&msgbuf, &rx, &packet);
+    assert(packet.rsvd0 == 1 && rx.h2d_epoch == 2);
+    assert(control.h2d_epoch == 2);
+
+    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 2048) == 1008);
+    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 1024) == 1008);
+    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 1008) == 1008);
+    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 255) == 255);
+    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 0) == 0);
+    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 65535) +
+           BRCMF_MSGBUF_MAX_EVENTBUF_POST + BRCMF_MSGBUF_MAX_IOCTLRESPBUF_POST
+           == NR_RX_PKTIDS);
+
+    bus.chip = 0x4356;
+    packet.rsvd0 = 0xa5;
+    brcmf_msgbuf_set_h2d_epoch(&msgbuf, &rx, &packet);
+    assert(packet.rsvd0 == 0xa5 && rx.h2d_epoch == 2);
+    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 2048) == 2048);
+    puts("BCM4389 message epoch and control buffer tests passed.");
+    return 0;
+}
+'''
+
+
+def function(source, name):
+    """Read one complete production function."""
+    start = source.index("static ", source.index("/* The caller holds"))
+    match = re.search(r"static (?:void|u32) " + name + r"\(", source[start:])
+    if match is None:
+        raise ValueError("Missing production helper: " + name)
+    start += match.start()
+    brace = source.index("{", start)
+    depth = 1
+    end = brace + 1
+    while depth:
+        depth += (source[end] == "{") - (source[end] == "}")
+        end += 1
+    return source[start:end] + "\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=pathlib.Path)
+    parser.add_argument("--cc", default="clang")
+    args = parser.parse_args()
+    source = args.source.read_text()
+    constants = ""
+    for name in ("NR_RX_PKTIDS", "BRCMF_MSGBUF_MAX_EVENTBUF_POST",
+                 "BRCMF_MSGBUF_MAX_IOCTLRESPBUF_POST"):
+        match = re.search(r"^#define " + name + r"\s+\d+$", source, re.MULTILINE)
+        if match is None:
+            raise ValueError("Missing production constant: " + name)
+        constants += match.group() + "\n"
+    helpers = function(source, "brcmf_msgbuf_set_h2d_epoch")
+    helpers += function(source, "brcmf_msgbuf_rx_data_limit")
+    with tempfile.TemporaryDirectory(prefix="pixel6a-msgbuf-") as directory:
+        path = pathlib.Path(directory)
+        (path / "test.c").write_text(PREFIX + constants + helpers + SUFFIX)
+        subprocess.run([args.cc, "-std=c11", "-Wall", "-Wextra", "-Werror",
+                        str(path / "test.c"),
+                        "-o", str(path / "test")], check=True)
+        subprocess.run([str(path / "test")], check=True)
+
+
+if __name__ == "__main__":
+    main()

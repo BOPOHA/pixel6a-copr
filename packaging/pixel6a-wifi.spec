@@ -4,18 +4,21 @@
 
 Name:           pixel6a-wifi
 Version:        7.3
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        BCM4389 Wi-Fi driver test for Pixel 6a kernel 31
 License:        ISC AND GPL-2.0-only
 URL:            https://www.kernel.org/
 Source0:        https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-%{version}.tar.xz
 Source1:        test-wifi-windows.py
+Source2:        test-wifi-msgbuf.py
 Patch26:        0026-wifi-add-bcm4389-c1-test-entry.patch
 Patch28:        0028-wifi-use-bcm4389-sysmem-bank-fields.patch
 Patch31:        0031-wifi-check-mapped-memory-dump-limit.patch
 Patch32:        0032-wifi-use-bounded-bcm4389-memory-windows.patch
 Patch33:        0033-wifi-request-bcm4389-backplane-power.patch
 Patch34:        0034-wifi-skip-uninitialized-reset-work.patch
+Patch35:        0035-wifi-set-bcm4389-h2d-message-epoch.patch
+Patch36:        0036-wifi-reserve-bcm4389-control-buffer-ids.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -34,8 +37,8 @@ The brcmfmac and brcmutil module test for BCM4389 on Pixel 6a.
 The package uses the exact kernel 31 development files. It rebuilds
 only the Wi-Fi modules. It does not change the kernel or Device Tree.
 Test the modules with USB SSH and timed recovery. Firmware remains a
-separate private input. The first candidate passed firmware startup.
-This candidate adds backplane power and a reset work cleanup guard.
+separate private input. Release 2 passed radio core initialization.
+This candidate sets the host message epoch and reserves control buffers.
 Wi-Fi interface and scan tests remain pending.
 
 %prep
@@ -51,6 +54,7 @@ make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$PWD/%{driver_dir}" \
 
 %check
 python3 %{SOURCE1} %{driver_dir}/brcmfmac/pcie.c --cc clang
+python3 %{SOURCE2} %{driver_dir}/brcmfmac/msgbuf.c --cc clang
 test -s %{driver_dir}/brcmfmac/brcmfmac.ko
 test -s %{driver_dir}/brcmutil/brcmutil.ko
 for module in %{driver_dir}/brcmfmac/brcmfmac.ko %{driver_dir}/brcmutil/brcmutil.ko; do
@@ -68,6 +72,10 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-3
+- Set the BCM4389 host message epoch for each submission ring.
+- Reserve receive packet IDs for control buffers.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-2
 - Request BCM4389 backplane power and set coherent BAR access.
 - Check reset work initialization before cancellation.
