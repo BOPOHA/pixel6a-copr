@@ -40,6 +40,9 @@ Its source patches apply without fuzz. Its Device Tree compiles and
 keeps USI7 disabled. Manual registration and controller initialization
 passed on the phone. Linux received NCI reset and initialization replies.
 Device up and down passed twice. A physical tag test remains pending.
+The controller reports NCI version `0x20`. RF discovery returns status
+`0x01` (Rejected). Reset and close pass after that failure. Required
+RF configuration remains under review. No tag read has passed.
 The GPU, modem, GPS, and camera need separate power and transport work.
 Candidate 29 also guards the Wi-Fi failure dump memory limit. Windowed
 Wi-Fi memory access remains pending.
