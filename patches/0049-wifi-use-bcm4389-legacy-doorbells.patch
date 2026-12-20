@@ -1,0 +1,61 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] brcmfmac: use the BCM4389 legacy PCIe doorbells
+
+The pinned Google driver uses legacy register 0x144 for host ready.
+It does not use the DAR bank for this signal. Both doorbells use
+value 0x12345678 in dhd_bus_ringbell and dhd_bus_hostready. Normal doorbell uses
+legacy 0x140 when DAR is not active. This driver does not advertise
+DAR capability. The Fedora core-revision table selects 0xa20 and 0xa24.
+
+Release 15 supplied the required version 7 host-ready capability, but
+its first control command timed out. The private firmware dump has
+no CPU trap record and retains hostcap 0x1507. Use legacy doorbells
+and the Google value for BCM4389. Keep the interrupt register setup and all other chips
+unchanged. This is a register path test. Stable Wi-Fi is not proved.
+
+Reference: kernel/google-modules/wlan/bcmdhd/bcm4389 commit
+  de86f6ec77fd3ea86aba02b8c045a4f9fac69732
+  dhd_pcie.c: dhd_bus_db0_addr_get, dhd_bus_db1_addr_get, dhd_bus_ringbell
+  include/pcie_core.h: PCIH2D_MailBox, PCIH2D_DB1
+Source: original Fedora change against Linux 7.3 using the documented ABI.
+---
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
+@@ -1027,6 +1027,15 @@
+ 			       devinfo->reginfo->int_fn0);
+ }
+ 
++static u32 brcmf_pcie_bcm4389_doorbell(u32 chip, bool ready, u32 reg)
++{
++	if (chip != BRCM_CC_4389_CHIP_ID)
++		return reg;
++
++	return ready ? BRCMF_PCIE_PCIE2REG_H2D_MAILBOX_1 :
++		       BRCMF_PCIE_PCIE2REG_H2D_MAILBOX_0;
++}
++
+ static u32 brcmf_pcie_hostready_value(u32 chip)
+ {
+ 	return chip == BRCM_CC_4389_CHIP_ID ? 0x12345678 : 1;
+@@ -1036,7 +1045,8 @@
+ {
+ 	if (devinfo->shared.flags & BRCMF_PCIE_SHARED_HOSTRDY_DB1)
+ 		brcmf_pcie_write_reg32(devinfo,
+-				       devinfo->reginfo->h2d_mailbox_1,
++				       brcmf_pcie_bcm4389_doorbell(devinfo->ci->chip, true,
++					   devinfo->reginfo->h2d_mailbox_1),
+ 				       brcmf_pcie_hostready_value(devinfo->ci->chip));
+ }
+ 
+@@ -1178,7 +1188,10 @@
+ 
+ 	brcmf_dbg(PCIE, "RING !\n");
+ 	/* Any arbitrary value will do, lets use 1 */
+-	brcmf_pcie_write_reg32(devinfo, devinfo->reginfo->h2d_mailbox_0, 1);
++	brcmf_pcie_write_reg32(devinfo,
++		brcmf_pcie_bcm4389_doorbell(devinfo->ci->chip, false,
++					  devinfo->reginfo->h2d_mailbox_0),
++		brcmf_pcie_hostready_value(devinfo->ci->chip));
+ 
+ 	return 0;
+ }

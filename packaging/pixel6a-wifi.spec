@@ -4,7 +4,7 @@
 
 Name:           pixel6a-wifi
 Version:        7.3
-Release:        15%{?dist}
+Release:        16%{?dist}
 Summary:        BCM4389 Wi-Fi driver test for Pixel 6a kernel 31
 License:        ISC AND GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -30,6 +30,7 @@ Patch45:        0045-wifi-use-bcm4389-version7-shared-buffers.patch
 Patch46:        0046-wifi-use-bcm4389-transmit-flow-header.patch
 Patch47:        0047-wifi-use-bcm4389-host-ready-value.patch
 Patch48:        0048-wifi-set-bcm4389-host-ready-capability.patch
+Patch49:        0049-wifi-use-bcm4389-legacy-doorbells.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -54,7 +55,8 @@ trapped in version 7 host setup. The firmware checks host-ready bit 0x400.
 This candidate supplies that capability with the implemented phase path
 and no OOB wake. It keeps the trap buffer, version 7 shared fields,
 transmit flow header, and Google host-ready signal. Stable transfer
-remains pending.
+remains pending. Release 15 timed out without a CPU trap record. This
+candidate uses the Google legacy doorbell registers for BCM4389.
 
 %prep
 %autosetup -n linux-%{version} -p1
@@ -90,6 +92,10 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-16
+- Use legacy BCM4389 submission and host-ready doorbell registers.
+- Keep the interrupt register setup and other chips unchanged.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-15
 - Supply the required BCM4389 version 7 host-ready capability.
 - Keep the trap buffer and correct shared fields with supported wake mode.

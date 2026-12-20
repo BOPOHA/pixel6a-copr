@@ -274,3 +274,13 @@ Header source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdh
   capability fix. No in-band wake, IDMA, SCB, extended trap, or offload
   capability is advertised. Tests check offsets, buffer size, all
   versions, unsupported firmware, and other chips. Hardware is pending.
+
+- `0049` selects legacy BCM4389 doorbells `0x140` and `0x144`, with the
+  Google value `0x12345678`. The Google submission helper selects the
+  legacy bank when DAR is not active. Its host-ready helper always
+  uses the legacy register. Fedora uses the newer `0xa20` and `0xa24`
+  bank for this PCIe core. Keep the interrupt register setup and all
+  other chips unchanged. Release 15 passed its signed build and update.
+  The first command timed out. Its private dump has no CPU trap record
+  and retains capability `0x1507`. Fedora reports a crash on any setup
+  failure. Tests check both doorbells and other chips. Hardware is pending.

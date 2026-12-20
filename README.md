@@ -38,7 +38,13 @@ accepted the flow phase mode. The 1 MiB transfer still stopped after
 test was deferred after the firmware map identified a missing capability.
 The version 7 setup function requires host-ready bit `0x400`. Releases
 10 and 12 omitted it. Release 15 supplies this bit with the phase path,
-no OOB wake, trap buffer, and correct shared fields. Hardware is pending.
+no OOB wake, trap buffer, and correct shared fields. Build `11567557`
+and the signed update passed. The first firmware command timed out.
+The private dump has no CPU trap record and retains hostcap `0x1507`.
+Fedora reports a crash when setup fails. Release 16 tests legacy
+doorbell registers `0x140` and `0x144` with Google value `0x12345678`.
+The Google driver uses this path when DAR is not active. The interrupt
+register setup remains unchanged. Hardware is pending.
 Stable transfer is not proved.
 Kernel 31, the rootfs, and boot images are reused. No further
 DNS checks are used. Stable transfers and reconnect remain pending.
