@@ -23,3 +23,12 @@ The source patch stays separate from the battery test.
 
 - `0009` converts the MAX77759 M5 cycle register from one-percent units to whole cycles. It uses the conversion in the Google `max1720x` driver. It does not recover a saved cycle-history offset.
 - `0010` tests `0xf9fe0000` as the retained framebuffer address. The test bootloader passes `reserve-fimc=0xffffff90f9fe0000`. This is an address hypothesis for a RAM-only test. Keep the tested `7.3-9` images for recovery.
+
+Release `7.3-10` passed the RAM boot, USB SSH, kernel RPM update, and
+read-only gauge module reload tests. The physical panel still showed
+the Google logo. The spec no longer applies `0010`. The patch stays as
+a record of the failed framebuffer address test.
+
+- `0011` reads the two-byte CNHS cycle-history cell at EEPROM offset `0x5a`. Google sets its high bit after the M5 register rolls over. The driver adds 655 cycles when that bit is set. The Device Tree marks the EEPROM read-only. The AT24 module supplies the NVMEM cell. [Google EEPROM source](https://android.googlesource.com/kernel/google-modules/bms/+/refs/heads/android-gs-bluejay-6.1-android16/google_eeprom.c)
+- `0012` removes unset temperature limits and unverified alert values from the read-only gauge property list. It keeps battery measurements. It adds no charger control.
+- `0013` saves the bootloader Device Tree before the Fedora handoff. It exposes `/sys/firmware/pixel6a_bootloader_fdt` for root reads. It removes RNG and KASLR seed properties from the saved copy. Use this file for RAM display tests.

@@ -130,3 +130,17 @@ module removal. It also tests framebuffer address `0xf9fe0000` from the
 bootloader command line. That address is a hypothesis. COPR and device
 tests are pending. Keep the verified `7.3-9` images for recovery.
 The cycle conversion does not recover a saved history offset.
+
+COPR build `11564684` completed kernel `7.3-10`. RAM boot, USB SSH,
+Phosh, and the signed kernel RPM update passed. The read-only gauge
+module could be removed and loaded again. It read 99% charge, about
+4.26 V, about 32 degrees C, and 79 converted register cycles.
+The installed GrapheneOS gauge reported 734 cycles. Its saved rollover
+offset accounts for the difference. The physical panel still showed
+the Google logo with framebuffer address `0xf9fe0000`.
+
+Release `7.3-11` returns to the previous framebuffer address. It adds
+read-only battery EEPROM access for the cycle-history offset. It also
+limits gauge properties to supported measurements and saves the
+bootloader Device Tree for display tests. COPR and device tests are
+pending. Keep the verified `7.3-9` images for recovery.

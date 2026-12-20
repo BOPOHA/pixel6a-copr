@@ -1,0 +1,46 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] power: Limit the read-only MAX77759 property list
+
+The RAM gauge test does not configure temperature thresholds or alerts.
+Do not expose their unset values. Keep measurements and read-only
+battery properties. Do not add charger control.
+
+--- a/drivers/power/supply/max17042_battery.c
++++ b/drivers/power/supply/max17042_battery.c
+@@ -126,6 +126,27 @@
+ 	POWER_SUPPLY_PROP_CURRENT_AVG,
+ };
+ 
++static const enum power_supply_property max77759_fg_read_only_props[] = {
++	POWER_SUPPLY_PROP_STATUS,
++	POWER_SUPPLY_PROP_PRESENT,
++	POWER_SUPPLY_PROP_TECHNOLOGY,
++	POWER_SUPPLY_PROP_CYCLE_COUNT,
++	POWER_SUPPLY_PROP_VOLTAGE_MIN_DESIGN,
++	POWER_SUPPLY_PROP_VOLTAGE_NOW,
++	POWER_SUPPLY_PROP_VOLTAGE_AVG,
++	POWER_SUPPLY_PROP_VOLTAGE_OCV,
++	POWER_SUPPLY_PROP_CAPACITY,
++	POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN,
++	POWER_SUPPLY_PROP_CHARGE_FULL,
++	POWER_SUPPLY_PROP_CHARGE_NOW,
++	POWER_SUPPLY_PROP_CHARGE_COUNTER,
++	POWER_SUPPLY_PROP_TEMP,
++	POWER_SUPPLY_PROP_HEALTH,
++	POWER_SUPPLY_PROP_SCOPE,
++	POWER_SUPPLY_PROP_CURRENT_NOW,
++	POWER_SUPPLY_PROP_CURRENT_AVG,
++};
++
+ static int max17042_get_temperature(struct max17042_chip *chip, int *temp)
+ {
+ 	int ret;
+@@ -1525,6 +1546,8 @@
+ 					 sizeof(*read_only), GFP_KERNEL);
+ 		if (!read_only)
+ 			return -ENOMEM;
++		read_only->properties = max77759_fg_read_only_props;
++		read_only->num_properties = ARRAY_SIZE(max77759_fg_read_only_props);
+ 		read_only->set_property = NULL;
+ 		read_only->property_is_writeable = NULL;
+ 		read_only->init = NULL;

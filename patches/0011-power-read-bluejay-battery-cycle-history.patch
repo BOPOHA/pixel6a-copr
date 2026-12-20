@@ -1,0 +1,105 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] power: Read the Bluejay battery cycle rollover from EEPROM
+
+Google stores the M5 cycle rollover flag in the two-byte CNHS field
+at EEPROM offset 0x5a. Read this field through an NVMEM cell. Add 655
+cycles when its high bit is set. Do not write the EEPROM or gauge.
+The field has the same offset in the Google EEPROM layout versions.
+
+--- a/drivers/power/supply/max17042_battery.c
++++ b/drivers/power/supply/max17042_battery.c
+@@ -21,6 +21,8 @@
+ #include <linux/power_supply.h>
+ #include <linux/power/max17042_battery.h>
+ #include <linux/of.h>
++#include <linux/nvmem-consumer.h>
++#include <linux/unaligned.h>
+ #include <linux/regmap.h>
+ 
+ /* Status register bits */
+@@ -88,6 +90,7 @@
+ 	bool   init_complete;
+ 	bool   hib_restore_pending;
+ 	u16    hib_cfg;
++	u16    cycle_count_offset;
+ 	unsigned int r_sns;
+ 	int    vmin;	/* in millivolts */
+ 	int    vmax;	/* in millivolts */
+@@ -298,7 +301,7 @@
+ 			return ret;
+ 
+ 		if (chip->chip_type == MAXIM_DEVICE_TYPE_MAX77759)
+-			val->intval = DIV_ROUND_CLOSEST(data, 100);
++			val->intval = DIV_ROUND_CLOSEST(data, 100) + chip->cycle_count_offset;
+ 		else
+ 			val->intval = data;
+ 		break;
+@@ -1399,6 +1402,33 @@
+ 	.n_yes_ranges = ARRAY_SIZE(max77759_fg_registers),
+ };
+ 
++static int max77759_fg_read_cycle_history(struct max17042_chip *chip)
++{
++	struct nvmem_cell *cell;
++	void *data;
++	size_t length;
++	u16 history;
++
++	if (!of_property_present(chip->dev->of_node, "nvmem-cells"))
++		return 0;
++	cell = devm_nvmem_cell_get(chip->dev, "cycle-history");
++	if (IS_ERR(cell))
++		return dev_err_probe(chip->dev, PTR_ERR(cell), "Cannot get cycle history.\n");
++	data = nvmem_cell_read(cell, &length);
++	if (IS_ERR(data))
++		return dev_err_probe(chip->dev, PTR_ERR(data), "Cannot read cycle history.\n");
++	if (length != sizeof(history)) {
++		kfree(data);
++		return -EINVAL;
++	}
++	history = get_unaligned_le16(data);
++	kfree(data);
++	if (history != 0xffff && (history & BIT(15)))
++		chip->cycle_count_offset = 655;
++	dev_info(chip->dev, "Saved cycle offset: %u\n", chip->cycle_count_offset);
++	return 0;
++}
++
+ static bool max77759_fg_no_write(struct device *dev, unsigned int reg)
+ {
+ 	return false;
+@@ -1521,6 +1551,9 @@
+ 			return dev_err_probe(dev, ret, "Cannot read gauge status.\n");
+ 		if (val & STATUS_POR_BIT)
+ 			return dev_err_probe(dev, -EAGAIN, "The gauge needs initialization.\n");
++		ret = max77759_fg_read_cycle_history(chip);
++		if (ret)
++			return ret;
+ 		read_only = devm_kmemdup(dev, max17042_desc,
+ 					 sizeof(*read_only), GFP_KERNEL);
+ 		if (!read_only)
+--- a/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
++++ b/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
+@@ -116,3 +116,22 @@
+ 		};
+ 	};
+ };
++
++&eeprom {
++	read-only;
++
++	nvmem-layout {
++		compatible = "fixed-layout";
++		#address-cells = <1>;
++		#size-cells = <1>;
++
++		battery_cycle_history: cycle-history@5a {
++			reg = <0x5a 0x2>;
++		};
++	};
++};
++
++&{/soc@0/usi@10d500c0/i2c@10d50000/fuel-gauge@36} {
++	nvmem-cells = <&battery_cycle_history>;
++	nvmem-cell-names = "cycle-history";
++};

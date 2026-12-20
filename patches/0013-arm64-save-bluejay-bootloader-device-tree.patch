@@ -1,0 +1,69 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] arm64: Save the Bluejay bootloader Device Tree for display tests
+
+Save a copy before the Fedora Device Tree replaces it. Export a read-only
+file at /sys/firmware/pixel6a_bootloader_fdt for root. Remove RNG and KASLR
+seed properties from the saved copy. Do not change the handoff tree.
+Use this file to check display reservations during RAM boot tests.
+
+--- a/arch/arm64/kernel/pixel6a-fdt.c
++++ b/arch/arm64/kernel/pixel6a-fdt.c
+@@ -3,6 +3,8 @@
+ #include <linux/errno.h>
+ #include <linux/init.h>
+ #include <linux/kernel.h>
++#include <linux/kobject.h>
++#include <linux/sysfs.h>
+ #include <linux/libfdt.h>
+ #include <linux/printk.h>
+ #include <linux/string.h>
+@@ -14,6 +16,40 @@
+ 
+ static unsigned char pixel6a_fdt[524288] __initdata __aligned(8);
+ static char pixel6a_bootargs[COMMAND_LINE_SIZE] __initdata;
++
++static unsigned char pixel6a_bootloader_fdt[524288] __aligned(8);
++static unsigned int pixel6a_bootloader_fdt_size;
++
++static struct bin_attribute pixel6a_bootloader_fdt_attr = {
++	.attr = { .name = "pixel6a_bootloader_fdt", .mode = 0400 },
++	.read = sysfs_bin_attr_simple_read,
++	.private = pixel6a_bootloader_fdt,
++};
++
++static int __init pixel6a_export_bootloader_fdt(void)
++{
++	if (!pixel6a_bootloader_fdt_size)
++		return 0;
++	pixel6a_bootloader_fdt_attr.size = pixel6a_bootloader_fdt_size;
++	return sysfs_create_bin_file(firmware_kobj, &pixel6a_bootloader_fdt_attr);
++}
++late_initcall(pixel6a_export_bootloader_fdt);
++
++static void __init pixel6a_save_bootloader_fdt(const void *firmware)
++{
++	int chosen;
++
++	if (fdt_open_into(firmware, pixel6a_bootloader_fdt,
++			  sizeof(pixel6a_bootloader_fdt)))
++		return;
++	chosen = fdt_path_offset(pixel6a_bootloader_fdt, "/chosen");
++	if (chosen >= 0) {
++		fdt_delprop(pixel6a_bootloader_fdt, chosen, "rng-seed");
++		fdt_delprop(pixel6a_bootloader_fdt, chosen, "kaslr-seed");
++	}
++	if (!fdt_pack(pixel6a_bootloader_fdt))
++		pixel6a_bootloader_fdt_size = fdt_totalsize(pixel6a_bootloader_fdt);
++}
+ 
+ static int __init pixel6a_copy_properties(void *dest, int target,
+ 					const void *source, int node)
+@@ -128,6 +164,8 @@
+ 	if (fdt_node_check_compatible(firmware, 0, "google,GS101 BLUEJAY"))
+ 		return 0;
+ 
++	pixel6a_save_bootloader_fdt(firmware);
++
+ 	ret = fdt_open_into(pixel6a_builtin_dtb, pixel6a_fdt,
+ 			    sizeof(pixel6a_fdt));
+ 	if (ret)
