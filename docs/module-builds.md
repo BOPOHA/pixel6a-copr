@@ -64,7 +64,7 @@ The development package does not supply missing Device Tree nodes.
 Keep downstream imports in documented RPM `Patch` sources. Submit
 driver RPMs through public COPR SCM builds. Do not build a source RPM
 on the user's host. `packaging/pixel6a-wifi.spec` is the first driver-only
-candidate. The SCM entry is `drivers/wifi/.copr/Makefile`. Its build and
+candidate. The root SCM entry selects it by spec name. Its build and
 hardware tests are pending. It keeps the kernel 31 release fixed.
 
 The packaged host tools are aarch64 executables from the native COPR

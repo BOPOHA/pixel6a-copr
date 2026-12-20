@@ -6,7 +6,8 @@ The kernel and Device Tree stay at `7.3.0-pixel6a.31.fc45.aarch64`.
 
 The parent repository supplies the upstream source archive and RPM
 patches. Run this build from the full repository checkout. The COPR
-entry is `.copr/Makefile` in this directory. COPR builds the source RPM.
+entry is the root `.copr/Makefile`. It uses the selected spec name.
+COPR builds the source RPM from the full checkout.
 
 ```sh
 copr-cli buildscm vorona/pixel6a-copr \
@@ -33,4 +34,7 @@ recovery. Remove the RPM and run `depmod` to restore the kernel modules.
 
 Do not raise the accepted firmware protocol version without a protocol
 port. A firmware upload does not prove a Wi-Fi interface or connection.
-The initial build and device tests remain pending.
+The first source build, `11567161`, failed because COPR selected the
+root entry while its current directory was `drivers/wifi`. The root
+entry now uses the repository path and the requested spec. The next
+build and device tests remain pending.
