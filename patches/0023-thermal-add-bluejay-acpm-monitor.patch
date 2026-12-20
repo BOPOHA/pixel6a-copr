@@ -1,0 +1,177 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] thermal: Add an optional Bluejay ACPM temperature monitor
+
+Use the upstream ACPM temperature-read API. Google GS101 Device Tree
+uses channel 9 and IDs 0, 1, and 2 for BIG, MID, and LITTLE CPU sensors.
+Register read-only zones without trips. Load the module manually.
+Do not set firmware controls, interrupts, thresholds, or calibration.
+This test module supplies measurements. It does not supply protection.
+---
+--- a/drivers/thermal/samsung/Kconfig
++++ b/drivers/thermal/samsung/Kconfig
+@@ -10,3 +10,11 @@
+ 	  the TMU, reports temperature and handles cooling action if defined.
+ 	  This driver uses the Exynos core thermal APIs and TMU configuration
+ 	  data from the supported SoCs.
++
++config PIXEL6A_TMU_MONITOR
++	tristate "Bluejay ACPM CPU temperature monitor"
++	depends on ARCH_EXYNOS && EXYNOS_ACPM_PROTOCOL && OF
++	help
++	  Read Bluejay CPU temperatures through the upstream ACPM API.
++	  Load this test module manually. It has no thermal trips or cooling.
++	  It does not change firmware thermal controls or calibration.
+--- a/drivers/thermal/samsung/Makefile
++++ b/drivers/thermal/samsung/Makefile
+@@ -4,3 +4,5 @@
+ #
+ obj-$(CONFIG_EXYNOS_THERMAL)			+= exynos_thermal.o
+ exynos_thermal-y				:= exynos_tmu.o
++
++obj-$(CONFIG_PIXEL6A_TMU_MONITOR) += pixel6a_tmu_monitor.o
+--- /dev/null
++++ b/drivers/thermal/samsung/pixel6a_tmu_monitor.c
+@@ -0,0 +1,143 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#include <linux/err.h>
++#include <linux/firmware/samsung/exynos-acpm-protocol.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/slab.h>
++#include <linux/thermal.h>
++
++#define PIXEL6A_TMU_CHANNEL 9
++#define PIXEL6A_TMU_SENSORS 3
++
++struct pixel6a_tmu_sensor {
++	struct acpm_handle *acpm;
++	struct thermal_zone_device *zone;
++	u8 id;
++};
++
++struct pixel6a_tmu {
++	struct pixel6a_tmu_sensor sensors[PIXEL6A_TMU_SENSORS];
++};
++
++static struct platform_device *pixel6a_tmu_device;
++static const char * const pixel6a_tmu_names[] = {
++	"gs101-cpu-big", "gs101-cpu-mid", "gs101-cpu-little",
++};
++
++static int pixel6a_tmu_read(struct pixel6a_tmu_sensor *sensor, int *temp)
++{
++	int degrees, ret;
++
++	ret = sensor->acpm->ops->tmu.read_temp(sensor->acpm,
++					     PIXEL6A_TMU_CHANNEL,
++					     sensor->id, &degrees);
++	if (ret)
++		return ret;
++	if (degrees < -40 || degrees > 125)
++		return -ERANGE;
++	*temp = degrees * 1000;
++	return 0;
++}
++
++static int pixel6a_tmu_get_temp(struct thermal_zone_device *zone, int *temp)
++{
++	return pixel6a_tmu_read(thermal_zone_device_priv(zone), temp);
++}
++
++static const struct thermal_zone_device_ops pixel6a_tmu_ops = {
++	.get_temp = pixel6a_tmu_get_temp,
++};
++
++static const struct thermal_zone_params pixel6a_tmu_params = {
++	.no_hwmon = true,
++};
++
++static void pixel6a_tmu_remove(struct platform_device *pdev)
++{
++	struct pixel6a_tmu *tmu = platform_get_drvdata(pdev);
++	unsigned int i;
++
++	for (i = 0; i < PIXEL6A_TMU_SENSORS; i++) {
++		if (!IS_ERR_OR_NULL(tmu->sensors[i].zone))
++			thermal_zone_device_unregister(tmu->sensors[i].zone);
++	}
++}
++
++static int pixel6a_tmu_probe(struct platform_device *pdev)
++{
++	struct device_node *np;
++	struct acpm_handle *acpm;
++	struct pixel6a_tmu *tmu;
++	unsigned int i;
++	int temp, ret;
++
++	np = of_find_compatible_node(NULL, NULL, "google,gs101-acpm-ipc");
++	if (!np)
++		return -ENODEV;
++	acpm = devm_acpm_get_by_node(&pdev->dev, np);
++	of_node_put(np);
++	if (IS_ERR(acpm))
++		return PTR_ERR(acpm);
++	if (!acpm->ops || !acpm->ops->tmu.read_temp)
++		return -EOPNOTSUPP;
++	tmu = devm_kzalloc(&pdev->dev, sizeof(*tmu), GFP_KERNEL);
++	if (!tmu)
++		return -ENOMEM;
++	platform_set_drvdata(pdev, tmu);
++	for (i = 0; i < PIXEL6A_TMU_SENSORS; i++) {
++		struct pixel6a_tmu_sensor *sensor = &tmu->sensors[i];
++
++		sensor->acpm = acpm;
++		sensor->id = i;
++		ret = pixel6a_tmu_read(sensor, &temp);
++		if (ret)
++			goto cleanup;
++		/* Read temperatures only. Do not set firmware thermal controls. */
++		sensor->zone = thermal_tripless_zone_device_register(
++			pixel6a_tmu_names[i], sensor, &pixel6a_tmu_ops,
++			&pixel6a_tmu_params);
++		if (IS_ERR(sensor->zone)) {
++			ret = PTR_ERR(sensor->zone);
++			goto cleanup;
++		}
++		dev_info(&pdev->dev, "%s: %d milli C. Monitor only.\n",
++			 pixel6a_tmu_names[i], temp);
++	}
++	return 0;
++cleanup:
++	pixel6a_tmu_remove(pdev);
++	return dev_err_probe(&pdev->dev, ret, "The ACPM temperature test failed.\n");
++}
++
++static struct platform_driver pixel6a_tmu_driver = {
++	.remove = pixel6a_tmu_remove,
++	.driver = { .name = "pixel6a-tmu-monitor" },
++};
++
++static int __init pixel6a_tmu_init(void)
++{
++	int ret;
++
++	if (!of_machine_is_compatible("google,gs101-bluejay"))
++		return -ENODEV;
++	pixel6a_tmu_device = platform_device_register_simple(
++		"pixel6a-tmu-monitor", -1, NULL, 0);
++	if (IS_ERR(pixel6a_tmu_device))
++		return PTR_ERR(pixel6a_tmu_device);
++	ret = platform_driver_probe(&pixel6a_tmu_driver, pixel6a_tmu_probe);
++	if (ret)
++		platform_device_unregister(pixel6a_tmu_device);
++	return ret;
++}
++
++static void __exit pixel6a_tmu_exit(void)
++{
++	platform_driver_unregister(&pixel6a_tmu_driver);
++	platform_device_unregister(pixel6a_tmu_device);
++}
++
++module_init(pixel6a_tmu_init);
++module_exit(pixel6a_tmu_exit);
++MODULE_DESCRIPTION("Read Bluejay CPU temperatures through upstream ACPM");
++MODULE_LICENSE("GPL");

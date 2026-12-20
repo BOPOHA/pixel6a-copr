@@ -3,7 +3,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        19%{?dist}
+Release:        20%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -30,6 +30,7 @@ Patch19:        0019-drm-test-bluejay-bootloader-frame-trigger.patch
 Patch20:        0020-input-fix-st-class-cleanup-for-reload.patch
 Patch21:        0021-drm-restore-bluejay-frame-trigger-on-restart.patch
 Patch22:        0022-power-add-max77759-charge-inhibit.patch
+Patch23:        0023-thermal-add-bluejay-acpm-monitor.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  gcc
@@ -62,7 +63,7 @@ for setting in MAGIC_SYSRQ WATCHDOG_SYSFS NVMEM NVMEM_SYSFS NVMEM_REBOOT_MODE MO
     grep -qx "CONFIG_${setting}=y" .config || { echo "Set CONFIG_${setting}=y."; exit 1; }
 done
 grep -qx 'CONFIG_USB_ETH=m' .config
-for setting in SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24 TOUCHSCREEN_ST_FTS_V521_SPI DRM_PIXEL6A_DISPLAY_HANDOFF; do
+for setting in PIXEL6A_TMU_MONITOR SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24 TOUCHSCREEN_ST_FTS_V521_SPI DRM_PIXEL6A_DISPLAY_HANDOFF; do
     grep -qx "CONFIG_${setting}=m" .config || { echo "Set CONFIG_${setting}=m."; exit 1; }
 done
 test "$(make -s ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" kernelrelease)" = "%{kver}"
@@ -84,6 +85,10 @@ install -D -m 0644 arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb "$dir/dtb
 %{_prefix}/lib/modules/%{kver}/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-20
+- Add an optional ACPM CPU temperature monitor.
+- Keep firmware thermal controls unchanged.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-19
 - Add standard MAX77759 charge inhibit control.
 - Keep charging inhibited until Fedora sets a charge policy.

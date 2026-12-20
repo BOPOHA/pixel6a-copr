@@ -19,23 +19,38 @@ Fastboot reports OS slot `a` as successful after the guarded userspace
 boot flag update. The image repository verifies the tested `devinfo`
 format and changes only the successful bit. Firmware, calibration data,
 and GPT entries are unchanged. Android `super`, encryption `metadata`,
-and OS slot `b` remain. Native SELinux is permissive. Charging control,
+and OS slot `b` remain. Native SELinux is permissive. The charge-limit transition,
 CPU thermal protection, and long use remain untested. No host source
 RPM build was used. The current desktop uses simpledrm and Pixman.
 
-## Earlier RAM tests
+## Charging and thermal candidates
 
 Kernel `7.3-19` adds standard MAX77759 charge-behaviour control. It
 starts with charging inhibited until Fedora sets a policy. Google
 defines buck mode `0x4` for the input power path without charging.
-The patch does not change gauge or calibration registers. COPR and RAM
-device tests are pending. Kernel 18 remains installed for recovery.
+The patch does not change gauge or calibration registers. COPR build
+[11566708](https://copr.fedorainfracloud.org/coprs/build/11566708) passed.
+The signed RPM passed a kernel-only DNF install beside kernel 18. Kernel
+19 RAM boot with the existing ext4 root passed USB SSH and Phosh. At 99%,
+the charger reports external power and `inhibit-charge`. The Fedora policy
+service passed. An invalid policy returned `EINVAL` without a state change.
+The 78–80% transition and unplugged use remain untested. Kernel 18 remains
+the installed OS boot image at this point.
 
 The kernel 18 native power-off request stopped SSH, but its USB gadget
 stayed present for more than 90 seconds. A manual reset restored Fedora.
 Treat native power off as failed. The earlier kernel 17 RAM result below
 is separate. The physical clock now avoids the front camera opening
 through an image-layer GTK style rule.
+
+Kernel `7.3-20` adds an optional `pixel6a_tmu_monitor` module. It uses
+the upstream ACPM temperature-read API on the Google GS101 channel `9`.
+It reads BIG, MID, and LITTLE CPU sensors. Load it manually for the first
+test. It has no thermal trips or cooling controls. It does not change
+firmware thermal controls or calibration. Compilation and device readings
+remain pending. This module does not supply CPU thermal protection.
+
+## Earlier RAM tests
 
 COPR build [11564962](https://copr.fedorainfracloud.org/coprs/build/11564962)
 completed kernel `7.3-17` on 2026-12-20. The project RPM signature check
