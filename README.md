@@ -7,6 +7,14 @@ Fedora 45. Community sources enter the build only through RPM patches.
 
 ## Current device results
 
+The user now prefers Google's BCM4389 vendor driver with Fedora patches.
+The [source review and plan](docs/vendor-wifi-review.md) verifies the
+community import against Google and checks today's driver commit.
+Two native build checks found an authorization API mismatch, missing
+legacy GPIO support, and logging declarations. Custom PCIe interfaces
+are also required. No vendor module has been loaded on Bluejay.
+The next driver target is the vendor module with matching PCIe support.
+
 Wi-Fi release 22 passed public SCM build `11567749`, all four source
 tests, signatures, native update, PCIe, scan, association, and DHCP.
 The default route uses `wlp1s0`. Initial direct IP HTTP returned 403.
@@ -23,8 +31,10 @@ exact kernel 31 development package, Clang, four compiler jobs, and a
 build took 3.279 seconds. A clean module rebuild with ccache took
 4.252 seconds. All 47 cacheable calls were hits. The module hashes stayed
 the same. Source tests and exact module kernel version checks passed.
-Native module loading remains a separate test. COPR produces signed
-release RPMs from public Git source.
+Native release 22 modules loaded and started firmware. A connection
+attempt then failed, and control commands timed out. No Internet request
+passed in that native runtime test. COPR produces signed release RPMs
+from public Git source.
 
 ```sh
 make native-wifi-source
