@@ -358,3 +358,15 @@ Release 21 uses patches `0046`, `0047`, `0051`, and `0053`. It excludes
 `0045`, `0048`, `0049`, `0050`, and `0052`. This returns to the release
 19 start path and isolates the receive packet ID test. The kernel,
 Device Tree, root file system, and boot images stay unchanged.
+
+
+Release 21 passed public SCM build `11567739`, all three source tests,
+project signatures, native update, PCIe, scan, association, and DHCP.
+The default route used `wlp1s0` through the access point. IP HTTP returned
+403 and Google HTTPS returned 200. Both used phone source `192.168.1.155`.
+The second IP request timed out. No laptop peer traffic ran. Excluding
+packet ID zero did not fix repeated Internet traffic. USB SSH and Phosh
+stayed active. The RX and TX ring counters in `msgbuf_stats` are cached.
+They do not prove the current firmware index. A five-second firmware
+console capture showed ongoing event records, with no new trap text.
+The debug settings were restored. Stable browser use remains pending.

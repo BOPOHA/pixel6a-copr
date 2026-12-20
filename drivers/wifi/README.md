@@ -8,7 +8,9 @@ Release 20 passed public SCM build `11567720` and the signed native
 update. PCIe passed, but the first firmware command timed out. Release
 21 returns to the release 19 start path. It excludes receive packet ID
 zero, which the pinned Google driver reserves as invalid. It reserves
-one extra receive ID. Hardware validation is pending.
+one extra receive ID. Build `11567739`, the signed update, and scan
+passed. Initial IP HTTP and Google HTTPS passed. The second IP request
+timed out. Packet ID zero did not fix repeated Internet traffic.
 
 Driver release 9 passed public COPR build
 [11567465](https://copr.fedorainfracloud.org/coprs/build/11567465).

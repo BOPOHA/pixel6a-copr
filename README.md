@@ -37,7 +37,17 @@ packet ID zero for BCM4389. The pinned Google driver reserves zero as
 invalid. Fedora can allocate zero after receive IDs wrap. The candidate
 keeps transmit IDs unchanged and reserves one extra receive ID. Source
 tests cover all receive indices, buffer limits, and other chips.
-Hardware validation is pending.
+
+Release 21 passed public SCM build `11567739`, all three source tests,
+project signatures, native update, PCIe, scan, association, and DHCP.
+The default route used `wlp1s0` through the access point. IP HTTP returned
+403 and Google HTTPS returned 200. Both used phone source `192.168.1.155`.
+The second IP request timed out. No laptop peer traffic ran. Excluding
+packet ID zero did not fix repeated Internet traffic. USB SSH and Phosh
+stayed active. The RX and TX ring counters in `msgbuf_stats` are cached.
+They do not prove the current firmware index. A five-second firmware
+console capture showed ongoing event records, with no new trap text.
+The debug settings were restored. Stable browser use remains pending.
 
 The following records describe earlier tests.
 
