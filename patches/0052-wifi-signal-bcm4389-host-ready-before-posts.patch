@@ -1,0 +1,79 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] brcmfmac: signal BCM4389 host ready before buffer posts
+
+The pinned Google driver defaults hostrdy_after_init to true. It signals
+host ready after common ring setup and before receive buffer posts.
+Its host-ready signal always uses legacy DoorBell1 register 0x144.
+Fedora signals ready after buffer posts, in bus preinit. The explicit
+version 7 setup in release 16 timed out before its first firmware query.
+
+Signal ready before brcmf_attach posts receive buffers. Common rings,
+DMA indices, scratch buffers, and the trap buffer are complete at this
+point. brcmf_pcie_request_irq has masked device interrupts. Keep them
+masked until bus preinit, when the driver context exists. Do not send
+the initial ready signal twice. Keep normal doorbell registers and
+all other chips unchanged. Existing resume signalling stays in use.
+This is a start order test. Stable Wi-Fi remains pending.
+
+Reference: kernel/google-modules/wlan/bcmdhd/bcm4389 commit
+  de86f6ec77fd3ea86aba02b8c045a4f9fac69732
+  dhd_pcie.c: hostrdy_after_init default and dhd_bus_hostready
+  dhd_msgbuf.c: dhd_prot_init before receive buffer posting
+Source: original Fedora change against Linux 7.3 using the documented ABI.
+---
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
+@@ -1027,6 +1027,19 @@
+ 			       devinfo->reginfo->int_fn0);
+ }
+ 
++static u32 brcmf_pcie_bcm4389_doorbell(u32 chip, bool ready, u32 reg)
++{
++	if (chip == BRCM_CC_4389_CHIP_ID && ready)
++		return BRCMF_PCIE_PCIE2REG_H2D_MAILBOX_1;
++
++	return reg;
++}
++
++static bool brcmf_pcie_bcm4389_ready_early(u32 chip, u8 version)
++{
++	return chip == BRCM_CC_4389_CHIP_ID && version == BRCMF_PCIE_SHARED_VERSION_7;
++}
++
+ static u32 brcmf_pcie_hostready_value(u32 chip)
+ {
+ 	return chip == BRCM_CC_4389_CHIP_ID ? 0x12345678 : 1;
+@@ -1036,7 +1049,8 @@
+ {
+ 	if (devinfo->shared.flags & BRCMF_PCIE_SHARED_HOSTRDY_DB1)
+ 		brcmf_pcie_write_reg32(devinfo,
+-				       devinfo->reginfo->h2d_mailbox_1,
++				       brcmf_pcie_bcm4389_doorbell(devinfo->ci->chip, true,
++					   devinfo->reginfo->h2d_mailbox_1),
+ 				       brcmf_pcie_hostready_value(devinfo->ci->chip));
+ }
+ 
+@@ -1624,7 +1638,9 @@
+ 	brcmf_dbg(PCIE, "Enter\n");
+ 
+ 	brcmf_pcie_intr_enable(buspub->devinfo);
+-	brcmf_pcie_hostready(buspub->devinfo);
++	if (!brcmf_pcie_bcm4389_ready_early(buspub->devinfo->ci->chip,
++					buspub->devinfo->shared.version))
++		brcmf_pcie_hostready(buspub->devinfo);
+ 
+ 	return 0;
+ }
+@@ -2495,6 +2511,12 @@
+ 	bus->msgbuf->max_flowrings = devinfo->shared.max_flowrings;
+ 
+ 	init_waitqueue_head(&devinfo->mbdata_resp_wait);
++
++	/* Common rings are ready. IRQs stay masked until bus preinit. */
++	if (brcmf_pcie_bcm4389_ready_early(devinfo->ci->chip, devinfo->shared.version)) {
++		brcmf_pcie_hostready(devinfo);
++		pci_info(devinfo->pdev, "BCM4389 host ready before buffer posts.\n");
++	}
+ 
+ 	ret = brcmf_attach(&devinfo->pdev->dev);
+ 	if (ret)

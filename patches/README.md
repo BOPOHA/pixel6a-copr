@@ -324,3 +324,18 @@ association, DHCP, default Wi-Fi route, IP HTTP 403, and Google HTTPS
 200 passed. Both web requests used the phone Wi-Fi source address.
 The later laptop ping failed before bulk transfer. IP HTTP then failed.
 The SCB field change did not fix the traffic fault. USB SSH stayed active.
+
+Release 19 repeated Internet requests after a clean RAM boot. Initial
+IP HTTP 403 and Google HTTPS 200 passed. The second IP HTTP request
+failed after five seconds. No laptop peer ping or Wi-Fi SSH transfer
+ran. The fault also affects repeated Internet requests.
+
+- `0052` signals BCM4389 host ready after common ring setup and before
+  receive buffer posts. The Google driver defaults `hostrdy_after_init`
+  to true. It always uses legacy DoorBell1 `0x144`. The candidate
+  restores the version 7 shared fields and capabilities from `0045`
+  and `0048`. Device IRQs stay masked until bus preinit. The initial
+  ready signal is sent once. Normal doorbell registers and other chips
+  stay unchanged. Existing resume signals remain. Source tests check
+  setup order, masked IRQs, both doorbell cases, versions, and other
+  chips. Hardware validation is pending.

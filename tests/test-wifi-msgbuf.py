@@ -42,10 +42,30 @@ int main(void)
     assert(brcmf_pcie_hostready_value(BRCM_CC_4389_CHIP_ID) == 0x12345678);
     assert(brcmf_pcie_hostready_value(0x4356) == 1);
     assert(brcmf_pcie_hostready_value(0) == 1);
+    assert(brcmf_pcie_bcm4389_doorbell(BRCM_CC_4389_CHIP_ID, false, 0xa20) == 0xa20);
+    assert(brcmf_pcie_bcm4389_doorbell(BRCM_CC_4389_CHIP_ID, true, 0xa24) == 0x144);
+    assert(brcmf_pcie_bcm4389_doorbell(0x4356, false, 0xa20) == 0xa20);
+    assert(brcmf_pcie_bcm4389_doorbell(0x4356, true, 0xa24) == 0xa24);
+    assert(brcmf_pcie_bcm4389_doorbell(0x4356, false, 0x140) == 0x140);
+    assert(brcmf_pcie_bcm4389_doorbell(0x4356, true, 0x144) == 0x144);
+    assert(BRCMF_SHARED_HOST_CAP_OFFSET == 84);
+    assert(BRCMF_SHARED_HOST_TRAP_ADDR_OFFSET == 88);
+    assert(BRCMF_DMA_HOST_TRAP_BUF_LEN == 4096);
+    assert(brcmf_pcie_bcm4389_hostcap(BRCM_CC_4389_CHIP_ID, 7,
+           BRCMF_PCIE_SHARED_HOSTRDY_DB1) == 0x1507);
+    assert(brcmf_pcie_bcm4389_hostcap(BRCM_CC_4389_CHIP_ID, 7, 0) == 0);
+    assert(brcmf_pcie_bcm4389_hostcap(0x4356, 7, UINT32_MAX) == 0);
     for (unsigned version = 0; version <= 255; version++) {
-        assert(brcmf_pcie_legacy_ringupd(BRCM_CC_4389_CHIP_ID, version) ==
-               (version != 7));
-        assert(brcmf_pcie_legacy_ringupd(0x4356, version));
+        u32 cap = brcmf_pcie_bcm4389_hostcap(BRCM_CC_4389_CHIP_ID,
+                                           version, UINT32_MAX);
+        assert(cap == (version == 7 ? 0x1507 : 0));
+        assert(brcmf_pcie_bcm4389_hostcap(BRCM_CC_4389_CHIP_ID,
+                                         version, 0) == 0);
+    }
+    for (unsigned version = 0; version <= 255; version++) {
+        assert(brcmf_pcie_bcm4389_ready_early(BRCM_CC_4389_CHIP_ID, version) ==
+               (version == 7));
+        assert(!brcmf_pcie_bcm4389_ready_early(0x4356, version));
     }
     test_init_chip(&bus, &devinfo);
     assert(bus.chip == BRCM_CC_4389_CHIP_ID && bus.chiprev == 3);
@@ -151,6 +171,13 @@ def main():
     args = parser.parse_args()
     source = args.source.read_text()
     pcie = args.pcie_source.read_text()
+    setup = pcie[pcie.rindex("static void brcmf_pcie_setup("): ]
+    setup = setup[:setup.index("fail:")]
+    assert setup.index("brcmf_pcie_init_ringbuffers(devinfo)") < setup.index("brcmf_pcie_init_scratchbuffers(devinfo)")
+    assert setup.index("brcmf_pcie_request_irq(devinfo)") < setup.index("brcmf_pcie_hostready(devinfo)") < setup.index("brcmf_attach(&devinfo->pdev->dev)")
+    irq = pcie[pcie.index("static int brcmf_pcie_request_irq("):]
+    irq = irq[:irq.index("static void brcmf_pcie_release_irq(")]
+    assert "brcmf_pcie_intr_disable(devinfo)" in irq and "brcmf_pcie_intr_enable(" not in irq
     probe = pcie[pcie.index("brcmf_pcie_probe(struct pci_dev *pdev"):]
     probe = probe[:probe.index("ret = brcmf_alloc(")]
     assignments = re.findall(r"bus->chip(?:rev)?\s*=[^;]+;", probe)
@@ -161,7 +188,7 @@ def main():
         "struct brcmf_pciedev_info *devinfo) {\n" +
         "\n".join(assignments) + "\n}\n"
     )
-    constants = re.search(r"^#define BRCMF_PCIE_SHARED_VERSION_7\s+7$", pcie, re.MULTILINE).group() + "\n"
+    constants = ""
     for name in ("NR_RX_PKTIDS", "BRCMF_MSGBUF_MAX_EVENTBUF_POST",
                  "BRCMF_MSGBUF_MAX_IOCTLRESPBUF_POST"):
         match = re.search(r"^#define " + name + r"\s+\d+$", source, re.MULTILINE)
@@ -169,7 +196,9 @@ def main():
             raise ValueError("Missing production constant: " + name)
         constants += match.group() + "\n"
     helpers = function(pcie, "brcmf_pcie_hostready_value")
-    helpers += function(pcie, "brcmf_pcie_legacy_ringupd")
+    helpers += function(pcie, "brcmf_pcie_bcm4389_doorbell")
+    helpers += function(pcie, "brcmf_pcie_bcm4389_ready_early")
+    helpers += function(pcie, "brcmf_pcie_bcm4389_hostcap")
     helpers += function(source, "brcmf_msgbuf_set_h2d_epoch")
     helpers += function(source, "brcmf_msgbuf_set_h2d_phase")
     helpers += function(source, "brcmf_msgbuf_rx_data_limit")
@@ -177,6 +206,16 @@ def main():
     if match is None:
         raise ValueError("Missing production transmit message type.")
     constants += match.group() + "\n"
+    for name in ("BRCMF_SHARED_HOST_CAP_OFFSET", "BRCMF_SHARED_HOST_TRAP_ADDR_OFFSET",
+                 "BRCMF_DMA_HOST_TRAP_BUF_LEN", "BRCMF_PCIE_SHARED_VERSION_7",
+                 "BRCMF_PCIE_SHARED_HOSTRDY_DB1", "BRCMF_BCM4389_HOSTCAP_PHASE",
+                 "BRCMF_BCM4389_HOSTCAP_HOSTREADY", "BRCMF_BCM4389_HOSTCAP_NO_OOB_WAKE",
+                 "BRCMF_PCIE_PCIE2REG_H2D_MAILBOX_0", "BRCMF_PCIE_PCIE2REG_H2D_MAILBOX_1"):
+        match = re.search(r"^#define " + name + r"\s+(?:0x[0-9a-fA-F]+|[0-9]+)$",
+                          pcie, re.MULTILINE)
+        if match is None:
+            raise ValueError("Missing production constant: " + name)
+        constants += match.group() + "\n"
     with tempfile.TemporaryDirectory(prefix="pixel6a-msgbuf-") as directory:
         path = pathlib.Path(directory)
         (path / "test.c").write_text(

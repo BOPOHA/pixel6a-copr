@@ -22,8 +22,12 @@ keeps the working start path and existing doorbells. Public build
 PCIe, scan, association, DHCP, default route, IP HTTP 403, and Google
 HTTPS 200 passed. Both web requests used phone source `192.168.1.155`
 on Wi-Fi. The later laptop ping and IP HTTP failed. The field change
-did not fix the traffic fault. Repeated Internet requests without
-laptop peer traffic are the next test.
+did not fix the traffic fault. The first Internet-only IP and Google requests passed after a clean
+RAM boot. The second IP request timed out. No laptop peer traffic ran.
+Release 20 tests the Google default ready order. It signals host ready
+before receive buffer posts, with device interrupts still masked.
+It uses legacy DoorBell1 and keeps normal submission doorbells.
+Hardware validation is pending.
 
 The following records describe earlier tests.
 
