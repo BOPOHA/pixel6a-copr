@@ -1,0 +1,352 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] input: Use GPIO descriptors for the Bluejay ST SPI driver
+
+Use managed GPIO descriptors and standard irq-gpios and reset-gpios
+properties. Keep reset pin levels unchanged with raw GPIO operations.
+Keep the IRQ pin as an input. Check Device Tree and IRQ setup errors.
+Remove the legacy of_gpio header. Keep the firmware write blocks.
+
+--- a/drivers/input/touchscreen/fts_spi/fts.h
++++ b/drivers/input/touchscreen/fts_spi/fts.h
+@@ -31,6 +31,7 @@
+ #ifndef _LINUX_FTS_I2C_H_
+ #define _LINUX_FTS_I2C_H_
+ 
++#include <linux/gpio/consumer.h>
+ #include <linux/workqueue.h>
+ #include <linux/sysfs.h>
+ #include <linux/notifier.h>
+@@ -168,9 +169,9 @@
+ 
+ struct fts_hw_platform_data {
+ 	int (*power)(bool on);
+-	int irq_gpio;
+-	int reset_gpio;
+-	int avdd_gpio;
++	struct gpio_desc *irq_gpio;
++	struct gpio_desc *reset_gpio;
++	struct gpio_desc *avdd_gpio;
+ 	unsigned long irq_flags;
+ 	unsigned int x_max;
+ 	unsigned int y_max;
+--- a/drivers/input/touchscreen/fts_spi/fts.c
++++ b/drivers/input/touchscreen/fts_spi/fts.c
+@@ -48,8 +48,7 @@
+ #include <linux/hardirq.h>
+ #endif
+ 
+-#include <linux/gpio.h>
+-#include <linux/of_gpio.h>
++#include <linux/gpio/consumer.h>
+ #include <linux/pinctrl/consumer.h>
+ #include <linux/regulator/consumer.h>
+ 
+@@ -3378,11 +3377,11 @@
+ 	}
+ 
+ 	if (info->board->avdd_gpio) {
+-		gpio_direction_output(info->board->avdd_gpio, 0);
+-	}
+-
+-	if (info->board->reset_gpio != GPIO_NOT_DEFINED)
+-		gpio_set_value(info->board->reset_gpio, 0);
++		gpiod_direction_output_raw(info->board->avdd_gpio, 0);
++	}
++
++	if (info->board->reset_gpio)
++		gpiod_set_raw_value_cansleep(info->board->reset_gpio, 0);
+ 	else
+ 		mdelay(300);
+ 
+@@ -3405,14 +3404,14 @@
+ 	}
+ 
+ 	if (info->board->avdd_gpio) {
+-		gpio_direction_output(info->board->avdd_gpio, 1);
++		gpiod_direction_output_raw(info->board->avdd_gpio, 1);
+ 	}
+ 
+ 	mdelay(6);
+ 
+-	if (info->board->reset_gpio != GPIO_NOT_DEFINED) {
++	if (info->board->reset_gpio) {
+ 		mdelay(10);
+-		gpio_set_value(info->board->reset_gpio, 1);
++		gpiod_set_raw_value_cansleep(info->board->reset_gpio, 1);
+ 	}
+ 
+ 	release_all_touches(info);
+@@ -3672,7 +3671,7 @@
+ 	}
+ 
+ 	if (info->board->avdd_gpio) {
+-		gpio_direction_output(info->board->avdd_gpio, 1);
++		gpiod_direction_output_raw(info->board->avdd_gpio, 1);
+ 	}
+ 
+ 	return OK;
+@@ -3681,7 +3680,7 @@
+ 	if (info->avdd_reg)
+ 		regulator_disable(info->avdd_reg);
+ 	if (info->board->avdd_gpio)
+-		gpio_direction_output(info->board->avdd_gpio, 0);
++		gpiod_direction_output_raw(info->board->avdd_gpio, 0);
+ 
+ disable_bus_reg:
+ 	if (info->vdd_reg)
+@@ -3699,38 +3698,13 @@
+  * @param state initial value (if the direction is in, this parameter is ignored)
+  * return error code
+  */
+-static int fts_gpio_setup(int gpio, bool config, int dir, int state)
+-{
+-	int retval = 0;
+-	unsigned char buf[16];
+-
+-	if (config) {
+-		if (!fts_info->gpio_has_request) {
+-			snprintf(buf, 16, "fts_gpio_%u\n", gpio);
+-			retval = gpio_request(gpio, buf);
+-			if (retval) {
+-				logError(
+-					1,
+-					"%s %s: Failed to get gpio %d (code: %d)",
+-					tag, __func__, gpio, retval);
+-				return retval;
+-			}
+-		}
+-
+-		if (dir == 0)
+-			retval = gpio_direction_input(gpio);
+-		else
+-			retval = gpio_direction_output(gpio, state);
+-		if (retval) {
+-			logError(1, "%s %s: Failed to set gpio %d direction",
+-				 tag, __func__, gpio);
+-			return retval;
+-		}
+-	} else {
+-		gpio_free(gpio);
+-	}
+-
+-	return retval;
++static int fts_gpio_setup(struct gpio_desc *gpio, bool config, int dir, int state)
++{
++	if (!gpio || !config)
++		return 0;
++	if (dir == 0)
++		return gpiod_direction_input(gpio);
++	return gpiod_direction_output_raw(gpio, state);
+ }
+ 
+ /**
+@@ -3742,15 +3716,14 @@
+ 	int retval;
+ 	struct fts_hw_platform_data *bdata = info->board;
+ 
+-	retval = fts_gpio_setup(bdata->irq_gpio, true, alway_output_low ? 1 : 0,
+-				0);
++	retval = fts_gpio_setup(bdata->irq_gpio, true, 0, 0);
+ 	if (retval < 0) {
+ 		logError(1, "%s %s: Failed to configure irq GPIO\n", tag,
+ 			 __func__);
+ 		goto err_gpio_irq;
+ 	}
+ 
+-	if (bdata->reset_gpio >= 0) {
++	if (bdata->reset_gpio) {
+ 		retval = fts_gpio_setup(bdata->reset_gpio, true, 1,
+ 					alway_output_low ? 0 : 1);
+ 		if (retval < 0) {
+@@ -3764,7 +3737,7 @@
+ 
+ err_gpio_reset:
+ 	fts_gpio_setup(bdata->irq_gpio, false, 0, 0);
+-	bdata->reset_gpio = GPIO_NOT_DEFINED;
++	bdata->reset_gpio = NULL;
+ err_gpio_irq:
+ 	return retval;
+ }
+@@ -3822,9 +3795,11 @@
+ 	struct fts_config_info *config_info;
+ 	u32 temp_val;
+ 
+-	bdata->irq_gpio = of_get_named_gpio(np, "fts,irq-gpio", 0);
+-
+-	logError(0, "%s irq_gpio = %d\n", tag, bdata->irq_gpio);
++	bdata->irq_gpio = devm_gpiod_get(dev, "irq", GPIOD_IN);
++	if (IS_ERR(bdata->irq_gpio))
++		return dev_err_probe(dev, PTR_ERR(bdata->irq_gpio), "Cannot get touch IRQ GPIO.\n");
++
++	logError(0, "%s irq_gpio = %p\n", tag, bdata->irq_gpio);
+ 	retval = of_property_read_string(np, "fts,pwr-reg-name", &name);
+ 	if (retval == -EINVAL)
+ 		bdata->avdd_reg_name = NULL;
+@@ -3845,22 +3820,12 @@
+ 		logError(0, "%s bus_reg_name = %s\n", tag, name);
+ 	}
+ 
+-	retval = of_get_named_gpio(np, "fts,avdd-gpio", 0);
+-	if (retval < 0) {
+-		logError(0,"%s can't find avdd-gpio[%d]\n", tag, retval);
+-		bdata->avdd_gpio = 0;
+-	} else {
+-		logError(0,"%s get avdd-gpio[%d] from dt\n", tag, retval);
+-		bdata->avdd_gpio = retval;
+-	}
+-
+-	if (of_property_read_bool(np, "fts,reset-gpio-enable")) {
+-		bdata->reset_gpio =
+-			of_get_named_gpio(np, "fts,reset-gpio", 0);
+-		logError(0, "%s reset_gpio =%d\n", tag, bdata->reset_gpio);
+-	} else {
+-		bdata->reset_gpio = GPIO_NOT_DEFINED;
+-	}
++	bdata->avdd_gpio = devm_gpiod_get_optional(dev, "avdd", GPIOD_ASIS);
++	if (IS_ERR(bdata->avdd_gpio))
++		return dev_err_probe(dev, PTR_ERR(bdata->avdd_gpio), "Cannot get touch supply GPIO.\n");
++	bdata->reset_gpio = devm_gpiod_get_optional(dev, "reset", GPIOD_ASIS);
++	if (IS_ERR(bdata->reset_gpio))
++		return dev_err_probe(dev, PTR_ERR(bdata->reset_gpio), "Cannot get touch reset GPIO.\n");
+ 
+ 	retval = of_property_read_u32(np, "fts,irq-flags", &temp_val);
+ 	if (retval < 0)
+@@ -4561,7 +4526,9 @@
+ 			error = -ENOMEM;
+ 			goto ProbeErrorExit_1;
+ 		}
+-		parse_dt(&client->dev, info->board);
++		error = parse_dt(&client->dev, info->board);
++		if (error)
++			goto ProbeErrorExit_1;
+ 	}
+ 	logError(0, "%s SET GPIOS: \n", tag);
+ 	info->gpio_has_request = false;
+@@ -4615,8 +4582,12 @@
+ 		goto ProbeErrorExit_3_1;
+ 	}
+ 
+-	info->client->irq = gpio_to_irq(info->board->irq_gpio);
+-	logError(1, "%s gpio_num:%d, irq:%d\n", tag, info->board->irq_gpio,
++	info->client->irq = gpiod_to_irq(info->board->irq_gpio);
++	if (info->client->irq < 0) {
++		error = info->client->irq;
++		goto ProbeErrorExit_3_1;
++	}
++	logError(1, "%s gpio_num:%p, irq:%d\n", tag, info->board->irq_gpio,
+ 		 info->client->irq);
+ 
+ 	logError(0, "%s SET Event Handler: \n", tag);
+@@ -4918,13 +4889,14 @@
+ 		devm_pinctrl_put(info->ts_pinctrl);
+ 	if (info->gpio_has_request) {
+ 		fts_gpio_setup(info->board->irq_gpio, false, 0, 0);
+-		if (info->board->reset_gpio >= 0)
++		if (info->board->reset_gpio)
+ 			fts_gpio_setup(info->board->reset_gpio, false, 0, 0);
+ 	}
+ 
+ ProbeErrorExit_1:
+ 	if (fts_info == info)
+ 		fts_info = NULL;
++	setResetGpio(NULL);
+ 	kfree(info);
+ 
+ ProbeErrorExit_0:
+@@ -4980,6 +4952,7 @@
+ 	fts_gpio_setup(info->board->irq_gpio, false, 0, 0);
+ 	fts_gpio_setup(info->board->reset_gpio, false, 0, 0);
+ 	fts_info = NULL;
++	setResetGpio(NULL);
+ #ifdef CONFIG_SECURE_TOUCH
+ 	fts_secure_remove(info);
+ #endif
+--- a/drivers/input/touchscreen/fts_spi/fts_lib/ftsCore.c
++++ b/drivers/input/touchscreen/fts_spi/fts_lib/ftsCore.c
+@@ -22,7 +22,7 @@
+ #include <linux/delay.h>
+ #include <linux/slab.h>
+ #include <linux/interrupt.h>
+-#include <linux/gpio.h>
++#include <linux/gpio/consumer.h>
+ #include "ftsCompensation.h"
+ #include "ftsCore.h"
+ #include "ftsError.h"
+@@ -38,8 +38,7 @@
+ SysInfo systemInfo; /*Global System Info variable, accessible in all the driver*/
+ /** @}*/
+ 
+-static int reset_gpio =
+-	GPIO_NOT_DEFINED; /*gpio number of the rest pin, the value is  GPIO_NOT_DEFINED if the reset pin is not connected*/
++static struct gpio_desc *reset_gpio;
+ static int
+ 	system_reseted_up; /*flag checked during resume to understand if there was a system reset and restore the proper state*/
+ static int
+@@ -75,10 +74,10 @@
+ * Set the reset_gpio variable with the actual gpio number of the board link to the reset pin
+ * @param gpio gpio number link to the reset pin of the IC
+ */
+-void setResetGpio(int gpio)
++void setResetGpio(struct gpio_desc *gpio)
+ {
+ 	reset_gpio = gpio;
+-	logError(0, "%s setResetGpio: reset_gpio = %d\n", tag, reset_gpio);
++	logError(0, "%s setResetGpio: reset_gpio = %p\n", tag, reset_gpio);
+ }
+ 
+ /**
+@@ -104,14 +103,14 @@
+ 		resetErrorList();
+ 		fts_disableInterruptNoSync();
+ 
+-		if (reset_gpio == GPIO_NOT_DEFINED) {
++		if (!reset_gpio) {
+ 			res = fts_writeU8UX(FTS_CMD_HW_REG_W, ADDR_SIZE_HW_REG,
+ 					    ADDR_SYSTEM_RESET, data,
+ 					    ARRAY_SIZE(data));
+ 		} else {
+-			gpio_set_value(reset_gpio, 0);
++			gpiod_set_raw_value_cansleep(reset_gpio, 0);
+ 			mdelay(10);
+-			gpio_set_value(reset_gpio, 1);
++			gpiod_set_raw_value_cansleep(reset_gpio, 1);
+ 			res = OK;
+ 		}
+ 		if (res < OK) {
+--- a/drivers/input/touchscreen/fts_spi/fts_lib/ftsCore.h
++++ b/drivers/input/touchscreen/fts_spi/fts_lib/ftsCore.h
+@@ -164,7 +164,8 @@
+ /** @}*/
+ 
+ int initCore(struct fts_ts_info *info);
+-void setResetGpio(int gpio);
++struct gpio_desc;
++void setResetGpio(struct gpio_desc *gpio);
+ int fts_system_reset(void);
+ int isSystemResettedUp(void);
+ int isSystemResettedDown(void);
+--- a/drivers/input/touchscreen/fts_spi/fts_lib/ftsIO.c
++++ b/drivers/input/touchscreen/fts_spi/fts_lib/ftsIO.c
+@@ -28,7 +28,6 @@
+ #include <linux/stdarg.h>
+ #include <linux/delay.h>
+ #include <linux/ctype.h>
+-#include <linux/of_gpio.h>
+ 
+ #ifdef I2C_INTERFACE
+ #include <linux/i2c.h>
+--- a/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
++++ b/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
+@@ -101,10 +101,9 @@
+ 			     &spi11_bus &spi11_cs>;
+ 		pinctrl-1 = <&ts_irq &ts_reset &ap2aoc &aoc2ap_irq
+ 			     &spi11_bus &spi11_cs>;
+-		fts,irq-gpio = <&gpa9 0 GPIO_ACTIVE_LOW>;
++		irq-gpios = <&gpa9 0 GPIO_ACTIVE_LOW>;
+ 		fts,irq-flags = <0x2008>; /* IRQF_TRIGGER_LOW | IRQF_ONESHOT */
+-		fts,reset-gpio-enable;
+-		fts,reset-gpio = <&gpp26 0 GPIO_ACTIVE_LOW>;
++		reset-gpios = <&gpp26 0 GPIO_ACTIVE_LOW>;
+ 		fts,bus-reg-name = "vdd";
+ 		fts,pwr-reg-name = "avdd";
+ 		vdd-supply = <&s2mpg10_ldo25m>;

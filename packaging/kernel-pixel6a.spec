@@ -3,7 +3,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        11%{?dist}
+Release:        12%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -21,6 +21,8 @@ Patch9:         0009-power-convert-max77759-cycle-units.patch
 Patch11:        0011-power-read-bluejay-battery-cycle-history.patch
 Patch12:        0012-power-limit-max77759-read-only-properties.patch
 Patch13:        0013-arm64-save-bluejay-bootloader-device-tree.patch
+Patch14:        0014-dts-link-bluejay-gauge-to-usb-power.patch
+Patch15:        0015-input-port-bluejay-st-spi-gpio-api.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  gcc
@@ -53,7 +55,7 @@ for setting in NVMEM NVMEM_SYSFS MODULE_UNLOAD ARM64_4K_PAGES ARM64_VA_BITS_48 A
     grep -qx "CONFIG_${setting}=y" .config || { echo "Set CONFIG_${setting}=y."; exit 1; }
 done
 grep -qx 'CONFIG_USB_ETH=m' .config
-for setting in SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24; do
+for setting in SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24 TOUCHSCREEN_ST_FTS_V521_SPI; do
     grep -qx "CONFIG_${setting}=m" .config || { echo "Set CONFIG_${setting}=m."; exit 1; }
 done
 test "$(make -s ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" kernelrelease)" = "%{kver}"
@@ -75,6 +77,11 @@ install -D -m 0644 arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb "$dir/dtb
 %{_prefix}/lib/modules/%{kver}/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-12
+- Link the fuel gauge to the USB power supply for status reads.
+- Port the ST SPI touchscreen to managed GPIO descriptors.
+- Keep gauge, EEPROM, and touchscreen firmware writes disabled.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-11
 - Read the battery cycle rollover from a read-only EEPROM cell.
 - Limit gauge properties to supported read-only measurements.

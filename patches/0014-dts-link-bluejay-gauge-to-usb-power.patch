@@ -1,0 +1,16 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] arm64: dts: Link the Bluejay gauge to the USB power source
+
+The TCPM source supply uses the USB Type-C controller Device Tree node.
+Link the fuel gauge to this supply for battery status calculation.
+The live Fedora test reports this source online. This change does not
+configure the charger or change gauge registers.
+
+--- a/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
++++ b/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
+@@ -134,4 +134,5 @@
+ &{/soc@0/usi@10d500c0/i2c@10d50000/fuel-gauge@36} {
+ 	nvmem-cells = <&battery_cycle_history>;
+ 	nvmem-cell-names = "cycle-history";
++	power-supplies = <&{/soc@0/usi@10d500c0/i2c@10d50000/usb-typec@25}>;
+ };

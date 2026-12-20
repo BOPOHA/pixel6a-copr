@@ -144,3 +144,9 @@ read-only battery EEPROM access for the cycle-history offset. It also
 limits gauge properties to supported measurements and saves the
 bootloader Device Tree for display tests. COPR and device tests are
 pending. Keep the verified `7.3-9` images for recovery.
+
+
+Release `7.3-12` links the gauge to the existing TCPM USB power supply
+for status calculation. It also ports the ST SPI module to managed GPIO
+descriptors. The module keeps firmware writes disabled. COPR and manual
+device tests are pending. The boot initramfs does not load this module.

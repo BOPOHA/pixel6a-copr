@@ -32,3 +32,7 @@ a record of the failed framebuffer address test.
 - `0011` reads the two-byte CNHS cycle-history cell at EEPROM offset `0x5a`. Google sets its high bit after the M5 register rolls over. The driver adds 655 cycles when that bit is set. The Device Tree marks the EEPROM read-only. The AT24 module supplies the NVMEM cell. [Google EEPROM source](https://android.googlesource.com/kernel/google-modules/bms/+/refs/heads/android-gs-bluejay-6.1-android16/google_eeprom.c)
 - `0012` removes unset temperature limits and unverified alert values from the read-only gauge property list. It keeps battery measurements. It adds no charger control.
 - `0013` saves the bootloader Device Tree before the Fedora handoff. It exposes `/sys/firmware/pixel6a_bootloader_fdt` for root reads. It removes RNG and KASLR seed properties from the saved copy. Use this file for RAM display tests.
+
+
+- `0014` links the fuel gauge to the TCPM USB power supply. The live Fedora source reports `online=1`. This lets the upstream gauge status code use that supply. It does not configure the charger.
+- `0015` ports the ST SPI touchscreen to managed GPIO descriptors. It uses standard `irq-gpios` and `reset-gpios` properties. It keeps the IRQ pin as an input. Raw reset operations keep the physical pin levels unchanged. Device Tree and IRQ setup errors now stop probe. Firmware write blocks remain active. The module still needs compiler and device tests.
