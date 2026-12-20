@@ -58,21 +58,28 @@ remain pending.
 
 ## Kernel development package
 
-Candidate 30 adds `kernel-pixel6a-devel` for driver-only COPR builds.
+Kernel 31 supplies `kernel-pixel6a-devel` for driver-only COPR builds.
 It exports the exact configuration, generated headers, module symbols,
 and Kbuild tools. The runtime kernel remains a separate minimal RPM.
 COPR compiles an external test module against the packaged development
 files and checks its vermagic. Build 30 stopped at this check because
 the version script did not receive the RPM release suffix.
-Candidate 31 exports that suffix. Its package check remains pending.
+Kernel 31 exports that suffix. Its package check passed.
 The recorded full build uses four native Clang compiler jobs. It has
 no verified persistent ccache. See [module build reuse](docs/module-builds.md).
 Public SCM build [11567067](https://copr.fedorainfracloud.org/coprs/build/11567067)
 failed at the release check. COPR builds the source RPM and both binary RPMs.
-Candidate 31 is in public SCM build
+Kernel 31 passed public SCM build
 [11567081](https://copr.fedorainfracloud.org/coprs/build/11567081).
 The upstream Kbuild version script returned the exact release with the
-exported setting. The external-module package check remains pending.
+exported setting. COPR compiled an external module and checked its
+vermagic against `7.3.0-pixel6a.31.fc45.aarch64`. Both binary RPM
+signatures passed. Each download is about 13 MiB. The development files
+use about 63 MiB after installation. No full kernel object tree is included.
+The signed runtime RPM passed a kernel-only DNF update without removing
+fallback modules. Kernel 31 RAM boot passed native ext4, USB SSH, Phosh,
+simpledrm, zero failed units, and NFC initialization. Kernel 21 remains
+in the installed boot partitions.
 
 COPR build [11566777](https://copr.fedorainfracloud.org/coprs/build/11566777)
 supplies the tested native kernel `7.3-21`. Fedora 45 now boots from installed

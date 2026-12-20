@@ -12,14 +12,17 @@ update keeps the device rootfs. These steps do not reuse kernel objects.
 
 ## Matching development package
 
-Kernel candidate 30 adds `kernel-pixel6a-devel`. It contains the completed
+Kernel 31 supplies `kernel-pixel6a-devel`. It contains the completed
 configuration, generated headers, Kconfig files, module symbols, and
 Kbuild tools for the exact Pixel kernel release. The files are under
 `/usr/src/kernels/KERNEL_RELEASE`. The standard `build` link points there.
 The exported Makefile keeps the same local version by default.
 Candidate 31 exports that setting to the Kbuild version script.
 Build 30 stopped because the script did not receive the release suffix.
-The package check must pass before a driver-only RPM uses these files.
+Public COPR build `11567081` passed the exact release and external-module
+checks. Both RPM signatures passed. The module was compiled against the
+exported directory after RPM build-root processing. Its vermagic starts
+with `7.3.0-pixel6a.31.fc45.aarch64`.
 
 The package omits the full kernel image and driver object tree. The
 runtime kernel package does not require the development package.
