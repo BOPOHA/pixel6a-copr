@@ -161,3 +161,15 @@ firmware paths need a separate port. Its repository claims do not prove
 working Wi-Fi on Bluejay. The Nura Bluejay page lists Wi-Fi as broken.
 Use the code as a reference only. Keep the upstream Fedora driver path.
 Import any needed downstream code through documented RPM patches.
+
+
+## Native development build
+
+Use `make native-wifi-source` at the repository root to export the active
+RPM Patch sources for a native module build. The archive includes checksums,
+source tests, and the source commit. It has no firmware. A native Fedora
+45 build with the exact kernel 31 development package passed. The first
+build took 39.1 seconds. A clean rebuild with ccache took 4.3 seconds.
+All 47 cacheable calls were hits. Module hashes stayed the same. Device
+loading of those native modules remains pending. COPR continues to build
+signed release RPMs from public Git. No local SRPM build is needed.

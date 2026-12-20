@@ -13,7 +13,10 @@ rpm_flags := --define '_topdir $(top)' --define '_sourcedir $(top)/SOURCES' \
 	--define '_tmppath $(top)/TMP' --define 'dist $(dist)' \
 	--define '_smp_build_ncpus $(jobs)' $(rpmbuild_flags)
 
-.PHONY: build clean srpm sources
+.PHONY: build clean srpm sources native-wifi-source
+native-wifi-source: $(source)
+	bash scripts/export-native-wifi-source.sh "$(if $(source_archive),$(source_archive),out/native-wifi-source.tar.xz)"
+
 build: sources
 	rpmbuild $(rpm_flags) --target aarch64 -bb $(spec)
 	install -d out

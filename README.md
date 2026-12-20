@@ -7,6 +7,45 @@ Fedora 45. Community sources enter the build only through RPM patches.
 
 ## Current device results
 
+Wi-Fi release 22 passed public SCM build `11567749`, all four source
+tests, signatures, native update, PCIe, scan, association, and DHCP.
+The default route uses `wlp1s0`. Initial direct IP HTTP returned 403.
+Google HTTPS returned 200. Both used the phone Wi-Fi source address.
+The second IP request timed out. Current firmware indices show receive
+and control progress, with stalled transmit completions. Stable Wi-Fi
+traffic remains pending. USB SSH and Phosh stayed active.
+
+## Native module builds
+
+Native Wi-Fi builds now pass on Fedora 45 aarch64. The phone uses the
+exact kernel 31 development package, Clang, four compiler jobs, and a
+256 MB ccache limit. The first build took 39.109 seconds. An unchanged
+build took 3.279 seconds. A clean module rebuild with ccache took
+4.252 seconds. All 47 cacheable calls were hits. The module hashes stayed
+the same. Source tests and exact module kernel version checks passed.
+Native module loading remains a separate test. COPR produces signed
+release RPMs from public Git source.
+
+```sh
+make native-wifi-source
+```
+
+This creates `out/native-wifi-source.tar.xz`. The exporter verifies the
+Linux archive. It extracts the Wi-Fi directory and applies the active
+RPM `Patch:` sources. It includes the source commit, expanded spec,
+source tests, and file checksums. It does not build an SRPM. The tested
+archive was 462 KiB. Pass this artifact to an independent device build
+tool through USB SSH. The kernel and Device Tree remain at kernel 31.
+
+The 100 MB USB SSH upload passed at 24.5 MB/s. A local write with a
+storage flush passed at 348 MB/s. Test files were removed. A laptop HTTP
+proxy also passed verified Google HTTPS. That proxy used USB networking.
+It does not change the direct Wi-Fi traffic result.
+
+## Earlier device test notes
+
+These records describe earlier candidate plans and results.
+
 Signed release 13 was restored after the release 18 start failure.
 The phone returned direct IP HTTP 403 from CloudFront. It then returned
 HTTP 200 from `https://google.com` after the redirect to `www.google.com`.
