@@ -62,6 +62,12 @@ PMU syscon driver but omitted the NVMEM driver. This correction is a
 candidate until a device test confirms Fastboot return. It does not
 change the read-only battery gauge or EEPROM driver.
 
+Kernel 18 passed RAM boot and USB SSH. No systemd unit failed. The
+NVMEM reboot-mode driver was bound. Warm reboot to bootloader left USB
+absent for more than two minutes. A cold reset image is built with the
+same kernel and initramfs. Its device test is pending. Manual recovery
+with Power and Volume Down reached Fastboot. No partition write started.
+
 Restart with the display module active and UFS loaded returned to
 GrapheneOS. ADB reported boot completion. This test used the callback,
 PID 1 reboot, and a 30-second systemd watchdog. It does not isolate the
