@@ -41,6 +41,12 @@ Release `7.3-4` used the kernel defaults for 52-bit addresses. Linux can
 use 48-bit addresses on older CPUs with those defaults. The new setting
 removes this fallback from the boot test. It is not a confirmed fix.
 
+The Device Tree uses `google,gs101-reboot`. Release `7.3-5` builds
+`CONFIG_POWER_RESET_SYSCON` and `CONFIG_SYSCON_REBOOT_MODE` into the
+kernel. The first driver provides the GS101 restart operation. The
+second driver stores the requested boot mode. Release `7.3-4` omitted
+both drivers. Device verification is pending.
+
 The GS101 USB node uses `google,gs101-dwusb3`. The upstream
 `CONFIG_USB_DWC3_EXYNOS` driver supports this node. The
 `CONFIG_USB_DWC3_GOOGLE` driver supports `google,lga-dwc3` on a later
