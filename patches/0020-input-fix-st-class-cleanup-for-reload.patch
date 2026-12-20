@@ -1,0 +1,66 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] input: Fix ST class cleanup for module reload
+
+The first Bluejay probe passes. Removal leaves the touch class behind.
+Reload then gets EEXIST from class_create. Error cleanup uses that error
+pointer in device_destroy and causes a kernel Oops.
+
+Check class creation, propagate its error, and destroy the class on
+removal. Do not destroy an uncreated device on probe failure. This patch
+adds no touchscreen firmware or calibration writes.
+---
+--- a/drivers/input/touchscreen/fts_spi/fts.c
++++ b/drivers/input/touchscreen/fts_spi/fts.c
+@@ -4714,12 +4714,18 @@
+ 	}
+ #endif
+ 
+-	if (info->fts_tp_class == NULL)
+-		info->fts_tp_class = class_create("touch");
++	info->fts_tp_class = class_create("touch");
++	if (IS_ERR(info->fts_tp_class)) {
++		retval = PTR_ERR(info->fts_tp_class);
++		info->fts_tp_class = NULL;
++		goto ProbeErrorExit_7;
++	}
+ 	info->fts_touch_dev = device_create(info->fts_tp_class, NULL,
+ 					    DCHIP_ID_0, info, FTS_TOUCH_DEV_NAME);
+ 
+ 	if (IS_ERR(info->fts_touch_dev)) {
++		retval = PTR_ERR(info->fts_touch_dev);
++		info->fts_touch_dev = NULL;
+ 		logError(1,
+ 			 "%s ERROR: Failed to create device for the sysfs!\n",
+ 			 tag);
+@@ -4746,7 +4752,10 @@
+ 	return OK;
+ ProbeErrorExit_8:
+ 	fts_disableInterrupt();
+-	device_destroy(info->fts_tp_class, DCHIP_ID_0);
++	if (info->fts_touch_dev)
++		device_destroy(info->fts_tp_class, DCHIP_ID_0);
++	class_destroy(info->fts_tp_class);
++	info->fts_tp_class = NULL;
+ 	if (info->tp_lockdown_info_proc)
+ 		remove_proc_entry(FTS_TP_LOCKDOWN_INFO_NAME, NULL);
+ 	if (info->tp_data_dump_proc)
+@@ -4756,10 +4765,6 @@
+ 	info->tp_lockdown_info_proc = NULL;
+ 	info->tp_data_dump_proc = NULL;
+ 	info->tp_fw_version_proc = NULL;
+-/*
+-	class_destroy(info->fts_tp_class);
+-	info->fts_tp_class = NULL;
+-*/
+ ProbeErrorExit_7:
+ 	if (info->irq_registered || info->event_dispatch_table)
+ 		fts_interrupt_uninstall(info);
+@@ -4864,6 +4869,8 @@
+ 	destroy_workqueue(info->fwu_workqueue);
+ #endif
+ 	device_destroy(info->fts_tp_class, DCHIP_ID_0);
++	class_destroy(info->fts_tp_class);
++	info->fts_tp_class = NULL;
+ #ifdef FTS_DEBUG_FS
+ 	if (info->debugfs)
+ 		debugfs_remove(info->debugfs);

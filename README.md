@@ -32,8 +32,8 @@ reported the battery and USB power. Gauge writes and initialization are
 blocked. Charging control has not been tested.
 
 The ST SPI touchscreen module completed probe and created an `fts`
-input device. Module removal and reload passed before the desktop opened
-that input device. Firmware writes, calibration, and flash interfaces
+input device. Removal left the sysfs class behind. Reload caused a kernel
+Oops in error cleanup. Kernel `7.3-16` adds a fix. Its device test is pending. Firmware writes, calibration, and flash interfaces
 are disabled. Probe logged errors when it read optional lockdown data.
 No physical touch event has been tested. The GPIO key module also
 created an input device. No physical key press has been tested.
@@ -150,3 +150,9 @@ mode only reads the display setup. The `enable=1` option checks that
 setup before it changes two trigger bits. Removal restores those bits.
 COPR build and device tests are pending. Keep kernel `7.3-14` as the
 verified battery and USB input.
+
+Kernel `7.3-15` build `11564933` was cancelled to include the ST cleanup
+fix in one build. Kernel `7.3-16` includes the frame trigger module and
+patch `0020`. Its COPR build and device tests are pending. USB SSH stayed
+available after the kernel `7.3-14` touchscreen error. Do not treat that
+reload test as a pass.

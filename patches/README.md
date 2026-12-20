@@ -45,3 +45,5 @@ a record of the failed framebuffer address test.
 - `0018` guards ST debugfs cleanup when `FTS_DEBUG_FS` is disabled. Build `11564746` failed on the absent structure field. The patch keeps the debugfs interface disabled.
 
 - `0019` adds the optional `pixel6a_display_handoff` module. The verified DPP0 shadow registers use `0xfac00000`, `1080x2400`, and BGRA8888. Readback contains Phosh. DECON0 stays at frame 5 while the TE counter advances. The module reads this setup by default. Set `enable=1` only for the RAM display test. It checks the board and display registers before it changes the hardware trigger enable and DECON mask bits. It restores those bits on removal or if no frame advances. It adds no panel firmware update, native panel driver, or brightness control.
+
+- `0020` fixes ST class cleanup and class creation errors. The first probe passed on kernel `7.3-14`. Removal left `/class/touch` behind. Reload caused a kernel Oops when error cleanup used the failed class pointer. This patch destroys the class and checks the creation result. A fresh kernel and device reload test are required.

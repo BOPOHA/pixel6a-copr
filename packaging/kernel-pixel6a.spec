@@ -3,7 +3,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        15%{?dist}
+Release:        16%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -27,6 +27,7 @@ Patch16:        0016-input-omit-st-ram-firmware-tables.patch
 Patch17:        0017-power-read-max77759-nominal-full-capacity.patch
 Patch18:        0018-input-guard-disabled-st-debugfs-cleanup.patch
 Patch19:        0019-drm-test-bluejay-bootloader-frame-trigger.patch
+Patch20:        0020-input-fix-st-class-cleanup-for-reload.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  gcc
@@ -81,6 +82,9 @@ install -D -m 0644 arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb "$dir/dtb
 %{_prefix}/lib/modules/%{kver}/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-16
+- Fix ST class cleanup and errors for module reload.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-15
 - Add an optional checked bootloader frame trigger module.
 
