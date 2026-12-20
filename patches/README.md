@@ -290,3 +290,18 @@ PCIe passed. The first firmware command timed out before scan.
 Release 17 excludes patches `0045` and `0048`. It keeps patches `0047`
 and `0049` to test the legacy doorbells against the working start path.
 No IP test passed in release 16. USB SSH and Phosh stayed active.
+
+Release 17 passed public SCM build `11567642`, all three source tests,
+the signed update, PCIe, scan, association, DHCP, direct IP HTTP 403,
+and ping. Its transfer stopped after 56 KiB. The next HTTP request
+failed. The legacy doorbells did not fix data transfer.
+
+- `0050` tests host IPC version 6 with matching TX and RX completion
+  sizes. The Google start code selects the active version from host
+  capabilities. Version 7 uses sizes 24 and 40. Earlier versions use
+  sizes 16 and 32. The existing Fedora path did not advertise a host
+  version. Release 18 retains `0045` for the trap buffer and correct
+  shared fields. It excludes `0048` and `0049`. It advertises no OOB
+  wake, but no phase validation or host-ready gating. Other chips keep
+  their existing version and sizes. Source tests cover all versions
+  and other chips. Hardware validation remains pending.

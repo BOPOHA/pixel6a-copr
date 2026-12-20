@@ -7,6 +7,18 @@ Fedora 45. Community sources enter the build only through RPM patches.
 
 ## Current device results
 
+Release 17 passed public COPR build
+[11567642](https://copr.fedorainfracloud.org/coprs/build/11567642).
+The signed update, PCIe, scan, association, DHCP, direct IP HTTP 403,
+and ping passed. The HTTP response identifies CloudFront. The 1 MiB
+transfer stopped after 56 KiB. HTTP failed after the stall. USB SSH and
+Phosh stayed active. The legacy doorbells did not fix data transfer.
+Release 18 tests explicit host IPC version 6 with matching completion
+sizes. It retains the trap buffer and correct shared fields. It uses
+the existing doorbell bank. Hardware validation is pending.
+
+The following records describe earlier tests.
+
 Driver release 9 passed public COPR build
 [11567465](https://copr.fedorainfracloud.org/coprs/build/11567465).
 Its source build took 55 seconds and its RPM build took 38 seconds.

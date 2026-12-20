@@ -42,12 +42,17 @@ int main(void)
     assert(brcmf_pcie_hostready_value(BRCM_CC_4389_CHIP_ID) == 0x12345678);
     assert(brcmf_pcie_hostready_value(0x4356) == 1);
     assert(brcmf_pcie_hostready_value(0) == 1);
-    assert(brcmf_pcie_bcm4389_doorbell(BRCM_CC_4389_CHIP_ID, false, 0xa20) == 0x140);
-    assert(brcmf_pcie_bcm4389_doorbell(BRCM_CC_4389_CHIP_ID, true, 0xa24) == 0x144);
-    assert(brcmf_pcie_bcm4389_doorbell(0x4356, false, 0xa20) == 0xa20);
-    assert(brcmf_pcie_bcm4389_doorbell(0x4356, true, 0xa24) == 0xa24);
-    assert(brcmf_pcie_bcm4389_doorbell(0x4356, false, 0x140) == 0x140);
-    assert(brcmf_pcie_bcm4389_doorbell(0x4356, true, 0x144) == 0x144);
+    assert(BRCMF_SHARED_HOST_CAP_OFFSET == 84);
+    assert(BRCMF_SHARED_HOST_TRAP_ADDR_OFFSET == 88);
+    assert(BRCMF_DMA_HOST_TRAP_BUF_LEN == 4096);
+    for (unsigned version = 0; version <= 255; version++) {
+        assert(brcmf_pcie_ipc_version(BRCM_CC_4389_CHIP_ID, version) ==
+               (version == 7 ? 6 : version));
+        assert(brcmf_pcie_ipc_version(0x4356, version) == version);
+        assert(brcmf_pcie_bcm4389_hostcap(BRCM_CC_4389_CHIP_ID, version) ==
+               (version == 7 ? 0x1006 : 0));
+        assert(brcmf_pcie_bcm4389_hostcap(0x4356, version) == 0);
+    }
     test_init_chip(&bus, &devinfo);
     assert(bus.chip == BRCM_CC_4389_CHIP_ID && bus.chiprev == 3);
     brcmf_msgbuf_set_h2d_epoch(&msgbuf, &rx, &packet);
@@ -170,7 +175,8 @@ def main():
             raise ValueError("Missing production constant: " + name)
         constants += match.group() + "\n"
     helpers = function(pcie, "brcmf_pcie_hostready_value")
-    helpers += function(pcie, "brcmf_pcie_bcm4389_doorbell")
+    helpers += function(pcie, "brcmf_pcie_ipc_version")
+    helpers += function(pcie, "brcmf_pcie_bcm4389_hostcap")
     helpers += function(source, "brcmf_msgbuf_set_h2d_epoch")
     helpers += function(source, "brcmf_msgbuf_set_h2d_phase")
     helpers += function(source, "brcmf_msgbuf_rx_data_limit")
@@ -178,8 +184,9 @@ def main():
     if match is None:
         raise ValueError("Missing production transmit message type.")
     constants += match.group() + "\n"
-    for name in ("BRCMF_PCIE_PCIE2REG_H2D_MAILBOX_0",
-                 "BRCMF_PCIE_PCIE2REG_H2D_MAILBOX_1"):
+    for name in ("BRCMF_SHARED_HOST_CAP_OFFSET", "BRCMF_SHARED_HOST_TRAP_ADDR_OFFSET",
+                 "BRCMF_DMA_HOST_TRAP_BUF_LEN", "BRCMF_PCIE_SHARED_VERSION_7",
+                 "BRCMF_BCM4389_COMPAT_IPC_VERSION", "BRCMF_BCM4389_HOSTCAP_NO_OOB_WAKE"):
         match = re.search(r"^#define " + name + r"\s+(?:0x[0-9a-fA-F]+|[0-9]+)$",
                           pcie, re.MULTILINE)
         if match is None:
