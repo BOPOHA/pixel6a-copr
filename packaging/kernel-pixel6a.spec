@@ -3,7 +3,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        28%{?dist}
+Release:        29%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -37,6 +37,7 @@ Patch26:        0026-wifi-add-bcm4389-c1-test-entry.patch
 Patch27:        0027-bluetooth-add-manual-bluejay-uart-test.patch
 Patch28:        0028-wifi-use-bcm4389-sysmem-bank-fields.patch
 Patch29:        0029-bluetooth-defer-first-bcm4389-baud-update.patch
+Patch30:        0030-nfc-add-manual-bluejay-direct-nci-test.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc
@@ -71,7 +72,7 @@ for setting in DYNAMIC_DEBUG BRCMDBG SOUND SERIAL_DEV_BUS BT_HCIUART_SERDEV BT_H
     grep -qx "CONFIG_${setting}=y" .config || { echo "Set CONFIG_${setting}=y."; exit 1; }
 done
 grep -qx 'CONFIG_USB_ETH=m' .config
-for setting in SND_SEQUENCER PIXEL6A_BT_TEST PCIE_GS101_TEST CFG80211 BRCMFMAC BT BT_HCIUART SND SND_SOC PIXEL6A_TMU_MONITOR SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24 TOUCHSCREEN_ST_FTS_V521_SPI DRM_PIXEL6A_DISPLAY_HANDOFF; do
+for setting in NFC NFC_NCI NFC_PIXEL6A_ST21NFC PIXEL6A_NFC_TEST SND_SEQUENCER PIXEL6A_BT_TEST PCIE_GS101_TEST CFG80211 BRCMFMAC BT BT_HCIUART SND SND_SOC PIXEL6A_TMU_MONITOR SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24 TOUCHSCREEN_ST_FTS_V521_SPI DRM_PIXEL6A_DISPLAY_HANDOFF; do
     grep -qx "CONFIG_${setting}=m" .config || { echo "Set CONFIG_${setting}=m."; exit 1; }
 done
 test "$(make -s ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" kernelrelease)" = "%{kver}"
@@ -80,6 +81,9 @@ dtb=arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb
 # Check resource lengths before a hardware probe.
 test "$(fdtget -t x "$dtb" /pcie@14520000 reg)" = "0 14520000 2000 0 14550000 2000 0 14540000 1000 0 14800000 301000 0 60ffe000 2000"
 test "$(fdtget -t x "$dtb" /pcie@14520000 interrupts)" = "0 1fe 4 0"
+test "$(fdtget "$dtb" /soc@0/usi@109600c0 status)" = "disabled"
+test "$(fdtget "$dtb" /soc@0/usi@109600c0/i2c@10960000/nfc@8 compatible)" = "pixel6a,st21nfc-test"
+test "$(fdtget -t x "$dtb" /soc@0/usi@109600c0/i2c@10960000/nfc@8 interrupts)" = "0 4"
 %make_build ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" Image.lz4 modules exynos/google/gs101-bluejay.dtb
 
 %install
@@ -97,6 +101,10 @@ install -D -m 0644 arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb "$dir/dtb
 %{_prefix}/lib/modules/%{kver}/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-29
+- Add a manual Bluejay NFC bus and direct NCI transport test.
+- Keep the NFC bus disabled until USB SSH and timed recovery are ready.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-28
 - Use BCM4389 SYSMEM RAM bank fields and check firmware RAM readback.
 - Defer the first Bluetooth baud update until HCI initialization.

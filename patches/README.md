@@ -115,3 +115,16 @@ baud command timed out. No Wi-Fi or Bluetooth scan passed.
   UART speed remains 115200 baud. Device tests remain pending.
 
 Controller source: https://android.googlesource.com/kernel/gs/+/993d11ecb15948d2af1bbf1414e73ba00343d57b/drivers/pci/controller/dwc/pcie-exynos-rc.c
+
+- `0030` adds a manual Bluejay NFC bus and direct Linux NCI transport.
+  The Pixel ST21NFC firmware uses three-byte NCI headers without NDLC.
+  The driver uses the verified USI7 bus, reset and IRQ GPIOs, and PMU
+  clock-pad bit 0. Close restores the saved clock bit. It adds no firmware
+  download or secure-element command. The manual bus module keeps the
+  Device Tree change until reboot. Source patches apply without fuzz.
+  The compiled Device Tree keeps USI7 disabled and checks its NFC address
+  and IRQ shape. Clock source setup and hardware tests remain pending.
+
+NFC source: https://android.googlesource.com/kernel/google-modules/nfc/+/bc086de230162e9fc77bd59f9791d30d7f2c9e47/st21nfc.c
+
+NFC board source: https://android.googlesource.com/kernel/devices/google/gs101/+/refs/tags/android-16.0.0_r0.9/dts/gs101-whitefin-nfc.dtsi

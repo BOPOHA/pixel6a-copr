@@ -22,9 +22,19 @@ No sound card exists yet. AOC, GSA, and Trusty transport work remains.
 
 Kernel 28 adds BCM4389 RAM bank sizing and firmware readback checks.
 It defers the first Bluetooth baud update and adds the ALSA sequencer.
-These changes passed patch application checks. Public SCM build
-[11566972](https://copr.fedorainfracloud.org/coprs/build/11566972) is pending.
-Device tests remain pending. See [patch sources](patches/README.md).
+Public SCM build
+[11566972](https://copr.fedorainfracloud.org/coprs/build/11566972) passed.
+See [patch sources](patches/README.md).
+
+Kernel 28 build `11566972` completed. Its RPM signature, kernel-only
+DNF update, boot image checks, and RAM boot passed. USB SSH, native
+ext4, and Phosh remain active. Radio tests are in progress.
+
+Kernel candidate 29 adds a manual Bluejay NFC bus and direct Linux NCI
+transport. It uses the verified I2C address, GPIOs, and PMU clock-pad bit.
+Its source patches apply without fuzz. Its Device Tree compiles and
+keeps USI7 disabled. Controller initialization and tag tests are pending.
+The GPU, modem, GPS, and camera need separate power and transport work.
 
 COPR build [11566777](https://copr.fedorainfracloud.org/coprs/build/11566777)
 supplies the tested native kernel `7.3-21`. Fedora 45 now boots from installed
