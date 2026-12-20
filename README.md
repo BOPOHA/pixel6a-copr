@@ -22,8 +22,9 @@ No sound card exists yet. AOC, GSA, and Trusty transport work remains.
 
 Kernel 28 adds BCM4389 RAM bank sizing and firmware readback checks.
 It defers the first Bluetooth baud update and adds the ALSA sequencer.
-These changes passed patch application checks. Build and device tests
-remain pending. See [patch sources](patches/README.md).
+These changes passed patch application checks. Public SCM build
+[11566972](https://copr.fedorainfracloud.org/coprs/build/11566972) is pending.
+Device tests remain pending. See [patch sources](patches/README.md).
 
 COPR build [11566777](https://copr.fedorainfracloud.org/coprs/build/11566777)
 supplies the tested native kernel `7.3-21`. Fedora 45 now boots from installed
