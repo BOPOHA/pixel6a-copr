@@ -7,63 +7,60 @@ Fedora 45. Community sources enter the build only through RPM patches.
 
 ## Current device results
 
-COPR build [11564934](https://copr.fedorainfracloud.org/coprs/build/11564934)
-completed kernel `7.3-16` on 2026-12-20. Its signed RPM, Bluejay RAM boot,
-and USB ECM SSH tests passed. No systemd unit failed in the initial
-boot test. The matching RPM updated a Fedora Phosh rootfs in RAM.
+COPR build [11564962](https://copr.fedorainfracloud.org/coprs/build/11564962)
+completed kernel `7.3-17` on 2026-12-20. The project RPM signature check
+passed. Bluejay RAM boot, USB ECM SSH, and the clean Fedora 45 Phosh
+rootfs transfer passed. No systemd unit failed in the initial boot test.
 
 The read-only MAX77759 fuel gauge reported these values:
 
-| Measurement | Fedora result |
+| Measurement | Fedora kernel 17 result |
 | --- | --- |
-| Charge | 100% |
-| Voltage | About 4.26 V |
-| Battery temperature | About 32 degrees C |
+| Charge | 99% |
+| Voltage | About 4.25 V |
+| Battery temperature | About 26 degrees C in the first test |
 | Health | `Good` |
 | Cycle count | 734 |
-| Nominal full capacity | 3,780,000 microamp-hours |
+| Nominal full capacity | 3,776,000 microamp-hours |
 | Design capacity | 4,450,000 microamp-hours |
 | Reported status | `Full` |
 
-The cycle count and nominal full capacity match the installed GrapheneOS
-baseline. AT24 reads the saved 655-cycle offset from a read-only EEPROM.
-Gauge removal and reload passed. UPower detected the battery and USB
-power. Gauge writes and initialization are blocked. Charging control
-has not been tested.
+The cycle count matches the installed GrapheneOS baseline. AT24 reads
+the saved 655-cycle offset from a read-only EEPROM. Gauge writes and
+initialization are blocked. UPower detects USB power. Charging control
+and CPU thermal protection remain untested.
 
-The ST SPI touchscreen passed probe, removal, and reload with Phosh
-stopped. The kernel log showed no Oops from that test. Firmware writes,
-calibration commands, and flash interfaces are disabled. Optional
-lockdown reads still log errors. Physical touch has not been tested.
-The GPIO key module created an input device on an earlier kernel.
-Physical key presses remain untested.
+The ST touchscreen passed first probe on kernel 17. Linux detects ten
+contacts. Physical touch remains unconfirmed. Kernel 16 passed removal
+and reload with Phosh stopped. Its fixed reload test produced no Oops.
+Firmware writes, calibration commands, and flash interfaces are disabled.
 
-Fedora Phosh and Phoc `0.57.0` use simpledrm at `1080x2400`, 60 Hz,
-scale 3, with Pixman software rendering. The optional display module
-advanced DECON from frame 5 to frame 12. A camera confirmed visible Phosh
-on the phone panel. Calculator showed `5` for `2+3` on the panel.
-Module removal restored `TRIG_CON` to `0x3070` and stopped frame updates.
-Enabling the module again resumed updates. This does not add a native
+The optional display module advanced DECON from frame 5 to frame 11.
+The restored host camera confirmed visible Phosh on kernel 17. Module
+removal restored the trigger. Enabling it again resumed updates. This
+uses simpledrm and Pixman software rendering. It does not add a native
 panel driver, brightness control, GPU acceleration, or suspend support.
 
-A normal restart after the active display test left the screen black
-and USB absent. Android boot completion and power off are not confirmed.
-Kernel `7.3-17` adds a callback to restore the trigger before restart
-and power off. COPR build [11564962](https://copr.fedorainfracloud.org/coprs/build/11564962)
-completed successfully. Its RPM signature passed with the project key.
-Its device test is pending because USB is absent.
-Until that test passes, remove the display module before restart or
-power off. Root SysRq recovery and watchdog status files are also enabled
-in kernel 17.
+Kernel 17 UFS enumeration found four disks and their partitions. All
+reported read-only status. No phone block file system was mounted.
+The main GPT uses 4096-byte sectors and has no unallocated range.
+No Fedora storage target has been selected or formatted.
 
-Earlier ECM and RNDIS SSH tests passed. A 16 MiB RNDIS transfer passed in
-both directions with the same checksum on kernel `7.3-10`. Earlier
-normal restart and timed recovery tests passed. A 15-second hardware
-watchdog reset recovered kernel `7.3-14` after its touchscreen Oops
-blocked normal restart. ADB reported GrapheneOS boot completion.
-The GS101 power-off driver is bound. Final shutdown remains unverified.
-All Fedora device tests used RAM storage. No phone partition was flashed
-or mounted.
+Restart with the display module active and UFS loaded returned to
+GrapheneOS. ADB reported boot completion. This test used the callback,
+PID 1 reboot, and a 30-second systemd watchdog. It does not isolate the
+callback from the other recovery changes.
+
+A second RAM boot tested power off with the display module active,
+UFS, gauge, and touchscreen loaded. The command returned successfully.
+The camera showed a dark panel. ADB, Fastboot, and USB SSH remained
+absent for more than 90 seconds. Hardware power state was not measured
+independently. All device tests used RAM storage. No partition was flashed.
+
+Earlier RNDIS SSH and a 16 MiB transfer passed on kernel `7.3-10`.
+Kernel 16 showed Calculator with `5` for `2+3` on the physical panel.
+Its restart then left a black screen and USB absent. The phone later
+returned to GrapheneOS. Keep those results separate from kernel 17.
 
 ## Public COPR build
 
@@ -181,7 +178,8 @@ A normal restart after the display test left the screen black and USB
 absent. Android boot completion and power off are not confirmed. Kernel
 `7.3-17` restores the trigger through a reboot notifier. It also enables
 root SysRq recovery and watchdog status files. COPR build `11564962`
-passed. Its device test is pending because USB is absent. Do not describe the kernel 16 restart as a pass.
+passed. Its later active-display restart returned to GrapheneOS. Do not
+describe the kernel 16 restart as a pass.
 
 ## Kernel 17 artifacts
 
@@ -192,6 +190,8 @@ is `E862739C4EC481D7AE90F7A8EC0B7E96A069ACA0`. The binary RPM is in
 
 The independent boot builder passed header-v4 and AVB hash checks for
 kernel 17. The Fedora Phosh image build uses the same RPM. These new
-artifacts do not have a device test. The last running device kernel was
-16. Its normal restart left a black screen and no USB connection.
-The cause is not confirmed. Final shutdown is not confirmed.
+artifacts passed the kernel 17 RAM device test. The clean rootfs, USB
+SSH, read-only battery, visible Phosh, and UFS enumeration passed.
+Active-display restart returned to GrapheneOS. Power off returned a
+successful command result, dark panel, and no USB connection for more
+than 90 seconds. Hardware power state was not measured independently.

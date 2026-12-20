@@ -35,7 +35,7 @@ a record of the failed framebuffer address test.
 
 
 - `0014` links the fuel gauge to the TCPM USB power supply. The live Fedora source reports `online=1`. This lets the upstream gauge status code use that supply. It does not configure the charger.
-- `0015` ports the ST SPI touchscreen to managed GPIO descriptors. It uses standard `irq-gpios` and `reset-gpios` properties. It keeps the IRQ pin as an input. Raw reset operations keep the physical pin levels unchanged. Device Tree and IRQ setup errors now stop probe. Firmware write blocks remain active. The module still needs compiler and device tests.
+- `0015` ports the ST SPI touchscreen to managed GPIO descriptors. It uses standard `irq-gpios` and `reset-gpios` properties. It keeps the IRQ pin as an input. Raw reset operations keep the physical pin levels unchanged. Device Tree and IRQ setup errors now stop probe. Firmware write blocks remain active. Compilation and first probe passed on kernels 16 and 17.
 
 
 - `0016` omits firmware table parsing in the ST RAM test. Bluejay has no such table. The firmware update and diagnostic paths are disabled, so the driver does not need it. Hardware GPIO and coordinate checks remain active.
@@ -46,6 +46,6 @@ a record of the failed framebuffer address test.
 
 - `0019` adds the optional `pixel6a_display_handoff` module. The verified DPP0 shadow registers use `0xfac00000`, `1080x2400`, and BGRA8888. Readback contains Phosh. DECON0 stays at frame 5 while the TE counter advances. The module reads this setup by default. Set `enable=1` only for the RAM display test. It checks the board and display registers before it changes the hardware trigger enable and DECON mask bits. It restores those bits on removal or if no frame advances. It adds no panel firmware update, native panel driver, or brightness control.
 
-- `0020` fixes ST class cleanup and class creation errors. The first probe passed on kernel `7.3-14`. Removal left `/class/touch` behind. Reload caused a kernel Oops when error cleanup used the failed class pointer. This patch destroys the class and checks the creation result. A fresh kernel and device reload test are required.
+- `0020` fixes ST class cleanup and class creation errors. The first probe passed on kernel `7.3-14`. Removal left `/class/touch` behind. Reload caused a kernel Oops when error cleanup used the failed class pointer. This patch destroys the class and checks the creation result. Kernel 16 passed removal and reload with Phosh stopped. No Oops appeared in that test. Physical touch remains unconfirmed.
 
-- `0021` restores the two display trigger bits before restart and power off. Module removal already passed this restore test. Kernel restart does not remove modules, so a reboot notifier is required. The kernel `7.3-16` restart left the screen black and USB absent. This patch is a candidate fix. A device restart test is still required.
+- `0021` restores the two display trigger bits before restart and power off. Module removal already passed this restore test. Kernel restart does not remove modules, so a reboot notifier is required. The kernel `7.3-16` restart left the screen black and USB absent. Kernel 17 restart with the display active returned to GrapheneOS. This test also used PID 1 and a 30-second watchdog. It does not isolate the callback. The power-off request returned successfully; the panel became dark and USB remained absent for more than 90 seconds. Hardware power state was not measured independently.
