@@ -178,3 +178,12 @@ Header source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdh
   the BCM4389 message epoch and buffer limits from running. The host
   regression test rejects the old initialization. Release 4 passed
   Wi-Fi interface creation and 2.4 GHz and 5 GHz scanning on Bluejay.
+
+- `0038` reserves another sixteen receive packet IDs for in-flight
+  control completions. The event and query paths free the old ID after
+  replacement buffers are posted. BCM4389 data buffers now use at most
+  992 of 1024 IDs. Host tests check the full reserve, smaller limits,
+  and other chips. It also logs rejected firmware command IDs and status.
+  Command payloads and network credentials stay out of that log.
+  Release 4 failed association with `BRCMF_C_SET_SSID` error `-52` and
+  many packet ID allocation warnings. Release 5 device tests are pending.

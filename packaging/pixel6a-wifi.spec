@@ -4,7 +4,7 @@
 
 Name:           pixel6a-wifi
 Version:        7.3
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        BCM4389 Wi-Fi driver test for Pixel 6a kernel 31
 License:        ISC AND GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -20,6 +20,7 @@ Patch34:        0034-wifi-skip-uninitialized-reset-work.patch
 Patch35:        0035-wifi-set-bcm4389-h2d-message-epoch.patch
 Patch36:        0036-wifi-reserve-bcm4389-control-buffer-ids.patch
 Patch37:        0037-wifi-copy-detected-pcie-chip-identity.patch
+Patch38:        0038-wifi-reserve-inflight-control-buffer-ids.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -41,7 +42,9 @@ Test the modules with USB SSH and timed recovery. Firmware remains a
 separate private input. Release 2 passed radio core initialization.
 This candidate sets the host message epoch and reserves control buffers.
 It copies the detected PCIe chip identity before the protocol starts.
-Wi-Fi interface and scan tests remain pending.
+Release 4 passed interface creation and scanning. This candidate leaves
+space for in-flight control buffers and logs rejected firmware commands.
+Wi-Fi association and data transfer remain pending.
 
 %prep
 %autosetup -n linux-%{version} -p1
@@ -75,6 +78,10 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-5
+- Reserve IDs for both posted and in-flight control buffers.
+- Log firmware command rejection without command payloads.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-4
 - Copy the detected PCIe chip ID and revision into the bus fields.
 - Test chip identity initialization with the message helpers.

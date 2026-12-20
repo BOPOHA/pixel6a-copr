@@ -54,13 +54,14 @@ int main(void)
     assert(packet.rsvd0 == 1 && rx.h2d_epoch == 2);
     assert(control.h2d_epoch == 2);
 
-    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 2048) == 1008);
-    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 1024) == 1008);
-    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 1008) == 1008);
+    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 2048) == 992);
+    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 1024) == 992);
+    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 1008) == 992);
+    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 992) == 992);
     assert(brcmf_msgbuf_rx_data_limit(bus.chip, 255) == 255);
     assert(brcmf_msgbuf_rx_data_limit(bus.chip, 0) == 0);
     assert(brcmf_msgbuf_rx_data_limit(bus.chip, 65535) +
-           BRCMF_MSGBUF_MAX_EVENTBUF_POST + BRCMF_MSGBUF_MAX_IOCTLRESPBUF_POST
+           2 * (BRCMF_MSGBUF_MAX_EVENTBUF_POST + BRCMF_MSGBUF_MAX_IOCTLRESPBUF_POST)
            == NR_RX_PKTIDS);
 
     bus.chip = 0x4356;

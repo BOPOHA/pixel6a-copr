@@ -13,6 +13,14 @@ data transfer, reconnect, and long use remain pending. Receive packet
 ID warnings and an unsupported channel specification warning remain.
 Do not claim stable Wi-Fi or 6 GHz support from this result.
 
+Release 4 did not complete association. Phosh password entry and the
+Stevia keyboard now work. The driver rejects `BRCMF_C_SET_SSID` with
+Linux error `-52`. Many receive packet ID allocation warnings remain.
+Release 5 reserves space for in-flight control completions. It leaves
+992 data buffers and 32 control IDs. It also logs firmware rejection
+status without command payloads. Host helper tests pass. COPR build and
+device tests remain pending.
+
 The parent repository supplies the upstream source archive and RPM
 patches. Run this build from the full repository checkout. The COPR
 entry is the root `.copr/Makefile`. It uses the selected spec name.
