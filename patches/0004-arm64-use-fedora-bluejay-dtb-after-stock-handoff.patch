@@ -56,8 +56,9 @@ diff --git a/arch/arm64/kernel/pixel6a-fdt.c b/arch/arm64/kernel/pixel6a-fdt.c
 new file mode 100644
 --- /dev/null
 +++ b/arch/arm64/kernel/pixel6a-fdt.c
-@@ -0,0 +1,168 @@
+@@ -0,0 +1,169 @@
 +// SPDX-License-Identifier: GPL-2.0-only
++#include <linux/cache.h>
 +#include <linux/errno.h>
 +#include <linux/init.h>
 +#include <linux/kernel.h>
