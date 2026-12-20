@@ -4,7 +4,7 @@
 
 Name:           pixel6a-wifi
 Version:        7.3
-Release:        18%{?dist}
+Release:        19%{?dist}
 Summary:        BCM4389 Wi-Fi driver test for Pixel 6a kernel 31
 License:        ISC AND GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -26,10 +26,9 @@ Patch39:        0039-wifi-use-bcm4389-extended-join-v1.patch
 Patch40:        0040-wifi-set-bcm4389-ring-phase.patch
 Patch41:        0041-wifi-report-bcm4389-ring-state.patch
 Patch44:        0044-wifi-initialize-bcm4389-flow-create.patch
-Patch45:        0045-wifi-use-bcm4389-version7-shared-buffers.patch
 Patch46:        0046-wifi-use-bcm4389-transmit-flow-header.patch
 Patch47:        0047-wifi-use-bcm4389-host-ready-value.patch
-Patch50:        0050-wifi-negotiate-bcm4389-compatible-ipc.patch
+Patch51:        0051-wifi-preserve-bcm4389-scb-fields.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -51,11 +50,10 @@ Test with USB SSH and timed recovery. Firmware remains a private input.
 Scan, association, DHCP, direct IP HTTP, and ping passed in release 13.
 A large transfer still filled the transmit ring. Releases 10 and 12
 trapped in version 7 host setup. The firmware checks host-ready bit 0x400.
-Release 16 still timed out before scan. Release 17 isolated the legacy
-doorbells, but its transfer stalled after 56 KiB. This candidate matches
-host IPC version 6 with the older completion sizes. It retains the trap
-buffer and correct shared fields. It uses the existing doorbell bank.
-Stable data transfer remains pending.
+Release 18 timed out before scan. Signed release 13 was restored and
+passed IP HTTP and Google HTTPS. Later traffic stopped. This candidate
+preserves the version 7 SCB fields without host version or capability
+changes. Stable data transfer remains pending.
 
 %prep
 %autosetup -n linux-%{version} -p1
@@ -91,6 +89,10 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-19
+- Preserve BCM4389 version 7 SCB fields without host version changes.
+- Keep the working firmware start path and existing doorbells.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-18
 - Match BCM4389 host IPC version 6 with completion ring sizes.
 - Keep the trap buffer and correct shared fields without host-ready gating.

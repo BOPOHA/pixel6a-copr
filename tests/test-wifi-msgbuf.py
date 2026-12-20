@@ -42,16 +42,10 @@ int main(void)
     assert(brcmf_pcie_hostready_value(BRCM_CC_4389_CHIP_ID) == 0x12345678);
     assert(brcmf_pcie_hostready_value(0x4356) == 1);
     assert(brcmf_pcie_hostready_value(0) == 1);
-    assert(BRCMF_SHARED_HOST_CAP_OFFSET == 84);
-    assert(BRCMF_SHARED_HOST_TRAP_ADDR_OFFSET == 88);
-    assert(BRCMF_DMA_HOST_TRAP_BUF_LEN == 4096);
     for (unsigned version = 0; version <= 255; version++) {
-        assert(brcmf_pcie_ipc_version(BRCM_CC_4389_CHIP_ID, version) ==
-               (version == 7 ? 6 : version));
-        assert(brcmf_pcie_ipc_version(0x4356, version) == version);
-        assert(brcmf_pcie_bcm4389_hostcap(BRCM_CC_4389_CHIP_ID, version) ==
-               (version == 7 ? 0x1006 : 0));
-        assert(brcmf_pcie_bcm4389_hostcap(0x4356, version) == 0);
+        assert(brcmf_pcie_legacy_ringupd(BRCM_CC_4389_CHIP_ID, version) ==
+               (version != 7));
+        assert(brcmf_pcie_legacy_ringupd(0x4356, version));
     }
     test_init_chip(&bus, &devinfo);
     assert(bus.chip == BRCM_CC_4389_CHIP_ID && bus.chiprev == 3);
@@ -136,7 +130,7 @@ int main(void)
 
 def function(source, name):
     """Read one complete production function."""
-    match = re.search(r"static (?:void|u8|u32) " + name + r"\(", source)
+    match = re.search(r"static (?:void|u8|u32|bool) " + name + r"\(", source)
     if match is None:
         raise ValueError("Missing production helper: " + name)
     start = match.start()
@@ -167,7 +161,7 @@ def main():
         "struct brcmf_pciedev_info *devinfo) {\n" +
         "\n".join(assignments) + "\n}\n"
     )
-    constants = ""
+    constants = re.search(r"^#define BRCMF_PCIE_SHARED_VERSION_7\s+7$", pcie, re.MULTILINE).group() + "\n"
     for name in ("NR_RX_PKTIDS", "BRCMF_MSGBUF_MAX_EVENTBUF_POST",
                  "BRCMF_MSGBUF_MAX_IOCTLRESPBUF_POST"):
         match = re.search(r"^#define " + name + r"\s+\d+$", source, re.MULTILINE)
@@ -175,8 +169,7 @@ def main():
             raise ValueError("Missing production constant: " + name)
         constants += match.group() + "\n"
     helpers = function(pcie, "brcmf_pcie_hostready_value")
-    helpers += function(pcie, "brcmf_pcie_ipc_version")
-    helpers += function(pcie, "brcmf_pcie_bcm4389_hostcap")
+    helpers += function(pcie, "brcmf_pcie_legacy_ringupd")
     helpers += function(source, "brcmf_msgbuf_set_h2d_epoch")
     helpers += function(source, "brcmf_msgbuf_set_h2d_phase")
     helpers += function(source, "brcmf_msgbuf_rx_data_limit")
@@ -184,14 +177,6 @@ def main():
     if match is None:
         raise ValueError("Missing production transmit message type.")
     constants += match.group() + "\n"
-    for name in ("BRCMF_SHARED_HOST_CAP_OFFSET", "BRCMF_SHARED_HOST_TRAP_ADDR_OFFSET",
-                 "BRCMF_DMA_HOST_TRAP_BUF_LEN", "BRCMF_PCIE_SHARED_VERSION_7",
-                 "BRCMF_BCM4389_COMPAT_IPC_VERSION", "BRCMF_BCM4389_HOSTCAP_NO_OOB_WAKE"):
-        match = re.search(r"^#define " + name + r"\s+(?:0x[0-9a-fA-F]+|[0-9]+)$",
-                          pcie, re.MULTILINE)
-        if match is None:
-            raise ValueError("Missing production constant: " + name)
-        constants += match.group() + "\n"
     with tempfile.TemporaryDirectory(prefix="pixel6a-msgbuf-") as directory:
         path = pathlib.Path(directory)
         (path / "test.c").write_text(

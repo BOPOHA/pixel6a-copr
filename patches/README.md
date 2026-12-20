@@ -310,3 +310,10 @@ Release 18 passed public SCM build `11567647`, all three source tests,
 and the signed native update. PCIe passed. The first firmware command
 timed out before scan. No IP or website test passed. USB SSH and Phosh
 stayed active. The explicit version 6 test did not fix firmware start.
+
+- `0051` preserves BCM4389 version 7 SCB address and size fields at
+  offsets 64 to 76. The legacy ring update buffer writes those fields.
+  Release 19 isolates this difference without host version or capability
+  changes. It keeps scratch memory, ring sizes, and existing doorbells.
+  Other chips retain the legacy path. Tests cover all versions and
+  other chips. Hardware validation is pending.

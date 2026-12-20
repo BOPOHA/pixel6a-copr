@@ -7,6 +7,20 @@ Fedora 45. Community sources enter the build only through RPM patches.
 
 ## Current device results
 
+Signed release 13 was restored after the release 18 start failure.
+The phone returned direct IP HTTP 403 from CloudFront. It then returned
+HTTP 200 from `https://google.com` after the redirect to `www.google.com`.
+Name resolution and TLS passed for this request. The later host ping
+and IP HTTP failed. Browser use and stable data transfer remain pending.
+The phone default route uses the access point through `wlp1s0`. USB
+has only the local debug route. The saved Wi-Fi route metric is now 100.
+
+Release 19 isolates another shared ABI difference. It preserves the
+version 7 SCB fields without host version or capability changes. It
+keeps the working start path and existing doorbells. Hardware is pending.
+
+The following records describe earlier tests.
+
 Release 17 passed public COPR build
 [11567642](https://copr.fedorainfracloud.org/coprs/build/11567642).
 The signed update, PCIe, scan, association, DHCP, direct IP HTTP 403,
