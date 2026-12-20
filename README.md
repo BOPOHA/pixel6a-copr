@@ -65,6 +65,11 @@ reboot returned the phone to GrapheneOS. The 180-second recovery timer
 also passed.
 The kernel does not yet have a Bluejay touchscreen driver.
 
+Release `7.3-7` enables `CONFIG_POWER_RESET_SYSCON_POWEROFF=y` for the
+existing GS101 `syscon-poweroff` Device Tree node. The COPR build and
+device power-off test are pending. Keep the tested `7.3-6` images until
+the new kernel passes its RAM boot and USB SSH tests.
+
 Linux v7.3 makes `CONFIG_FB_SIMPLE` depend on
 `!CONFIG_DRM_SIMPLEDRM`. The two drivers cannot be enabled together.
 This build uses `CONFIG_DRM_SIMPLEDRM=y` and DRM framebuffer emulation.
