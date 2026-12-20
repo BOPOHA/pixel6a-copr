@@ -124,3 +124,9 @@ The signed `7.3-9` RPM also updated an existing Fedora RAM rootfs from
 partition. Module removal is disabled in the `7.3-9` configuration.
 The physical panel still shows the Google logo. A host camera confirmed
 this while USB SSH and the Fedora desktop service were active.
+
+Release `7.3-10` corrects the MAX77759 M5 cycle-register units and enables
+module removal. It also tests framebuffer address `0xf9fe0000` from the
+bootloader command line. That address is a hypothesis. COPR and device
+tests are pending. Keep the verified `7.3-9` images for recovery.
+The cycle conversion does not recover a saved history offset.

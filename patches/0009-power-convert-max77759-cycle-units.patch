@@ -1,0 +1,21 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] power: Convert MAX77759 cycle units
+
+The M5 gauge stores one percent of a cycle per register unit.
+Use the conversion from the Google max1720x gauge driver.
+This conversion does not read any saved cycle-history offset.
+
+--- a/drivers/power/supply/max17042_battery.c
++++ b/drivers/power/supply/max17042_battery.c
+@@ -297,7 +297,10 @@
+ 		if (ret < 0)
+ 			return ret;
+ 
+-		val->intval = data;
++		if (chip->chip_type == MAXIM_DEVICE_TYPE_MAX77759)
++			val->intval = DIV_ROUND_CLOSEST(data, 100);
++		else
++			val->intval = data;
+ 		break;
+ 	case POWER_SUPPLY_PROP_VOLTAGE_MAX:
+ 		ret = regmap_read(map, MAX17042_MinMaxVolt, &data);

@@ -20,3 +20,6 @@ It can update touchscreen firmware during probe.
 Release `7.3-9` disables the touchscreen module. Build `11564432` failed
 because Linux `7.3` has removed the legacy `linux/of_gpio.h` header.
 The source patch stays separate from the battery test.
+
+- `0009` converts the MAX77759 M5 cycle register from one-percent units to whole cycles. It uses the conversion in the Google `max1720x` driver. It does not recover a saved cycle-history offset.
+- `0010` tests `0xf9fe0000` as the retained framebuffer address. The test bootloader passes `reserve-fimc=0xffffff90f9fe0000`. This is an address hypothesis for a RAM-only test. Keep the tested `7.3-9` images for recovery.

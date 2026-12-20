@@ -1,0 +1,37 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] arm64: dts: Test the Bluejay bootloader framebuffer address
+
+The test phone passes reserve-fimc=0xffffff90f9fe0000. Test its low
+32-bit address as the retained framebuffer instead of 0xfac00000.
+Keep this as a separate RAM-only experiment. The physical panel still
+shows the Google logo with the old address while DRM screenshots work.
+
+--- a/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
++++ b/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
+@@ -21,13 +21,8 @@
+ 	soc_id = <0x09845001 0x0>;
+ };
+ 
+-&cont_splash_mem {
+-	reg = <0x0 0xfac00000 (1080 * 2400 * 4)>;
+-
+-	status = "okay";
+-};
+-
+ &framebuffer0 {
++	memory-region = <&bluejay_framebuffer_mem>;
+ 	width = <1080>;
+ 	height = <2400>;
+ 	stride = <(1080 * 4)>;
+@@ -37,6 +32,11 @@
+ };
+ 
+ &{/reserved-memory} {
++	bluejay_framebuffer_mem: splash@f9fe0000 {
++		reg = <0x0 0xf9fe0000 (1080 * 2400 * 4)>;
++		no-map;
++	};
++
+ 	ramoops@fd3ff000 {
+ 		compatible = "ramoops";
+ 		reg = <0x0 0xfd3ff000 0x00400000>;
