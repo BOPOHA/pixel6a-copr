@@ -39,13 +39,20 @@ Release `7.3-5` uses 4 KiB pages and 48-bit virtual and physical
 addresses. These settings match the Nura GS101 reference configuration.
 Release `7.3-4` used the kernel defaults for 52-bit addresses. Linux can
 use 48-bit addresses on older CPUs with those defaults. The new setting
-removes this fallback from the boot test. It is not a confirmed fix.
+removes this fallback from the boot test. Release `7.3-5` passed the
+Bluejay RAM boot, Device Tree handoff, USB ECM, and Fedora SSH tests.
 
 The Device Tree uses `google,gs101-reboot`. Release `7.3-5` builds
 `CONFIG_POWER_RESET_SYSCON` and `CONFIG_SYSCON_REBOOT_MODE` into the
 kernel. The first driver provides the GS101 restart operation. The
 second driver stores the requested boot mode. Release `7.3-4` omitted
-both drivers. Device verification is pending.
+both drivers. Release `7.3-5` returned to GrapheneOS through the kernel
+restart operation. The bootloader argument still needs verification.
+
+Release `7.3-6` adds Squashfs, overlayfs, and loop modules for a compressed
+Phosh rootfs in RAM. It also enables evdev and the uinput module. The
+Phosh device test is pending. The kernel does not yet have a Bluejay
+touchscreen driver.
 
 The GS101 USB node uses `google,gs101-dwusb3`. The upstream
 `CONFIG_USB_DWC3_EXYNOS` driver supports this node. The
