@@ -317,3 +317,10 @@ stayed active. The explicit version 6 test did not fix firmware start.
   changes. It keeps scratch memory, ring sizes, and existing doorbells.
   Other chips retain the legacy path. Tests cover all versions and
   other chips. Hardware validation is pending.
+
+Release 19 passed public build `11567698`, all three source tests,
+the project signature check, and the native update. PCIe, scan,
+association, DHCP, default Wi-Fi route, IP HTTP 403, and Google HTTPS
+200 passed. Both web requests used the phone Wi-Fi source address.
+The later laptop ping failed before bulk transfer. IP HTTP then failed.
+The SCB field change did not fix the traffic fault. USB SSH stayed active.

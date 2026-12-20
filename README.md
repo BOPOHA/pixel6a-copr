@@ -17,7 +17,13 @@ has only the local debug route. The saved Wi-Fi route metric is now 100.
 
 Release 19 isolates another shared ABI difference. It preserves the
 version 7 SCB fields without host version or capability changes. It
-keeps the working start path and existing doorbells. Hardware is pending.
+keeps the working start path and existing doorbells. Public build
+`11567698`, all three source tests, and the signed native update passed.
+PCIe, scan, association, DHCP, default route, IP HTTP 403, and Google
+HTTPS 200 passed. Both web requests used phone source `192.168.1.155`
+on Wi-Fi. The later laptop ping and IP HTTP failed. The field change
+did not fix the traffic fault. Repeated Internet requests without
+laptop peer traffic are the next test.
 
 The following records describe earlier tests.
 
