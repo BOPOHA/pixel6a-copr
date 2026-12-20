@@ -9,6 +9,7 @@ import tempfile
 
 PREFIX = r'''
 #include <assert.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 typedef uint8_t u8;
@@ -18,7 +19,7 @@ typedef uint32_t u32;
 struct brcmf_bus { u32 chip, chiprev; };
 struct brcmf_chip { u32 chip, chiprev; };
 struct brcmf_pciedev_info { u32 coreid; struct brcmf_chip *ci; };
-struct brcmf_pub { struct brcmf_bus *bus_if; };
+struct brcmf_pub { struct brcmf_bus *bus_if; bool msgbuf_flow_phase_nibble; };
 struct brcmf_msgbuf { struct brcmf_pub *drvr; };
 struct brcmf_commonring { u8 h2d_epoch, h2d_phase; void *buf_addr; };
 struct msgbuf_common_hdr { u8 msgtype, ifidx, flags, rsvd0; u32 request_id; };
@@ -38,14 +39,6 @@ int main(void)
         .msgtype = 0x11, .ifidx = 7, .flags = 0x80, .request_id = 0x12345678,
     };
 
-    assert(BRCMF_SHARED_HOST_CAP_OFFSET == 84);
-    assert(BRCMF_SHARED_HOST_TRAP_ADDR_OFFSET == 88);
-    assert(BRCMF_DMA_HOST_TRAP_BUF_LEN == 4096);
-    assert(brcmf_pcie_bcm4389_hostcap(BRCM_CC_4389_CHIP_ID, 7) == 7);
-    assert(brcmf_pcie_bcm4389_hostcap(0x4356, 7) == 0);
-    for (unsigned version = 0; version <= 255; version++)
-        if (version != 7)
-            assert(brcmf_pcie_bcm4389_hostcap(BRCM_CC_4389_CHIP_ID, version) == 0);
     test_init_chip(&bus, &devinfo);
     assert(bus.chip == BRCM_CC_4389_CHIP_ID && bus.chiprev == 3);
     brcmf_msgbuf_set_h2d_epoch(&msgbuf, &rx, &packet);
@@ -89,6 +82,29 @@ int main(void)
     assert(control_slots[0].flags == 0x80 && tx_ring.h2d_phase == 0x80);
     brcmf_msgbuf_set_h2d_phase(&msgbuf, &ctl_ring, &control_slots[1]);
     assert(control_slots[1].flags == 0x80);
+
+    pub.msgbuf_flow_phase_nibble = true;
+    tx_ring.h2d_phase = 0;
+    for (unsigned pass = 0; pass < 3; pass++) {
+        for (unsigned slot = 0; slot < 512; slot++) {
+            slots[slot].msgtype = MSGBUF_TYPE_TX_POST;
+            slots[slot].rsvd0 = 0xff;
+            slots[slot].flags = 0xff;
+            brcmf_msgbuf_set_h2d_epoch(&msgbuf, &tx_ring, &slots[slot]);
+            brcmf_msgbuf_set_h2d_phase(&msgbuf, &tx_ring, &slots[slot]);
+            assert(slots[slot].rsvd0 == 0 && tx_ring.h2d_epoch == 0);
+            assert(slots[slot].flags == (pass % 2 ? 0x50 : 0xa0));
+            assert(slots[slot].request_id == slot + 1);
+        }
+    }
+    control_slots[0].msgtype = 0x09;
+    brcmf_msgbuf_set_h2d_phase(&msgbuf, &ctl_ring, &control_slots[0]);
+    assert(control_slots[0].flags == 0);
+    pub.msgbuf_flow_phase_nibble = false;
+    tx_ring.h2d_phase = 0;
+    slots[0].flags = 0;
+    brcmf_msgbuf_set_h2d_phase(&msgbuf, &tx_ring, &slots[0]);
+    assert(slots[0].flags == 0x80);
 
     bus.chip = 0x4356;
     slots[0].flags = 0x6a;
@@ -147,13 +163,10 @@ def main():
     helpers = function(source, "brcmf_msgbuf_set_h2d_epoch")
     helpers += function(source, "brcmf_msgbuf_set_h2d_phase")
     helpers += function(source, "brcmf_msgbuf_rx_data_limit")
-    for name in ("BRCMF_SHARED_HOST_CAP_OFFSET", "BRCMF_SHARED_HOST_TRAP_ADDR_OFFSET",
-                 "BRCMF_DMA_HOST_TRAP_BUF_LEN", "BRCMF_PCIE_SHARED_VERSION_7"):
-        match = re.search(r"^#define " + name + r"\s+[0-9]+$", pcie, re.MULTILINE)
-        if match is None:
-            raise ValueError("Missing production constant: " + name)
-        constants += match.group() + "\n"
-    helpers += function(pcie, "brcmf_pcie_bcm4389_hostcap")
+    match = re.search(r"^#define MSGBUF_TYPE_TX_POST\s+0xF$", source, re.MULTILINE)
+    if match is None:
+        raise ValueError("Missing production transmit message type.")
+    constants += match.group() + "\n"
     with tempfile.TemporaryDirectory(prefix="pixel6a-msgbuf-") as directory:
         path = pathlib.Path(directory)
         (path / "test.c").write_text(

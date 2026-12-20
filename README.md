@@ -26,8 +26,13 @@ fields in reused control slots. Build `11567484`, the signed update,
 association, DHCP, direct IP HTTP, and ping passed. The 1 MiB transfer
 still stopped after 640 KiB. The log found stale priority and interrupt
 vector fields. Clearing them did not fix the full transmit ring.
-Release 12 tests correct version 7 shared buffer fields and a 4 KiB host
-trap buffer. It does not set phase or wake capability flags. Kernel 31, the rootfs, and boot images are reused. No further
+Release 12 passed public SCM build `11567496` and the signed native update.
+Its version 7 shared buffer test trapped at firmware start. No scan or IP
+test passed. USB SSH and Phosh stayed active. Release 13 excludes this
+failed test. The pinned Google startup code enables `bus:fr_phase_nibble`.
+The next test requests that mode and uses its separate transmit header.
+Common ring epochs stay unchanged. Stable transfer is not proved.
+Kernel 31, the rootfs, and boot images are reused. No further
 DNS checks are used. Stable transfers and reconnect remain pending.
 
 The following records describe earlier tests.

@@ -243,4 +243,14 @@ Header source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdh
   which are SCB fields in version 7. Other chips and versions keep their
   existing path. Allocation failure and removal free the new buffer.
   The production helper test checks exact offsets, size, all version
-  values, and other chips. Hardware validation remains pending.
+  values, and other chips. Release 12 passed its signed build and update.
+  Firmware trapped before scan. Release 13 excludes this patch.
+
+- `0046` requests `bus:fr_phase_nibble` during BCM4389 firmware setup.
+  The pinned Google startup code enables this mode. Its transmit rings
+  use phases `0xa0` and `0x50`. The common rings keep their phase bit.
+  The Google transmit path does not advance a common ring epoch. This
+  candidate sets that transmit byte to zero. If the firmware rejects
+  the mode request, the transmit ring keeps its phase bit. Production
+  helper tests check three ring cycles, common rings, the fallback,
+  transmit epochs, packet IDs, and other chips. Hardware is pending.
