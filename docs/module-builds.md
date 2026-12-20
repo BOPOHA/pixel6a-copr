@@ -113,3 +113,9 @@ build took 38 seconds. All three production tests and the signed native
 update passed. TCM indices repeated the full transmit ring and transfer
 stall. Release 10 restores advertised DMA indices and tests the BCM4389
 version 7 host capability field. No full kernel rebuild is needed.
+
+Release 10 build `11567474` passed. Source and RPM builds each took
+38 seconds. The signed native update passed. The host capability test
+failed at firmware start and created no Wi-Fi interface. Release 11
+excludes the failed TCM and host capability patches. It tests complete
+flow creation message initialization against the release 8 transport.

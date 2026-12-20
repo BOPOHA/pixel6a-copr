@@ -7,33 +7,23 @@ Fedora 45. Community sources enter the build only through RPM patches.
 
 ## Current device results
 
-Driver release 7 passed public COPR build
-[11567445](https://copr.fedorainfracloud.org/coprs/build/11567445).
-Its RPM build took 36 seconds. All three production tests, signature
-checks, and the native update passed. Association, DHCP, ping, and an
-initial DNS query passed. A 1 MiB SSH download stopped after 648 KiB.
-The next DNS query failed. USB SSH and Phosh stayed active.
+Driver release 9 passed public COPR build
+[11567465](https://copr.fedorainfracloud.org/coprs/build/11567465).
+Its source build took 55 seconds and its RPM build took 38 seconds.
+All three production tests, signature checks, and the native update
+passed. Wi-Fi association, DHCP, direct IP HTTP, and gateway ping passed.
+A reverse ping established the laptop neighbor entry. The next laptop
+ping passed. A 1 MiB transfer then stopped after 584 KiB.
 
-A clean RAM boot returned `HTTP/1.1 403 Forbidden` from the user test
-address `http://13.35.254.95`. This proves an initial Internet connection
-without DNS. The ring phase change did not correct the large-transfer
-stall. Driver release 8 passed COPR build `11567458`, the signed native update,
-and the direct IP HTTP test. Its 1 MiB transfer stopped after 632 KiB.
-The counters found 510 outstanding transmit packets and 209 queued
-packets. Receive buffers still had space. The base debug option was
-already enabled. Release 8 adds buffer and ring counters to its reports.
-Release 9 tests the existing TCM ring index path for BCM4389 only. Stable data transfer and reconnect
-remain pending. Kernel 31, the rootfs, and boot images are reused.
-
-Release 9 passed public COPR build `11567465`. Its source build took
-55 seconds and its RPM build took 38 seconds. All three production tests
-and the signed native update passed. Direct IP HTTP and gateway ping
-passed. The first laptop ping failed. A reverse ping established the
-neighbor entry, and the next laptop ping passed. The 1 MiB transfer then
-stopped after 584 KiB. The transmit ring again held 510 pending packets.
-TCM indices did not fix the stall. Release 10 restores advertised DMA
-indices and tests version 7 host capabilities for BCM4389. Its production
-helper test passes. The build and hardware test remain pending.
+The transmit ring held 510 pending packets and 161 queued packets.
+Receive buffers still had space. TCM indices did not fix the stall.
+Earlier driver release 8 found the same full transmit ring. Driver
+release 10 passed SCM build `11567474` and the signed native update.
+Its host capability test failed at firmware start. No Wi-Fi interface
+appeared. USB SSH and Phosh stayed active. Release 11 removes the failed
+TCM and host capability tests. It initializes all BCM4389 flow creation
+fields in reused control slots. Its hardware test remains pending. Kernel 31, the rootfs, and boot images are reused. No further
+DNS checks are used. Stable transfers and reconnect remain pending.
 
 The following records describe earlier tests.
 

@@ -226,3 +226,12 @@ Header source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdh
   advertised DMA indices. It does not enable extended packet formats or
   host-ready signaling. The production test checks all version values,
   the exact field offset, and the capability bits. Hardware is pending.
+
+- `0044` initializes the complete BCM4389 flow creation request. A reused
+  control slot can retain an IOCTL address at traffic class, priority,
+  and interrupt vector offsets. It can also retain interface flags.
+  The candidate logs old numeric fields and clears the message before
+  setting the required fields. Other chips keep their existing behavior.
+  Release 11 excludes `0042` and `0043`. The TCM test still stalled, and
+  the host capability test failed at firmware start. These two files
+  remain as test records. Hardware validation for `0044` is pending.

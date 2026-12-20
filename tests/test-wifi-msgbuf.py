@@ -12,7 +12,6 @@ PREFIX = r'''
 #include <stdint.h>
 #include <stdio.h>
 typedef uint8_t u8;
-typedef uint16_t u16;
 typedef uint32_t u32;
 #define BRCM_CC_4389_CHIP_ID 0x4389
 #define min_t(t, a, b) ((t)(a) < (t)(b) ? (t)(a) : (t)(b))
@@ -41,18 +40,6 @@ int main(void)
 
     test_init_chip(&bus, &devinfo);
     assert(bus.chip == BRCM_CC_4389_CHIP_ID && bus.chiprev == 3);
-    assert(brcmf_pcie_dma_index_size(0) == 0);
-    assert(brcmf_pcie_dma_index_size(BRCMF_PCIE_SHARED_DMA_2B_IDX) == 0);
-    assert(brcmf_pcie_dma_index_size(BRCMF_PCIE_SHARED_DMA_INDEX) == 4);
-    assert(brcmf_pcie_dma_index_size(BRCMF_PCIE_SHARED_DMA_INDEX |
-                                   BRCMF_PCIE_SHARED_DMA_2B_IDX) == 2);
-    assert(BRCMF_SHARED_HOST_CAP_OFFSET == 84);
-    assert(brcmf_pcie_bcm4389_hostcap(bus.chip, 7) == 0x1107);
-    assert(brcmf_pcie_bcm4389_hostcap(0x4356, 7) == 0);
-    for (unsigned version = 0; version <= 255; version++) {
-        if (version != 7)
-            assert(brcmf_pcie_bcm4389_hostcap(bus.chip, version) == 0);
-    }
     brcmf_msgbuf_set_h2d_epoch(&msgbuf, &rx, &packet);
     assert(packet.rsvd0 == 1 && rx.h2d_epoch == 2);
     assert(packet.msgtype == 0x11 && packet.ifidx == 7);
@@ -111,10 +98,11 @@ int main(void)
 
 def function(source, name):
     """Read one complete production function."""
-    match = re.search(r"static (?:void|u8|u32) " + name + r"\(", source)
+    start = source.index("static ", source.index("/* The caller holds"))
+    match = re.search(r"static (?:void|u32) " + name + r"\(", source[start:])
     if match is None:
         raise ValueError("Missing production helper: " + name)
-    start = match.start()
+    start += match.start()
     brace = source.index("{", start)
     depth = 1
     end = brace + 1
@@ -152,16 +140,6 @@ def main():
     helpers = function(source, "brcmf_msgbuf_set_h2d_epoch")
     helpers += function(source, "brcmf_msgbuf_set_h2d_phase")
     helpers += function(source, "brcmf_msgbuf_rx_data_limit")
-    for name in ("BRCMF_PCIE_SHARED_DMA_INDEX", "BRCMF_PCIE_SHARED_DMA_2B_IDX",
-                 "BRCMF_HOSTCAP_H2D_VALID_PHASE", "BRCMF_HOSTCAP_DS_NO_OOB_DW",
-                 "BRCMF_SHARED_HOST_CAP_OFFSET", "BRCMF_PCIE_SHARED_VERSION_7"):
-        match = re.search(r"^#define " + name + r"\s+(?:0x[0-9a-fA-F]+|[0-9]+)$", pcie,
-                          re.MULTILINE)
-        if match is None:
-            raise ValueError("Missing production constant: " + name)
-        constants += match.group() + "\n"
-    helpers += function(pcie, "brcmf_pcie_dma_index_size")
-    helpers += function(pcie, "brcmf_pcie_bcm4389_hostcap")
     with tempfile.TemporaryDirectory(prefix="pixel6a-msgbuf-") as directory:
         path = pathlib.Path(directory)
         (path / "test.c").write_text(
