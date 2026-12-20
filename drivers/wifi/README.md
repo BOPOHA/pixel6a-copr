@@ -50,3 +50,17 @@ the PCI mapping. The remove path reported a workqueue warning for an
 uninitialized reset work item. Chip power sequencing and that cleanup
 guard are the next candidate changes. Firmware protocol acceptance did
 not block this test.
+
+Release 2 adds Patch 33 for bounded backplane power requests and CA7
+coherent BAR access. Patch 34 guards uninitialized reset work during
+cleanup. These changes remain device test candidates. The full kernel
+and Device Tree stay at kernel 31.
+
+The user requested reference review of
+https://github.com/Rocho-EL-Locho/bcmdhd-gs101.
+It adapts Google's downstream driver for another project's GS101 kernel.
+It produces `bcmdhd4389.ko`, not brcmfmac. Its kernel interfaces and
+firmware paths need a separate port. Its repository claims do not prove
+working Wi-Fi on Bluejay. The Nura Bluejay page lists Wi-Fi as broken.
+Use the code as a reference only. Keep the upstream Fedora driver path.
+Import any needed downstream code through documented RPM patches.

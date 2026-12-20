@@ -1,0 +1,98 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] brcmfmac: Request BCM4389 backplane power
+
+Request ARM backplane power before enumeration. After chip reset,
+request the five BCM4389 domains and check status with a 100 ms
+limit. Set and verify the CA7 coherent BAR bits. Preserve other
+register bits. This manual candidate keeps power requested until
+chip reset. Runtime power management remains pending.
+
+Source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/+/de86f6ec77fd3ea86aba02b8c045a4f9fac69732/dhd_pcie.c
+Source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/+/de86f6ec77fd3ea86aba02b8c045a4f9fac69732/siutils.c
+Source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/+/de86f6ec77fd3ea86aba02b8c045a4f9fac69732/include/sbchipc.h
+---
+diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
+@@ -15,6 +15,7 @@
+ #include <linux/sched/signal.h>
+ #include <linux/kthread.h>
+ #include <linux/io.h>
++#include <linux/iopoll.h>
+ #include <linux/random.h>
+ #include <linux/sizes.h>
+ #include <linux/spinlock.h>
+@@ -2032,9 +2033,43 @@
+ }
+ 
+ 
++#define BRCMF_BCM4389_POWERCTL (SZ_8K + 0x1e8)
++#define BRCMF_BCM4389_POWER_REQ_SHIFT 8
++#define BRCMF_BCM4389_POWER_STATUS_SHIFT 16
++#define BRCMF_BCM4389_SUBSYSTEM_CONTROL 0x88
++#define BRCMF_BCM4389_BAR_COHERENT (BIT(8) | BIT(9))
++
++/* Keep the requested backplanes on during this manual driver test. */
++static int brcmf_pcie_bcm4389_power(struct brcmf_pciedev_info *devinfo,
++				  bool all_domains)
++{
++	u32 domains = all_domains ? GENMASK(4, 0) : BIT(1);
++	u32 request = domains << BRCMF_BCM4389_POWER_REQ_SHIFT;
++	u32 status = domains << BRCMF_BCM4389_POWER_STATUS_SHIFT;
++	u32 value;
++	int ret;
++
++	if (devinfo->pdev->device != BRCM_PCIE_4389_DEVICE_ID)
++		return 0;
++	value = brcmf_pcie_read_reg32(devinfo, BRCMF_BCM4389_POWERCTL);
++	if (value == U32_MAX)
++		return -EIO;
++	brcmf_pcie_write_reg32(devinfo, BRCMF_BCM4389_POWERCTL, value | request);
++	ret = readl_poll_timeout(devinfo->regs + BRCMF_BCM4389_POWERCTL, value,
++				 value != U32_MAX && (value & status) == status,
++				 20, 100000);
++	pci_info(devinfo->pdev, "BCM4389 power domains %#x, control %#x, result %d.\n",
++		 domains, value, ret);
++	return ret;
++}
++
+ static int brcmf_pcie_buscoreprep(void *ctx)
+ {
+-	return brcmf_pcie_get_resource(ctx);
++	int ret = brcmf_pcie_get_resource(ctx);
++
++	if (ret)
++		return ret;
++	return brcmf_pcie_bcm4389_power(ctx, false);
+ }
+ 
+ 
+@@ -2046,6 +2081,28 @@
+ 
+ 	devinfo->ci = chip;
+ 	brcmf_pcie_reset_device(devinfo);
++	if (chip->chip == BRCM_CC_4389_CHIP_ID) {
++		int ret;
++
++		ret = brcmf_pcie_bcm4389_power(devinfo, true);
++		if (ret)
++			return ret;
++		ret = pci_read_config_dword(devinfo->pdev,
++			BRCMF_BCM4389_SUBSYSTEM_CONTROL, &val);
++		if (ret)
++			return -EIO;
++		ret = pci_write_config_dword(devinfo->pdev,
++			BRCMF_BCM4389_SUBSYSTEM_CONTROL,
++			val | BRCMF_BCM4389_BAR_COHERENT);
++		if (ret)
++			return -EIO;
++		ret = pci_read_config_dword(devinfo->pdev,
++			BRCMF_BCM4389_SUBSYSTEM_CONTROL, &val);
++		if (ret || (val & BRCMF_BCM4389_BAR_COHERENT) !=
++			    BRCMF_BCM4389_BAR_COHERENT)
++			return -EIO;
++		pci_info(devinfo->pdev, "BCM4389 coherent BAR control %#x.\n", val);
++	}
+ 
+ 	/* reginfo is not ready yet */
+ 	core = brcmf_chip_get_core(chip, BCMA_CORE_PCIE2);

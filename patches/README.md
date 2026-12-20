@@ -144,3 +144,14 @@ NFC board source: https://android.googlesource.com/kernel/devices/google/gs101/+
   The full kernel spec does not use it yet. Device tests are pending.
 
 Window source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/+/de86f6ec77fd3ea86aba02b8c045a4f9fac69732/dhd_pcie.c
+
+- `0033` requests BCM4389 ARM backplane power before enumeration. After
+  reset, it requests the five chip domains and checks status with a
+  100 ms limit. It sets and verifies CA7 coherent BAR access. This manual
+  candidate keeps power requested until chip reset. Runtime power
+  management remains pending. Firmware core reset and AXI faults from
+  the first driver-only test are the reason for this candidate.
+- `0034` checks reset work initialization before cancellation. Firmware
+  setup can fail before `brcmf_bus_started` initializes that work item.
+  The existing schedule path uses the same guard. This prevents the
+  cleanup warning seen after the kernel 31 Wi-Fi firmware test.

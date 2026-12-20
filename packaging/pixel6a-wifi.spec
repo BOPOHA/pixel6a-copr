@@ -4,7 +4,7 @@
 
 Name:           pixel6a-wifi
 Version:        7.3
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        BCM4389 Wi-Fi driver test for Pixel 6a kernel 31
 License:        ISC AND GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -14,6 +14,8 @@ Patch26:        0026-wifi-add-bcm4389-c1-test-entry.patch
 Patch28:        0028-wifi-use-bcm4389-sysmem-bank-fields.patch
 Patch31:        0031-wifi-check-mapped-memory-dump-limit.patch
 Patch32:        0032-wifi-use-bounded-bcm4389-memory-windows.patch
+Patch33:        0033-wifi-request-bcm4389-backplane-power.patch
+Patch34:        0034-wifi-skip-uninitialized-reset-work.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -32,7 +34,9 @@ The brcmfmac and brcmutil module test for BCM4389 on Pixel 6a.
 The package uses the exact kernel 31 development files. It rebuilds
 only the Wi-Fi modules. It does not change the kernel or Device Tree.
 Test the modules with USB SSH and timed recovery. Firmware remains a
-separate private input. Firmware startup and Wi-Fi tests are pending.
+separate private input. The first candidate passed firmware startup.
+This candidate adds backplane power and a reset work cleanup guard.
+Wi-Fi interface and scan tests remain pending.
 
 %prep
 %autosetup -n linux-%{version} -p1
@@ -64,6 +68,10 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-2
+- Request BCM4389 backplane power and set coherent BAR access.
+- Check reset work initialization before cancellation.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-1
 - Build BCM4389 Wi-Fi modules against the matching kernel 31 files.
 - Use bounded PCI memory windows for firmware and runtime access.
