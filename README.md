@@ -156,3 +156,22 @@ fix in one build. Kernel `7.3-16` includes the frame trigger module and
 patch `0020`. Its COPR build and device tests are pending. USB SSH stayed
 available after the kernel `7.3-14` touchscreen error. Do not treat that
 reload test as a pass.
+
+## Kernel 16 display result
+
+COPR build `11564934` completed kernel `7.3-16`. Its signed RPM, RAM
+boot, USB SSH, battery reads, and touchscreen removal and reload passed.
+The kernel log showed no Oops from the fixed touchscreen test. Physical
+touch is untested.
+
+The optional frame trigger module advanced DECON from frame 5 to frame
+12. A camera photo confirmed visible Phosh on the phone. Calculator
+showed `5` for `2+3` on the physical panel. Module removal restored
+`TRIG_CON` to `0x3070` and stopped frame updates. Reload enabled updates
+again. Native panel, brightness, and suspend support remain absent.
+
+A normal restart after the display test left the screen black and USB
+absent. Android boot completion and power off are not confirmed. Kernel
+`7.3-17` restores the trigger through a reboot notifier. It also enables
+root SysRq recovery and watchdog status files. Its build and device
+tests are pending. Do not describe the kernel 16 restart as a pass.

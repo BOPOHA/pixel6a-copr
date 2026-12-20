@@ -1,0 +1,68 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] drm: Restore the Bluejay frame trigger before restart
+
+The module removal test restores the bootloader trigger. Kernel restart
+and power off do not remove modules. Register a reboot notifier so these
+paths also restore the two managed trigger bits. Wait for the current
+frame before restart continues. The kernel 16 restart left the screen
+black and USB absent. This callback is a candidate fix, not a verified
+explanation for that result.
+---
+--- a/drivers/gpu/drm/tiny/pixel6a_display_handoff.c
++++ b/drivers/gpu/drm/tiny/pixel6a_display_handoff.c
+@@ -5,6 +5,7 @@
+ #include <linux/io.h>
+ #include <linux/module.h>
+ #include <linux/of.h>
++#include <linux/reboot.h>
+ 
+ /* Google GS101 cal_9845 registers. Keep the bootloader display setup. */
+ #define PIXEL6A_DECON0 0x1c300000
+@@ -33,6 +34,7 @@
+ static void __iomem *dpp;
+ static u32 saved_trigger;
+ static bool changed_trigger;
++static bool registered_notifier;
+ 
+ static void pixel6a_restore_trigger(void)
+ {
+@@ -47,6 +49,19 @@
+ 	readl(decon + DECON_TRIG_CON);
+ 	changed_trigger = false;
+ }
++
++static int pixel6a_display_restart(struct notifier_block *block,
++				   unsigned long event, void *data)
++{
++	pixel6a_restore_trigger();
++	msleep(100);
++	pr_info("pixel6a-display: Restore the frame trigger before restart or power off.\n");
++	return NOTIFY_DONE;
++}
++
++static struct notifier_block pixel6a_display_notifier = {
++	.notifier_call = pixel6a_display_restart,
++};
+ 
+ static int __init pixel6a_display_init(void)
+ {
+@@ -96,6 +111,10 @@
+ 		ret = -ETIMEDOUT;
+ 		goto cleanup;
+ 	}
++	ret = register_reboot_notifier(&pixel6a_display_notifier);
++	if (ret)
++		goto cleanup;
++	registered_notifier = true;
+ 	pr_info("pixel6a-display: Frame count changed from %u to %u.\n",
+ 		before, after);
+ 	return 0;
+@@ -113,6 +132,8 @@
+ 
+ static void __exit pixel6a_display_exit(void)
+ {
++	if (registered_notifier)
++		unregister_reboot_notifier(&pixel6a_display_notifier);
+ 	pixel6a_restore_trigger();
+ 	iounmap(dpp);
+ 	iounmap(decon);
