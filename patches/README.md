@@ -101,6 +101,17 @@ GS101 PHY isolation mask, bit 0 only. It prepares the PHY and controller
 power and non-sticky resets before DesignWare setup. PLL and offset
 calibration waits are bounded. It omits two writes absent from the pinned
 GS101 controller sequence. Kernels 24 through 26 remain compile checks.
-No PCIe probe has run on the device.
+Kernel 27 passed the register test, Gen1 x1 link, and PCI enumeration.
+Linux detected BCM4389 `14e4:4441`. Its firmware failed with shared RAM
+address `0xffffffff`. Bluetooth created a UART and `hci0`, but its first
+baud command timed out. No Wi-Fi or Bluetooth scan passed.
+
+- `0028` uses the pinned BCM4389 SYSMEM RAM bank fields and skips ROM
+  banks. It checks RAM bounds and the first firmware word readback.
+  It sets the BAR1 window to zero for firmware download. Other chips
+  keep their existing sizing path. Device tests remain pending.
+- `0029` uses the existing `no_early_set_baudrate` option for BCM4389.
+  Kernel 27 timed out on command `0xfc18` before HCI reset. The first
+  UART speed remains 115200 baud. Device tests remain pending.
 
 Controller source: https://android.googlesource.com/kernel/gs/+/993d11ecb15948d2af1bbf1414e73ba00343d57b/drivers/pci/controller/dwc/pcie-exynos-rc.c

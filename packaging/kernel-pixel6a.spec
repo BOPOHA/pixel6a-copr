@@ -3,7 +3,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        27%{?dist}
+Release:        28%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -35,6 +35,8 @@ Patch24:        0024-power-fix-max77759-voltage-report-units.patch
 Patch25:        0025-pci-add-manual-gs101-port1-test.patch
 Patch26:        0026-wifi-add-bcm4389-c1-test-entry.patch
 Patch27:        0027-bluetooth-add-manual-bluejay-uart-test.patch
+Patch28:        0028-wifi-use-bcm4389-sysmem-bank-fields.patch
+Patch29:        0029-bluetooth-defer-first-bcm4389-baud-update.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc
@@ -65,11 +67,11 @@ export KBUILD_BUILD_USER=fedora KBUILD_BUILD_HOST=build
 export KBUILD_BUILD_TIMESTAMP="$(date -u -d "@${SOURCE_DATE_EPOCH:-0}")"
 export KBUILD_BUILD_VERSION=1
 make ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" bluejay_defconfig
-for setting in SOUND SERIAL_DEV_BUS BT_HCIUART_SERDEV BT_HCIUART_BCM BRCMFMAC_PCIE MAGIC_SYSRQ WATCHDOG_SYSFS NVMEM NVMEM_SYSFS NVMEM_REBOOT_MODE MODULE_UNLOAD ARM64_4K_PAGES ARM64_VA_BITS_48 ARM64_PA_BITS_48 INPUT_EVDEV SPI_S3C64XX INPUT_TOUCHSCREEN SQUASHFS_XATTR SQUASHFS_XZ SQUASHFS_ZSTD DRM_SIMPLEDRM FB_DEVICE DEBUG_FS USB_GADGET USB_CONFIGFS USB_CONFIGFS_ECM USB_CONFIGFS_RNDIS USB_DWC3_EXYNOS TYPEC_TCPCI_MAXIM S3C2410_WATCHDOG POWER_RESET_SYSCON POWER_RESET_SYSCON_POWEROFF SYSCON_REBOOT_MODE PSTORE PSTORE_CONSOLE PSTORE_PMSG PSTORE_RAM SECURITY_SELINUX RD_LZ4; do
+for setting in DYNAMIC_DEBUG BRCMDBG SOUND SERIAL_DEV_BUS BT_HCIUART_SERDEV BT_HCIUART_BCM BRCMFMAC_PCIE MAGIC_SYSRQ WATCHDOG_SYSFS NVMEM NVMEM_SYSFS NVMEM_REBOOT_MODE MODULE_UNLOAD ARM64_4K_PAGES ARM64_VA_BITS_48 ARM64_PA_BITS_48 INPUT_EVDEV SPI_S3C64XX INPUT_TOUCHSCREEN SQUASHFS_XATTR SQUASHFS_XZ SQUASHFS_ZSTD DRM_SIMPLEDRM FB_DEVICE DEBUG_FS USB_GADGET USB_CONFIGFS USB_CONFIGFS_ECM USB_CONFIGFS_RNDIS USB_DWC3_EXYNOS TYPEC_TCPCI_MAXIM S3C2410_WATCHDOG POWER_RESET_SYSCON POWER_RESET_SYSCON_POWEROFF SYSCON_REBOOT_MODE PSTORE PSTORE_CONSOLE PSTORE_PMSG PSTORE_RAM SECURITY_SELINUX RD_LZ4; do
     grep -qx "CONFIG_${setting}=y" .config || { echo "Set CONFIG_${setting}=y."; exit 1; }
 done
 grep -qx 'CONFIG_USB_ETH=m' .config
-for setting in PIXEL6A_BT_TEST PCIE_GS101_TEST CFG80211 BRCMFMAC BT BT_HCIUART SND SND_SOC PIXEL6A_TMU_MONITOR SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24 TOUCHSCREEN_ST_FTS_V521_SPI DRM_PIXEL6A_DISPLAY_HANDOFF; do
+for setting in SND_SEQUENCER PIXEL6A_BT_TEST PCIE_GS101_TEST CFG80211 BRCMFMAC BT BT_HCIUART SND SND_SOC PIXEL6A_TMU_MONITOR SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24 TOUCHSCREEN_ST_FTS_V521_SPI DRM_PIXEL6A_DISPLAY_HANDOFF; do
     grep -qx "CONFIG_${setting}=m" .config || { echo "Set CONFIG_${setting}=m."; exit 1; }
 done
 test "$(make -s ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" kernelrelease)" = "%{kver}"
@@ -95,6 +97,12 @@ install -D -m 0644 arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb "$dir/dtb
 %{_prefix}/lib/modules/%{kver}/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-28
+- Use BCM4389 SYSMEM RAM bank fields and check firmware RAM readback.
+- Defer the first Bluetooth baud update until HCI initialization.
+- Add the ALSA sequencer required by the Fedora module hook.
+- Enable optional radio debug messages.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-27
 - Use the original GS101 PHY isolation mask.
 - Prepare the PHY and controller resets before DesignWare setup.

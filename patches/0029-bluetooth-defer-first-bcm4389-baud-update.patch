@@ -1,0 +1,30 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] bluetooth: Defer the first BCM4389 baud update
+
+Kernel 27 timed out on command 0xfc18 before the initial HCI reset.
+Use the existing no_early_set_baudrate option for BCM4389. Keep the
+first UART test at 115200 baud. Firmware and HCI tests remain pending.
+---
+diff --git a/drivers/bluetooth/hci_bcm.c b/drivers/bluetooth/hci_bcm.c
+--- a/drivers/bluetooth/hci_bcm.c
++++ b/drivers/bluetooth/hci_bcm.c
+@@ -1569,6 +1569,10 @@
+ 	.no_early_set_baudrate = true,
+ };
+ 
++static struct bcm_device_data bcm4389_device_data = {
++	.no_early_set_baudrate = true,
++};
++
+ static struct bcm_device_data bcm43438_device_data = {
+ 	.drive_rts_on_open = true,
+ };
+@@ -1593,7 +1597,7 @@
+ 	{ .compatible = "brcm,bcm4349-bt", .data = &bcm43438_device_data },
+ 	{ .compatible = "brcm,bcm43540-bt", .data = &bcm4354_device_data },
+ 	{ .compatible = "brcm,bcm4335a0" },
+-	{ .compatible = "brcm,bcm4389-bt" },
++	{ .compatible = "brcm,bcm4389-bt", .data = &bcm4389_device_data },
+ 	{ .compatible = "cypress,cyw4373a0-bt", .data = &cyw4373a0_device_data },
+ 	{ .compatible = "infineon,cyw55572-bt", .data = &cyw55572_device_data },
+ 	{ },

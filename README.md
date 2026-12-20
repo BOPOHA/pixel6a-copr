@@ -7,6 +7,24 @@ Fedora 45. Community sources enter the build only through RPM patches.
 
 ## Current device results
 
+COPR build [11566932](https://copr.fedorainfracloud.org/coprs/build/11566932)
+completed kernel `7.3-27`. Its RPM signature check and RAM boot passed.
+The existing native ext4 root, USB SSH, and Phosh remained available.
+Kernel 21 remains installed in the boot partitions.
+
+The manual GS101 PCIe driver passed register reads and Gen1 x1 link
+training. Linux detected root port `144d:eced` and BCM4389 `14e4:4441`.
+The Wi-Fi firmware then failed with shared RAM address `0xffffffff`.
+No Wi-Fi interface or scan passed. Bluetooth created `ttySAC1` and
+`hci0`, but command `0xfc18` timed out. No Bluetooth scan passed.
+ALSA core loaded after bypassing the missing sequencer module hook.
+No sound card exists yet. AOC, GSA, and Trusty transport work remains.
+
+Kernel 28 adds BCM4389 RAM bank sizing and firmware readback checks.
+It defers the first Bluetooth baud update and adds the ALSA sequencer.
+These changes passed patch application checks. Build and device tests
+remain pending. See [patch sources](patches/README.md).
+
 COPR build [11566777](https://copr.fedorainfracloud.org/coprs/build/11566777)
 supplies the tested native kernel `7.3-21`. Fedora 45 now boots from installed
 OS slot `a` with writable userdata ext4. Repeated normal boot, USB ECM

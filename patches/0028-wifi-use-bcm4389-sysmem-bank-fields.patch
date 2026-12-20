@@ -1,0 +1,100 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] brcmfmac: Use BCM4389 SYSMEM bank fields
+
+Use the verified SYSMEM bank fields and skip ROM banks on BCM4389.
+Keep the existing sizing path for other chips. Check mapped RAM bounds
+and the first firmware word before starting the ARM core. Set the BAR1
+window to zero as in the original download sequence. These changes
+follow the first kernel 27 firmware failure. Device tests remain pending.
+
+Source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/+/de86f6ec77fd3ea86aba02b8c045a4f9fac69732/siutils.c
+Source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/+/de86f6ec77fd3ea86aba02b8c045a4f9fac69732/include/sbsysmem.h
+Source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/+/de86f6ec77fd3ea86aba02b8c045a4f9fac69732/dhd_pcie.c
+---
+diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/chip.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/chip.c
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/chip.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/chip.c
+@@ -659,13 +659,39 @@
+ 	u32 memsize = 0;
+ 	u32 coreinfo;
+ 	u32 idx;
+-	u32 nb;
+-	u32 banksize;
++	u32 nb, nr_rom;
++	u32 banksize, bankinfo;
+ 
+ 	if (!brcmf_chip_iscoreup(&sysmem->pub))
+ 		brcmf_chip_resetcore(&sysmem->pub, 0, 0, 0);
+ 
+ 	coreinfo = brcmf_chip_core_read32(sysmem, SYSMEMREGOFFS(coreinfo));
++	if (sysmem->chip->pub.chip == BRCM_CC_4389_CHIP_ID) {
++		if (coreinfo == U32_MAX)
++			return 0;
++		if (sysmem->pub.rev >= 12) {
++			nr_rom = (coreinfo >> 24) & 0xff;
++			nb = (coreinfo >> 16) & 0xff;
++		} else {
++			nr_rom = (coreinfo >> 5) & 0x1f;
++			nb = coreinfo & 0x1f;
++		}
++		brcmf_info("BCM4389 SYSMEM rev %u, info %#x, ROM %u, RAM %u.\n",
++			   sysmem->pub.rev, coreinfo, nr_rom, nb);
++		if (!nb || nr_rom + nb > 256)
++			return 0;
++		for (idx = 0; idx < nb; idx++) {
++			brcmf_chip_core_write32(sysmem, SYSMEMREGOFFS(bankidx),
++					       idx + nr_rom);
++			udelay(10);
++			bankinfo = brcmf_chip_core_read32(sysmem, SYSMEMREGOFFS(bankinfo));
++			if (bankinfo == U32_MAX)
++				return 0;
++			memsize += ((bankinfo & 0x7f) + 1) * 8192;
++		}
++		brcmf_info("BCM4389 RAM size %#x.\n", memsize);
++		return memsize;
++	}
+ 	nb = (coreinfo & SRCI_SRNB_MASK) >> SRCI_SRNB_SHIFT;
+ 
+ 	for (idx = 0; idx < nb; idx++) {
+diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
+@@ -1702,6 +1702,20 @@
+ 	u32 address;
+ 	u32 resetintr;
+ 
++	if (devinfo->ci->chip == BRCM_CC_4389_CHIP_ID) {
++		u64 ram_end = (u64)devinfo->ci->rambase + devinfo->ci->ramsize;
++		u64 mapped = pci_resource_len(devinfo->pdev, 2);
++
++		pci_info(devinfo->pdev, "BCM4389 RAM base %#x, size %#x, BAR size %#llx.\n",
++			 devinfo->ci->rambase, devinfo->ci->ramsize, mapped);
++		if (ram_end > mapped || fw->size > devinfo->ci->ramsize) {
++			release_firmware(fw);
++			brcmf_fw_nvram_free(nvram);
++			return -EOVERFLOW;
++		}
++		/* Match the original download sequence with a zero BAR1 window. */
++		pci_write_config_dword(devinfo->pdev, 0x84, 0);
++	}
+ 	brcmf_dbg(PCIE, "Halt ARM.\n");
+ 	err = brcmf_pcie_enter_download_state(devinfo);
+ 	if (err)
+@@ -1712,6 +1726,17 @@
+ 		    (void *)fw->data, fw->size);
+ 
+ 	resetintr = get_unaligned_le32(fw->data);
++	if (devinfo->ci->chip == BRCM_CC_4389_CHIP_ID) {
++		u32 readback = brcmf_pcie_read_ram32(devinfo, 0);
++
++		pci_info(devinfo->pdev, "BCM4389 firmware first word %#x, readback %#x.\n",
++			 resetintr, readback);
++		if (readback != resetintr) {
++			release_firmware(fw);
++			brcmf_fw_nvram_free(nvram);
++			return -EIO;
++		}
++	}
+ 	release_firmware(fw);
+ 
+ 	/* reset last 4 bytes of RAM address. to be used for shared
