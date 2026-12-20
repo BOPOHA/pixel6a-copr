@@ -282,3 +282,28 @@ removal. The command returned, but USB remained present and the host
 camera showed the last desktop frame. A timed USB descriptor read
 completed. A manual reset was requested. The failure point is not yet
 known. CPU measurements do not supply thermal shutdown protection.
+
+## Kernel 21 shutdown diagnosis correction
+
+The phone returned to Fedora after normal power off. Host UTC time and
+phone uptime place the new boot at 15:45:07 UTC, about 13 seconds after
+the shutdown request. This was before the manual reset request. The
+bootloader log reports Power/Hard Reset and Normal Boot. The temporary
+host USB network profile had no address after USB changed. Activating
+the profile restored SSH. The returned Fedora system and CPU monitor
+passed status checks. Do not report this test as a continuing hang.
+
+Power off remains failed because the phone boots Fedora again with USB
+connected. The descriptor command listed cached data and could not open
+the USB device. It did not prove a live control transfer. Reconnect the
+own host network profile and compare boot IDs before asking for a manual
+reset. The native recovery timer and marker are active again.
+
+## Driver work order
+
+The user requests Wi-Fi first, then Bluetooth, then audio. GUI power off
+and desktop colors are deferred. Kernel 21 remains the tested boot image.
+Kernel 22 adds a manual PCIe port 1 candidate and upstream radio and sound
+module support. The current Linux 7.3 brcmfmac driver has no BCM4389 entry.
+PCIe support and firmware integration must pass before a Wi-Fi claim.
+See [Patch sources](patches/README.md). Use public COPR SCM builds only.

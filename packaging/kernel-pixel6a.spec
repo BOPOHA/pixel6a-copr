@@ -3,7 +3,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        21%{?dist}
+Release:        22%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -32,6 +32,7 @@ Patch21:        0021-drm-restore-bluejay-frame-trigger-on-restart.patch
 Patch22:        0022-power-add-max77759-charge-inhibit.patch
 Patch23:        0023-thermal-add-bluejay-acpm-monitor.patch
 Patch24:        0024-power-fix-max77759-voltage-report-units.patch
+Patch25:        0025-pci-add-manual-gs101-port1-test.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  gcc
@@ -64,7 +65,7 @@ for setting in MAGIC_SYSRQ WATCHDOG_SYSFS NVMEM NVMEM_SYSFS NVMEM_REBOOT_MODE MO
     grep -qx "CONFIG_${setting}=y" .config || { echo "Set CONFIG_${setting}=y."; exit 1; }
 done
 grep -qx 'CONFIG_USB_ETH=m' .config
-for setting in PIXEL6A_TMU_MONITOR SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24 TOUCHSCREEN_ST_FTS_V521_SPI DRM_PIXEL6A_DISPLAY_HANDOFF; do
+for setting in PCIE_GS101_TEST CFG80211 BRCMFMAC BT BT_HCIUART SND SND_SOC PIXEL6A_TMU_MONITOR SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24 TOUCHSCREEN_ST_FTS_V521_SPI DRM_PIXEL6A_DISPLAY_HANDOFF; do
     grep -qx "CONFIG_${setting}=m" .config || { echo "Set CONFIG_${setting}=m."; exit 1; }
 done
 test "$(make -s ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" kernelrelease)" = "%{kver}"
@@ -86,6 +87,11 @@ install -D -m 0644 arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb "$dir/dtb
 %{_prefix}/lib/modules/%{kver}/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-22
+- Add a manual GS101 PCIe port 1 driver test.
+- Enable upstream Wi-Fi, Bluetooth, and sound module support.
+- Keep automatic PCIe probe disabled during bring-up.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-21
 - Report MAX77759 charge voltage in microvolts.
 - Keep the hardware voltage setting unchanged.

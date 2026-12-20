@@ -55,3 +55,22 @@ a record of the failed framebuffer address test.
 - `0023` adds the optional `pixel6a_tmu_monitor` module. It uses the upstream Linux 7.3 ACPM TMU read API. The [Google GS101 Device Tree](https://android.googlesource.com/kernel/devices/google/gs101/+/refs/tags/android-16.0.0_r0.9/dts/gs101.dtsi) defines IPC channel `9` and CPU sensor IDs `0`, `1`, and `2`. The module checks the Bluejay board and reads each sensor before it registers a tripless thermal zone. It has no automatic module alias, threshold, interrupt, calibration, or firmware control write. Kernel 21 passed manual load, removal, reload, and native service startup. Idle readings were about 38–43 degrees C. It supplies measurements, not thermal protection. A future native driver needs proper Device Tree bindings and tested cooling policy.
 
 - `0024` reports the MAX77759 constant charge-voltage maximum in microvolts. The internal linear ranges use millivolts. Kernel 19 returned `4300` for a 4.3 V setting. The patch multiplies only a successful property result by 1000. It retains negative errors and makes no hardware setting change. COPR build `11566777` and kernel 21 readback passed with `4300000` microvolts.
+
+- `0025` adds an experimental GS101 PCIe port 1 driver. It ports the PHY
+  register sequence from Google commit
+  `204078758737776959ecc85c527a00fd2cabb62f`. The driver uses Linux 7.3
+  DesignWare, clock, GPIO, regulator, and PMU APIs. The Bluejay test node
+  uses one lane at Gen1. The source omits automatic module loading. Use
+  `modprobe pcie_gs101 enable=1` for the register read test. Remove it before
+  `modprobe pcie_gs101 enable=1 train=1` for the link test. USB SSH and timed
+  recovery must be active. This test has no suspend support. The binding
+  is a local test interface. PCIe enumeration, BCM4389 support, firmware
+  loading, and a Wi-Fi scan still need device tests.
+
+The Google reference is
+[GS101 PHY setup](https://android.googlesource.com/kernel/google-modules/soc/gs/+/204078758737776959ecc85c527a00fd2cabb62f/drivers/pci/controller/dwc/pcie-exynos-gs101-rc-cal.c).
+The board resources come from Google's `gs101-pcie.dtsi` and
+`gs101-common-wlan.dtsi` at tag `android-16.0.0_r0.9`. Linux 7.3 already
+contains the HSI2 clock gates and PCIe pin definitions. The initial test
+uses the dedicated MSI0 interrupt, SPI 510. The shared port interrupt
+is SPI 509. No modem PCIe port is added.

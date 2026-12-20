@@ -1,0 +1,611 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] pci: Add a manual GS101 port 1 bring-up test
+
+Port the GS101 PHY setup from Google commit
+204078758737776959ecc85c527a00fd2cabb62f. Use the current DesignWare
+host, clock, regulator, GPIO, and PMU APIs. Omit automatic module loading.
+Start with one lane at Gen1. Keep register reads and link training separate.
+This is an experimental board test, not an upstream binding.
+
+Source: https://android.googlesource.com/kernel/google-modules/soc/gs/+/204078758737776959ecc85c527a00fd2cabb62f/drivers/pci/controller/dwc/pcie-exynos-gs101-rc-cal.c
+---
+diff --git a/drivers/pci/controller/dwc/Kconfig b/drivers/pci/controller/dwc/Kconfig
+--- a/drivers/pci/controller/dwc/Kconfig
++++ b/drivers/pci/controller/dwc/Kconfig
+@@ -392,6 +392,14 @@
+ 	  Enables support for the DesignWare PCIe controller in the
+ 	  Rockchip SoC (except RK3399) to work in endpoint mode.
+ 
++config PCIE_GS101_TEST
++	tristate "Manual Google GS101 PCIe port 1 test"
++	depends on ARCH_EXYNOS && PCI_MSI
++	select PCIE_DW_HOST
++	help
++	  Build the manual Bluejay PCIe port 1 driver test.
++	  Load it only after USB SSH and timed recovery are ready.
++
+ config PCI_EXYNOS
+ 	tristate "Samsung Exynos PCIe controller"
+ 	depends on ARCH_EXYNOS || COMPILE_TEST
+diff --git a/drivers/pci/controller/dwc/Makefile b/drivers/pci/controller/dwc/Makefile
+--- a/drivers/pci/controller/dwc/Makefile
++++ b/drivers/pci/controller/dwc/Makefile
+@@ -61,3 +61,5 @@
+ obj-$(CONFIG_ARM64) += pcie-tegra194-acpi.o
+ endif
+ endif
++
++obj-$(CONFIG_PCIE_GS101_TEST) += pcie-gs101.o
+diff --git a/drivers/pci/controller/dwc/pcie-gs101.c b/drivers/pci/controller/dwc/pcie-gs101.c
+new file mode 100644
+--- /dev/null
++++ b/drivers/pci/controller/dwc/pcie-gs101.c
+@@ -0,0 +1,255 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * GS101 PCIe port 1 bring-up driver.
++ * Copyright 2020 Samsung Electronics Co., Ltd.
++ * Copyright 2026 Fedora Pixel 6a contributors.
++ */
++#include <linux/clk.h>
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
++#include <linux/interrupt.h>
++#include <linux/mfd/syscon.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/pci.h>
++#include <linux/platform_device.h>
++#include <linux/regmap.h>
++#include <linux/regulator/consumer.h>
++#include "pcie-designware.h"
++
++#define GS101_LTSSM_ENABLE 0x054
++#define GS101_LTSSM_STATE 0x2c8
++#define GS101_PHY_CONTROL 0x3ec4
++#define GS101_PHY_MASK (BIT(0) | BIT(10))
++
++static bool enable;
++module_param(enable, bool, 0400);
++MODULE_PARM_DESC(enable, "Enable the manual Bluejay PCIe test");
++static bool train;
++module_param(train, bool, 0400);
++MODULE_PARM_DESC(train, "Train the link after the register read test");
++
++struct gs101_pcie {
++	struct dw_pcie pci;
++	struct clk_bulk_data *clks;
++	int num_clks;
++	struct gpio_desc *perst;
++	struct gpio_desc *wlan;
++	struct regulator_bulk_data supplies[2];
++	struct regmap *pmu;
++	struct regmap *sysreg;
++	void __iomem *phy;
++	void __iomem *pcs;
++	u32 saved_pmu;
++	u32 saved_nclk;
++	bool clocks_on;
++	bool supplies_on;
++	bool pmu_set;
++	bool nclk_set;
++	bool host_on;
++};
++
++static struct gs101_pcie *to_gs101(struct dw_pcie *pci)
++{
++	return dev_get_drvdata(pci->dev);
++}
++
++/* The PHY setup follows Google's pinned GS101 source. */
++#include "pcie-gs101-phy.h"
++
++static bool gs101_link_up(struct dw_pcie *pci)
++{
++	u32 state = readl(pci->elbi_base + GS101_LTSSM_STATE) & 0x3f;
++
++	return state >= 0x0d && state <= 0x15;
++}
++
++static int gs101_start_link(struct dw_pcie *pci)
++{
++	struct gs101_pcie *pcie = to_gs101(pci);
++	u32 value;
++
++	gs101_phy_config(pcie);
++	writel(0, pcie->phy + 0x32c);
++	dw_pcie_writel_dbi(pci, 0x890, 0x12000);
++	gpiod_set_value_cansleep(pcie->perst, 0);
++	usleep_range(18000, 20000);
++	value = readl(pci->elbi_base + 0x3bc) | BIT(0) | BIT(4);
++	writel(value, pci->elbi_base + 0x3bc);
++	writel(BIT(1), pci->elbi_base + 0x3a0);
++	writel(1, pci->elbi_base + 0x074);
++	value = readl(pci->elbi_base + 0x3a8) & ~GENMASK(11, 0);
++	writel(value, pci->elbi_base + 0x3a8);
++	writel(1, pci->elbi_base + 0x474);
++	writel(1, pci->elbi_base + 0x1078);
++	dw_pcie_dbi_ro_wr_en(pci);
++	dw_pcie_writew_dbi(pci, PCI_VENDOR_ID, PCI_VENDOR_ID_SAMSUNG);
++	dw_pcie_writew_dbi(pci, PCI_DEVICE_ID, 0xeced);
++	dw_pcie_writel_dbi(pci, 0xb40, 0x1a);
++	dw_pcie_dbi_ro_wr_dis(pci);
++	writel(1, pci->elbi_base + GS101_LTSSM_ENABLE);
++	dev_info(pci->dev, "Started PCIe port 1 link training.\n");
++	return 0;
++}
++
++static void gs101_stop_link(struct dw_pcie *pci)
++{
++	struct gs101_pcie *pcie = to_gs101(pci);
++
++	writel(0, pci->elbi_base + GS101_LTSSM_ENABLE);
++	gpiod_set_value_cansleep(pcie->perst, 1);
++	dev_info(pci->dev, "Stopped the link; LTSSM is %#x.\n",
++		 readl(pci->elbi_base + GS101_LTSSM_STATE) & 0x3f);
++}
++
++static const struct dw_pcie_ops gs101_ops = {
++	.link_up = gs101_link_up,
++	.start_link = gs101_start_link,
++	.stop_link = gs101_stop_link,
++};
++
++static int gs101_host_init(struct dw_pcie_rp *pp)
++{
++	struct dw_pcie *pci = to_dw_pcie_from_pp(pp);
++	struct gs101_pcie *pcie = to_gs101(pci);
++
++	gpiod_set_value_cansleep(pcie->wlan, 1);
++	msleep(100);
++	/* Clear the PHY power-down state before setup. */
++	gs101_phy_power_up(pcie);
++	return 0;
++}
++
++static const struct dw_pcie_host_ops gs101_host_ops = {
++	.init = gs101_host_init,
++};
++
++static void gs101_cleanup(void *data)
++{
++	struct gs101_pcie *pcie = data;
++
++	if (pcie->host_on)
++		dw_pcie_host_deinit(&pcie->pci.pp);
++	gpiod_set_value_cansleep(pcie->perst, 1);
++	gpiod_set_value_cansleep(pcie->wlan, 0);
++	if (pcie->supplies_on)
++		regulator_bulk_disable(ARRAY_SIZE(pcie->supplies), pcie->supplies);
++	if (pcie->nclk_set)
++		regmap_update_bits(pcie->sysreg, 0x4000, 0x1f, pcie->saved_nclk);
++	if (pcie->pmu_set)
++		regmap_update_bits(pcie->pmu, GS101_PHY_CONTROL,
++				   GS101_PHY_MASK, pcie->saved_pmu);
++	if (pcie->clocks_on)
++		clk_bulk_disable_unprepare(pcie->num_clks, pcie->clks);
++}
++
++static int gs101_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct gs101_pcie *pcie;
++	u32 id;
++	int ret;
++
++	if (!enable || !of_machine_is_compatible("google,gs101-bluejay"))
++		return -ENODEV;
++	pcie = devm_kzalloc(dev, sizeof(*pcie), GFP_KERNEL);
++	if (!pcie)
++		return -ENOMEM;
++	platform_set_drvdata(pdev, pcie);
++	pcie->pci.dev = dev;
++	pcie->pci.ops = &gs101_ops;
++	pcie->pci.pp.ops = &gs101_host_ops;
++	pcie->pci.num_lanes = 1;
++	pcie->pci.max_link_speed = 1;
++	pcie->pci.pp.num_vectors = 32;
++	pcie->pci.elbi_base = devm_platform_ioremap_resource_byname(pdev, "elbi");
++	if (IS_ERR(pcie->pci.elbi_base))
++		return PTR_ERR(pcie->pci.elbi_base);
++	pcie->phy = devm_platform_ioremap_resource_byname(pdev, "phy");
++	if (IS_ERR(pcie->phy))
++		return PTR_ERR(pcie->phy);
++	pcie->pcs = devm_platform_ioremap_resource_byname(pdev, "pcs");
++	if (IS_ERR(pcie->pcs))
++		return PTR_ERR(pcie->pcs);
++	pcie->pci.dbi_base = devm_platform_ioremap_resource_byname(pdev, "dbi");
++	if (IS_ERR(pcie->pci.dbi_base))
++		return PTR_ERR(pcie->pci.dbi_base);
++	pcie->pci.dbi_phys_addr = 0x14800000;
++	pcie->pmu = syscon_regmap_lookup_by_phandle(dev->of_node, "samsung,pmu-syscon");
++	if (IS_ERR(pcie->pmu))
++		return dev_err_probe(dev, PTR_ERR(pcie->pmu), "Cannot get the PMU.\n");
++	pcie->sysreg = syscon_regmap_lookup_by_phandle(dev->of_node, "samsung,sysreg");
++	if (IS_ERR(pcie->sysreg))
++		return dev_err_probe(dev, PTR_ERR(pcie->sysreg), "Cannot get HSI2 SYSREG.\n");
++	pcie->num_clks = devm_clk_bulk_get_all(dev, &pcie->clks);
++	if (pcie->num_clks < 1)
++		return dev_err_probe(dev, pcie->num_clks ?: -EINVAL, "Cannot get the clocks.\n");
++	pcie->perst = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
++	if (IS_ERR(pcie->perst))
++		return dev_err_probe(dev, PTR_ERR(pcie->perst), "Cannot get PERST.\n");
++	pcie->wlan = devm_gpiod_get(dev, "wlan-enable", GPIOD_OUT_LOW);
++	if (IS_ERR(pcie->wlan))
++		return dev_err_probe(dev, PTR_ERR(pcie->wlan), "Cannot get WLAN enable.\n");
++	pcie->supplies[0].supply = "vdd085";
++	pcie->supplies[1].supply = "vdd18";
++	ret = devm_regulator_bulk_get(dev, ARRAY_SIZE(pcie->supplies), pcie->supplies);
++	if (ret)
++		return dev_err_probe(dev, ret, "Cannot get the PCIe supplies.\n");
++	ret = devm_add_action_or_reset(dev, gs101_cleanup, pcie);
++	if (ret)
++		return ret;
++	ret = regulator_bulk_enable(ARRAY_SIZE(pcie->supplies), pcie->supplies);
++	if (ret)
++		return ret;
++	pcie->supplies_on = true;
++	ret = clk_bulk_prepare_enable(pcie->num_clks, pcie->clks);
++	if (ret)
++		return ret;
++	pcie->clocks_on = true;
++	ret = regmap_read(pcie->pmu, GS101_PHY_CONTROL, &pcie->saved_pmu);
++	if (ret)
++		return ret;
++	ret = regmap_update_bits(pcie->pmu, GS101_PHY_CONTROL, GS101_PHY_MASK,
++				 GS101_PHY_MASK);
++	if (ret)
++		return ret;
++	pcie->pmu_set = true;
++	ret = regmap_read(pcie->sysreg, 0x4000, &pcie->saved_nclk);
++	if (ret)
++		return ret;
++	ret = regmap_update_bits(pcie->sysreg, 0x4000, 0x1f, 0x15);
++	if (ret)
++		return ret;
++	pcie->nclk_set = true;
++	id = dw_pcie_readl_dbi(&pcie->pci, PCI_VENDOR_ID);
++	dev_info(dev, "PCIe port 1: ID %#x, LTSSM %#x, %d clocks.\n", id,
++		 readl(pcie->pci.elbi_base + GS101_LTSSM_STATE) & 0x3f,
++		 pcie->num_clks);
++	if (!id || id == U32_MAX)
++		return -ENODEV;
++	if (!train) {
++		dev_info(dev, "Register read test only; no PCI bus was registered.\n");
++		return 0;
++	}
++	ret = dw_pcie_host_init(&pcie->pci.pp);
++	if (ret)
++		return dev_err_probe(dev, ret, "PCIe port 1 host test failed.\n");
++	pcie->host_on = true;
++	return 0;
++}
++
++static const struct of_device_id gs101_match[] = {
++	{ .compatible = "google,gs101-pcie-test" },
++	{ }
++};
++/* Omit the module alias. The first probe must be a manual test. */
++static struct platform_driver gs101_driver = {
++	.probe = gs101_probe,
++	.driver = {
++		.name = "gs101-pcie-test",
++		.of_match_table = gs101_match,
++	},
++};
++module_platform_driver(gs101_driver);
++MODULE_LICENSE("GPL");
++MODULE_DESCRIPTION("Manual GS101 PCIe port 1 bring-up test");
+diff --git a/drivers/pci/controller/dwc/pcie-gs101-phy.h b/drivers/pci/controller/dwc/pcie-gs101-phy.h
+new file mode 100644
+--- /dev/null
++++ b/drivers/pci/controller/dwc/pcie-gs101-phy.h
+@@ -0,0 +1,224 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Copyright 2020 Samsung Electronics Co., Ltd. */
++
++static void gs101_phy_power_up(struct gs101_pcie *pcie)
++{
++	void __iomem *phy_base_regs = pcie->phy;
++
++	writel(0x28, phy_base_regs + 0xD8);
++	mdelay(1);
++
++	writel(0x00, phy_base_regs + 0x404);
++	writel(0x00, phy_base_regs + 0x408);
++	writel(0x00, phy_base_regs + 0x40C);
++
++	writel(0x00, phy_base_regs + 0x800);
++	writel(0x00, phy_base_regs + 0x804);
++	writel(0x00, phy_base_regs + 0xA40);
++	writel(0x00, phy_base_regs + 0xA44);
++	writel(0x00, phy_base_regs + 0xA48);
++	writel(0x00, phy_base_regs + 0xA4C);
++	writel(0x00, phy_base_regs + 0xA50);
++
++	writel(0x00, phy_base_regs + 0x1000);
++	writel(0x00, phy_base_regs + 0x1004);
++	writel(0x00, phy_base_regs + 0x1240);
++	writel(0x00, phy_base_regs + 0x1244);
++	writel(0x00, phy_base_regs + 0x1248);
++	writel(0x00, phy_base_regs + 0x124C);
++	writel(0x00, phy_base_regs + 0x1250);
++}
++
++
++static void gs101_phy_config(struct gs101_pcie *pcie)
++{
++	void __iomem *elbi_base_regs = pcie->pci.elbi_base;
++	void __iomem *phy_base_regs = pcie->phy;
++	void __iomem *phy_pcs_base_regs = pcie->pcs;
++	int num_lanes = pcie->pci.num_lanes;
++	u32 val;
++	u32 i;
++
++	writel(0x28, phy_base_regs + 0xD8);
++
++	val = readl(pcie->pcs + 0x008);
++	val |= (1 << 7);
++	writel(val, phy_pcs_base_regs + 0x008);
++	if (num_lanes == 2) {
++		val = readl(pcie->pcs + 0x808);
++		val |= (1 << 7);
++		writel(val, phy_pcs_base_regs + 0x808);
++	}
++
++	writel(0x1, elbi_base_regs + 0x1404);
++	writel(0x1, elbi_base_regs + 0x1408);
++	writel(0x1, elbi_base_regs + 0x1400);
++	writel(0x0, elbi_base_regs + 0x1404);
++	writel(0x0, elbi_base_regs + 0x1408);
++	writel(0x0, elbi_base_regs + 0x1400);
++	udelay(10);
++
++	writel(0x1, elbi_base_regs + 0x1404);
++	udelay(10);
++
++	writel(0x50, phy_base_regs + 0x018);
++	writel(0x33, phy_base_regs + 0x048);
++	writel(0x01, phy_base_regs + 0x068);
++	writel(0x12, phy_base_regs + 0x070);
++	writel(0x00, phy_base_regs + 0x08C);
++	writel(0x21, phy_base_regs + 0x090);
++	writel(0x14, phy_base_regs + 0x0B0);
++	writel(0x50, phy_base_regs + 0x0B8);
++	writel(0x51, phy_base_regs + 0x0E0);
++	writel(0x00, phy_base_regs + 0x100);
++	writel(0x80, phy_base_regs + 0x104);
++	writel(0x38, phy_base_regs + 0x140);
++	writel(0xA4, phy_base_regs + 0x180);
++	writel(0x03, phy_base_regs + 0x188); 
++	writel(0x38, phy_base_regs + 0x2A8);
++	writel(0x12, phy_base_regs + 0x2E4);
++	
++	writel(0x80, phy_base_regs + 0x400);
++	writel(0x20, phy_base_regs + 0x408);
++	writel(0x00, phy_base_regs + 0x550);
++	writel(0x00, phy_base_regs + 0x5A8);
++	writel(0xFF, phy_base_regs + 0x5EC);
++
++	writel(0x02, phy_base_regs + 0x458); 
++	writel(0x34, phy_base_regs + 0x5B0); 
++	writel(0x20, phy_base_regs + 0x450); 
++
++	for (i = 0; i < num_lanes; i++) {
++		phy_base_regs += (i * 0x800);
++
++		writel(0x08, phy_base_regs + 0x82C);
++		writel(0x24, phy_base_regs + 0x830);
++		writel(0x80, phy_base_regs + 0x878);
++		writel(0x40, phy_base_regs + 0x894);
++		writel(0x00, phy_base_regs + 0x8C0);
++		writel(0x30, phy_base_regs + 0x8F4);
++		writel(0x05, phy_base_regs + 0x908);
++		writel(0xE0, phy_base_regs + 0x90C);
++		writel(0xD4, phy_base_regs + 0x914);
++		writel(0xD3, phy_base_regs + 0x91C);
++		writel(0xCE, phy_base_regs + 0x920);
++		writel(0x01, phy_base_regs + 0x924);
++		writel(0x35, phy_base_regs + 0x928);
++		writel(0xBA, phy_base_regs + 0x92C);
++		writel(0x41, phy_base_regs + 0x930);
++		writel(0x15, phy_base_regs + 0x934);
++		writel(0x13, phy_base_regs + 0x938);
++		writel(0x4E, phy_base_regs + 0x93C);
++		writel(0x43, phy_base_regs + 0x948);
++		writel(0xFC, phy_base_regs + 0x94C);
++		writel(0x10, phy_base_regs + 0x954);
++		writel(0x69, phy_base_regs + 0x958);
++		writel(0x40, phy_base_regs + 0x964);
++		writel(0xF6, phy_base_regs + 0x9B4);
++		writel(0x2D, phy_base_regs + 0x9C0);
++		writel(0xB7, phy_base_regs + 0x9C4);
++		writel(0x3C, phy_base_regs + 0x9CC);
++		writel(0x7E, phy_base_regs + 0x9DC);
++		writel(0x02, phy_base_regs + 0xA40);
++		writel(0x26, phy_base_regs + 0xA70);
++		writel(0x00, phy_base_regs + 0xA74);
++		writel(0x06, phy_base_regs + 0xB40);	
++		writel(0x06, phy_base_regs + 0xB44);
++		writel(0x04, phy_base_regs + 0xB48);	
++		writel(0x03, phy_base_regs + 0xB4C);	
++		writel(0x03, phy_base_regs + 0xB50);	
++		writel(0x03, phy_base_regs + 0xB54);
++		writel(0x03, phy_base_regs + 0xB58);
++		writel(0x03, phy_base_regs + 0xB5C);
++		writel(0x1B, phy_base_regs + 0xC10);
++		writel(0x10, phy_base_regs + 0xC44);
++		writel(0x10, phy_base_regs + 0xC48);
++		writel(0x10, phy_base_regs + 0xC4C);
++		writel(0x10, phy_base_regs + 0xC50);
++		writel(0x02, phy_base_regs + 0xC54);
++		writel(0x02, phy_base_regs + 0xC58);
++		writel(0x02, phy_base_regs + 0xC5C);
++		writel(0x02, phy_base_regs + 0xC60);
++		writel(0x02, phy_base_regs + 0xC6C);
++		writel(0x02, phy_base_regs + 0xC70);
++		writel(0xE7, phy_base_regs + 0xCA8);
++		writel(0x00, phy_base_regs + 0xCAC);
++		writel(0x0E, phy_base_regs + 0xCB0);
++		writel(0x1C, phy_base_regs + 0xCCC);
++		writel(0x05, phy_base_regs + 0xCD4);
++		writel(0x77, phy_base_regs + 0xCD8);
++		writel(0x7A, phy_base_regs + 0xCDC);
++		writel(0x2F, phy_base_regs + 0xDB4);
++
++		writel(0x00, phy_base_regs + 0x9CC);
++		writel(0xFF, phy_base_regs + 0xCD8);
++		writel(0x6E, phy_base_regs + 0xCDC);
++
++		writel(0x0F, phy_base_regs + 0x82C);
++		writel(0x60, phy_base_regs + 0x830);
++		writel(0x7E, phy_base_regs + 0x834);
++
++		writel(0x10, phy_base_regs + 0x824); 
++		writel(0x4F, phy_base_regs + 0x82C); 
++		writel(0x1F, phy_base_regs + 0x818); 
++		writel(0x00, phy_base_regs + 0x820); 
++
++		writel(0x3D, phy_base_regs + 0x928);
++		writel(0xCA, phy_base_regs + 0x920);
++		writel(0x2F, phy_base_regs + 0xA08);
++		writel(0xB8, phy_base_regs + 0x92C);
++		writel(0xF4, phy_base_regs + 0x914);
++		writel(0x55, phy_base_regs + 0x96C);
++		writel(0x78, phy_base_regs + 0x988);
++		writel(0x17, phy_base_regs + 0x934);
++		writel(0x4C, phy_base_regs + 0x93C);
++		writel(0x3B, phy_base_regs + 0x994);
++		writel(0x73, phy_base_regs + 0x948);
++		writel(0x3F, phy_base_regs + 0xB9C);
++		writel(0x20, phy_base_regs + 0x9C8);
++		writel(0xFF, phy_base_regs + 0x9C4);
++		writel(0x05, phy_base_regs + 0xC08);
++		writel(0x04, phy_base_regs + 0xC3C);
++		writel(0x04, phy_base_regs + 0xC40);
++	}
++
++	writel(0x00, phy_pcs_base_regs + 0x004);
++	if (num_lanes == 2)
++		writel(0x00, phy_pcs_base_regs + 0x804);
++
++	writel(0x700D5, phy_pcs_base_regs + 0x154);
++	if (num_lanes == 2)
++		writel(0x700D5, phy_pcs_base_regs + 0x954);
++
++	writel(0x300FF, phy_pcs_base_regs + 0x150);
++	if (num_lanes == 2)
++		writel(0x300FF, phy_pcs_base_regs + 0x950);
++
++	writel(0x40, phy_pcs_base_regs + 0x170);
++	if (num_lanes == 2)
++		writel(0x40, phy_pcs_base_regs + 0x970);
++
++	val = readl(pcie->pcs + 0x008);
++	val &= ~((1 << 4) | (1 << 5));
++	val |= (1 << 4);
++	writel(val, phy_pcs_base_regs + 0x008);
++	if (num_lanes == 2) {
++		val = readl(pcie->pcs + 0x808);
++		val &= ~((1 << 4) | (1 << 5));
++		val |= (1 << 4);
++		writel(val, phy_pcs_base_regs + 0x808);
++	}
++
++	writel(0x1, elbi_base_regs + 0x1400);
++	writel(0x1, elbi_base_regs + 0x1408);
++
++	phy_base_regs = pcie->phy;
++	val = readl(phy_base_regs + 0x5D0);
++	val |= (0x1 << 4);
++	val &= ~(0x1 << 3);
++	writel(val, phy_base_regs + 0x5D0);
++	
++
++	dev_info(pcie->pci.dev, "Restarted PHY AFC calibration.\n");
++	writel(0x4, phy_base_regs + 0xBF4);
++}
+diff --git a/arch/arm64/boot/dts/exynos/google/gs101-pixel-common.dtsi b/arch/arm64/boot/dts/exynos/google/gs101-pixel-common.dtsi
+--- a/arch/arm64/boot/dts/exynos/google/gs101-pixel-common.dtsi
++++ b/arch/arm64/boot/dts/exynos/google/gs101-pixel-common.dtsi
+@@ -355,7 +355,7 @@
+ 				regulator-max-microvolt = <1300000>;
+ 			};
+ 
+-			ldo17m {
++			bluejay_pcie_vdd085: ldo17m {
+ 				regulator-name = "vdd085_pcie1";
+ 				regulator-min-microvolt = <725000>;
+ 				regulator-max-microvolt = <1300000>;
+@@ -367,7 +367,7 @@
+ 				regulator-max-microvolt = <1950000>;
+ 			};
+ 
+-			ldo19m {
++			bluejay_pcie_vdd18: ldo19m {
+ 				regulator-name = "vdd18_pcie1";
+ 				regulator-min-microvolt = <1600000>;
+ 				regulator-max-microvolt = <1950000>;
+diff --git a/arch/arm64/boot/dts/exynos/google/gs101-bluejay-pcie-test.dtsi b/arch/arm64/boot/dts/exynos/google/gs101-bluejay-pcie-test.dtsi
+new file mode 100644
+--- /dev/null
++++ b/arch/arm64/boot/dts/exynos/google/gs101-bluejay-pcie-test.dtsi
+@@ -0,0 +1,47 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Manual Bluejay PCIe port 1 test. */
++
++/ {
++	pcie_bluejay: pcie@14520000 {
++		compatible = "google,gs101-pcie-test";
++		reg = <0 0x14520000 0 0x2000>,
++		      <0 0x14550000 0 0x2000>,
++		      <0 0x14540000 0 0x1000>,
++		      <0 0x14800000 0 0x301000>,
++		      <0 0x60ffe000 0 0x2000>;
++		reg-names = "elbi", "phy", "pcs", "dbi", "config";
++		device_type = "pci";
++		#address-cells = <3>;
++		#size-cells = <2>;
++		bus-range = <0 255>;
++		ranges = <0x82000000 0 0x60000000 0 0x60000000 0 0xff0000>;
++		interrupts = <GIC_SPI 510 IRQ_TYPE_LEVEL_HIGH>;
++		interrupt-names = "msi0";
++		num-lanes = <1>;
++		max-link-speed = <1>;
++		samsung,pmu-syscon = <&pmu_system_controller>;
++		samsung,sysreg = <&sysreg_hsi2>;
++		reset-gpios = <&gph2 0 GPIO_ACTIVE_LOW>;
++		wlan-enable-gpios = <&gpp14 2 GPIO_ACTIVE_HIGH>;
++		vdd085-supply = <&bluejay_pcie_vdd085>;
++		vdd18-supply = <&bluejay_pcie_vdd18>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&pcie1_clkreq &pcie1_perst>;
++		clocks = <&cmu_hsi2 CLK_GOUT_HSI2_PCIE_GEN4_1_PCIE_003_DBI_ACLK_UG>,
++			 <&cmu_hsi2 CLK_GOUT_HSI2_PCIE_GEN4_1_PCIE_003_MSTR_ACLK_UG>,
++			 <&cmu_hsi2 CLK_GOUT_HSI2_PCIE_GEN4_1_PCIE_003_SLV_ACLK_UG>,
++			 <&cmu_hsi2 CLK_GOUT_HSI2_PCIE_GEN4_1_PCIE_003_I_DRIVER_APB_CLK>,
++			 <&cmu_hsi2 CLK_GOUT_HSI2_PCIE_GEN4_1_PCS_PMA_PHY_UDBG_I_APB_PCLK>,
++			 <&cmu_hsi2 CLK_GOUT_HSI2_PCIE_GEN4_1_PCS_PMA_PIPE_PAL_PCIE_I_APB_PCLK>,
++			 <&cmu_hsi2 CLK_GOUT_HSI2_PCIE_GEN4_1_PCS_PMA_PCIEPHY210X2_QCH_I_APB_PCLK>,
++			 <&cmu_hsi2 CLK_GOUT_HSI2_PCIE_GEN4_1_PCIE_003_PHY_REFCLK_IN>,
++			 <&cmu_hsi2 CLK_GOUT_HSI2_UASC_PCIE_GEN4A_DBI_1_ACLK>,
++			 <&cmu_hsi2 CLK_GOUT_HSI2_UASC_PCIE_GEN4A_DBI_1_PCLK>,
++			 <&cmu_hsi2 CLK_GOUT_HSI2_UASC_PCIE_GEN4A_SLV_1_ACLK>,
++			 <&cmu_hsi2 CLK_GOUT_HSI2_UASC_PCIE_GEN4A_SLV_1_PCLK>,
++			 <&cmu_hsi2 CLK_GOUT_HSI2_SYSREG_HSI2_PCLK>;
++		clock-names = "dbi", "mstr", "slv", "apb", "udbg", "pcs",
++			      "phy", "ref", "uasc-dbi", "uasc-dbi-pclk",
++			      "uasc-slv", "uasc-slv-pclk", "sysreg";
++	};
++};
+diff --git a/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts b/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
+--- a/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
++++ b/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
+@@ -9,6 +9,7 @@
+ /dts-v1/;
+ 
+ #include "gs101-pixel-common.dtsi"
++#include "gs101-bluejay-pcie-test.dtsi"
+ 
+ / {
+ 	model = "Bluejay";
