@@ -1,0 +1,168 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] drm: Add an optional Bluejay bootloader frame trigger test
+
+The verified DPP0 shadow registers point to the Fedora framebuffer at
+0xfac00000 with 1080x2400 BGRA8888 pixels. Readback contains Phosh.
+DECON0 stays at frame 5 while its TE counter advances. TRIG_CON is
+0x3070: the hardware trigger is disabled and masked.
+
+Add a manual module for this RAM test. Check the board, command mode,
+framebuffer address, size, offset, and pixel format before changing only
+the hardware trigger enable and DECON mask bits. Restore these bits on
+removal or if the frame counter does not advance. Keep all other display
+setup from the bootloader. Do not change panel firmware or phone storage.
+
+Register source:
+https://android.googlesource.com/kernel/google-modules/display/samsung/+/refs/tags/android-16.0.0_r0.0/cal_9845/regs-decon.h
+https://android.googlesource.com/kernel/google-modules/display/samsung/+/refs/tags/android-16.0.0_r0.0/cal_9845/regs-dpp.h
+---
+--- a/drivers/gpu/drm/tiny/Kconfig
++++ b/drivers/gpu/drm/tiny/Kconfig
+@@ -215,3 +215,12 @@
+ 	  * 4.40" Sharp Memory LCD (LS044Q7DH01)
+ 
+ 	  If M is selected the module will be called sharp_memory.
++
++config DRM_PIXEL6A_DISPLAY_HANDOFF
++	tristate "Pixel 6a bootloader frame trigger test"
++	depends on DRM && ARCH_EXYNOS && DRM_SIMPLEDRM
++	help
++	  Test the existing GS101 command-mode display setup on Bluejay.
++	  The module reads the setup by default. Set enable=1 at module load
++	  to enable the checked hardware frame trigger. Removal restores it.
++	  This test does not add a native panel driver or brightness control.
+--- a/drivers/gpu/drm/tiny/Makefile
++++ b/drivers/gpu/drm/tiny/Makefile
+@@ -15,3 +15,5 @@
+ obj-$(CONFIG_TINYDRM_MI0283QT)		+= mi0283qt.o
+ obj-$(CONFIG_TINYDRM_REPAPER)		+= repaper.o
+ obj-$(CONFIG_TINYDRM_SHARP_MEMORY)	+= sharp-memory.o
++
++obj-$(CONFIG_DRM_PIXEL6A_DISPLAY_HANDOFF) += pixel6a_display_handoff.o
+--- /dev/null
++++ b/drivers/gpu/drm/tiny/pixel6a_display_handoff.c
+@@ -0,0 +1,124 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#include <linux/bitops.h>
++#include <linux/delay.h>
++#include <linux/errno.h>
++#include <linux/io.h>
++#include <linux/module.h>
++#include <linux/of.h>
++
++/* Google GS101 cal_9845 registers. Keep the bootloader display setup. */
++#define PIXEL6A_DECON0 0x1c300000
++#define PIXEL6A_DPP0 0x1c0b0000
++#define DECON_FRAME_COUNT 0x0004
++#define DECON_GLOBAL_CON 0x0020
++#define DECON_TRIG_CON 0x0030
++#define DECON_HW_TE_COUNT 0x0038
++#define DECON_COMMAND_MODE BIT(8)
++#define DECON_ENABLE (BIT(1) | BIT(0))
++#define DECON_HW_TRIGGER BIT(0)
++#define DECON_TRIGGER_MASK BIT(4)
++#define DECON_MANAGED_TRIGGER (DECON_HW_TRIGGER | DECON_TRIGGER_MASK)
++#define DPP_SHADOW 0x0400
++#define DPP_FORMAT 0x0008
++#define DPP_SOURCE_SIZE 0x0010
++#define DPP_SOURCE_OFFSET 0x0014
++#define DPP_IMAGE_SIZE 0x0018
++#define DPP_ADDRESS 0x0040
++
++static bool enable;
++module_param(enable, bool, 0400);
++MODULE_PARM_DESC(enable, "Enable the checked bootloader frame trigger for a RAM test");
++
++static void __iomem *decon;
++static void __iomem *dpp;
++static u32 saved_trigger;
++static bool changed_trigger;
++
++static void pixel6a_restore_trigger(void)
++{
++	u32 value;
++
++	if (!changed_trigger)
++		return;
++	value = readl(decon + DECON_TRIG_CON);
++	value &= ~DECON_MANAGED_TRIGGER;
++	value |= saved_trigger & DECON_MANAGED_TRIGGER;
++	writel(value, decon + DECON_TRIG_CON);
++	readl(decon + DECON_TRIG_CON);
++	changed_trigger = false;
++}
++
++static int __init pixel6a_display_init(void)
++{
++	u32 global, size, address, format, before, after, trigger;
++	int ret = 0;
++
++	if (!of_machine_is_compatible("google,gs101-bluejay"))
++		return -ENODEV;
++	decon = ioremap(PIXEL6A_DECON0, 4096);
++	dpp = ioremap(PIXEL6A_DPP0, 4096);
++	if (!decon || !dpp) {
++		ret = -ENOMEM;
++		goto cleanup;
++	}
++	global = readl(decon + DECON_GLOBAL_CON);
++	trigger = readl(decon + DECON_TRIG_CON);
++	before = readl(decon + DECON_FRAME_COUNT);
++	size = readl(dpp + DPP_SOURCE_SIZE + DPP_SHADOW);
++	address = readl(dpp + DPP_ADDRESS + DPP_SHADOW);
++	format = (readl(dpp + DPP_FORMAT + DPP_SHADOW) >> 8) & 0x3f;
++	pr_info("pixel6a-display: global=%#x trigger=%#x frame=%u TE=%#x address=%#x size=%#x format=%u\n",
++		global, trigger, before, readl(decon + DECON_HW_TE_COUNT),
++		address, size, format);
++	if (!enable)
++		return 0;
++
++	/* Change only the trigger of the verified Bluejay command-mode setup. */
++	if ((global & (DECON_COMMAND_MODE | DECON_ENABLE)) !=
++	    (DECON_COMMAND_MODE | DECON_ENABLE) ||
++	    address != 0xfac00000 || size != ((2400 << 16) | 1080) ||
++	    readl(dpp + DPP_IMAGE_SIZE + DPP_SHADOW) != size ||
++	    readl(dpp + DPP_SOURCE_OFFSET + DPP_SHADOW) != 0 || format != 0) {
++		pr_err("pixel6a-display: The bootloader display setup differs.\n");
++		ret = -EINVAL;
++		goto cleanup;
++	}
++	saved_trigger = trigger;
++	trigger &= ~DECON_TRIGGER_MASK;
++	trigger |= DECON_HW_TRIGGER;
++	changed_trigger = true;
++	writel(trigger, decon + DECON_TRIG_CON);
++	readl(decon + DECON_TRIG_CON);
++	msleep(100);
++	after = readl(decon + DECON_FRAME_COUNT);
++	if (after == before) {
++		pr_err("pixel6a-display: No new frame. Restore the trigger.\n");
++		ret = -ETIMEDOUT;
++		goto cleanup;
++	}
++	pr_info("pixel6a-display: Frame count changed from %u to %u.\n",
++		before, after);
++	return 0;
++
++cleanup:
++	pixel6a_restore_trigger();
++	if (dpp)
++		iounmap(dpp);
++	if (decon)
++		iounmap(decon);
++	dpp = NULL;
++	decon = NULL;
++	return ret;
++}
++
++static void __exit pixel6a_display_exit(void)
++{
++	pixel6a_restore_trigger();
++	iounmap(dpp);
++	iounmap(decon);
++}
++
++module_init(pixel6a_display_init);
++module_exit(pixel6a_display_exit);
++MODULE_DESCRIPTION("Pixel 6a bootloader command-mode frame trigger test");
++MODULE_LICENSE("GPL");

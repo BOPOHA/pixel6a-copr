@@ -135,3 +135,18 @@ thermal protection.
 | `7.3-14` | Build, RAM boot, battery history, and ST probe passed |
 
 Keep the verified kernel `7.3-9` boot images as a recovery input.
+
+## Next display test
+
+Read-only DPP0 registers on kernel `7.3-14` confirm the framebuffer
+address `0xfac00000` and `1080x2400` BGRA8888 pixels. A direct RAM read
+at that address contains Phosh. DECON0 stays at frame 5 while its panel
+TE counter advances. The hardware frame trigger is disabled and masked.
+This points to command-mode refresh rather than a framebuffer address
+change.
+
+Kernel `7.3-15` adds a manual module through patch `0019`. Its default
+mode only reads the display setup. The `enable=1` option checks that
+setup before it changes two trigger bits. Removal restores those bits.
+COPR build and device tests are pending. Keep kernel `7.3-14` as the
+verified battery and USB input.

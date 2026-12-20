@@ -3,7 +3,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        14%{?dist}
+Release:        15%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -26,6 +26,7 @@ Patch15:        0015-input-port-bluejay-st-spi-gpio-api.patch
 Patch16:        0016-input-omit-st-ram-firmware-tables.patch
 Patch17:        0017-power-read-max77759-nominal-full-capacity.patch
 Patch18:        0018-input-guard-disabled-st-debugfs-cleanup.patch
+Patch19:        0019-drm-test-bluejay-bootloader-frame-trigger.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  gcc
@@ -58,7 +59,7 @@ for setting in NVMEM NVMEM_SYSFS MODULE_UNLOAD ARM64_4K_PAGES ARM64_VA_BITS_48 A
     grep -qx "CONFIG_${setting}=y" .config || { echo "Set CONFIG_${setting}=y."; exit 1; }
 done
 grep -qx 'CONFIG_USB_ETH=m' .config
-for setting in SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24 TOUCHSCREEN_ST_FTS_V521_SPI; do
+for setting in SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24 TOUCHSCREEN_ST_FTS_V521_SPI DRM_PIXEL6A_DISPLAY_HANDOFF; do
     grep -qx "CONFIG_${setting}=m" .config || { echo "Set CONFIG_${setting}=m."; exit 1; }
 done
 test "$(make -s ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" kernelrelease)" = "%{kver}"
@@ -80,6 +81,9 @@ install -D -m 0644 arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb "$dir/dtb
 %{_prefix}/lib/modules/%{kver}/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-15
+- Add an optional checked bootloader frame trigger module.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-14
 - Guard ST debugfs cleanup when the interface is disabled.
 
