@@ -15,6 +15,7 @@ PREFIX = r'''
 typedef uint8_t u8;
 typedef uint32_t u32;
 #define BRCM_CC_4389_CHIP_ID 0x4389
+enum dma_data_direction { DMA_BIDIRECTIONAL, DMA_TO_DEVICE, DMA_FROM_DEVICE, DMA_NONE };
 #define min_t(t, a, b) ((t)(a) < (t)(b) ? (t)(a) : (t)(b))
 struct brcmf_bus { u32 chip, chiprev; };
 struct brcmf_chip { u32 chip, chiprev; };
@@ -42,30 +43,10 @@ int main(void)
     assert(brcmf_pcie_hostready_value(BRCM_CC_4389_CHIP_ID) == 0x12345678);
     assert(brcmf_pcie_hostready_value(0x4356) == 1);
     assert(brcmf_pcie_hostready_value(0) == 1);
-    assert(brcmf_pcie_bcm4389_doorbell(BRCM_CC_4389_CHIP_ID, false, 0xa20) == 0xa20);
-    assert(brcmf_pcie_bcm4389_doorbell(BRCM_CC_4389_CHIP_ID, true, 0xa24) == 0x144);
-    assert(brcmf_pcie_bcm4389_doorbell(0x4356, false, 0xa20) == 0xa20);
-    assert(brcmf_pcie_bcm4389_doorbell(0x4356, true, 0xa24) == 0xa24);
-    assert(brcmf_pcie_bcm4389_doorbell(0x4356, false, 0x140) == 0x140);
-    assert(brcmf_pcie_bcm4389_doorbell(0x4356, true, 0x144) == 0x144);
-    assert(BRCMF_SHARED_HOST_CAP_OFFSET == 84);
-    assert(BRCMF_SHARED_HOST_TRAP_ADDR_OFFSET == 88);
-    assert(BRCMF_DMA_HOST_TRAP_BUF_LEN == 4096);
-    assert(brcmf_pcie_bcm4389_hostcap(BRCM_CC_4389_CHIP_ID, 7,
-           BRCMF_PCIE_SHARED_HOSTRDY_DB1) == 0x1507);
-    assert(brcmf_pcie_bcm4389_hostcap(BRCM_CC_4389_CHIP_ID, 7, 0) == 0);
-    assert(brcmf_pcie_bcm4389_hostcap(0x4356, 7, UINT32_MAX) == 0);
     for (unsigned version = 0; version <= 255; version++) {
-        u32 cap = brcmf_pcie_bcm4389_hostcap(BRCM_CC_4389_CHIP_ID,
-                                           version, UINT32_MAX);
-        assert(cap == (version == 7 ? 0x1507 : 0));
-        assert(brcmf_pcie_bcm4389_hostcap(BRCM_CC_4389_CHIP_ID,
-                                         version, 0) == 0);
-    }
-    for (unsigned version = 0; version <= 255; version++) {
-        assert(brcmf_pcie_bcm4389_ready_early(BRCM_CC_4389_CHIP_ID, version) ==
-               (version == 7));
-        assert(!brcmf_pcie_bcm4389_ready_early(0x4356, version));
+        assert(brcmf_pcie_legacy_ringupd(BRCM_CC_4389_CHIP_ID, version) ==
+               (version != 7));
+        assert(brcmf_pcie_legacy_ringupd(0x4356, version));
     }
     test_init_chip(&bus, &devinfo);
     assert(bus.chip == BRCM_CC_4389_CHIP_ID && bus.chiprev == 3);
@@ -83,15 +64,26 @@ int main(void)
     assert(packet.rsvd0 == 1 && rx.h2d_epoch == 2);
     assert(control.h2d_epoch == 2);
 
-    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 2048) == 992);
-    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 1024) == 992);
-    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 1008) == 992);
-    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 992) == 992);
+    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 2048) == 991);
+    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 1024) == 991);
+    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 1008) == 991);
+    assert(brcmf_msgbuf_rx_data_limit(bus.chip, 992) == 991);
     assert(brcmf_msgbuf_rx_data_limit(bus.chip, 255) == 255);
     assert(brcmf_msgbuf_rx_data_limit(bus.chip, 0) == 0);
     assert(brcmf_msgbuf_rx_data_limit(bus.chip, 65535) +
            2 * (BRCMF_MSGBUF_MAX_EVENTBUF_POST + BRCMF_MSGBUF_MAX_IOCTLRESPBUF_POST)
-           == NR_RX_PKTIDS);
+           == NR_RX_PKTIDS - 1);
+
+    for (unsigned idx = 0; idx < NR_RX_PKTIDS; idx++) {
+        assert(brcmf_msgbuf_pktid_allowed(BRCM_CC_4389_CHIP_ID, DMA_FROM_DEVICE, idx) == (idx != 0));
+        assert(brcmf_msgbuf_pktid_allowed(BRCM_CC_4389_CHIP_ID, DMA_TO_DEVICE, idx));
+        assert(brcmf_msgbuf_pktid_allowed(0x4356, DMA_FROM_DEVICE, idx));
+    }
+    assert(brcmf_msgbuf_rx_data_limit(0x4356, 2048) == 2048);
+    for (unsigned requested = 0; requested <= 2048; requested++) {
+        unsigned result = brcmf_msgbuf_rx_data_limit(BRCM_CC_4389_CHIP_ID, requested);
+        assert(result == (requested < 991 ? requested : 991));
+    }
 
     struct msgbuf_common_hdr slots[512] = {0};
     struct msgbuf_common_hdr control_slots[4] = {0};
@@ -171,13 +163,13 @@ def main():
     args = parser.parse_args()
     source = args.source.read_text()
     pcie = args.pcie_source.read_text()
-    setup = pcie[pcie.rindex("static void brcmf_pcie_setup("): ]
-    setup = setup[:setup.index("fail:")]
-    assert setup.index("brcmf_pcie_init_ringbuffers(devinfo)") < setup.index("brcmf_pcie_init_scratchbuffers(devinfo)")
-    assert setup.index("brcmf_pcie_request_irq(devinfo)") < setup.index("brcmf_pcie_hostready(devinfo)") < setup.index("brcmf_attach(&devinfo->pdev->dev)")
-    irq = pcie[pcie.index("static int brcmf_pcie_request_irq("):]
-    irq = irq[:irq.index("static void brcmf_pcie_release_irq(")]
-    assert "brcmf_pcie_intr_disable(devinfo)" in irq and "brcmf_pcie_intr_enable(" not in irq
+    allocation = source[source.index("brcmf_msgbuf_alloc_pktid("):]
+    allocation = allocation[:allocation.index("brcmf_msgbuf_get_pktid(")]
+    assert "dev_get_drvdata(dev)" in allocation
+    assert "brcmf_msgbuf_pktid_allowed(bus_if->chip, pktids->direction, *idx)" in allocation
+    assert allocation.index("brcmf_msgbuf_pktid_allowed(") < allocation.index("atomic_cmpxchg(")
+    assert "count < pktids->array_size" in allocation
+
     probe = pcie[pcie.index("brcmf_pcie_probe(struct pci_dev *pdev"):]
     probe = probe[:probe.index("ret = brcmf_alloc(")]
     assignments = re.findall(r"bus->chip(?:rev)?\s*=[^;]+;", probe)
@@ -188,7 +180,7 @@ def main():
         "struct brcmf_pciedev_info *devinfo) {\n" +
         "\n".join(assignments) + "\n}\n"
     )
-    constants = ""
+    constants = re.search(r"^#define BRCMF_PCIE_SHARED_VERSION_7\s+7$", pcie, re.MULTILINE).group() + "\n"
     for name in ("NR_RX_PKTIDS", "BRCMF_MSGBUF_MAX_EVENTBUF_POST",
                  "BRCMF_MSGBUF_MAX_IOCTLRESPBUF_POST"):
         match = re.search(r"^#define " + name + r"\s+\d+$", source, re.MULTILINE)
@@ -196,26 +188,15 @@ def main():
             raise ValueError("Missing production constant: " + name)
         constants += match.group() + "\n"
     helpers = function(pcie, "brcmf_pcie_hostready_value")
-    helpers += function(pcie, "brcmf_pcie_bcm4389_doorbell")
-    helpers += function(pcie, "brcmf_pcie_bcm4389_ready_early")
-    helpers += function(pcie, "brcmf_pcie_bcm4389_hostcap")
+    helpers += function(pcie, "brcmf_pcie_legacy_ringupd")
     helpers += function(source, "brcmf_msgbuf_set_h2d_epoch")
     helpers += function(source, "brcmf_msgbuf_set_h2d_phase")
     helpers += function(source, "brcmf_msgbuf_rx_data_limit")
+    helpers += function(source, "brcmf_msgbuf_pktid_allowed")
     match = re.search(r"^#define MSGBUF_TYPE_TX_POST\s+0xF$", source, re.MULTILINE)
     if match is None:
         raise ValueError("Missing production transmit message type.")
     constants += match.group() + "\n"
-    for name in ("BRCMF_SHARED_HOST_CAP_OFFSET", "BRCMF_SHARED_HOST_TRAP_ADDR_OFFSET",
-                 "BRCMF_DMA_HOST_TRAP_BUF_LEN", "BRCMF_PCIE_SHARED_VERSION_7",
-                 "BRCMF_PCIE_SHARED_HOSTRDY_DB1", "BRCMF_BCM4389_HOSTCAP_PHASE",
-                 "BRCMF_BCM4389_HOSTCAP_HOSTREADY", "BRCMF_BCM4389_HOSTCAP_NO_OOB_WAKE",
-                 "BRCMF_PCIE_PCIE2REG_H2D_MAILBOX_0", "BRCMF_PCIE_PCIE2REG_H2D_MAILBOX_1"):
-        match = re.search(r"^#define " + name + r"\s+(?:0x[0-9a-fA-F]+|[0-9]+)$",
-                          pcie, re.MULTILINE)
-        if match is None:
-            raise ValueError("Missing production constant: " + name)
-        constants += match.group() + "\n"
     with tempfile.TemporaryDirectory(prefix="pixel6a-msgbuf-") as directory:
         path = pathlib.Path(directory)
         (path / "test.c").write_text(

@@ -1,0 +1,62 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] brcmfmac: exclude BCM4389 receive packet ID zero
+
+The pinned Google driver reserves packet ID zero as invalid. The
+Fedora receive allocator can return zero when its index wraps. Data,
+event, and IOCTL receive buffers share that allocator. Exclude zero
+for BCM4389 receive DMA only. Keep the slot free so cleanup does not
+attempt to release a missing packet buffer. Count the excluded slot
+in the bounded allocation search. Reserve one extra data buffer ID.
+Transmit wire IDs already start at one. Keep their allocation and
+all other chips unchanged. This is a traffic test candidate.
+
+Reference: kernel/google-modules/wlan/bcmdhd/bcm4389 commit
+  de86f6ec77fd3ea86aba02b8c045a4f9fac69732
+  dhd_msgbuf.c: DHD_PKTID_INVALID and reserved locker zero
+Source: original Fedora change against Linux 7.3 using the documented ABI.
+---
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/msgbuf.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/msgbuf.c
+@@ -335,7 +335,7 @@
+ /* Leave IDs for posted control buffers and replacement buffers. */
+ static u32 brcmf_msgbuf_rx_data_limit(u32 chip, u32 requested)
+ {
+-	u32 available = NR_RX_PKTIDS -
++	u32 available = NR_RX_PKTIDS - 1 -
+ 		2 * (BRCMF_MSGBUF_MAX_EVENTBUF_POST +
+ 		     BRCMF_MSGBUF_MAX_IOCTLRESPBUF_POST);
+ 
+@@ -368,6 +368,15 @@
+ 	pktids->direction = direction;
+ 
+ 	return pktids;
++}
++
++
++/* BCM4389 firmware uses packet ID zero as an invalid ID. */
++static bool brcmf_msgbuf_pktid_allowed(u32 chip,
++                                      enum dma_data_direction direction, u32 idx)
++{
++	return chip != BRCM_CC_4389_CHIP_ID ||
++	       direction != DMA_FROM_DEVICE || idx != 0;
+ }
+ 
+ 
+@@ -377,6 +386,7 @@
+ 			 struct sk_buff *skb, u16 data_offset,
+ 			 dma_addr_t *physaddr, u32 *idx)
+ {
++	struct brcmf_bus *bus_if = dev_get_drvdata(dev);
+ 	struct brcmf_msgbuf_pktid *array;
+ 	u32 count;
+ 
+@@ -397,7 +407,8 @@
+ 		(*idx)++;
+ 		if (*idx == pktids->array_size)
+ 			*idx = 0;
+-		if (array[*idx].allocated.counter == 0)
++		if (brcmf_msgbuf_pktid_allowed(bus_if->chip, pktids->direction, *idx) &&
++		    array[*idx].allocated.counter == 0)
+ 			if (atomic_cmpxchg(&array[*idx].allocated, 0, 1) == 0)
+ 				break;
+ 		count++;

@@ -27,6 +27,16 @@ RAM boot. The second IP request timed out. No laptop peer traffic ran.
 Release 20 tests the Google default ready order. It signals host ready
 before receive buffer posts, with device interrupts still masked.
 It uses legacy DoorBell1 and keeps normal submission doorbells.
+Public SCM build `11567720`, all three source tests, signatures, and
+native update passed. PCIe passed. The first firmware command timed out.
+No scan, IP, or website test passed. USB SSH and Phosh stayed active.
+The early ready signal did not fix firmware start.
+
+Release 21 uses the release 19 start path. Patch `0053` excludes receive
+packet ID zero for BCM4389. The pinned Google driver reserves zero as
+invalid. Fedora can allocate zero after receive IDs wrap. The candidate
+keeps transmit IDs unchanged and reserves one extra receive ID. Source
+tests cover all receive indices, buffer limits, and other chips.
 Hardware validation is pending.
 
 The following records describe earlier tests.

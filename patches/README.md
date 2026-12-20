@@ -339,3 +339,22 @@ ran. The fault also affects repeated Internet requests.
   stay unchanged. Existing resume signals remain. Source tests check
   setup order, masked IRQs, both doorbell cases, versions, and other
   chips. Hardware validation is pending.
+
+
+Release 20 passed public SCM build `11567720`, all three source tests,
+signatures, the native update, and PCIe. The first firmware command
+still timed out. No scan or IP test passed. USB SSH and Phosh stayed
+active. Moving the ready signal did not fix firmware start.
+
+- `0053` excludes receive packet ID zero for BCM4389. The pinned Google
+  driver reserves zero as invalid. The Fedora allocator can return zero
+  when it wraps. Data, event, and IOCTL receive buffers share this pool.
+  Leave the excluded slot free for safe cleanup. Count it in the bounded
+  search and reserve one extra ID. Transmit wire IDs already start at
+  one. Keep their allocation and other chips unchanged. Source tests
+  cover all receive indices and buffer limits. Hardware is pending.
+
+Release 21 uses patches `0046`, `0047`, `0051`, and `0053`. It excludes
+`0045`, `0048`, `0049`, `0050`, and `0052`. This returns to the release
+19 start path and isolates the receive packet ID test. The kernel,
+Device Tree, root file system, and boot images stay unchanged.
