@@ -37,4 +37,16 @@ port. A firmware upload does not prove a Wi-Fi interface or connection.
 The first source build, `11567161`, failed because COPR selected the
 root entry while its current directory was `drivers/wifi`. The root
 entry now uses the repository path and the requested spec. The next
-build and device tests remain pending.
+build, `11567167`, passed. Its build phase took 38 seconds. The signed
+RPM download is about 140 KiB. The matching module check and host memory
+tests passed in the native aarch64 build root.
+
+Native kernel 31 passed offline DNF installation and module selection.
+Firmware upload, first and last word readback, and firmware startup
+passed. The firmware then reported a D11 core reset failure and an AXI
+fault. The first control query timed out. No Wi-Fi interface or scan
+passed. USB SSH and Phosh remained active. The failure dump stayed inside
+the PCI mapping. The remove path reported a workqueue warning for an
+uninitialized reset work item. Chip power sequencing and that cleanup
+guard are the next candidate changes. Firmware protocol acceptance did
+not block this test.
