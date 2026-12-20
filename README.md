@@ -55,7 +55,7 @@ coherent indices before a doorbell. The candidate orders ring access
 before an index write and ring data reads after an index read. It uses
 single index loads and stores. A new numeric report reads current
 firmware indices without changing cached ring pointers. Four source
-tests check production helpers. 
+tests check production helpers.
 Release 22 passed public SCM build `11567749`, all four source tests,
 project signatures, the native update, PCIe, scan, association, DHCP,
 and the default route. The first IP HTTP request returned 403. Google
