@@ -326,3 +326,10 @@ GS101 controller sequence. Kernels 24 through 26 remain compile checks.
 No PCIe probe has run on the device.
 
 Controller source: https://android.googlesource.com/kernel/gs/+/993d11ecb15948d2af1bbf1414e73ba00343d57b/drivers/pci/controller/dwc/pcie-exynos-rc.c
+
+COPR build `11566932` compiled kernel `7.3-27`. The binary RPM signature
+passed with the project key. Its SHA256 is
+`e6a4a45f6a8fe5996d4dd74d969c5fd9ba5f216729ec69023c0578699917985d`.
+Offline DNF installed it beside kernels 19 and 21 on native ext4. Kernel
+21 remains the installed boot image. The kernel 27 cold boot image and
+vendor handoff checks passed. Device radio tests are pending.
