@@ -1,0 +1,1358 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] input: Keep the ST driver safe for RAM tests
+
+Disable firmware update, flash programming, lockdown writes, calibration,
+and diagnostic interfaces. Keep only read-only device information.
+Fix IRQ teardown and DMA cleanup.
+
+--- a/drivers/input/touchscreen/fts_spi/Kconfig
++++ b/drivers/input/touchscreen/fts_spi/Kconfig
+@@ -1,9 +1,6 @@
+ config TOUCHSCREEN_ST_FTS_V521_SPI
+-	tristate "ST FTS V521 I2C Touchscreen"
+-	depends on I2C
++	tristate "ST FTS SPI touchscreen"
++	depends on SPI && OF
+ 	help
+-	  Say Y here if you have ST FTS series I2C touchscreen.
+-
+-	  If unsure, say N.
+-
+-	  To compile this driver as a module, choose M here.
++	  Enable the ST FTS SPI touchscreen driver.
++	  Select M to build the fts_touch_spi module.
+--- a/drivers/input/touchscreen/fts_spi/Makefile
++++ b/drivers/input/touchscreen/fts_spi/Makefile
+@@ -9,5 +9,4 @@
+ 		fts_lib/ftsTool.o \
+ 		fts_lib/ftsFlash.o \
+ 		fts_lib/ftsGesture.o \
+-		fts_proc.o \
+ 		fts.o
+--- a/drivers/input/touchscreen/fts_spi/fts.c
++++ b/drivers/input/touchscreen/fts_spi/fts.c
+@@ -2279,25 +2279,9 @@
+ static DEVICE_ATTR(cmd_fifo, (S_IRUGO | S_IWUSR | S_IWGRP), fts_cmdfifo_show,
+ 		   NULL);
+ static struct attribute *fts_attr_group[] = {
+-	&dev_attr_fwupdate.attr,
+ 	&dev_attr_appid.attr,
+ 	&dev_attr_mode_active.attr,
+-	&dev_attr_fw_file_test.attr,
+-	&dev_attr_stm_fts_cmd.attr,
+-	&dev_attr_fts_lockdown.attr,
+ 	&dev_attr_lockdown_info.attr,
+-	&dev_attr_selftest_info.attr,
+-	&dev_attr_ms_raw.attr,
+-	&dev_attr_ss_raw.attr,
+-	&dev_attr_mutual_raw_ito.attr,
+-	&dev_attr_ms_cx_total.attr,
+-	&dev_attr_ms_cx2_lp.attr,
+-	&dev_attr_ms_cx2_lp_total.attr,
+-	&dev_attr_ss_ix_total.attr,
+-	&dev_attr_ms_strength.attr,
+-	&dev_attr_ss_hover.attr,
+-	&dev_attr_hover_tune.attr,
+-	&dev_attr_cmd_fifo.attr,
+ 	NULL,
+ };
+ 
+@@ -3085,157 +3069,9 @@
+ */
+ int fts_fw_update(struct fts_ts_info *info, const char *fw_name, int force)
+ {
+-	u8 error_to_search[4] = { EVT_TYPE_ERROR_CRC_CX_HEAD,
+-				  EVT_TYPE_ERROR_CRC_CX,
+-				  EVT_TYPE_ERROR_CRC_CX_SUB_HEAD,
+-				  EVT_TYPE_ERROR_CRC_CX_SUB };
+-	int retval = 0;
+-	int retval1 = 0;
+-	int ret = 0;
+-	int crc_status = 0;
+-	int error = 0;
+-	int init_type = NO_INIT;
+-#ifdef PRE_SAVED_METHOD
+-	int keep_cx = 1;
+-#else
+-	int keep_cx = 0;
+-#endif
+-
+-	logError(1, "%s Fw Auto Update is starting... \n", tag);
+-	ret = fts_crc_check();
+-	if (ret > OK) {
+-		logError(1, "%s %s: CRC Error or NO FW!\n", tag, __func__);
+-		crc_status = ret;
+-	} else {
+-		crc_status = 0;
+-		logError(
+-			1,
+-			"%s %s: NO CRC Error or Impossible to read CRC register! \n",
+-			tag, __func__);
+-	}
+-
+-	if (fw_name == NULL) {
+-		fw_name = fts_get_config(info);
+-		if (fw_name == NULL)
+-			logError(1, "%s not found mached config!", tag);
+-	}
+-
+-	if (fw_name) {
+-		if (force)
+-			retval = flashProcedure(fw_name, 1, keep_cx);
+-		else
+-			retval = flashProcedure(fw_name, crc_status, keep_cx);
+-
+-		if ((retval & 0xFF000000) == ERROR_FLASH_PROCEDURE) {
+-			logError(
+-				1,
+-				"%s %s: firmware update failed and retry! ERROR %08X\n",
+-				tag, __func__, retval);
+-			fts_chip_powercycle(info);
+-			retval1 = flashProcedure(info->board->default_fw_name,
+-						 crc_status, keep_cx);
+-			if ((retval1 & 0xFF000000) == ERROR_FLASH_PROCEDURE) {
+-				logError(
+-					1,
+-					"%s %s: firmware update failed again!  ERROR %08X\n",
+-					tag, __func__, retval1);
+-				logError(1, "%s Fw Auto Update Failed!\n", tag);
+-			}
+-		}
+-	}
+-
+-	logError(1, "%s %s: Verifying if CX CRC Error...\n", tag, __func__,
+-		 ret);
+-	ret = fts_system_reset();
+-	if (ret >= OK) {
+-		ret = pollForErrorType(error_to_search, 4);
+-		if (ret < OK) {
+-			logError(1, "%s %s: No Cx CRC Error Found! \n", tag,
+-				 __func__);
+-			logError(1, "%s %s: Verifying if Panel CRC Error... \n",
+-				 tag, __func__);
+-			error_to_search[0] = EVT_TYPE_ERROR_CRC_PANEL_HEAD;
+-			error_to_search[1] = EVT_TYPE_ERROR_CRC_PANEL;
+-			ret = pollForErrorType(error_to_search, 2);
+-			if (ret < OK) {
+-				logError(1,
+-					 "%s %s: No Panel CRC Error Found! \n",
+-					 tag, __func__);
+-				init_type = NO_INIT;
+-			} else {
+-				logError(
+-					1,
+-					"%s %s: Panel CRC Error FOUND! CRC ERROR = %02X\n",
+-					tag, __func__, ret);
+-				init_type = SPECIAL_PANEL_INIT;
+-			}
+-		} else {
+-			logError(
+-				1,
+-				"%s %s: Cx CRC Error FOUND! CRC ERROR = %02X\n",
+-				tag, __func__, ret);
+-
+-			logError(
+-				1,
+-				"%s %s: Try to recovery with CX in fw file...\n",
+-				tag, __func__, ret);
+-			flashProcedure(info->board->default_fw_name, CRC_CX, 0);
+-			logError(1, "%s %s: Refresh panel init data... \n", tag,
+-				 __func__, ret);
+-		}
+-	} else {
+-		logError(
+-			1,
+-			"%s %s: Error while executing system reset! ERROR %08X\n",
+-			tag, __func__, ret);
+-	}
+-
+-	if (init_type != SPECIAL_FULL_PANEL_INIT) {
+-#ifdef PRE_SAVED_METHOD
+-		if (systemInfo.u8_cfgAfeVer != systemInfo.u8_cxAfeVer) {
+-			init_type = SPECIAL_FULL_PANEL_INIT;
+-			logError(
+-				1,
+-				"%s %s: Different CX AFE Ver: %02X != %02X... Execute FULL Panel Init! \n",
+-				tag, __func__, systemInfo.u8_cfgAfeVer,
+-				systemInfo.u8_cxAfeVer);
+-		} else
+-#endif
+-
+-			if (systemInfo.u8_cfgAfeVer !=
+-			    systemInfo.u8_panelCfgAfeVer) {
+-			init_type = SPECIAL_PANEL_INIT;
+-			logError(
+-				1,
+-				"%s %s: Different Panel AFE Ver: %02X != %02X... Execute Panel Init! \n",
+-				tag, __func__, systemInfo.u8_cfgAfeVer,
+-				systemInfo.u8_panelCfgAfeVer);
+-		} else {
+-			init_type = NO_INIT;
+-		}
+-	}
+-
+-	if (init_type != NO_INIT) {
+-		error = fts_chip_initialization(info, init_type);
+-		if (error < OK) {
+-			logError(
+-				1,
+-				"%s %s Cannot initialize the chip ERROR %08X\n",
+-				tag, __func__, error);
+-		}
+-	}
+-
+-	error = fts_init_sensing(info);
+-	if (error < OK) {
+-		logError(
+-			1,
+-			"%s Cannot initialize the hardware device ERROR %08X\n",
+-			tag, error);
+-	}
+-
+-	logError(1, "%s Fw Update Finished! error = %08X\n", tag, error);
+-	return error;
+-}
++	return ERROR_OP_NOT_ALLOW;
++}
++
+ 
+ #ifndef FW_UPDATE_ON_PROBE
+ 
+@@ -3342,8 +3178,10 @@
+ 				 info)) {
+ 		logError(1, "%s Request irq failed\n", tag);
+ 		kfree(info->event_dispatch_table);
++		info->event_dispatch_table = NULL;
+ 		error = -EBUSY;
+ 	} else {
++		info->irq_registered = true;
+ 		disable_irq(info->client->irq);
+ 	}
+ 	return error;
+@@ -3356,10 +3194,12 @@
+ static void fts_interrupt_uninstall(struct fts_ts_info *info)
+ {
+ 	fts_disableInterrupt();
+-
++	if (info->irq_registered) {
++		free_irq(info->client->irq, info);
++		info->irq_registered = false;
++	}
+ 	kfree(info->event_dispatch_table);
+-
+-	free_irq(info->client->irq, info);
++	info->event_dispatch_table = NULL;
+ }
+ 
+ #ifndef I2C_INTERFACE
+@@ -3591,8 +3431,10 @@
+ static int fts_init_sensing(struct fts_ts_info *info)
+ {
+ 	int error = 0;
+-	error |= fts_interrupt_install(info);
+-	error |= fts_mode_handler(info, 0);
++	error = fts_interrupt_install(info);
++	if (error < OK)
++		return error;
++	error = fts_mode_handler(info, 0);
+ 	if (error < OK) {
+ 		logError(1, "%s %s Init after Probe error (ERROR = %08X)\n",
+ 			 tag, __func__, error);
+@@ -4793,7 +4635,7 @@
+ 	if (!info->irq_wq) {
+ 		logError(1, "%s ERROR: Cannot create irq work thread\n", tag);
+ 		error = -ENOMEM;
+-		goto ProbeErrorExit_4;
++		goto ProbeErrorExit_5;
+ 	}
+ 
+ 	INIT_WORK(&info->resume_work, fts_resume_work);
+@@ -4924,8 +4766,6 @@
+ 			info->lockdown_info[6], info->lockdown_info[7]);
+ 		info->lockdown_is_ok = true;
+ 	}
+-	info->tp_selftest_proc =
+-		proc_create(FTS_TP_SELFTEST_NAME, 0644, NULL, &fts_selftest_ops);
+ 
+ #ifdef FTS_FW_UPDATE
+ #ifdef FW_UPDATE_ON_PROBE
+@@ -4955,6 +4795,8 @@
+ 			1,
+ 			"%s Cannot initialize the hardware device ERROR %08X\n",
+ 			tag, error);
++		error = -ENODEV;
++		goto ProbeErrorExit_7;
+ 	}
+ #endif
+ 	info->sensor_scan = true;
+@@ -4969,9 +4811,6 @@
+ 		goto ProbeErrorExit_7;
+ 	}
+ 
+-	error = fts_proc_init();
+-	if (error < OK)
+-		logError(1, "%s Error: can not create /proc file! \n", tag);
+ 
+ 	device_init_wakeup(&client->dev, 1);
+ 	init_completion(&info->pm_resume_completion);
+@@ -5005,12 +4844,6 @@
+ 			"%s Error: Failed to create ellipse_data sysfs group!\n",
+ 			tag);
+ 	}
+-	info->tp_lockdown_info_proc = proc_create(FTS_TP_LOCKDOWN_INFO_NAME, 0444,
+-						  NULL, &fts_lockdown_info_ops);
+-	info->tp_data_dump_proc =
+-		proc_create(FTS_TP_DATA_DUMP_NAME, 0444, NULL, &fts_datadump_ops);
+-	info->tp_fw_version_proc =
+-		proc_create(FTS_TP_FW_VERSION_NAME, 0444, NULL, &fts_fw_version_ops);
+ 
+ #ifndef FW_UPDATE_ON_PROBE
+ 	queue_delayed_work(info->fwu_workqueue, &info->fwu_work,
+@@ -5037,6 +4870,12 @@
+ 	info->fts_tp_class = NULL;
+ */
+ ProbeErrorExit_7:
++	if (info->irq_registered || info->event_dispatch_table)
++		fts_interrupt_uninstall(info);
++	if (info->irq_wq)
++		flush_workqueue(info->irq_wq);
++	if (info->event_wq)
++		flush_workqueue(info->event_wq);
+ 	if (info->tp_selftest_proc)
+ 		remove_proc_entry(FTS_TP_SELFTEST_NAME, NULL);
+ 	info->tp_selftest_proc = NULL;
+@@ -5044,12 +4883,12 @@
+ 	fts_secure_remove(info);
+ #endif
+ #ifdef CONFIG_I2C_BY_DMA
+-	if (info->dma_buf)
++	if (info->dma_buf) {
++		kfree(info->dma_buf->rdBuf);
++		kfree(info->dma_buf->wrBuf);
+ 		kfree(info->dma_buf);
+-	if (info->dma_buf->rdBuf)
+-		kfree(info->dma_buf->rdBuf);
+-	if (info->dma_buf->wrBuf)
+-		kfree(info->dma_buf->wrBuf);
++		info->dma_buf = NULL;
++	}
+ #endif
+ ProbeErrorExit_6:
+ 	input_unregister_device(info->input_dev);
+@@ -5059,7 +4898,10 @@
+ 		input_free_device(info->input_dev);
+ 
+ ProbeErrorExit_5:
+-	destroy_workqueue(info->event_wq);
++	if (info->irq_wq)
++		destroy_workqueue(info->irq_wq);
++	if (info->event_wq)
++		destroy_workqueue(info->event_wq);
+ 
+ ProbeErrorExit_4:
+ 	fts_gpio_setup(info->board->irq_gpio, false, 0, 0);
+@@ -5081,6 +4923,8 @@
+ 	}
+ 
+ ProbeErrorExit_1:
++	if (fts_info == info)
++		fts_info = NULL;
+ 	kfree(info);
+ 
+ ProbeErrorExit_0:
+@@ -5103,7 +4947,6 @@
+ 
+ 	struct fts_ts_info *info = dev_get_drvdata(&(client->dev));
+ 
+-	fts_proc_remove();
+ 	if (info->tp_lockdown_info_proc)
+ 		remove_proc_entry(FTS_TP_LOCKDOWN_INFO_NAME, NULL);
+ 	if (info->tp_selftest_proc)
+@@ -5121,11 +4964,10 @@
+ 	sysfs_remove_group(&client->dev.kobj, &info->attrs);
+ 	/* remove interrupt and event handlers */
+ 	fts_interrupt_uninstall(info);
+-	/* unregister the device */
++	/* Stop work before releasing the input device. */
++	destroy_workqueue(info->irq_wq);
++	destroy_workqueue(info->event_wq);
+ 	input_unregister_device(info->input_dev);
+-
+-	/* Remove the work thread */
+-	destroy_workqueue(info->event_wq);
+ #ifndef FW_UPDATE_ON_PROBE
+ 	destroy_workqueue(info->fwu_workqueue);
+ #endif
+@@ -5140,6 +4982,14 @@
+ 	fts_info = NULL;
+ #ifdef CONFIG_SECURE_TOUCH
+ 	fts_secure_remove(info);
++#endif
++	/* Release the DMA buffers before the device data. */
++#ifdef CONFIG_I2C_BY_DMA
++	if (info->dma_buf) {
++		kfree(info->dma_buf->rdBuf);
++		kfree(info->dma_buf->wrBuf);
++		kfree(info->dma_buf);
++	}
+ #endif
+ 	/* free all */
+ 	kfree(info);
+--- a/drivers/input/touchscreen/fts_spi/fts.h
++++ b/drivers/input/touchscreen/fts_spi/fts.h
+@@ -63,12 +63,13 @@
+ /*#define TOUCH_IRQ_CPU_AFFINITY*/
+ /*#define TOUCH_ENABLE_RAW_CRC*/
+ 
+-#define DRIVER_TEST
++#undef DRIVER_TEST
+ 
+ #define PRE_SAVED_METHOD
+ 
+ /*#define FW_H_FILE*/
+-#define FTS_FW_UPDATE
++/* Keep firmware unchanged in the RAM build. */
++#undef FTS_FW_UPDATE
+ #define FW_UPDATE_ON_PROBE
+ #ifdef FW_H_FILE
+ #define FW_SIZE_NAME myArray_size
+@@ -81,7 +82,7 @@
+ #define LIMITS_ARRAY_NAME myArray2
+ #endif
+ 
+-#define FTS_DEBUG_FS
++#undef FTS_DEBUG_FS
+ 
+ #define DEBUG
+ 
+@@ -341,6 +342,7 @@
+ 	int last_x[TOUCH_ID_MAX];
+ 	int last_y[TOUCH_ID_MAX];
+ 	struct work_struct switch_mode_work;
++	bool irq_registered;
+ 	bool probe_ok;
+ 	bool gpio_has_request;
+ };
+--- a/drivers/input/touchscreen/fts_spi/fts_lib/ftsCore.c
++++ b/drivers/input/touchscreen/fts_spi/fts_lib/ftsCore.c
+@@ -418,6 +418,10 @@
+ 	u8 *cmd = NULL;
+ 	int ret;
+ 
++	/* Permit data reads. Block calibration and persistent writes. */
++	if (sys_cmd != SYS_CMD_LOAD_DATA)
++		return ERROR_OP_NOT_ALLOW;
++
+ 	cmd = (u8 *)kzalloc(sizeof(u8) * size + 2, GFP_KERNEL);
+ 	if (!cmd) {
+ 		ret = -ENOMEM;
+@@ -1052,140 +1056,9 @@
+ 
+ int writeLockDownInfo(u8 *data, int size, u8 lock_id)
+ {
+-	int ret, i;
+-	u8 crc_data = 0;
+-	u8 crc_head = 0;
+-	u8 cmd_lockdown_prepare[8] = {
+-		LOCKDOWN_SIGNATURE, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+-	};
+-	u8 cmd_lockdown_crc[4] = { 0x00 };
+-	u8 lockdown_save[3] = { 0xA4, 0x00, 0x04 };
+-	u8 *temp = NULL;
+-	u8 error_to_search[4] = { EVT_TYPE_ERROR_LOCKDOWN_FLASH,
+-				  EVT_TYPE_ERROR_LOCKDOWN_CRC,
+-				  EVT_TYPE_ERROR_LOCKDOWN_NO_DATA,
+-				  EVT_TYPE_ERROR_LOCKDOWN_WRITE_FULL };
+-
+-	logError(0, "%s %s:enter", tag, __func__);
+-	if (lock_id < 0x70 || lock_id > 0x77 || size <= 0 ||
+-	    size > LOCKDOWN_LENGTH - 20) {
+-		logError(1,
+-			 "%s %s the lock id type is:%02X size:%d not support\n",
+-			 tag, __func__, lock_id, size);
+-		return ERROR_LOCKDOWN_CODE;
+-	}
+-
+-	temp = printHex_data("Lockdown Code = ", data, size);
+-	if (temp != NULL) {
+-		logError(1, "%s: %s", __func__, temp);
+-		kfree(temp);
+-	}
+-
+-	logError(0, "%s: Writing Lockdown code into the IC ...\n", __func__);
+-	fts_disableInterrupt();
+-	for (i = 0; i < 3; i++) {
+-		cmd_lockdown_prepare[1] = lock_id;
+-		ret = calculateCRC8(data, size, &crc_data);
+-		if (ret < OK) {
+-			logError(
+-				1,
+-				"%s %s: Unable to compute data CRC.. ERROR %08X\n",
+-				tag, __func__, ret);
+-			ret = (ret | ERROR_LOCKDOWN_CODE);
+-			continue;
+-		}
+-		logError(0, "%s %s: Get the data CRC value:%02X\n", tag,
+-			 __func__, crc_data);
+-		ret = fts_writeU8UX(LOCKDOWN_WRITE_CMD, BITS_16, ADDR_LOCKDOWN,
+-				    cmd_lockdown_prepare,
+-				    ARRAY_SIZE(cmd_lockdown_prepare));
+-		if (ret < OK) {
+-			logError(
+-				1,
+-				"%s %s: Unable to write Lockdown data prepare at %d iteration.. ERROR %08X\n",
+-				tag, __func__, i, ret);
+-			ret = (ret | ERROR_LOCKDOWN_CODE);
+-			continue;
+-		}
+-		logError(0, "%s %s: Compute 8bit header CRC...\n", tag,
+-			 __func__);
+-
+-		cmd_lockdown_crc[0] = (u8)size;
+-		cmd_lockdown_crc[1] = crc_data;
+-		cmd_lockdown_crc[2] = lock_id;
+-		ret = calculateCRC8(cmd_lockdown_crc, 3, &crc_head);
+-		if (ret < OK) {
+-			logError(
+-				1,
+-				"%s %s: Unable to compute head CRC.. ERROR %08X\n",
+-				tag, __func__, ret);
+-			ret = (ret | ERROR_LOCKDOWN_CODE);
+-			continue;
+-		}
+-		cmd_lockdown_crc[3] = crc_head;
+-		logError(0, "%s %s: Get the header CRC value:%02X\n", tag,
+-			 __func__, crc_head);
+-
+-		ret = fts_writeU8UX(LOCKDOWN_WRITE_CMD, BITS_16,
+-				    ADDR_LOCKDOWN + LOCKDOWN_DATA_OFFSET -
+-					    LOCKDOWN_HEAD_LENGTH,
+-				    cmd_lockdown_crc,
+-				    ARRAY_SIZE(cmd_lockdown_crc));
+-		if (ret < OK) {
+-			logError(
+-				1,
+-				"%s %s: Unable to write Lockdown  head at %d iteration.. ERROR %08X\n",
+-				tag, __func__, i, ret);
+-			ret = (ret | ERROR_LOCKDOWN_CODE);
+-			continue;
+-		}
+-		mdelay(10);
+-		ret = fts_writeU8UX(LOCKDOWN_WRITE_CMD, BITS_16,
+-				    ADDR_LOCKDOWN + LOCKDOWN_DATA_OFFSET, data,
+-				    size);
+-		if (ret < OK) {
+-			logError(
+-				1,
+-				"%s %s: Unable to write Lockdown  head at %d iteration.. ERROR %08X\n",
+-				tag, __func__, i, ret);
+-			ret = (ret | ERROR_LOCKDOWN_CODE);
+-			continue;
+-		}
+-		mdelay(10);
+-		ret = fts_write_dma_safe(lockdown_save, 3);
+-		mdelay(5);
+-		ret = checkEcho(lockdown_save, 3);
+-		if (ret < OK) {
+-			logError(1, "%s No Echo received.. ERROR %08X !\n", tag,
+-				 ret);
+-			continue;
+-		} else {
+-			logError(1, "%s Echo FOUND... OK!\n", tag, ret);
+-			ret = pollForErrorType(error_to_search, 4);
+-			if (ret < OK) {
+-				logError(1, "%s %s: No Error Found! \n", tag,
+-					 __func__);
+-				ret = OK;
+-			} else {
+-				logError(
+-					1,
+-					"%s %s: have error when write lockdown ERROR = %02X\n",
+-					tag, __func__, ret);
+-				ret = ERROR_LOCKDOWN_CODE;
+-			}
+-			break;
+-		}
+-	}
+-	if (ret < OK)
+-		logError(1, "%s %s end, write lockdown failed\n", tag, __func__,
+-			 ret);
+-	else
+-		logError(1, "%s %s end, write lockdown success\n", tag,
+-			 __func__, ret);
+-
+-	fts_enableInterrupt();
+-	return ret;
+-}
++	return ERROR_OP_NOT_ALLOW;
++}
++
+ 
+ int readLockDownInfo(u8 *lockData, u8 lock_id, int size)
+ {
+--- a/drivers/input/touchscreen/fts_spi/fts_lib/ftsFlash.c
++++ b/drivers/input/touchscreen/fts_spi/fts_lib/ftsFlash.c
+@@ -209,33 +209,9 @@
+ */
+ int flashProcedure(const char *path, int force, int keep_cx)
+ {
+-	Firmware fw;
+-	int res;
+-
+-	fw.data = NULL;
+-	logError(0, "%s Reading Fw file... \n", tag);
+-	res = readFwFile(path, &fw, keep_cx);
+-	if (res < OK) {
+-		logError(1, "%s flashProcedure: ERROR %08X \n", tag,
+-			 (res | ERROR_FLASH_PROCEDURE));
+-		kfree(fw.data);
+-		return (res | ERROR_FLASH_PROCEDURE);
+-	}
+-	logError(0, "%s Fw file read COMPLETED! \n", tag);
+-
+-	logError(0, "%s Starting flashing procedure... \n", tag);
+-	res = flash_burn(fw, force, keep_cx);
+-	if (res < OK && res != (ERROR_FW_NO_UPDATE | ERROR_FLASH_BURN_FAILED)) {
+-		logError(1, "%s flashProcedure: ERROR %08X \n", tag,
+-			 ERROR_FLASH_PROCEDURE);
+-		kfree(fw.data);
+-		return (res | ERROR_FLASH_PROCEDURE);
+-	}
+-	logError(0, "%s flashing procedure Finished!\n", tag);
+-	kfree(fw.data);
+-
+-	return res;
+-}
++	return ERROR_OP_NOT_ALLOW;
++}
++
+ 
+ /**
+ * Poll the Flash Status Registers after the execution of a command to check if the Flash becomes ready within a timeout
+@@ -283,86 +259,9 @@
+  */
+ int hold_m3(void)
+ {
+-	int ret;
+-	u8 cmd[1] = { 0x01 };
+-
+-	logError(0, "%s Command m3 hold... \n", tag);
+-	ret = fts_writeU8UX(FTS_CMD_HW_REG_W, ADDR_SIZE_HW_REG,
+-			    ADDR_SYSTEM_RESET, cmd, 1);
+-	if (ret < OK) {
+-		logError(1, "%s hold_m3: ERROR %08X\n", tag, ret);
+-		return ret;
+-	}
+-	logError(0, "%s Hold M3 DONE! \n", tag);
+-
+-#if !defined(I2C_INTERFACE) && defined(SPI4_WIRE)
+-	logError(0, "%s Setting SPI4 mode... \n", tag);
+-	cmd[0] = 0x10;
+-	ret = fts_writeU8UX(FTS_CMD_HW_REG_W, ADDR_SIZE_HW_REG,
+-			    ADDR_GPIO_DIRECTION, cmd, 1);
+-	if (ret < OK) {
+-		logError(1, "%s hold_m3: can not set gpio dir ERROR %08X\n",
+-			 tag, ret);
+-		return ret;
+-	}
+-
+-	cmd[0] = 0x02;
+-	ret = fts_writeU8UX(FTS_CMD_HW_REG_W, ADDR_SIZE_HW_REG,
+-			    ADDR_GPIO_PULLUP, cmd, 1);
+-	if (ret < OK) {
+-		logError(1, "%s hold_m3: can not set gpio pull-up ERROR %08X\n",
+-			 tag, ret);
+-		return ret;
+-	}
+-
+-#if defined(ALIX) || defined(SALIXP)
+-
+-#if defined(ALIX)
+-	cmd[0] = 0x70;
+-#else
+-	cmd[0] = 0x07;
+-#endif
+-	ret = fts_writeU8UX(FTS_CMD_HW_REG_W, ADDR_SIZE_HW_REG,
+-			    ADDR_GPIO_CONFIG_REG3, cmd, 1);
+-	if (ret < OK) {
+-		logError(1, "%s hold_m3: can not set gpio config ERROR %08X\n",
+-			 tag, ret);
+-		return ret;
+-	}
+-
+-#else
+-	cmd[0] = 0x07;
+-	ret = fts_writeU8UX(FTS_CMD_HW_REG_W, ADDR_SIZE_HW_REG,
+-			    ADDR_GPIO_CONFIG_REG2, cmd, 1);
+-	if (ret < OK) {
+-		logError(1, "%s hold_m3: can not set gpio config ERROR %08X\n",
+-			 tag, ret);
+-		return ret;
+-	}
+-#endif
+-
+-	cmd[0] = 0x30;
+-	ret = fts_writeU8UX(FTS_CMD_HW_REG_W, ADDR_SIZE_HW_REG,
+-			    ADDR_GPIO_CONFIG_REG0, cmd, 1);
+-	if (ret < OK) {
+-		logError(1, "%s hold_m3: can not set gpio config ERROR %08X\n",
+-			 tag, ret);
+-		return ret;
+-	}
+-
+-	cmd[0] = SPI4_MASK;
+-	ret = fts_writeU8UX(FTS_CMD_HW_REG_W, ADDR_SIZE_HW_REG, ADDR_ICR, cmd,
+-			    1);
+-	if (ret < OK) {
+-		logError(1, "%s hold_m3: can not set spi4 mode ERROR %08X\n",
+-			 tag, ret);
+-		return ret;
+-	}
+-	msleep(1); /* wait for the GPIO to stabilize */
+-#endif
+-
+-	return OK;
+-}
++	return ERROR_OP_NOT_ALLOW;
++}
++
+ 
+ /**
+ * Parse the raw data read from a FW file in order to fill properly the fields of a Firmware variable
+@@ -581,59 +480,18 @@
+   */
+ int flash_enable_uvlo_autopowerdown(void)
+ {
+-	u8 cmd[6] = { FTS_CMD_HW_REG_W,
+-		      0x20,
+-		      0x00,
+-		      0x00,
+-		      FLASH_UVLO_ENABLE_CODE0,
+-		      FLASH_UVLO_ENABLE_CODE1 };
+-	u8 cmd1[6] = { FTS_CMD_HW_REG_W,
+-		       0x20,
+-		       0x00,
+-		       0x00,
+-		       FLASH_AUTOPOWERDOWN_ENABLE_CODE0,
+-		       FLASH_AUTOPOWERDOWN_ENABLE_CODE1 };
+-	logError(0, "%s Command enable uvlo ...\n", tag);
+-	if (fts_write_dma_safe(cmd, ARRAY_SIZE(cmd)) < OK) {
+-		logError(1, "%s flash_enable_uvlo_autopowerdown: ERROR %08X\n",
+-			 tag, ERROR_BUS_W);
+-		return ERROR_BUS_W;
+-	}
+-	if (fts_write_dma_safe(cmd1, ARRAY_SIZE(cmd1)) < OK) {
+-		logError(1, "%s flash_enable_uvlo_autopowerdown: ERROR %08X\n",
+-			 tag, ERROR_BUS_W);
+-		return ERROR_BUS_W;
+-	}
+-	logError(0, "%s Enable uvlo and flash auto power down  DONE!\n", tag);
+-	return OK;
+-}
++	return ERROR_OP_NOT_ALLOW;
++}
++
+ /**
+   * Unlock the flash to be programmed
+   * @return OK if success or an error code which specify the type of error
+   */
+ int flash_unlock(void)
+ {
+-	u8 cmd[6] = { FTS_CMD_HW_REG_W,	 0x20, 0x00, 0x00, FLASH_UNLOCK_CODE0,
+-		      FLASH_UNLOCK_CODE1 };
+-
+-	u8 cmd1[6] = { FTS_CMD_HW_REG_W,  0x20, 0x00, 0x00, FLASH_UNLOCK_CODE2,
+-		       FLASH_UNLOCK_CODE3 };
+-
+-	logError(0, "%s Command unlock ...\n", tag);
+-	if (fts_write_dma_safe(cmd, ARRAY_SIZE(cmd)) < OK) {
+-		logError(1, "%s flash_unlock: ERROR %08X\n", tag, ERROR_BUS_W);
+-		return ERROR_BUS_W;
+-	}
+-
+-	if (fts_write_dma_safe(cmd1, ARRAY_SIZE(cmd1)) < OK) {
+-		logError(1, "%s Command unlock: ERROR %08X\n", tag,
+-			 ERROR_BUS_W);
+-		return ERROR_BUS_W;
+-	}
+-	logError(0, "%s Unlock flash DONE!\n", tag);
+-
+-	return OK;
+-}
++	return ERROR_OP_NOT_ALLOW;
++}
++
+ 
+ /**
+ * Unlock the flash to be erased
+@@ -641,26 +499,9 @@
+ */
+ int flash_erase_unlock(void)
+ {
+-	u8 cmd[6] = { FTS_CMD_HW_REG_W,
+-		      0x20,
+-		      0x00,
+-		      0x00,
+-		      FLASH_ERASE_UNLOCK_CODE0,
+-		      FLASH_ERASE_UNLOCK_CODE1 };
+-
+-	logError(0, "%s Try to erase unlock flash... \n", tag);
+-
+-	logError(0, "%s Command erase unlock ... \n", tag);
+-	if (fts_write_dma_safe(cmd, ARRAY_SIZE(cmd)) < 0) {
+-		logError(1, "%s flash_erase_unlock: ERROR %08X\n", tag,
+-			 ERROR_BUS_W);
+-		return ERROR_BUS_W;
+-	}
+-
+-	logError(0, "%s Erase Unlock flash DONE! \n", tag);
+-
+-	return OK;
+-}
++	return ERROR_OP_NOT_ALLOW;
++}
++
+ 
+ /**
+ * Erase the full flash
+@@ -668,38 +509,9 @@
+ */
+ int flash_full_erase(void)
+ {
+-	int status;
+-
+-	u8 cmd1[6] = { FTS_CMD_HW_REG_W,      0x20, 0x00, 0x00,
+-		       FLASH_ERASE_CODE0 + 1, 0x00 };
+-	u8 cmd[6] = { FTS_CMD_HW_REG_W, 0x20, 0x00, 0x00, FLASH_ERASE_CODE0,
+-		      FLASH_ERASE_CODE1 };
+-
+-	if (fts_write_dma_safe(cmd1, ARRAY_SIZE(cmd1)) < OK) {
+-		logError(1, "%s flash_erase_page_by_page: ERROR %08X\n", tag,
+-			 ERROR_BUS_W);
+-		return ERROR_BUS_W;
+-	}
+-
+-	logError(0, "%s Command full erase sent ... \n", tag);
+-	if (fts_write_dma_safe(cmd, ARRAY_SIZE(cmd)) < OK) {
+-		logError(1, "%s flash_full_erase: ERROR %08X\n", tag,
+-			 ERROR_BUS_W);
+-		return ERROR_BUS_W;
+-	}
+-
+-	status = wait_for_flash_ready(FLASH_ERASE_CODE0);
+-
+-	if (status != OK) {
+-		logError(1, "%s flash_full_erase: ERROR %08X\n", tag,
+-			 ERROR_FLASH_NOT_READY);
+-		return (status | ERROR_FLASH_NOT_READY);
+-	}
+-
+-	logError(0, "%s Full Erase flash DONE! \n", tag);
+-
+-	return OK;
+-}
++	return ERROR_OP_NOT_ALLOW;
++}
++
+ 
+ /**
+ * Erase the flash page by page, giving the possibility to skip the CX area and maintain therefore its value
+@@ -709,138 +521,9 @@
+ */
+ int flash_erase_page_by_page(ErasePage keep_cx, Firmware *fw)
+ {
+-	u8 status, i = 0;
+-	u8 flash_cx_start_page = FLASH_CX_PAGE_START;
+-	u8 flash_cx_end_page = FLASH_CX_PAGE_END;
+-	u8 flash_panel_start_page = FLASH_PANEL_PAGE_START;
+-	u8 flash_panel_end_page = FLASH_PANEL_PAGE_END;
+-#ifdef SALIXP
+-
+-	u8 cmd[6] = { FTS_CMD_HW_REG_W,	 0x20, 0x00, 0x00,
+-		      FLASH_ERASE_CODE0, 0x80 };
+-
+-	u8 cmd2[11] = { FTS_CMD_HW_REG_W,
+-			0x20,
+-			0x00,
+-			0x01,
+-			0x28,
+-			0xFF,
+-			0xFF,
+-			0xFF,
+-			0xFF,
+-			0xFF,
+-			0xFF };
+-
+-	u8 cmd1[9] = { FTS_CMD_HW_REG_W,
+-		       0x20,
+-		       0x00,
+-		       0x00,
+-		       FLASH_ERASE_CODE0 + 1,
+-		       0x00,
+-		       0xFF,
+-		       0x1C,
+-		       0x90 };
+-
+-	u8 mask[6] = { 0 };
+-
+-	u8 mask_cnt = 6;
+-
+-#else
+-
+-	u8 cmd1[6] = { FTS_CMD_HW_REG_W,      0x20, 0x00, 0x00,
+-		       FLASH_ERASE_CODE0 + 1, 0x00 };
+-
+-	u8 cmd[6] = { FTS_CMD_HW_REG_W,	 0x20, 0x00, 0x00,
+-		      FLASH_ERASE_CODE0, 0xA0 };
+-
+-	u8 cmd2[9] = {
+-		FTS_CMD_HW_REG_W, 0x20, 0x00, 0x01, 0x28, 0xFF, 0xFF, 0xFF, 0xFF
+-	};
+-
+-	u8 mask[4] = { 0 };
+-
+-	u8 mask_cnt = 4;
+-
+-#endif
+-
+-	if ((fw->fw_code_size == 0) || (fw->panel_config_size == 0) ||
+-	    (fw->cx_area_size == 0) || (fw->fw_config_size == 0)) {
+-		logError(1, "%s using default page addresses!\n", tag);
+-	} else {
+-		flash_panel_start_page = fw->fw_code_size;
+-		if (fw->panel_config_size > 1)
+-			flash_panel_end_page = flash_panel_start_page +
+-					       (fw->panel_config_size - 1);
+-		else
+-			flash_panel_end_page = flash_panel_start_page;
+-
+-		flash_cx_start_page = flash_panel_end_page + 1;
+-		if (fw->cx_area_size > 1)
+-			flash_cx_end_page =
+-				flash_cx_start_page + (fw->cx_area_size - 1);
+-		else
+-			flash_cx_end_page = flash_cx_start_page;
+-	}
+-
+-	logError(
+-		1,
+-		"%s CX Start page: %d CX End page: %d Panel Start Page: %d Panel End page: %d!\n",
+-		tag, flash_cx_start_page, flash_cx_end_page,
+-		flash_panel_start_page, flash_panel_end_page);
+-
+-	for (i = flash_cx_start_page;
+-	     i <= flash_cx_end_page && keep_cx >= SKIP_PANEL_CX_INIT; i++) {
+-		logError(0, "%s Skipping erase CX page %d!\n", tag, i);
+-		fromIDtoMask(i, mask, mask_cnt);
+-	}
+-
+-	for (i = flash_panel_start_page;
+-	     i <= flash_panel_end_page && keep_cx >= SKIP_PANEL_INIT; i++) {
+-		logError(0, "%s Skipping erase Panel Init page %d!\n", tag, i);
+-		fromIDtoMask(i, mask, mask_cnt);
+-	}
+-
+-	logError(0, "%s Setting the page mask = ", tag, i);
+-	for (i = 0; i < mask_cnt; i++) {
+-		cmd2[5 + i] = cmd2[5 + i] & (~mask[i]);
+-		logError(0, "%02X ", cmd2[5 + i]);
+-	}
+-
+-	logError(0, "\n%s Writing page mask... \n", tag);
+-	if (fts_write_dma_safe(cmd2, ARRAY_SIZE(cmd2)) < OK) {
+-		logError(1,
+-			 "%s flash_erase_page_by_page: Page mask ERROR %08X\n",
+-			 tag, ERROR_BUS_W);
+-		return ERROR_BUS_W;
+-	}
+-
+-	if (fts_write_dma_safe(cmd1, ARRAY_SIZE(cmd1)) < OK) {
+-		logError(
+-			1,
+-			"%s flash_erase_page_by_page: Disable info ERROR %08X\n",
+-			tag, ERROR_BUS_W);
+-		return ERROR_BUS_W;
+-	}
+-
+-	logError(0, "%s Command erase pages sent ... \n", tag);
+-	if (fts_write_dma_safe(cmd, ARRAY_SIZE(cmd)) < OK) {
+-		logError(1, "%s flash_erase_page_by_page: Erase ERROR %08X\n",
+-			 tag, ERROR_BUS_W);
+-		return ERROR_BUS_W;
+-	}
+-
+-	status = wait_for_flash_ready(FLASH_ERASE_CODE0);
+-
+-	if (status != OK) {
+-		logError(1, "%s flash_erase_page_by_page: ERROR % 08X\n", tag,
+-			 ERROR_FLASH_NOT_READY);
+-		return (status | ERROR_FLASH_NOT_READY);
+-	}
+-
+-	logError(0, "%s Erase flash page by page DONE! \n", tag);
+-
+-	return OK;
+-}
++	return ERROR_OP_NOT_ALLOW;
++}
++
+ 
+ /**
+ * Start the DMA procedure which actually transfer and burn the data loaded from memory into the Flash
+@@ -848,54 +531,9 @@
+ */
+ int start_flash_dma(void)
+ {
+-	int status;
+-#ifdef SALIXP
+-	u8 cmd[12] = { FLASH_CMD_WRITE_REGISTER,
+-		       0x20,
+-		       0x00,
+-		       0x00,
+-		       0x6B,
+-		       0x00,
+-		       0xFF,
+-		       0x1C,
+-		       0x10,
+-		       0x00,
+-		       0x00,
+-		       FLASH_DMA_CODE1 };
+-#else
+-	u8 cmd[12] = { FLASH_CMD_WRITE_REGISTER,
+-		       0x20,
+-		       0x00,
+-		       0x00,
+-		       0x6B,
+-		       0x00,
+-		       0x40,
+-		       0x42,
+-		       0x0F,
+-		       0x00,
+-		       0x00,
+-		       FLASH_DMA_CODE1 };
+-#endif
+-
+-	logError(0, "%s Command flash DMA ... \n", tag);
+-	if (fts_write_dma_safe(cmd, ARRAY_SIZE(cmd)) < OK) {
+-		logError(1, "%s start_flash_dma: ERROR %08X\n", tag,
+-			 ERROR_BUS_W);
+-		return ERROR_BUS_W;
+-	}
+-
+-	status = wait_for_flash_ready(FLASH_DMA_CODE0);
+-
+-	if (status != OK) {
+-		logError(1, "%s start_flash_dma: ERROR %08X\n", tag,
+-			 ERROR_FLASH_NOT_READY);
+-		return (status | ERROR_FLASH_NOT_READY);
+-	}
+-
+-	logError(0, "%s flash DMA DONE! \n", tag);
+-
+-	return OK;
+-}
++	return ERROR_OP_NOT_ALLOW;
++}
++
+ 
+ /**
+ * Copy the FW data that should be burnt in the Flash into the memory and then the DMA will take care about burning it into the Flash
+@@ -906,117 +544,9 @@
+ */
+ int fillFlash(u32 address, u8 *data, int size)
+ {
+-	int remaining = size, index = 0;
+-	int toWrite = 0;
+-	int byteBlock = 0;
+-	int wheel = 0;
+-	u32 addr = 0;
+-	int res;
+-	int delta;
+-	u8 *buff = NULL;
+-	u8 buff2[12] = { 0 };
+-
+-	buff = (u8 *)kmalloc((DMA_CHUNK + 5) * sizeof(u8), GFP_KERNEL);
+-	if (buff == NULL) {
+-		logError(1, "%s fillFlash: ERROR %08X\n", tag, ERROR_ALLOC);
+-		return ERROR_ALLOC;
+-	}
+-
+-	while (remaining > 0) {
+-		byteBlock = 0;
+-
+-		addr = 0x00100000;
+-
+-		while (byteBlock < FLASH_CHUNK && remaining > 0) {
+-			index = 0;
+-			if (remaining >= DMA_CHUNK) {
+-				if ((byteBlock + DMA_CHUNK) <= FLASH_CHUNK) {
+-					toWrite = DMA_CHUNK;
+-					remaining -= DMA_CHUNK;
+-					byteBlock += DMA_CHUNK;
+-				} else {
+-					delta = FLASH_CHUNK - byteBlock;
+-					toWrite = delta;
+-					remaining -= delta;
+-					byteBlock += delta;
+-				}
+-			} else {
+-				if ((byteBlock + remaining) <= FLASH_CHUNK) {
+-					toWrite = remaining;
+-					byteBlock += remaining;
+-					remaining = 0;
+-
+-				} else {
+-					delta = FLASH_CHUNK - byteBlock;
+-					toWrite = delta;
+-					remaining -= delta;
+-					byteBlock += delta;
+-				}
+-			}
+-
+-			buff[index++] = FTS_CMD_HW_REG_W;
+-			buff[index++] = (u8)((addr & 0xFF000000) >> 24);
+-			buff[index++] = (u8)((addr & 0x00FF0000) >> 16);
+-			buff[index++] = (u8)((addr & 0x0000FF00) >> 8);
+-			buff[index++] = (u8)(addr & 0x000000FF);
+-
+-			memcpy(&buff[index], data, toWrite);
+-			if (fts_write_dma_safe(buff, index + toWrite) < OK) {
+-				logError(1, "%s fillFlash: ERROR %08X\n", tag,
+-					 ERROR_BUS_W);
+-				kfree(buff);
+-				return ERROR_BUS_W;
+-			}
+-			addr += toWrite;
+-			data += toWrite;
+-		}
+-
+-		byteBlock = byteBlock / 4 - 1;
+-		index = 0;
+-
+-		buff2[index++] = FLASH_CMD_WRITE_REGISTER;
+-		buff2[index++] = 0x20;
+-		buff2[index++] = 0x00;
+-		buff2[index++] = 0x00;
+-		buff2[index++] = FLASH_DMA_CONFIG;
+-		buff2[index++] = 0x00;
+-		buff2[index++] = 0x00;
+-
+-		addr = address + ((wheel * FLASH_CHUNK) / 4);
+-		buff2[index++] = (u8)((addr & 0x000000FF));
+-		buff2[index++] = (u8)((addr & 0x0000FF00) >> 8);
+-		buff2[index++] = (u8)(byteBlock & 0x000000FF);
+-		buff2[index++] = (u8)((byteBlock & 0x0000FF00) >> 8);
+-		buff2[index++] = 0x00;
+-
+-		logError(
+-			0,
+-			"%s DMA Command = %02X , address = %02X %02X, words =  %02X %02X \n",
+-			tag, buff2[0], buff2[8], buff2[7], buff2[10], buff2[9]);
+-
+-		if (fts_write_dma_safe(buff2, index) < OK) {
+-			logError(
+-				1,
+-				"%s   Error during filling Flash! ERROR %08X \n",
+-				tag, ERROR_BUS_W);
+-			kfree(buff);
+-			return ERROR_BUS_W;
+-		}
+-
+-		res = start_flash_dma();
+-		if (res < OK) {
+-			logError(
+-				1,
+-				"%s   Error during flashing DMA! ERROR %08X \n",
+-				tag, res);
+-			kfree(buff);
+-			return res;
+-		}
+-		wheel++;
+-	}
+-	kfree(buff);
+-	return OK;
+-}
++	return ERROR_OP_NOT_ALLOW;
++}
++
+ 
+ /**
+ * Execute the procedure to burn a FW in FTM4/FTI IC
+@@ -1027,174 +557,6 @@
+ */
+ int flash_burn(Firmware fw, int force_burn, int keep_cx)
+ {
+-	int res;
+-
+-	if (!force_burn) {
+-		for (res = EXTERNAL_RELEASE_INFO_SIZE - 1; res >= 0; res--)
+-			if (fw.externalRelease[res] !=
+-			    systemInfo.u8_releaseInfo[res])
+-				goto start;
+-		logError(
+-			1,
+-			"%s flash_burn: Firmware in the chip newer or equal to the one to burn! NO UPDATE ERROR %08X \n",
+-			tag, ERROR_FW_NO_UPDATE);
+-		return (ERROR_FW_NO_UPDATE | ERROR_FLASH_BURN_FAILED);
+-	} else {
+-		if (force_burn == CRC_CX && fw.sec2_size == 0) {
+-			for (res = EXTERNAL_RELEASE_INFO_SIZE - 1; res >= 0;
+-			     res--) {
+-				if (fw.externalRelease[res] >
+-				    systemInfo.u8_releaseInfo[res])
+-					force_burn = 0;
+-				goto start;
+-			}
+-			logError(
+-				1,
+-				"%s flash_burn: CRC in CX but fw does not contain CX data! NO UPDATE ERROR %08X \n",
+-				tag, ERROR_FW_NO_UPDATE);
+-			return (ERROR_FW_NO_UPDATE | ERROR_FLASH_BURN_FAILED);
+-		}
+-	}
+-
+-start:
+-	logError(0, "%s Programming Procedure for flashing started: \n\n", tag);
+-
+-	logError(0, "%s 1) SYSTEM RESET: \n", tag);
+-	res = fts_system_reset();
+-	if (res < 0) {
+-		logError(1, "%s    system reset FAILED!\n", tag);
+-		if (res != (ERROR_SYSTEM_RESET_FAIL | ERROR_TIMEOUT))
+-			return (res | ERROR_FLASH_BURN_FAILED);
+-	} else
+-		logError(0, "%s   system reset COMPLETED!\n\n", tag);
+-
+-	msleep(100); /* required by hw during flash procedure */
+-
+-	logError(0, "%s 2) HOLD M3 :\n", tag);
+-	res = hold_m3();
+-	if (res < OK) {
+-		logError(1, "%s    hold_m3 FAILED!\n", tag);
+-		return (res | ERROR_FLASH_BURN_FAILED);
+-	} else
+-		logError(0, "%s    hold_m3 COMPLETED!\n\n", tag);
+-
+-	logError(0, "%s 3) ENABLE UVLO AND AUTO POWER DOWN MODE :\n", tag);
+-	res = flash_enable_uvlo_autopowerdown();
+-	if (res < OK) {
+-		logError(1, "%s    flash_enable_uvlo_autopowerdown FAILED!\n",
+-			 tag);
+-		return res | ERROR_FLASH_BURN_FAILED;
+-	} else
+-		logError(0,
+-			 "%s    flash_enable_uvlo_autopowerdown COMPLETED!\n\n",
+-			 tag);
+-	logError(0, "%s 4) FLASH UNLOCK: \n", tag);
+-	res = flash_unlock();
+-	if (res < OK) {
+-		logError(1, "%s   flash unlock FAILED! ERROR %08X\n", tag,
+-			 ERROR_FLASH_BURN_FAILED);
+-		return (res | ERROR_FLASH_BURN_FAILED);
+-	} else {
+-		logError(0, "%s   flash unlock COMPLETED!\n\n", tag);
+-	}
+-
+-	logError(0, "%s 5) FLASH ERASE UNLOCK: \n", tag);
+-	res = flash_erase_unlock();
+-	if (res < 0) {
+-		logError(1, "%s   flash unlock FAILED! ERROR %08X\n", tag,
+-			 ERROR_FLASH_BURN_FAILED);
+-		return (res | ERROR_FLASH_BURN_FAILED);
+-	} else {
+-		logError(0, "%s   flash unlock COMPLETED!\n\n", tag);
+-	}
+-
+-	logError(0, "%s 6) FLASH ERASE: \n", tag);
+-	if (keep_cx > 0) {
+-		if (fw.sec2_size != 0 && force_burn == CRC_CX)
+-			res = flash_erase_page_by_page(SKIP_PANEL_INIT, &fw);
+-		else
+-			res = flash_erase_page_by_page(SKIP_PANEL_CX_INIT, &fw);
+-	} else {
+-		res = flash_erase_page_by_page(SKIP_PANEL_INIT, &fw);
+-		if (fw.sec2_size == 0)
+-			logError(
+-				1,
+-				"%s WARNING!!! Erasing CX memory but no CX in fw file! touch will not work right after fw update! \n",
+-				tag);
+-	}
+-
+-	if (res < OK) {
+-		logError(1, "%s   flash erase FAILED! ERROR %08X\n", tag,
+-			 ERROR_FLASH_BURN_FAILED);
+-		return (res | ERROR_FLASH_BURN_FAILED);
+-	} else {
+-		logError(0, "%s   flash erase COMPLETED!\n\n", tag);
+-	}
+-
+-	logError(1, "%s 7) LOAD PROGRAM: \n", tag);
+-	res = fillFlash(fw.code_start_addr, &fw.data[0], fw.sec0_size);
+-	if (res < OK) {
+-		logError(1, "%s   load program ERROR %08X\n", tag,
+-			 ERROR_FLASH_BURN_FAILED);
+-		return (res | ERROR_FLASH_BURN_FAILED);
+-	}
+-	logError(1, "%s   load program DONE!\n", tag);
+-
+-	logError(0, "%s 8) LOAD CONFIG: \n", tag);
+-	res = fillFlash(fw.config_start_addr, &(fw.data[fw.sec0_size]),
+-			fw.sec1_size);
+-	if (res < OK) {
+-		logError(1, "%s   load config ERROR %08X\n", tag,
+-			 ERROR_FLASH_BURN_FAILED);
+-		return (res | ERROR_FLASH_BURN_FAILED);
+-	}
+-	logError(1, "%s   load config DONE!\n", tag);
+-
+-	if (fw.sec2_size != 0 && (force_burn == CRC_CX || keep_cx <= 0)) {
+-		logError(0, "%s 8.1) LOAD CX:\n", tag);
+-		res = fillFlash(fw.cx_start_addr,
+-				&(fw.data[fw.sec0_size + fw.sec1_size]),
+-				fw.sec2_size);
+-		if (res < OK) {
+-			logError(1, "%s   load cx ERROR %08X\n", tag,
+-				 ERROR_FLASH_BURN_FAILED);
+-			return res | ERROR_FLASH_BURN_FAILED;
+-		}
+-		logError(1, "%s   load cx DONE!\n", tag);
+-	}
+-
+-	logError(0, "%s   Flash burn COMPLETED!\n\n", tag);
+-
+-	logError(0, "%s 9) SYSTEM RESET: \n", tag);
+-	res = fts_system_reset();
+-	if (res < 0) {
+-		logError(1, "%s    system reset FAILED! ERROR %08X\n", tag,
+-			 ERROR_FLASH_BURN_FAILED);
+-		return (res | ERROR_FLASH_BURN_FAILED);
+-	}
+-	logError(0, "%s   system reset COMPLETED!\n\n", tag);
+-
+-	logError(0, "%s 10) FINAL CHECK: \n", tag);
+-	res = readSysInfo(0);
+-	if (res < 0) {
+-		logError(
+-			1,
+-			"%s flash_burn: Unable to retrieve Chip INFO! ERROR %08X\n",
+-			tag, ERROR_FLASH_BURN_FAILED);
+-		return (res | ERROR_FLASH_BURN_FAILED);
+-	}
+-
+-	for (res = 0; res < EXTERNAL_RELEASE_INFO_SIZE; res++) {
+-		if (fw.externalRelease[res] != systemInfo.u8_releaseInfo[res]) {
+-			logError(
+-				1,
+-				"%s  Firmware in the chip different from the one that was burn! \n",
+-				tag);
+-			return ERROR_FLASH_BURN_FAILED;
+-		}
+-	}
+-
+-	logError(0, "%s   Final check OK! \n", tag);
+-
+-	return OK;
+-}
++	return ERROR_OP_NOT_ALLOW;
++}
++

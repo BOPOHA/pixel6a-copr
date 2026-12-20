@@ -6,3 +6,11 @@ The spec applies the patches in order on upstream Linux v7.3.
 - `0002` adds the Bluejay board and the retained framebuffer. It uses the v7.3 Device Tree build list and the shared GS101 boot arguments. [Source](https://github.com/omamobile/linux-omamobile/commit/cc144e3c9393889368f5213d733ed999eebd6516)
 - `0003` adds the stock ramoops address and zone sizes to the Fedora DTB. The values match both base DTBs from the test phone.
 - `0004` uses the packaged Fedora DTB during Linux setup when the bootloader passes the stock Bluejay DTB. It preserves firmware memory ranges, reserved ranges, initramfs addresses, and EFI properties. The kernel linker includes the DTB and working buffers in the arm64 and EFI images. This patch is local Fedora bring-up work.
+
+- `0005` imports the ST SPI touchscreen source from [Nura Linux](https://gitlab.nura.eco/nura/linux/-/tree/e8f42849a581ea8e915ad0f10c25951e696dc6b5/drivers/input/touchscreen/fts_spi). The source commit is `e8f42849a581ea8e915ad0f10c25951e696dc6b5`. The import omits the firmware and limit headers.
+- `0006` disables firmware update, flash programming, lockdown writes, calibration commands, and diagnostic interfaces. It corrects IRQ and DMA cleanup. It keeps device information interfaces read-only.
+- `0007` adds the touchscreen pins, SPI controller, and supply references from the same Nura source. It applies these nodes to Bluejay. The kernel builds the touchscreen driver as a module. The RAM boot initramfs does not load this module.
+
+The touchscreen patch is an experiment. Load it only after USB SSH and a
+recovery timer are active. Do not load the original driver for a RAM test.
+It can update touchscreen firmware during probe.

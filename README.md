@@ -66,9 +66,10 @@ also passed.
 The kernel does not yet have a Bluejay touchscreen driver.
 
 Release `7.3-7` enables `CONFIG_POWER_RESET_SYSCON_POWEROFF=y` for the
-existing GS101 `syscon-poweroff` Device Tree node. The COPR build and
-device power-off test are pending. Keep the tested `7.3-6` images until
-the new kernel passes its RAM boot and USB SSH tests.
+existing GS101 `syscon-poweroff` Device Tree node. [COPR build 11564360](https://copr.fedorainfracloud.org/coprs/build/11564360)
+completed this release. The RAM boot and USB SSH tests passed. The GS101
+power-off driver is bound to its Device Tree node. The final power-off
+test is pending. Keep the tested `7.3-7` images for recovery.
 
 Linux v7.3 makes `CONFIG_FB_SIMPLE` depend on
 `!CONFIG_DRM_SIMPLEDRM`. The two drivers cannot be enabled together.
@@ -86,3 +87,8 @@ The GS101 USB node uses `google,gs101-dwusb3`. The upstream
 `CONFIG_USB_DWC3_EXYNOS` driver supports this node. The
 `CONFIG_USB_DWC3_GOOGLE` driver supports `google,lga-dwc3` on a later
 chip.
+
+Release `7.3-8` adds an experimental Bluejay ST SPI touchscreen module.
+It imports the Nura driver through RPM patches. A separate patch blocks
+firmware writes and removes diagnostic interfaces. The boot initramfs
+does not load the module. COPR build and manual device probe are pending.
