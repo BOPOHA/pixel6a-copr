@@ -38,6 +38,7 @@ Patch27:        0027-bluetooth-add-manual-bluejay-uart-test.patch
 Patch28:        0028-wifi-use-bcm4389-sysmem-bank-fields.patch
 Patch29:        0029-bluetooth-defer-first-bcm4389-baud-update.patch
 Patch30:        0030-nfc-add-manual-bluejay-direct-nci-test.patch
+Patch31:        0031-wifi-check-mapped-memory-dump-limit.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc
@@ -103,6 +104,7 @@ install -D -m 0644 arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb "$dir/dtb
 %changelog
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-29
 - Add a manual Bluejay NFC bus and direct NCI transport test.
+- Check the mapped Wi-Fi memory dump limit before reading.
 - Keep the NFC bus disabled until USB SSH and timed recovery are ready.
 
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-28

@@ -128,3 +128,10 @@ Controller source: https://android.googlesource.com/kernel/gs/+/993d11ecb15948d2
 NFC source: https://android.googlesource.com/kernel/google-modules/nfc/+/bc086de230162e9fc77bd59f9791d30d7f2c9e47/st21nfc.c
 
 NFC board source: https://android.googlesource.com/kernel/devices/google/gs101/+/refs/tags/android-16.0.0_r0.9/dts/gs101-whitefin-nfc.dtsi
+
+- `0031` checks the mapped memory limit before a Wi-Fi failure dump.
+  Kernel 28 found RAM base `0x200000` and size `0x2a0000`, beyond its
+  `0x400000` PCI aperture. The firmware bounds check stopped the load.
+  The debug dump still crossed the aperture and caused an Oops.
+  This patch returns `EOVERFLOW` before that read. A windowed-memory
+  port is still required for firmware load and later shared RAM access.

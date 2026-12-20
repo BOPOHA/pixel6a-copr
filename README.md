@@ -28,13 +28,19 @@ See [patch sources](patches/README.md).
 
 Kernel 28 build `11566972` completed. Its RPM signature, kernel-only
 DNF update, boot image checks, and RAM boot passed. USB SSH, native
-ext4, and Phosh remain active. Radio tests are in progress.
+ext4, and Phosh passed. PCIe link and BCM4389 enumeration passed too.
+The corrected RAM size is `0x2a0000` at base `0x200000`. This extends
+beyond the `0x400000` PCI aperture. The firmware bounds check stopped
+loading. The failure dump then caused an Oops by crossing that aperture.
+Radio tests stopped. Do not install kernel 28 as the normal boot kernel.
 
 Kernel candidate 29 adds a manual Bluejay NFC bus and direct Linux NCI
 transport. It uses the verified I2C address, GPIOs, and PMU clock-pad bit.
 Its source patches apply without fuzz. Its Device Tree compiles and
 keeps USI7 disabled. Controller initialization and tag tests are pending.
 The GPU, modem, GPS, and camera need separate power and transport work.
+Candidate 29 also guards the Wi-Fi failure dump memory limit. Windowed
+Wi-Fi memory access remains pending.
 
 COPR build [11566777](https://copr.fedorainfracloud.org/coprs/build/11566777)
 supplies the tested native kernel `7.3-21`. Fedora 45 now boots from installed
