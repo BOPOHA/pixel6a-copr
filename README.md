@@ -44,7 +44,20 @@ panel driver, brightness control, GPU acceleration, or suspend support.
 Kernel 17 UFS enumeration found four disks and their partitions. All
 reported read-only status. No phone block file system was mounted.
 The main GPT uses 4096-byte sectors and has no unallocated range.
-No Fedora storage target has been selected or formatted.
+The user selected `userdata` for a Fedora rootfs without a backup.
+No phone partition has been formatted or flashed.
+
+The kernel 17 installer boot passed USB SSH and kept all UFS block
+devices read-only. `systemctl --force --reboot-argument=bootloader reboot`
+was accepted, but Android booted instead of bootloader Fastboot. This
+does not pass the recovery test required before the userdata format.
+
+Kernel `7.3-18` enables the upstream `CONFIG_NVMEM_REBOOT_MODE` driver.
+The Pixel Device Tree already describes a MAX77759 reboot-mode cell
+with the bootloader value `0x800000fc`. Kernel 17 enabled the separate
+PMU syscon driver but omitted the NVMEM driver. This correction is a
+candidate until a device test confirms Fastboot return. It does not
+change the read-only battery gauge or EEPROM driver.
 
 Restart with the display module active and UFS loaded returned to
 GrapheneOS. ADB reported boot completion. This test used the callback,
