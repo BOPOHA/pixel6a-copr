@@ -55,7 +55,14 @@ Phosh rootfs in RAM. It also enables evdev and the uinput module.
 completed this release. On 2026-12-20, Bluejay passed Fedora RAM boot and
 USB SSH with this kernel. A Zstd Squashfs mount and a writable overlayfs
 test passed in RAM. The uinput device was present. Simpledrm reported a
-connected `1080x2400` output. The Phosh session test is still pending.
+connected `1080x2400` output. Fedora 45 Phosh `0.57.0` and Phoc `0.57.0`
+then ran on `/dev/dri/card0` (`simpledrm`) with atomic DRM and Pixman
+software rendering. Screenshots captured the Phosh lock screen, app
+overview, and Calculator at `1080x2400`. Virtual keyboard input reached
+the app. The test used Squashfs and a writable RAM overlay. It mounted
+no phone storage partition. USB SSH stayed available. A normal kernel
+reboot returned the phone to GrapheneOS. The 180-second recovery timer
+also passed.
 The kernel does not yet have a Bluejay touchscreen driver.
 
 The GS101 USB node uses `google,gs101-dwusb3`. The upstream
