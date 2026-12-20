@@ -310,3 +310,9 @@ See [Patch sources](patches/README.md). Use public COPR SCM builds only.
 
 COPR build `11566856` stopped at the `CONFIG_SND=m` check. Kernel 23
 adds `CONFIG_SOUND=y`. No kernel 22 RPM or device test was produced.
+
+COPR kernel 23 build `11566861` passed the module configuration checks.
+It stopped at missing OpenSSL build headers. Kernel 24 adds that
+BuildRequires, BCM4389 C1 test IDs, and a disabled Bluetooth UART node.
+Load its PCIe and Bluetooth tests manually. Firmware, Wi-Fi scan, and
+Bluetooth HCI results remain pending. Kernel 21 is still installed.

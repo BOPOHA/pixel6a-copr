@@ -74,3 +74,18 @@ The board resources come from Google's `gs101-pcie.dtsi` and
 contains the HSI2 clock gates and PCIe pin definitions. The initial test
 uses the dedicated MSI0 interrupt, SPI 510. The shared port interrupt
 is SPI 509. No modem PCIe port is added.
+
+- `0026` adds a BCM4389 C1 test entry to upstream brcmfmac. Google
+  defines PCI ID `0x4441`, chip ID `0x4389`, and CA7 RAM base `0x200000`.
+  The map accepts only revision 3, C1. Firmware protocol, scan, and
+  association remain untested. Use the retained Bluejay firmware and
+  regulatory files. Keep brcmfmac blacklisted for the first PCIe test.
+- `0027` adds a disabled Bluejay APM USI1 UART node at `0x175b0000`,
+  SPI 69, and the existing `uart16_bus` pins. It adds `brcm,bcm4389-bt`
+  to the standard hci_bcm serdev match table. The manual
+  `pixel6a_bt_test` module enables the USI parent through an OF changeset.
+  Use `modprobe pixel6a_bt_test enable=1`, then `modprobe hci_uart` after
+  USB SSH and timed recovery are ready. The first test uses 115200 baud.
+  Keep the Device Tree change until reboot. The initial test module
+  cannot be removed. No firmware, HCI controller, scan, or pairing test
+  has passed yet. Bluetooth uses a physical UART, not AOC IPC.

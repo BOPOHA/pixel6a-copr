@@ -1,0 +1,163 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] bluetooth: Add a manual Bluejay UART test
+
+Use GS101 APM USI1 UART clocks, SPI 69, and the uart16 pins.
+Add the BCM4389 serdev compatible. Keep the USI node disabled.
+The manual test module enables it through an OF changeset.
+Use 115200 baud for the first HCI test. Keep the change until reboot.
+No Bluetooth controller or pairing result is proven yet.
+
+Source: https://android.googlesource.com/kernel/devices/google/gs101/+/refs/tags/android-16.0.0_r0.9/dts/gs101-common-bluetooth.dtsi
+---
+diff --git a/drivers/bluetooth/hci_bcm.c b/drivers/bluetooth/hci_bcm.c
+--- a/drivers/bluetooth/hci_bcm.c
++++ b/drivers/bluetooth/hci_bcm.c
+@@ -1593,6 +1593,7 @@
+ 	{ .compatible = "brcm,bcm4349-bt", .data = &bcm43438_device_data },
+ 	{ .compatible = "brcm,bcm43540-bt", .data = &bcm4354_device_data },
+ 	{ .compatible = "brcm,bcm4335a0" },
++	{ .compatible = "brcm,bcm4389-bt" },
+ 	{ .compatible = "cypress,cyw4373a0-bt", .data = &cyw4373a0_device_data },
+ 	{ .compatible = "infineon,cyw55572-bt", .data = &cyw55572_device_data },
+ 	{ },
+diff --git a/Documentation/devicetree/bindings/net/bluetooth/brcm,bluetooth.yaml b/Documentation/devicetree/bindings/net/bluetooth/brcm,bluetooth.yaml
+--- a/Documentation/devicetree/bindings/net/bluetooth/brcm,bluetooth.yaml
++++ b/Documentation/devicetree/bindings/net/bluetooth/brcm,bluetooth.yaml
+@@ -31,6 +31,7 @@
+           - brcm,bcm43540-bt
+           - brcm,bcm4335a0
+           - brcm,bcm4349-bt
++          - brcm,bcm4389-bt
+           - cypress,cyw4373a0-bt
+           - infineon,cyw55572-bt
+ 
+diff --git a/arch/arm64/boot/dts/exynos/google/gs101-bluejay-bluetooth-test.dtsi b/arch/arm64/boot/dts/exynos/google/gs101-bluejay-bluetooth-test.dtsi
+new file mode 100644
+--- /dev/null
++++ b/arch/arm64/boot/dts/exynos/google/gs101-bluejay-bluetooth-test.dtsi
+@@ -0,0 +1,42 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Bluejay Bluetooth UART; enable it only with the manual test module. */
++
++&soc {
++	usi16: usi@175b00c0 {
++		compatible = "google,gs101-usi", "samsung,exynos850-usi";
++		reg = <0x175b00c0 0x20>;
++		ranges;
++		#address-cells = <1>;
++		#size-cells = <1>;
++		clocks = <&cmu_apm CLK_GOUT_APM_APM_USI1_UART_PCLK>,
++			 <&cmu_apm CLK_GOUT_APM_APM_USI1_UART_IPCLK>;
++		clock-names = "pclk", "ipclk";
++		samsung,sysreg = <&sysreg_apm 0x4e4>;
++		samsung,mode = <USI_MODE_UART>;
++		samsung,clkreq-on;
++		status = "disabled";
++
++		serial_16: serial@175b0000 {
++			compatible = "google,gs101-uart";
++			reg = <0x175b0000 0xc0>;
++			clocks = <&cmu_apm CLK_GOUT_APM_APM_USI1_UART_PCLK>,
++				 <&cmu_apm CLK_GOUT_APM_APM_USI1_UART_IPCLK>;
++			clock-names = "uart", "clk_uart_baud0";
++			interrupts = <GIC_SPI 69 IRQ_TYPE_LEVEL_HIGH 0>;
++			pinctrl-names = "default";
++			pinctrl-0 = <&uart16_bus>;
++			samsung,uart-fifosize = <256>;
++			uart-has-rtscts;
++
++			bluetooth {
++				compatible = "brcm,bcm4389-bt";
++				max-speed = <115200>;
++				shutdown-gpios = <&gpp16 2 GPIO_ACTIVE_HIGH>;
++				device-wakeup-gpios = <&gpp14 3 GPIO_ACTIVE_HIGH>;
++				interrupt-parent = <&gpa6>;
++				interrupts = <6 IRQ_TYPE_EDGE_RISING>;
++				interrupt-names = "host-wakeup";
++			};
++		};
++	};
++};
+diff --git a/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts b/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
+--- a/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
++++ b/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
+@@ -10,6 +10,7 @@
+ 
+ #include "gs101-pixel-common.dtsi"
+ #include "gs101-bluejay-pcie-test.dtsi"
++#include "gs101-bluejay-bluetooth-test.dtsi"
+ 
+ / {
+ 	model = "Bluejay";
+diff --git a/drivers/soc/samsung/pixel6a_bt_test.c b/drivers/soc/samsung/pixel6a_bt_test.c
+new file mode 100644
+--- /dev/null
++++ b/drivers/soc/samsung/pixel6a_bt_test.c
+@@ -0,0 +1,40 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Manual Bluejay Bluetooth UART test. */
++#include <linux/module.h>
++#include <linux/of.h>
++
++static bool enable;
++module_param(enable, bool, 0400);
++MODULE_PARM_DESC(enable, "Enable the manual Bluejay Bluetooth UART test");
++static struct of_changeset changes;
++
++static int __init pixel6a_bt_test_init(void)
++{
++	struct device_node *node;
++	int ret;
++
++	if (!enable || !of_machine_is_compatible("google,gs101-bluejay"))
++		return -ENODEV;
++	node = of_find_node_by_path("/soc@0/usi@175b00c0");
++	if (!node)
++		return -ENODEV;
++	if (of_device_is_available(node)) {
++		of_node_put(node);
++		return -EBUSY;
++	}
++	of_changeset_init(&changes);
++	ret = of_changeset_update_prop_string(&changes, node, "status", "okay");
++	if (!ret)
++		ret = of_changeset_apply(&changes);
++	of_node_put(node);
++	if (ret) {
++		of_changeset_destroy(&changes);
++		return ret;
++	}
++	pr_info("Enabled the Bluejay Bluetooth UART test. Reboot after the test.\n");
++	return 0;
++}
++module_init(pixel6a_bt_test_init);
++/* Keep the live Device Tree change until reboot. Omit module removal. */
++MODULE_LICENSE("GPL");
++MODULE_DESCRIPTION("Manual Bluejay Bluetooth UART test");
+diff --git a/drivers/soc/samsung/Kconfig b/drivers/soc/samsung/Kconfig
+--- a/drivers/soc/samsung/Kconfig
++++ b/drivers/soc/samsung/Kconfig
+@@ -72,6 +72,14 @@
+ 	  the CRC data block will take more memory, but will identify any
+ 	  faults with better precision.
+ 
++config PIXEL6A_BT_TEST
++	tristate "Manual Bluejay Bluetooth UART test"
++	depends on ARCH_EXYNOS && OF
++	select OF_DYNAMIC
++	help
++	  Enable the Bluejay Bluetooth UART after USB SSH is ready.
++	  This initial test keeps its Device Tree change until reboot.
++
+ config EXYNOS_REGULATOR_COUPLER
+ 	bool "Exynos SoC Regulator Coupler" if COMPILE_TEST
+ 	depends on ARCH_EXYNOS || COMPILE_TEST
+diff --git a/drivers/soc/samsung/Makefile b/drivers/soc/samsung/Makefile
+--- a/drivers/soc/samsung/Makefile
++++ b/drivers/soc/samsung/Makefile
+@@ -14,3 +14,5 @@
+ obj-$(CONFIG_EXYNOS_REGULATOR_COUPLER) += exynos-regulator-coupler.o
+ 
+ obj-$(CONFIG_SAMSUNG_PM_CHECK)	+= s3c-pm-check.o
++
++obj-$(CONFIG_PIXEL6A_BT_TEST) += pixel6a_bt_test.o
