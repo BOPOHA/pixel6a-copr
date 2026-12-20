@@ -72,6 +72,12 @@ kernel 31. Firmware then trapped on an H2D message. No interface or scan
 passed. Release 3 tests the message epoch and reserves control buffers.
 It keeps the kernel 31 release fixed. See `drivers/wifi/README.md`.
 
+Release 4 build `11567248` passed. Its build phase took 37 seconds.
+The signed native DNF upgrade and Wi-Fi scan passed on Bluejay. Both
+2.4 GHz and 5 GHz access points appeared. The full kernel, root file
+system, and boot images were reused. Association and data tests remain
+pending. Driver warnings still need correction.
+
 The packaged host tools are aarch64 executables from the native COPR
 build. Use an aarch64 build root. A cross build on an x86_64 host needs
 separate native host tools. It is not the initial reuse path.

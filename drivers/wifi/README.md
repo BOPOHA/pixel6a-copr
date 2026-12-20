@@ -4,6 +4,15 @@ This SCM build uses `kernel-pixel6a-devel` for kernel 31. It compiles
 brcmfmac and brcmutil. It does not compile another full kernel.
 The kernel and Device Tree stay at `7.3.0-pixel6a.31.fc45.aarch64`.
 
+Release 4 passed public COPR build `11567248`. Its build phase took
+37 seconds. The signed RPM passed native DNF upgrade, module selection,
+and PCIe tests. Wi-Fi scan passed on Bluejay. Fedora created `wlp1s0`
+and found access points on 2.4 GHz and 5 GHz. USB SSH and Phosh stayed
+active. No firmware H2D livelock appeared in this test. Association,
+data transfer, reconnect, and long use remain pending. Receive packet
+ID warnings and an unsupported channel specification warning remain.
+Do not claim stable Wi-Fi or 6 GHz support from this result.
+
 The parent repository supplies the upstream source archive and RPM
 patches. Run this build from the full repository checkout. The COPR
 entry is the root `.copr/Makefile`. It uses the selected spec name.
@@ -82,7 +91,7 @@ PCIe probe copies an unset `coreid` field into the bus chip ID. Release 4
 adds Patch 37 to copy the detected chip ID and revision. The host test
 now includes the production PCIe identity assignments. It rejects the
 old initialization and passes the new initialization with the message
-helpers. Release 4 build and hardware results remain pending.
+helpers. Release 4 passed the build and scan tests described above.
 
 The user requested reference review of
 https://github.com/Rocho-EL-Locho/bcmdhd-gs101.

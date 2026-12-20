@@ -7,6 +7,18 @@ Fedora 45. Community sources enter the build only through RPM patches.
 
 ## Current device results
 
+Wi-Fi scan passed on Bluejay with `pixel6a-wifi-7.3-4.fc45.aarch64` and
+kernel 31. Public COPR build
+[11567248](https://copr.fedorainfracloud.org/coprs/build/11567248) passed.
+Its build phase took 37 seconds. The signed RPM passed native DNF upgrade
+and PCIe tests. Fedora created `wlp1s0` and found 2.4 GHz and 5 GHz access
+points. USB SSH and Phosh stayed active. Association, data transfer,
+reconnect, and long use remain untested. Receive packet ID warnings and
+an unsupported channel specification warning remain. This is a bring-up
+result. It does not prove stable Wi-Fi or 6 GHz support.
+
+The following records describe earlier driver candidates.
+
 Driver-only COPR build [11567199](https://copr.fedorainfracloud.org/coprs/build/11567199)
 passed `pixel6a-wifi` release 2 against `kernel-pixel6a-devel` 31. Its
 build phase took 40 seconds. The signed RPM passed native offline DNF

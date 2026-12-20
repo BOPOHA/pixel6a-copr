@@ -176,5 +176,5 @@ Header source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdh
 - `0037` copies the detected PCIe chip ID and revision into the bus
   fields. The existing probe uses an unset `coreid` field. This prevents
   the BCM4389 message epoch and buffer limits from running. The host
-  regression test rejects the old initialization. Device tests remain
-  pending.
+  regression test rejects the old initialization. Release 4 passed
+  Wi-Fi interface creation and 2.4 GHz and 5 GHz scanning on Bluejay.
