@@ -135,3 +135,12 @@ NFC board source: https://android.googlesource.com/kernel/devices/google/gs101/+
   The debug dump still crossed the aperture and caused an Oops.
   This patch returns `EOVERFLOW` before that read. A windowed-memory
   port is still required for firmware load and later shared RAM access.
+
+- `0032` selects bounded BCM4389 BAR1 windows. One lock protects window
+  selection and each RAM access. Bulk copies use at most four KiB per
+  lock. Firmware, NVRAM, shared rings, and failure dumps use the same
+  helpers. Firmware first and last word readback must pass. The
+  `pixel6a-wifi` spec uses this patch against kernel 31 development files.
+  The full kernel spec does not use it yet. Device tests are pending.
+
+Window source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/+/de86f6ec77fd3ea86aba02b8c045a4f9fac69732/dhd_pcie.c

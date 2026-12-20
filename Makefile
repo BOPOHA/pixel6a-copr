@@ -7,7 +7,8 @@ jobs ?= 4
 rpmbuild_flags ?=
 top := $(CURDIR)/build/rpm
 source := $(CURDIR)/build/linux-7.3.tar.xz
-spec := packaging/kernel-pixel6a.spec
+package ?= kernel-pixel6a
+spec ?= packaging/$(package).spec
 rpm_flags := --define '_topdir $(top)' --define '_sourcedir $(top)/SOURCES' \
 	--define '_tmppath $(top)/TMP' --define 'dist $(dist)' \
 	--define '_smp_build_ncpus $(jobs)' $(rpmbuild_flags)
@@ -16,12 +17,12 @@ rpm_flags := --define '_topdir $(top)' --define '_sourcedir $(top)/SOURCES' \
 build: sources
 	rpmbuild $(rpm_flags) --target aarch64 -bb $(spec)
 	install -d out
-	cp "$(top)"/RPMS/aarch64/kernel-pixel6a-*.aarch64.rpm out/
+	cp "$(top)"/RPMS/aarch64/$(package)-*.aarch64.rpm out/
 
 srpm: sources
 	rpmbuild $(rpm_flags) -bs $(spec)
 	install -d out
-	cp "$(top)"/SRPMS/kernel-pixel6a-*.src.rpm out/
+	cp "$(top)"/SRPMS/$(package)-*.src.rpm out/
 
 sources: $(source)
 	echo '87363c24f10e06321eb362765521094e94471f6bff8bce2d6b3e40f39f004953  $(source)' | sha256sum --check
@@ -29,6 +30,7 @@ sources: $(source)
 	ln -f "$(source)" "$(top)/SOURCES/linux-7.3.tar.xz"
 	install -m 0644 config/bluejay_defconfig patches/*.patch "$(top)/SOURCES/"
 	install -m 0644 scripts/export-kernel-devel.sh "$(top)/SOURCES/"
+	install -m 0644 tests/test-wifi-windows.py "$(top)/SOURCES/"
 
 $(source):
 	install -d build

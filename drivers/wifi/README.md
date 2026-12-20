@@ -1,0 +1,36 @@
+# Driver-only BCM4389 build
+
+This SCM build uses `kernel-pixel6a-devel` for kernel 31. It compiles
+brcmfmac and brcmutil. It does not compile another full kernel.
+The kernel and Device Tree stay at `7.3.0-pixel6a.31.fc45.aarch64`.
+
+The parent repository supplies the upstream source archive and RPM
+patches. Run this build from the full repository checkout. The COPR
+entry is `.copr/Makefile` in this directory. COPR builds the source RPM.
+
+```sh
+copr-cli buildscm vorona/pixel6a-copr \
+    --clone-url https://github.com/BOPOHA/pixel6a-copr.git \
+    --commit COMMIT --subdir drivers/wifi \
+    --spec pixel6a-wifi.spec --method make_srpm \
+    --nowait -r fedora-45-aarch64
+```
+
+The COPR chroot needs the public project repository as an additional
+repository. It supplies the exact development package dependency.
+
+Patch 32 selects BAR1 windows with the mapped PCI aperture size.
+A lock protects each window selection and RAM access. Bulk copies
+use at most four KiB per lock. Firmware, NVRAM, shared rings, scalar
+access, and failure dumps use the same helpers. The mapping remains
+inside its four MiB PCI resource. Firmware first and last word readback
+must pass before startup. No phone firmware partition is written.
+
+The RPM installs under `updates/pixel6a-wifi`. `depmod` selects those
+modules for kernel 31. The native radio blacklist remains active.
+Load the modules only through a manual test with USB SSH and timed
+recovery. Remove the RPM and run `depmod` to restore the kernel modules.
+
+Do not raise the accepted firmware protocol version without a protocol
+port. A firmware upload does not prove a Wi-Fi interface or connection.
+The initial build and device tests remain pending.

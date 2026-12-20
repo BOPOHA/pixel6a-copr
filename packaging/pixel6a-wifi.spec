@@ -1,0 +1,69 @@
+%global debug_package %{nil}
+%global kver 7.3.0-pixel6a.31.fc45.aarch64
+%global driver_dir drivers/net/wireless/broadcom/brcm80211
+
+Name:           pixel6a-wifi
+Version:        7.3
+Release:        1%{?dist}
+Summary:        BCM4389 Wi-Fi driver test for Pixel 6a kernel 31
+License:        ISC AND GPL-2.0-only
+URL:            https://www.kernel.org/
+Source0:        https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-%{version}.tar.xz
+Source1:        test-wifi-windows.py
+Patch26:        0026-wifi-add-bcm4389-c1-test-entry.patch
+Patch28:        0028-wifi-use-bcm4389-sysmem-bank-fields.patch
+Patch31:        0031-wifi-check-mapped-memory-dump-limit.patch
+Patch32:        0032-wifi-use-bounded-bcm4389-memory-windows.patch
+ExclusiveArch:  aarch64
+
+BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
+BuildRequires:  clang
+BuildRequires:  lld
+BuildRequires:  llvm
+BuildRequires:  make
+BuildRequires:  kmod
+BuildRequires:  python3
+BuildRequires:  glibc-devel
+Requires:       kernel-pixel6a-uname-r = %{kver}
+Requires:       kmod
+
+%description
+The brcmfmac and brcmutil module test for BCM4389 on Pixel 6a.
+The package uses the exact kernel 31 development files. It rebuilds
+only the Wi-Fi modules. It does not change the kernel or Device Tree.
+Test the modules with USB SSH and timed recovery. Firmware remains a
+separate private input. Firmware startup and Wi-Fi tests are pending.
+
+%prep
+%autosetup -n linux-%{version} -p1
+
+%build
+%make_build -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$PWD/%{driver_dir}" modules
+
+%install
+make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$PWD/%{driver_dir}" \
+    INSTALL_MOD_PATH=%{buildroot}%{_prefix} INSTALL_MOD_DIR=updates/pixel6a-wifi \
+    INSTALL_MOD_STRIP=1 DEPMOD=/usr/bin/true modules_install
+
+%check
+python3 %{SOURCE1} %{driver_dir}/brcmfmac/pcie.c --cc clang
+test -s %{driver_dir}/brcmfmac/brcmfmac.ko
+test -s %{driver_dir}/brcmutil/brcmutil.ko
+for module in %{driver_dir}/brcmfmac/brcmfmac.ko %{driver_dir}/brcmutil/brcmutil.ko; do
+    test "$(modinfo -F vermagic "$module" | cut -d ' ' -f 1)" = "%{kver}"
+done
+
+%post
+/usr/sbin/depmod -a %{kver} || :
+
+%postun
+/usr/sbin/depmod -a %{kver} || :
+
+%files
+%license COPYING
+%{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi/
+
+%changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-1
+- Build BCM4389 Wi-Fi modules against the matching kernel 31 files.
+- Use bounded PCI memory windows for firmware and runtime access.
