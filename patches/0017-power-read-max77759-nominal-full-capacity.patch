@@ -1,0 +1,31 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] power: Read M5 nominal full capacity for battery reporting
+
+The Google M5 driver reports CHARGE_FULL from FullCAPNom after the first
+five cycles. It uses DesignCap during the first five cycles. Follow the
+same read-only choice for MAX77759. Keep the existing capacity units.
+This change does not initialize or write the gauge.
+
+Reference: https://android.googlesource.com/kernel/google-modules/bms/+/refs/heads/android-gs-bluejay-6.1-android16/max1720x_battery.c
+
+--- a/drivers/power/supply/max17042_battery.c
++++ b/drivers/power/supply/max17042_battery.c
+@@ -395,7 +395,17 @@
+ 		val->intval = data64;
+ 		break;
+ 	case POWER_SUPPLY_PROP_CHARGE_FULL:
+-		ret = regmap_read(map, MAX17042_FullCAP, &data);
++		if (chip->chip_type == MAXIM_DEVICE_TYPE_MAX77759) {
++			ret = regmap_read(map, MAX17042_Cycles, &data);
++			if (ret < 0)
++				return ret;
++			if (DIV_ROUND_CLOSEST(data, 100) + chip->cycle_count_offset <= 5)
++				ret = regmap_read(map, MAX17042_DesignCap, &data);
++			else
++				ret = regmap_read(map, MAX17042_FullCAPNom, &data);
++		} else {
++			ret = regmap_read(map, MAX17042_FullCAP, &data);
++		}
+ 		if (ret < 0)
+ 			return ret;
+ 

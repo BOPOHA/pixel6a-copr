@@ -1,0 +1,108 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] input: Omit firmware table parsing in the ST RAM test
+
+The RAM driver disables firmware updates and diagnostic tests. It does
+not need firmware configuration tables. Bluejay does not provide these
+tables. Keep the hardware GPIO and coordinate checks. Do not require
+firmware table properties before the read-only firmware probe.
+
+--- a/drivers/input/touchscreen/fts_spi/fts.c
++++ b/drivers/input/touchscreen/fts_spi/fts.c
+@@ -3791,8 +3791,7 @@
+ {
+ 	int retval;
+ 	const char *name;
+-	struct device_node *temp, *np = dev->of_node;
+-	struct fts_config_info *config_info;
++	struct device_node *np = dev->of_node;
+ 	u32 temp_val;
+ 
+ 	bdata->irq_gpio = devm_gpiod_get(dev, "irq", GPIOD_IN);
+@@ -3850,86 +3849,7 @@
+ 	bdata->support_vsync_mode =
+ 		of_property_read_bool(np, "fts,support-vsync-mode");
+ 
+-	retval = of_property_read_u32(np, "fts,config-array-size",
+-				      (u32 *)&bdata->config_array_size);
+-
+-	if (retval) {
+-		logError(1, "%s Unable to get array size\n", tag);
+-		return retval;
+-	}
+-
+-	bdata->config_array = devm_kzalloc(
+-		dev, bdata->config_array_size * sizeof(struct fts_config_info),
+-		GFP_KERNEL);
+-
+-	if (!bdata->config_array) {
+-		logError(1, "%s Unable to allocate memory\n", tag);
+-		return -ENOMEM;
+-	}
+-
+-	config_info = bdata->config_array;
+-	for_each_child_of_node (np, temp) {
+-		retval = of_property_read_u32(temp, "fts,tp-vendor", &temp_val);
+-
+-		if (retval) {
+-			logError(1, "%s Unable to read tp vendor\n", tag);
+-		} else {
+-			config_info->tp_vendor = (u8)temp_val;
+-			logError(1, "%s %s:tp vendor: %u", tag, __func__,
+-				 config_info->tp_vendor);
+-		}
+-		retval = of_property_read_u32(temp, "fts,tp-color", &temp_val);
+-		if (retval) {
+-			logError(1, "%s Unable to read tp color\n", tag);
+-		} else {
+-			config_info->tp_color = (u8)temp_val;
+-			logError(1, "%s %s:tp color: %u", tag, __func__,
+-				 config_info->tp_color);
+-		}
+-
+-		retval = of_property_read_u32(temp, "fts,tp-module", &temp_val);
+-		if (retval) {
+-			logError(1, "%s Unable to read tp module\n", tag);
+-			config_info->tp_module = U8_MAX;
+-		} else {
+-			config_info->tp_module = (u8)temp_val;
+-			logError(1, "%s %s:tp module: %u", tag, __func__,
+-				 config_info->tp_module);
+-		}
+-
+-		retval = of_property_read_u32(temp, "fts,tp-hw-version",
+-					      &temp_val);
+-
+-		if (retval) {
+-			logError(1, "%s Unable to read tp hw version\n", tag);
+-		} else {
+-			config_info->tp_hw_version = (u8)temp_val;
+-			logError(1, "%s %s:tp color: %u", tag, __func__,
+-				 config_info->tp_hw_version);
+-		}
+-
+-		retval = of_property_read_string(temp, "fts,fw-name",
+-						 &config_info->fts_cfg_name);
+-
+-		if (retval && (retval != -EINVAL)) {
+-			config_info->fts_cfg_name = NULL;
+-			logError(1, "%s Unable to read cfg name\n", tag);
+-		} else {
+-			logError(1, "%s %s:fw_name: %s", tag, __func__,
+-				 config_info->fts_cfg_name);
+-		}
+-		retval = of_property_read_string(temp, "fts,limit-name",
+-						 &config_info->fts_limit_name);
+-
+-		if (retval && (retval != -EINVAL)) {
+-			config_info->fts_limit_name = NULL;
+-			logError(1, "%s Unable to read limit name\n", tag);
+-		} else {
+-			logError(1, "%s %s:limit_name: %s", tag, __func__,
+-				 config_info->fts_limit_name);
+-		}
+-		config_info++;
+-	}
++	bdata->config_array_size = 0;
+ 	return OK;
+ }
+ 

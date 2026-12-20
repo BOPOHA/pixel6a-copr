@@ -150,3 +150,9 @@ Release `7.3-12` links the gauge to the existing TCPM USB power supply
 for status calculation. It also ports the ST SPI module to managed GPIO
 descriptors. The module keeps firmware writes disabled. COPR and manual
 device tests are pending. The boot initramfs does not load this module.
+
+
+Release `7.3-13` omits unused ST firmware tables in the RAM driver. It
+also uses the Google M5 register choice for nominal full capacity.
+COPR and device tests are pending. Gauge and EEPROM writes remain
+blocked. Touchscreen firmware writes remain blocked.

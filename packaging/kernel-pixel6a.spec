@@ -3,7 +3,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        12%{?dist}
+Release:        13%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -23,6 +23,8 @@ Patch12:        0012-power-limit-max77759-read-only-properties.patch
 Patch13:        0013-arm64-save-bluejay-bootloader-device-tree.patch
 Patch14:        0014-dts-link-bluejay-gauge-to-usb-power.patch
 Patch15:        0015-input-port-bluejay-st-spi-gpio-api.patch
+Patch16:        0016-input-omit-st-ram-firmware-tables.patch
+Patch17:        0017-power-read-max77759-nominal-full-capacity.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  gcc
@@ -77,6 +79,11 @@ install -D -m 0644 arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb "$dir/dtb
 %{_prefix}/lib/modules/%{kver}/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-13
+- Omit firmware table parsing in the ST RAM test.
+- Report M5 nominal full capacity with the Google register choice.
+- Keep gauge and EEPROM access read-only.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-12
 - Link the fuel gauge to the USB power supply for status reads.
 - Port the ST SPI touchscreen to managed GPIO descriptors.

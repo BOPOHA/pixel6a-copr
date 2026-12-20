@@ -36,3 +36,7 @@ a record of the failed framebuffer address test.
 
 - `0014` links the fuel gauge to the TCPM USB power supply. The live Fedora source reports `online=1`. This lets the upstream gauge status code use that supply. It does not configure the charger.
 - `0015` ports the ST SPI touchscreen to managed GPIO descriptors. It uses standard `irq-gpios` and `reset-gpios` properties. It keeps the IRQ pin as an input. Raw reset operations keep the physical pin levels unchanged. Device Tree and IRQ setup errors now stop probe. Firmware write blocks remain active. The module still needs compiler and device tests.
+
+
+- `0016` omits firmware table parsing in the ST RAM test. Bluejay has no such table. The firmware update and diagnostic paths are disabled, so the driver does not need it. Hardware GPIO and coordinate checks remain active.
+- `0017` reads MAX77759 full capacity from `FullCAPNom` after five cycles. It uses `DesignCap` during the first five cycles. This matches the Google M5 reporting choice. It keeps the existing capacity units and does not write the gauge.
