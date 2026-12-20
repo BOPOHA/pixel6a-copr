@@ -4,7 +4,7 @@
 
 Name:           pixel6a-wifi
 Version:        7.3
-Release:        13%{?dist}
+Release:        14%{?dist}
 Summary:        BCM4389 Wi-Fi driver test for Pixel 6a kernel 31
 License:        ISC AND GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -27,6 +27,7 @@ Patch40:        0040-wifi-set-bcm4389-ring-phase.patch
 Patch41:        0041-wifi-report-bcm4389-ring-state.patch
 Patch44:        0044-wifi-initialize-bcm4389-flow-create.patch
 Patch46:        0046-wifi-use-bcm4389-transmit-flow-header.patch
+Patch47:        0047-wifi-use-bcm4389-host-ready-value.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -63,7 +64,8 @@ BCM4389 flow creation request. It records old numeric fields for diagnosis.
 Release 11 cleared stale flow fields but still filled the transmit ring.
 Release 12 trapped at firmware start. This candidate excludes that change.
 It requests the firmware flow phase mode and uses the transmit flow header.
-Stable transfer is pending.
+Release 13 still filled the transmit ring. This candidate tests the Google
+host-ready DoorBell1 value. Stable transfer is pending.
 
 %prep
 %autosetup -n linux-%{version} -p1
@@ -99,6 +101,10 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-14
+- Use the Google BCM4389 host-ready value with the existing support guard.
+- Keep other chips and host capability fields unchanged.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-13
 - Exclude the failed version 7 shared buffer test.
 - Request the BCM4389 flow phase mode and use its transmit header.

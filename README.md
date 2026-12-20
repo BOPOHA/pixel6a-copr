@@ -31,7 +31,11 @@ Its version 7 shared buffer test trapped at firmware start. No scan or IP
 test passed. USB SSH and Phosh stayed active. Release 13 excludes this
 failed test. The pinned Google startup code enables `bus:fr_phase_nibble`.
 The next test requests that mode and uses its separate transmit header.
-Common ring epochs stay unchanged. Stable transfer is not proved.
+Common ring epochs stay unchanged. Build `11567530`, the signed update,
+scan, association, DHCP, direct IP HTTP 403, and ping passed. The firmware
+accepted the flow phase mode. The 1 MiB transfer still stopped after
+632 KiB with 510 packets pending. Release 14 tests the Google host-ready
+DoorBell1 value. Stable transfer is not proved.
 Kernel 31, the rootfs, and boot images are reused. No further
 DNS checks are used. Stable transfers and reconnect remain pending.
 

@@ -253,4 +253,13 @@ Header source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdh
   candidate sets that transmit byte to zero. If the firmware rejects
   the mode request, the transmit ring keeps its phase bit. Production
   helper tests check three ring cycles, common rings, the fallback,
-  transmit epochs, packet IDs, and other chips. Hardware is pending.
+  transmit epochs, packet IDs, and other chips. Release 13 passed its
+  signed build and update, scan, association, DHCP, direct IP HTTP, and
+  ping. The transfer still stopped after 632 KiB. The firmware accepted
+  the phase mode. It did not fix the full transmit ring.
+
+- `0047` uses the pinned Google host-ready DoorBell1 value `0x12345678`
+  for BCM4389. Fedora writes `1` through the same existing path. Keep
+  the existing firmware support guard and call order. Other chips keep
+  `1`. No host capability or protocol version changes. Production
+  tests check the BCM4389 value and other chips. Hardware is pending.

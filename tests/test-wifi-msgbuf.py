@@ -39,6 +39,9 @@ int main(void)
         .msgtype = 0x11, .ifidx = 7, .flags = 0x80, .request_id = 0x12345678,
     };
 
+    assert(brcmf_pcie_hostready_value(BRCM_CC_4389_CHIP_ID) == 0x12345678);
+    assert(brcmf_pcie_hostready_value(0x4356) == 1);
+    assert(brcmf_pcie_hostready_value(0) == 1);
     test_init_chip(&bus, &devinfo);
     assert(bus.chip == BRCM_CC_4389_CHIP_ID && bus.chiprev == 3);
     brcmf_msgbuf_set_h2d_epoch(&msgbuf, &rx, &packet);
@@ -160,7 +163,8 @@ def main():
         if match is None:
             raise ValueError("Missing production constant: " + name)
         constants += match.group() + "\n"
-    helpers = function(source, "brcmf_msgbuf_set_h2d_epoch")
+    helpers = function(pcie, "brcmf_pcie_hostready_value")
+    helpers += function(source, "brcmf_msgbuf_set_h2d_epoch")
     helpers += function(source, "brcmf_msgbuf_set_h2d_phase")
     helpers += function(source, "brcmf_msgbuf_rx_data_limit")
     match = re.search(r"^#define MSGBUF_TYPE_TX_POST\s+0xF$", source, re.MULTILINE)
