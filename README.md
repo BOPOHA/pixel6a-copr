@@ -7,18 +7,18 @@ Fedora 45. Community sources enter the build only through RPM patches.
 
 ## Current device results
 
-COPR build [11564790](https://copr.fedorainfracloud.org/coprs/build/11564790)
-completed kernel `7.3-14` on 2026-12-20. The signed binary RPM passed
-signature verification. Its Bluejay RAM boot and USB ECM SSH tests
-passed. No systemd unit failed in the initial boot test.
+COPR build [11564934](https://copr.fedorainfracloud.org/coprs/build/11564934)
+completed kernel `7.3-16` on 2026-12-20. Its signed RPM, Bluejay RAM boot,
+and USB ECM SSH tests passed. No systemd unit failed in the initial
+boot test. The matching RPM updated a Fedora Phosh rootfs in RAM.
 
 The read-only MAX77759 fuel gauge reported these values:
 
 | Measurement | Fedora result |
 | --- | --- |
-| Charge | 99% |
+| Charge | 100% |
 | Voltage | About 4.26 V |
-| Battery temperature | 32.6 degrees C |
+| Battery temperature | About 32 degrees C |
 | Health | `Good` |
 | Cycle count | 734 |
 | Nominal full capacity | 3,780,000 microamp-hours |
@@ -26,35 +26,40 @@ The read-only MAX77759 fuel gauge reported these values:
 | Reported status | `Full` |
 
 The cycle count and nominal full capacity match the installed GrapheneOS
-baseline. The AT24 driver reported a read-only battery EEPROM. The gauge
-read its saved 655-cycle offset. Gauge removal and reload passed. UPower
-reported the battery and USB power. Gauge writes and initialization are
-blocked. Charging control has not been tested.
+baseline. AT24 reads the saved 655-cycle offset from a read-only EEPROM.
+Gauge removal and reload passed. UPower detected the battery and USB
+power. Gauge writes and initialization are blocked. Charging control
+has not been tested.
 
-The ST SPI touchscreen module completed probe and created an `fts`
-input device. Removal left the sysfs class behind. Reload caused a kernel
-Oops in error cleanup. Kernel `7.3-16` adds a fix. Its device test is pending. Firmware writes, calibration, and flash interfaces
-are disabled. Probe logged errors when it read optional lockdown data.
-No physical touch event has been tested. The GPIO key module also
-created an input device. No physical key press has been tested.
+The ST SPI touchscreen passed probe, removal, and reload with Phosh
+stopped. The kernel log showed no Oops from that test. Firmware writes,
+calibration commands, and flash interfaces are disabled. Optional
+lockdown reads still log errors. Physical touch has not been tested.
+The GPIO key module created an input device on an earlier kernel.
+Physical key presses remain untested.
 
-Fedora Phosh and Phoc `0.57.0` run through simpledrm at `1080x2400`,
-60 Hz, scale 3, with Pixman software rendering. Software screenshots
-show the mobile shell and Calculator. Virtual keyboard input returned
-`5` for `2+3`. A host camera still shows the Google logo on the physical
-panel. Physical display updates remain unresolved.
+Fedora Phosh and Phoc `0.57.0` use simpledrm at `1080x2400`, 60 Hz,
+scale 3, with Pixman software rendering. The optional display module
+advanced DECON from frame 5 to frame 12. A camera confirmed visible Phosh
+on the phone panel. Calculator showed `5` for `2+3` on the panel.
+Module removal restored `TRIG_CON` to `0x3070` and stopped frame updates.
+Enabling the module again resumed updates. This does not add a native
+panel driver, brightness control, GPU acceleration, or suspend support.
 
-Kernel `7.3-14` exports a root-only copy of the bootloader Device Tree.
-Both bootloader and Fedora dumps passed Device Tree conversion. The
-bootloader tree has no simple framebuffer node or framebuffer address.
-The earlier `0xf9fe0000` address test did not change the physical panel.
-Release 14 uses the previous `0xfac00000` address. This is not proof of
-correct physical scanout.
+A normal restart after the active display test left the screen black
+and USB absent. Android boot completion and power off are not confirmed.
+Kernel `7.3-17` adds a callback to restore the trigger before restart
+and power off. COPR build `11564962` and its device test are pending.
+Until that test passes, remove the display module before restart or
+power off. Root SysRq recovery and watchdog status files are also enabled
+in kernel 17.
 
-ECM and RNDIS USB SSH tests passed. A 16 MiB RNDIS transfer passed in
-both directions with the same checksum on kernel `7.3-10`. Normal
-restart and timed recovery returned the phone to installed GrapheneOS.
-The GS101 power-off driver is bound. The final power-off test is pending.
+Earlier ECM and RNDIS SSH tests passed. A 16 MiB RNDIS transfer passed in
+both directions with the same checksum on kernel `7.3-10`. Earlier
+normal restart and timed recovery tests passed. A 15-second hardware
+watchdog reset recovered kernel `7.3-14` after its touchscreen Oops
+blocked normal restart. ADB reported GrapheneOS boot completion.
+The GS101 power-off driver is bound. Final shutdown remains unverified.
 All Fedora device tests used RAM storage. No phone partition was flashed
 or mounted.
 
