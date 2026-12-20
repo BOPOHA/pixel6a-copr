@@ -112,8 +112,7 @@ kernel 31. See [the vendor RPM](../drivers/wifi-vendor/README.md).
 The Fedora change selects the five-argument authorization API, GPIO
 descriptors, and kernel time conversion without RTC support. The PCIe
 module uses the existing PMU and HSI2 resources, WLAN enable GPIO, and
-shared interrupt. It restores the tested NCLK selection when link power
-stops. The first candidate supports channel 1 only. Out-of-band wake,
+shared interrupt. The first candidate supports channel 1 only. Out-of-band wake,
 automatic PCIe runtime idle, and L1 substates remain disabled.
 
 Both modules built with exact kernel 31 development files. The Wi-Fi
@@ -121,3 +120,8 @@ build took 83.295 seconds. The corrected build took 9.459 seconds with
 ccache. Exact module version and dependency checks passed. Source and
 objects used 43 MB on the phone. Public COPR and hardware tests remain
 pending. No phone partition was flashed.
+
+The first native PCIe test hit a kernel fault at an added HSI2 syscon
+clock access. USB SSH stayed available. Release 2 removes this invalid
+access. Do not load release 1. Hardware checks remain pending. The fault
+log stays private in the independent image test repository.

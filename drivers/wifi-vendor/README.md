@@ -53,8 +53,7 @@ recovery timer. A driver update does not require a full image write.
 Both modules compiled on Fedora with kernel 31 development files.
 Module version and dependency checks passed. The Wi-Fi build took
 83.295 seconds. The source tree and objects used 43 MB on the phone.
-The corrected build adds the shared interrupt mapping and preserves the
-HSI2 NCLK selection used by the existing manual PCIe driver. Both modules
+The corrected build adds the shared interrupt mapping. Both modules
 built again. The Wi-Fi rebuild took 9.459 seconds with ccache. Public
 COPR and hardware tests remain pending.
 
@@ -62,3 +61,8 @@ A compile result does not prove Wi-Fi traffic. Require scan, association,
 DHCP, Wi-Fi default routing, repeated direct IP and Google HTTPS requests,
 a 100 MB transfer with checksum, reconnect, and unload tests. Test wake,
 fault recovery, and suspend after these checks pass.
+
+The first native PCIe test hit a kernel fault at an added HSI2 syscon
+clock access. USB SSH stayed available. Release 2 removes this invalid
+access. Do not load release 1. Hardware checks remain pending. The fault
+log stays private in the independent image test repository.

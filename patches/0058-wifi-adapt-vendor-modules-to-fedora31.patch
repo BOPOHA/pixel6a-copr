@@ -357,36 +357,7 @@ The full vendor firmware message protocol remains unchanged.
  	p->l1ss_link = gs101_pcie_l1ss_wahl(p);
  	p->pci.l1ss_support = p->l1ss_link;	/* otherwise dw_pcie_setup_rc() clears the L1SS capability */
  	ret = regulator_enable(p->vdd18);
-@@ -245,7 +250,16 @@
- 	ret = clk_bulk_prepare_enable(p->num_clks, p->clks);
- 	if (ret)
- 		goto err_isol;
--	if (p->l1ss_link) {	/* before the first access to the I/A block (core_up) */
-+	if (p->nclk) {
-+		ret = regmap_read(p->nclk, 0x4000, &p->saved_nclk);
-+		if (ret)
-+			goto err_clks;
-+		ret = regmap_update_bits(p->nclk, 0x4000, 0x1f, 0x15);
-+		if (ret)
-+			goto err_clks;
-+		p->nclk_set = true;
-+	}
-+	if (p->l1ss_link) { /* Configure I/A clocks after NCLK. */
- 		ret = clk_bulk_prepare_enable(p->num_ia_clks, p->ia_clks);
- 		if (ret)
- 			goto err_clks;
-@@ -256,6 +270,10 @@
- 	return 0;
- 
- err_clks:
-+	if (p->nclk_set) {
-+		regmap_update_bits(p->nclk, 0x4000, 0x1f, p->saved_nclk);
-+		p->nclk_set = false;
-+	}
- 	clk_bulk_disable_unprepare(p->num_clks, p->clks);
- err_isol:
- 	regmap_update_bits(p->pmu, p->pmu_off, PMU_PHY_BYPASS, 0);
-@@ -267,7 +285,6 @@
+@@ -267,7 +272,6 @@
  err_vdd18:
  	regulator_disable(p->vdd18);
  err_idle:
@@ -394,20 +365,7 @@ The full vendor firmware message protocol remains unchanged.
  	return ret;
  }
  
-@@ -276,7 +293,11 @@
- {
- 	if (!p->powered)
- 		return;
--	gs101_pcie_osc_gating(p, true);		/* Bootloader-Zustand */
-+	if (p->nclk_set) {
-+		regmap_update_bits(p->nclk, 0x4000, 0x1f, p->saved_nclk);
-+		p->nclk_set = false;
-+	}
-+	gs101_pcie_osc_gating(p, true); /* Restore the clock state. */
- 	if (p->ia_clk_on) {
- 		clk_bulk_disable_unprepare(p->num_ia_clks, p->ia_clks);
- 		p->ia_clk_on = false;
-@@ -288,7 +309,6 @@
+@@ -288,7 +292,6 @@
  	regulator_disable(p->vdd18);
  	p->powered = false;
  	/* Android exynos_pcie_rc_poweroff (use-sicd): ruhend */
@@ -415,7 +373,7 @@ The full vendor firmware message protocol remains unchanged.
  }
  
  /* Schritte 5–10 (Spec 3.3): PHY, Resets, EQ aus, PERST# frei, ELBI */
-@@ -581,11 +601,19 @@
+@@ -581,11 +584,19 @@
  
  static irqreturn_t gs101_pcie_irq(int irq, void *data);
  
@@ -435,7 +393,7 @@ The full vendor firmware message protocol remains unchanged.
  	ret = gs101_pcie_power_on(p);
  	if (ret)
  		return dev_err_probe(p->dev, ret, "Einschalten fehlgeschlagen\n");
-@@ -745,22 +773,6 @@
+@@ -745,22 +756,6 @@
   * rising edge. If another MSI arrives during processing it would stay
   * pending; briefly masking everything and unmasking creates a new edge.
   */
@@ -458,7 +416,7 @@ The full vendor firmware message protocol remains unchanged.
  /*
   * Shared with the endpoint's INTx and the root port services (PME, AER,
   * bwctrl) on the same SPI. Acknowledges all ELBI status bits as Android does,
-@@ -785,8 +797,6 @@
+@@ -785,8 +780,6 @@
  	if (!gs101_pcie_irq_owned(st, p->irq_en))
  		return IRQ_NONE;
  
@@ -467,7 +425,7 @@ The full vendor firmware message protocol remains unchanged.
  	if (st[1] & p->irq_en[1] & IRQ1_LINK_DOWN) {
  		p->link_downs++;
  		p->irq_en[1] &= ~IRQ1_LINK_DOWN;
-@@ -921,8 +931,12 @@
+@@ -921,8 +914,12 @@
  	p->pci.elbi_base = p->base[GS101_PCIE_RG_ELBI];
  	/* only one word in CMU_HSI2, which the clock driver already owns: do not request */
  	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "cmu");
@@ -482,7 +440,7 @@ The full vendor firmware message protocol remains unchanged.
  	if (res) {
  		p->cmu = devm_ioremap(dev, res->start, resource_size(res));
  		if (!p->cmu)
-@@ -937,9 +951,19 @@
+@@ -937,8 +934,13 @@
  
  	p->pmu = syscon_regmap_lookup_by_phandle_args(dev->of_node, "samsung,pmu-syscon",
  						      1, &p->pmu_off);
@@ -493,18 +451,11 @@ The full vendor firmware message protocol remains unchanged.
 +	}
  	if (IS_ERR(p->pmu))
 -		return dev_err_probe(dev, PTR_ERR(p->pmu), "PMU fehlt\n");
--
 +		return dev_err_probe(dev, PTR_ERR(p->pmu), "Cannot get the GS101 PMU.\n");
-+
-+	if (!p->k->modem) {
-+		p->nclk = syscon_regmap_lookup_by_phandle(dev->of_node, "samsung,sysreg");
-+		if (IS_ERR(p->nclk))
-+			return dev_err_probe(dev, PTR_ERR(p->nclk), "Cannot get HSI2 NCLK control.\n");
-+	}
+ 
  	p->num_clks = devm_clk_bulk_get_all(dev, &p->clks);
  	if (p->num_clks < 0)
- 		return dev_err_probe(dev, p->num_clks, "Takte fehlen\n");
-@@ -964,9 +988,16 @@
+@@ -964,9 +966,16 @@
  	if (IS_ERR(p->vdd085))
  		return dev_err_probe(dev, PTR_ERR(p->vdd085), "vdd085 fehlt\n");
  	if (!p->k->modem) {
@@ -524,7 +475,7 @@ The full vendor firmware message protocol remains unchanged.
  	}
  
  	p->perst = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);	/* PERST# gesetzt */
-@@ -990,10 +1021,7 @@
+@@ -990,10 +999,7 @@
  	 * Android exynos_pcie_rc_probe: with use-sicd = "true" an idle-ip,
  	 * idle right away; busy as long as the link is powered.
  	 */
@@ -536,7 +487,7 @@ The full vendor firmware message protocol remains unchanged.
  
  	ret = gs101_pcie_compat_init(p);
  	if (ret)
-@@ -1024,11 +1052,10 @@
+@@ -1024,11 +1030,10 @@
  }
  
  static const struct of_device_id gs101_pcie_of_match[] = {
@@ -550,7 +501,7 @@ The full vendor firmware message protocol remains unchanged.
  
  /*
   * Android exynos_pcie_rc_suspend_noirq: with the link down, isolate the PHY.
-@@ -1125,7 +1152,7 @@
+@@ -1125,7 +1130,7 @@
  	.remove = gs101_pcie_remove,
  	.shutdown = gs101_pcie_shutdown,
  	.driver = {
@@ -561,17 +512,7 @@ The full vendor firmware message protocol remains unchanged.
  	},
 --- a/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101.h
 +++ b/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101.h
-@@ -60,6 +60,9 @@
- 	void __iomem *cmu;		/* nur WLAN */
- 	struct regmap *pmu;
- 	u32 pmu_off;
-+	struct regmap *nclk;
-+	u32 saved_nclk;
-+	bool nclk_set;
- 	struct regmap *sysreg;		/* nur Modem: Shareability (IOCC) */
- 	u32 sysreg_off;
- 	struct clk_bulk_data *clks;
-@@ -68,6 +71,7 @@
+@@ -68,6 +68,7 @@
  	int num_ia_clks;
  	struct regulator *vdd18;
  	struct regulator *vdd085;
