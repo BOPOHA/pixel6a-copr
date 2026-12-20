@@ -9,7 +9,9 @@ coherent indices before a doorbell. The candidate orders ring access
 before an index write and ring data reads after an index read. It uses
 single index loads and stores. A new numeric report reads current
 firmware indices without changing cached ring pointers. Four source
-tests check production helpers. Hardware validation remains pending.
+tests check production helpers. Build `11567749`, the signed update,
+and scan passed. Initial IP HTTP and Google HTTPS passed. The second
+IP request timed out. DMA ordering did not fix repeated traffic.
 
 
 Release 20 passed public SCM build `11567720` and the signed native

@@ -55,7 +55,22 @@ coherent indices before a doorbell. The candidate orders ring access
 before an index write and ring data reads after an index read. It uses
 single index loads and stores. A new numeric report reads current
 firmware indices without changing cached ring pointers. Four source
-tests check production helpers. Hardware validation remains pending.
+tests check production helpers. 
+Release 22 passed public SCM build `11567749`, all four source tests,
+project signatures, the native update, PCIe, scan, association, DHCP,
+and the default route. The first IP HTTP request returned 403. Google
+HTTPS returned 200. Both used the phone Wi-Fi source address. The second
+IP request timed out without laptop peer traffic. DMA index ordering
+did not fix repeated traffic. USB SSH and Phosh stayed active.
+
+The new index report passed its native test. Firmware consumed receive
+posts through wrap. Receive and control completion indices matched host
+indices. The transmit completion index stayed at three. The flow consumer
+index stayed at two as its producer index advanced to 132. This narrows
+the fault to transmit completion and flow progress. Cached receive index
+1023 did not show a receive ring stall. The current index was 95.
+Disabling Wi-Fi power saving after the fault passed, but IP HTTP still
+failed. A clean test with power saving disabled before traffic is next.
 
 The following records describe earlier tests.
 
