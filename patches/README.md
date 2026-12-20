@@ -187,3 +187,12 @@ Header source: https://android.googlesource.com/kernel/google-modules/wlan/bcmdh
   Command payloads and network credentials stay out of that log.
   Release 4 failed association with `BRCMF_C_SET_SSID` error `-52` and
   many packet ID allocation warnings. Release 5 device tests are pending.
+
+- `0039` converts BCM4389 join requests to the Google extended join v1
+  layout. Release 5 cold boot passed scanning without packet ID warnings.
+  Firmware rejected the old join message with `BADSSIDLEN` and the
+  fallback with `BUFTOOSHORT`. The new layout adds the header and the
+  association fields from the pinned Google definition. It keeps the
+  reference's zero header fields. The host test checks exact offsets,
+  message length, zero or one channel, allocation failure, and other chips.
+  Release 6 COPR and device tests remain pending.

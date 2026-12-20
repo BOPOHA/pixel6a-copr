@@ -7,13 +7,23 @@ Fedora 45. Community sources enter the build only through RPM patches.
 
 ## Current device results
 
+Driver release 5 passed public COPR build
+[11567304](https://copr.fedorainfracloud.org/coprs/build/11567304).
+Its build phase took 36 seconds and reused kernel 31 development files.
+The signed native update and clean RAM boot passed. Wi-Fi scan passed
+without receive packet ID allocation warnings. Association still failed.
+The firmware rejects the old join message format. Release 6 tests the
+Google extended join v1 layout. Host message tests pass. Its build and
+device tests remain pending. Phosh password entry and the keyboard work.
+
 Wi-Fi scan passed on Bluejay with `pixel6a-wifi-7.3-4.fc45.aarch64` and
 kernel 31. Public COPR build
 [11567248](https://copr.fedorainfracloud.org/coprs/build/11567248) passed.
 Its build phase took 37 seconds. The signed RPM passed native DNF upgrade
 and PCIe tests. Fedora created `wlp1s0` and found 2.4 GHz and 5 GHz access
 points. USB SSH and Phosh stayed active. Association, data transfer,
-reconnect, and long use remain untested. Receive packet ID warnings and
+reconnect, and long use remain pending. Release 4 association failed.
+Receive packet ID warnings and
 an unsupported channel specification warning remain. This is a bring-up
 result. It does not prove stable Wi-Fi or 6 GHz support.
 

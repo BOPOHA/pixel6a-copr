@@ -4,13 +4,14 @@
 
 Name:           pixel6a-wifi
 Version:        7.3
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        BCM4389 Wi-Fi driver test for Pixel 6a kernel 31
 License:        ISC AND GPL-2.0-only
 URL:            https://www.kernel.org/
 Source0:        https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-%{version}.tar.xz
 Source1:        test-wifi-windows.py
 Source2:        test-wifi-msgbuf.py
+Source3:        test-wifi-join.py
 Patch26:        0026-wifi-add-bcm4389-c1-test-entry.patch
 Patch28:        0028-wifi-use-bcm4389-sysmem-bank-fields.patch
 Patch31:        0031-wifi-check-mapped-memory-dump-limit.patch
@@ -21,6 +22,7 @@ Patch35:        0035-wifi-set-bcm4389-h2d-message-epoch.patch
 Patch36:        0036-wifi-reserve-bcm4389-control-buffer-ids.patch
 Patch37:        0037-wifi-copy-detected-pcie-chip-identity.patch
 Patch38:        0038-wifi-reserve-inflight-control-buffer-ids.patch
+Patch39:        0039-wifi-use-bcm4389-extended-join-v1.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -44,6 +46,7 @@ This candidate sets the host message epoch and reserves control buffers.
 It copies the detected PCIe chip identity before the protocol starts.
 Release 4 passed interface creation and scanning. This candidate leaves
 space for in-flight control buffers and logs rejected firmware commands.
+It converts BCM4389 join requests to the Google extended join v1 layout.
 Wi-Fi association and data transfer remain pending.
 
 %prep
@@ -61,6 +64,8 @@ make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$PWD/%{driver_dir}" \
 python3 %{SOURCE1} %{driver_dir}/brcmfmac/pcie.c --cc clang
 python3 %{SOURCE2} %{driver_dir}/brcmfmac/msgbuf.c \
     --pcie-source %{driver_dir}/brcmfmac/pcie.c --cc clang
+python3 %{SOURCE3} %{driver_dir}/brcmfmac/cfg80211.c \
+    %{driver_dir}/brcmfmac/fwil_types.h --cc clang
 test -s %{driver_dir}/brcmfmac/brcmfmac.ko
 test -s %{driver_dir}/brcmutil/brcmutil.ko
 for module in %{driver_dir}/brcmfmac/brcmfmac.ko %{driver_dir}/brcmutil/brcmutil.ko; do
@@ -78,6 +83,10 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi/
 
 %changelog
+* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-6
+- Convert BCM4389 requests to the extended join v1 layout.
+- Test join message offsets, lengths, and error paths.
+
 * Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-5
 - Reserve IDs for both posted and in-flight control buffers.
 - Log firmware command rejection without command payloads.

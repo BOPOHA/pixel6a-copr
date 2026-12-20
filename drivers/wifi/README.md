@@ -21,6 +21,15 @@ Release 5 reserves space for in-flight control completions. It leaves
 status without command payloads. Host helper tests pass. COPR build and
 device tests remain pending.
 
+Release 5 passed COPR build `11567304`. Its build phase took 36 seconds.
+The signed native DNF upgrade passed. A module reload did not restart
+firmware. A clean kernel 31 RAM boot passed PCIe and Wi-Fi scan. Receive
+packet ID warnings were zero. Association still failed. The firmware
+reported `BADSSIDLEN` for the join iovar and `BUFTOOSHORT` for the fallback.
+Release 6 tests the Google extended join v1 layout for BCM4389 only.
+Its production message layout test passes on the host. Build and hardware
+results remain pending.
+
 The parent repository supplies the upstream source archive and RPM
 patches. Run this build from the full repository checkout. The COPR
 entry is the root `.copr/Makefile`. It uses the selected spec name.

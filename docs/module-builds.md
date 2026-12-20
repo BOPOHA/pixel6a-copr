@@ -78,6 +78,12 @@ The signed native DNF upgrade and Wi-Fi scan passed on Bluejay. Both
 system, and boot images were reused. Association and data tests remain
 pending. Driver warnings still need correction.
 
+Release 5 build `11567304` passed in 36 seconds of build time. The signed
+native update passed. Its clean RAM test passed scanning without packet
+ID allocation warnings. Association failed at the firmware join format.
+Release 6 adds a message layout test and the BCM4389-only join conversion.
+The full kernel, rootfs, and boot images remain unchanged.
+
 The packaged host tools are aarch64 executables from the native COPR
 build. Use an aarch64 build root. A cross build on an x86_64 host needs
 separate native host tools. It is not the initial reuse path.
