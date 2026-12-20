@@ -34,3 +34,14 @@ The RPM puts `vmlinuz`, `Image.lz4`, `config`, and
 `dtb/exynos/google/gs101-bluejay.dtb` in `/usr/lib/modules/<release>/`.
 The boot builder uses the same module release. The kernel builds the UFS
 driver as a module so the initial RAM boot can omit it.
+
+Release `7.3-5` uses 4 KiB pages and 48-bit virtual and physical
+addresses. These settings match the Nura GS101 reference configuration.
+Release `7.3-4` used the kernel defaults for 52-bit addresses. Linux can
+use 48-bit addresses on older CPUs with those defaults. The new setting
+removes this fallback from the boot test. It is not a confirmed fix.
+
+The GS101 USB node uses `google,gs101-dwusb3`. The upstream
+`CONFIG_USB_DWC3_EXYNOS` driver supports this node. The
+`CONFIG_USB_DWC3_GOOGLE` driver supports `google,lga-dwc3` on a later
+chip.
