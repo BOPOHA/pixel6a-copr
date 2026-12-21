@@ -1,0 +1,53 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] pci: Use the Bluejay INTx interrupt for vendor Wi-Fi
+
+The original Bluejay bootloader Device Tree defines SPI 509 for
+pcie@14520000 with use-msi=false. The Fedora manual test tree defines
+SPI 510 as msi0. The vendor provider uses INTx. Its Wi-Fi IRQ count
+stayed at zero when it used the MSI line. Firmware commands timed out.
+
+Use a named intx interrupt when available. For the current Bluejay test
+Device Tree, use the existing GIC parent and flags with SPI 509. Keep
+this fallback limited to Bluejay. This external module correction does
+not require a kernel or boot partition update. Hardware tests are pending.
+Source: Bluejay bootloader Device Tree, /pcie@14520000 interrupts.
+---
+--- a/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101-drv.c
++++ b/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101-drv.c
+@@ -29,6 +29,7 @@
+ #include <linux/moduleparam.h>
+ #include <linux/mutex.h>
+ #include <linux/of.h>
++#include <linux/of_irq.h>
+ #include <linux/pci.h>
+ #include <linux/platform_device.h>
+ #include <linux/regmap.h>
+@@ -982,7 +983,27 @@
+ 	if (IS_ERR(p->perst))
+ 		return dev_err_probe(dev, PTR_ERR(p->perst), "PERST# fehlt\n");
+ 
+-	p->irq = platform_get_irq(pdev, 0);	/* angefordert in gs101_pcie_host_init() */
++	/* Bluejay uses SPI 509 for INTx. SPI 510 is the MSI line. */
++	p->irq = platform_get_irq_byname_optional(pdev, "intx");
++	if (p->irq == -ENXIO || p->irq == -EINVAL) {
++		struct of_phandle_args interrupt;
++
++		if (!of_machine_is_compatible("google,gs101-bluejay"))
++			return -ENODEV;
++		ret = of_irq_parse_one(dev->of_node, 0, &interrupt);
++		if (ret)
++			return ret;
++		if ((interrupt.args_count != 3 && interrupt.args_count != 4) ||
++		    interrupt.args[0] != 0) {
++			of_node_put(interrupt.np);
++			return -EINVAL;
++		}
++		interrupt.args[1] = 509;
++		p->irq = irq_create_of_mapping(&interrupt);
++		of_node_put(interrupt.np);
++		if (!p->irq)
++			return -ENXIO;
++	}
+ 	if (p->irq < 0)
+ 		return p->irq;
+ 

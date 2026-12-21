@@ -1,0 +1,680 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] wifi: Import the pinned GS101 vendor port
+
+Source: Rocho-EL-Locho/bcmdhd-gs101 commit c5d9fc4948690e13de595bf0cd7a68bcef6ad445
+Apply the source changes after the exact Google import.
+This source does not require a Nura or postmarketOS base OS.
+---
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/Kbuild
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/Kbuild
+@@ -33,6 +33,13 @@
+  $(warning : ** out-of-tree Kbuild BCMDHD_ROOT=$(BCMDHD_ROOT)**)
+ endif
+ 
++# Pixel 6 / postmarketOS: Google code path without Google's kernel tree
++CONFIG_SOC_GOOGLE := y
++DHDCFLAGS += -DCONFIG_SOC_GOOGLE
++DHDCFLAGS += -include $(BCMDHD_ROOT)/include/pmos_compat.h
++# as in Google's Makefile (EXTRA_CFLAGS) for the out-of-tree build
++DHDCFLAGS += -Wno-missing-prototypes
++
+ # For pixel build, unset SOC related configs which are defined in DHD
+ ifneq ($(CONFIG_SOC_GOOGLE),)
+   # Find configs in DHD code with prefix "CONFIG_ARCH_"
+@@ -65,14 +72,12 @@
+  CONFIG_BCMDHD_CLM_PATH="\"/vendor/etc/wifi/bcmdhd_clm.blob\""
+  CONFIG_BCMDHD_MAP_PATH="\"/vendor/etc/wifi/fw_bcmbcmd.map\""
+ endif
+-CONFIG_BROADCOM_WIFI_RESERVED_MEM=y
+-CONFIG_DHD_USE_STATIC_BUF=y
+ CONFIG_DHD_USE_SCHED_SCAN=y
+ CONFIG_DHD_SET_RANDOM_MAC_VAL=0x001A11
+ CONFIG_WLAN_REGION_CODE=100
+ CONFIG_WLAIBSS=y
+ CONFIG_WL_RELMCAST=y
+-CONFIG_BCMDHD_PREALLOC_MEMDUMP=y
++# Out-of-band host wake (wl_host_wake = gpa7-0 in the DT) as on Google's kernel
+ CONFIG_BCMDHD_OOB_HOST_WAKE=y
+ CONFIG_BCMDHD_GET_OOB_STATE=y
+ 
+@@ -85,21 +90,18 @@
+ DHDCFLAGS += -DCONFIG_BCMDHD_NVRAM_PATH=$(CONFIG_BCMDHD_NVRAM_PATH)
+ DHDCFLAGS += -DCONFIG_BCMDHD_CLM_PATH=$(CONFIG_BCMDHD_CLM_PATH)
+ DHDCFLAGS += -DCONFIG_BCMDHD_MAP_PATH=$(CONFIG_BCMDHD_MAP_PATH)
+-DHDCFLAGS += -DCONFIG_BROADCOM_WIFI_RESERVED_MEM=$(CONFIG_BROADCOM_WIFI_RESERVED_MEM)
+-DHDCFLAGS += -DCONFIG_DHD_USE_STATIC_BUF=$(CONFIG_DHD_USE_STATIC_BUF)
+ DHDCFLAGS += -DCONFIG_DHD_USE_SCHED_SCAN=$(CONFIG_DHD_USE_SCHED_SCAN)
+ DHDCFLAGS += -DCONFIG_DHD_SET_RANDOM_MAC_VAL=$(CONFIG_DHD_SET_RANDOM_MAC_VAL)
+ DHDCFLAGS += -DCONFIG_WLAN_REGION_CODE=$(CONFIG_WLAN_REGION_CODE)
+ DHDCFLAGS += -DCONFIG_WLAIBSS=$(CONFIG_WLAIBSS)
+ DHDCFLAGS += -DCONFIG_WL_RELMCAST=$(CONFIG_WL_RELMCAST)
+-DHDCFLAGS += -DCONFIG_DHD_SET_RANDOM_MAC_VAL=$(CONFIG_DHD_SET_RANDOM_MAC_VAL)
+-DHDCFLAGS += -DCONFIG_BCMDHD_PREALLOC_MEMDUMP=$(CONFIG_BCMDHD_PREALLOC_MEMDUMP)
+ DHDCFLAGS += -DCONFIG_BCMDHD_OOB_HOST_WAKE=$(CONFIG_BCMDHD_OOB_HOST_WAKE)
+ DHDCFLAGS += -DCONFIG_BCMDHD_GET_OOB_STATE=$(CONFIG_BCMDHD_GET_OOB_STATE)
++DHDCFLAGS += -DCONFIG_DHD_SET_RANDOM_MAC_VAL=$(CONFIG_DHD_SET_RANDOM_MAC_VAL)
+ endif
+ 
+ DHDCFLAGS += -DBCMUTILS_ERR_CODES -DUSE_NEW_RSPEC_DEFS
+-DHDCFLAGS += -Wall -Werror -Wstrict-prototypes -Wno-parentheses-equality -Dlinux -DLINUX -DBCMDRIVER \
++DHDCFLAGS += -Wall -Wstrict-prototypes -Wno-parentheses-equality -Dlinux -DLINUX -DBCMDRIVER \
+ 	-DBCMDONGLEHOST -DBCMDMA32 -DBCMFILEIMAGE \
+ 	-DDHDTHREAD -DSHOW_EVENTS -DWLP2P \
+ 	-DWIFI_ACT_FRAME -DARP_OFFLOAD_SUPPORT \
+@@ -112,7 +114,7 @@
+ 	-DWL_P2P_USE_RANDMAC
+ 
+ DHDCFLAGS += -DOEM_ANDROID
+-DHDCFLAGS += -DDHD_COREDUMP
++# Pixel 6/pmOS: no DHD_COREDUMP (sscoredump is missing)
+ 
+ #################
+ # Common feature
+@@ -226,7 +228,7 @@
+ # Use spin_lock_bh locks
+ 	DHDCFLAGS += -DDHD_USE_SPIN_LOCK_BH
+ # Enable SSSR Dump
+-	DHDCFLAGS += -DDHD_SSSR_DUMP
++	# Pixel 6/pmOS: no DHD_SSSR_DUMP
+ # Enable FIS Dump
+ #	DHDCFLAGS += -DDHD_FIS_DUMP
+ # Enable System Debug Trace Controller, Embedded Trace Buffer
+@@ -257,7 +259,7 @@
+ 	DHDCFLAGS += -DCLEAN_IRQ_AFFINITY_HINT
+ 	DHDCFLAGS += -DIRQ_AFFINITY_BIG_CORE=4
+ 	DHDCFLAGS += -DIRQ_AFFINITY_SMALL_CORE=4
+-	DHDCFLAGS += -DWAKEUP_KSOFTIRQD_POST_NAPI_SCHEDULE
++	# Pixel 6/pmOS: raise_softirq is not exported
+ 	# Tx/Rx tasklet bounds
+ 	DHDCFLAGS += -DDHD_TX_CPL_BOUND=64
+ 	DHDCFLAGS += -DDHD_TX_POST_BOUND=128
+@@ -349,6 +351,9 @@
+ 
+ # Android Feature
+ DHDCFLAGS += -DAPF
++# Classic packet filters: in suspend mode (SETSUSPENDMODE 1) only unicast goes to the host,
++# otherwise every broadcast wakes it (Android uses APF from the framework for this)
++DHDCFLAGS += -DPKT_FILTER_SUPPORT
+ DHDCFLAGS += -DWL_APF_PROGRAM_MAX_SIZE=4096
+ DHDCFLAGS += -DDHD_GET_VALID_CHANNELS
+ DHDCFLAGS += -DLINKSTAT_SUPPORT
+@@ -566,6 +571,7 @@
+ 	DHDCFLAGS += -DDHD_ALLOC_COHERENT_MEM_FROM_ATOMIC_POOL
+ endif
+ # Runtime PM feature
++	# Pixel 6/pmOS: as on Google's kernel (bus goes to D3 after 5 x 100 ms idle, link off)
+ 	DHDCFLAGS += -DDHD_PCIE_RUNTIMEPM -DMAX_IDLE_COUNT=5
+ 
+ #AXI error logging
+@@ -930,7 +936,7 @@
+ 	DHDCFLAGS += -DDHD_MODULE_INIT_FORCE_SUCCESS
+ 	DHDCFLAGS += -DSUPPORT_MULTIPLE_NVRAM -DSUPPORT_MULTIPLE_CLMBLOB
+ 	DHDCFLAGS += -DDHD_LB_TXP_DEFAULT_ENAB
+-	DHDCFLAGS += -DDHD_SSSR_COREDUMP
++	# Pixel 6/pmOS: no DHD_SSSR_COREDUMP
+ 	DHDCFLAGS += -DDHD_REDUCE_PM_LOG
+ 	# LB RXP Flow control to avoid OOM
+ 	DHDCFLAGS += -DLB_RXP_STOP_THR=500 -DLB_RXP_STRT_THR=499
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/dhd_custom_google.c
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/dhd_custom_google.c
+@@ -56,7 +56,8 @@
+ #define EXYNOS_PCIE_VENDOR_ID 0x144d
+ #if defined(CONFIG_SOC_GOOGLE)
+ #define EXYNOS_PCIE_DEVICE_ID 0xecec
+-#define EXYNOS_PCIE_CH_NUM 0
++/* Pixel 6/pmOS: on gs101 the Wi-Fi chip is on channel 1; applies even before carddetect (DT ch-num) */
++#define EXYNOS_PCIE_CH_NUM 1
+ #else
+ #error "Not supported platform"
+ #endif /* CONFIG_SOC_GOOGLE */
+@@ -97,6 +98,8 @@
+ #ifdef EXYNOS_PCIE_DEBUG
+ extern void exynos_pcie_register_dump(int ch_num);
+ #endif /* EXYNOS_PCIE_DEBUG */
++/* Always needed (dhd_plat_pcie_link_an), not only for debugging */
++extern int gs101_pcie_link_an(int ch_num);
+ #ifdef PRINT_WAKEUP_GPIO_STATUS
+ extern void exynos_pin_dbg_show(unsigned int pin, const char* str);
+ #endif /* PRINT_WAKEUP_GPIO_STATUS */
+@@ -533,8 +536,12 @@
+ 
+ 	wlan_reg_on = of_get_named_gpio(root_node, WIFI_WL_REG_ON_PROPNAME, 0);
+ 	if (!gpio_is_valid(wlan_reg_on)) {
+-		DHD_ERROR(("Invalid gpio pin : %d\n", wlan_reg_on));
+-		return -ENODEV;
++		/*
++		 * Pixel 6/pmOS: WLAN_EN is owned by pcie-gs101 (pm_resume/pm_suspend).
++		 * Still set up the wake line.
++		 */
++		DHD_ERROR(("%s: kein wl_reg_on, Strom über pcie-gs101\n", __FUNCTION__));
++		goto host_wake;
+ 	}
+ 
+ 	/* ========== WLAN_PWR_EN ============ */
+@@ -570,6 +577,7 @@
+ 	/* Wait for WIFI_TURNON_DELAY due to power stability */
+ 	msleep(WIFI_TURNON_DELAY);
+ 
++host_wake:
+ #ifdef CONFIG_BCMDHD_OOB_HOST_WAKE
+ 	/* ========== WLAN_HOST_WAKE ============ */
+ 	wlan_host_wake_up = of_get_named_gpio(root_node,
+@@ -601,6 +609,14 @@
+ 	DHD_INFO(("------------------------------------------------\n"));
+ 	DHD_INFO(("------------------------------------------------\n"));
+ 	DHD_INFO(("%s Enter: power %s\n", __func__, onoff ? "on" : "off"));
++
++	if (!gpio_is_valid(wlan_reg_on)) {
++		/*
++		 * Pixel 6/pmOS: WL_REG_ON is owned by pcie-gs101. Off = link off and
++		 * chip unpowered; on = chip powered, the link follows with pm_resume.
++		 */
++		return gs101_pcie_wlan_power(pcie_ch_num, onoff);
++	}
+ 
+ 	if (onoff) {
+ 		if (gpio_direction_output(wlan_reg_on, 1)) {
+@@ -630,6 +646,12 @@
+ 	return 0;
+ }
+ EXPORT_SYMBOL(dhd_wlan_power);
++
++/* Late PM callbacks may only access the chip while the link is up */
++int dhd_plat_pcie_link_an(void)
++{
++	return gs101_pcie_link_an(pcie_ch_num) == 1;
++}
+ 
+ static int
+ dhd_wlan_reset(int onoff)
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/dhd_linux.c
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/dhd_linux.c
+@@ -3579,6 +3579,20 @@
+ 			return ret;
+ 		}
+ #endif /* WL_STATIC_IF */
++		/*
++		 * Pixel 6/pmOS: NetworkManager sets the address while the interface
++		 * is down. The bus is then idle (WLAN_ACCEL_BOOT), cur_etheraddr
++		 * fails with "bus is in suspend" and the address would be lost.
++		 * As in the WL_STATIC_IF branch, only remember it; dhd_open applies
++		 * it after bring-up. (Android's HAL sets the address while the
++		 * interface is up, so the case does not occur there.)
++		 */
++		if (!(dev->flags & IFF_UP)) {
++			NETDEV_ADDR_SET(dev, ETH_ALEN, dhdif->mac_addr, ETH_ALEN);
++			if (addr_chngd == TRUE)
++				netdev_state_change(dev);
++			return ret;
++		}
+ 		wl_cfg80211_handle_macaddr_change(dev, dhdif->mac_addr);
+ 		ret = _dhd_set_mac_address(dhd, ifidx, dhdif->mac_addr);
+ 		if ((ret == BCME_OK) && (addr_chngd == TRUE)) {
+@@ -7188,6 +7202,29 @@
+ 		dhd->pub.is_bt_recovery_required = FALSE;
+ #endif
+ 
++		/*
++		 * Pixel 6/pmOS: write an address remembered while the interface was
++		 * down (dhd_set_mac_address) to the firmware now;
++		 * dhd_sync_with_dongle has set dhd->pub.mac to the factory address.
++		 * If this fails, the open fails (like the other errors after bus
++		 * start) instead of silently sending with the factory address; the
++		 * remembered address is kept for the next attempt.
++		 */
++		if (dhd->iflist[ifidx] && dhd->iflist[ifidx]->set_macaddress &&
++		    memcmp(dhd->iflist[ifidx]->mac_addr, dhd->pub.mac.octet,
++		           ETHER_ADDR_LEN) != 0) {
++			if (_dhd_set_mac_address(dhd, ifidx,
++					dhd->iflist[ifidx]->mac_addr) != 0) {
++				DHD_ERROR(("%s: gemerkte MAC nicht anwendbar, Abbruch\n",
++					__FUNCTION__));
++				ret = -1;
++				goto exit;
++			}
++			DHD_ERROR(("%s: gemerkte MAC "MACDBG" angewendet\n",
++				__FUNCTION__,
++				MAC2STRDBG(dhd->iflist[ifidx]->mac_addr)));
++		}
++
+ 		/* dhd_sync_with_dongle has been called in dhd_bus_start or wl_android_wifi_on */
+ 		NETDEV_ADDR_SET(net, ETHER_ADDR_LEN, dhd->pub.mac.octet, ETHER_ADDR_LEN);
+ #ifdef TOE
+@@ -8017,6 +8054,11 @@
+ int dhd_register_net(struct net_device *net, bool need_rtnl_lock)
+ {
+ 	int err = 0;
++
++	/* below the bus device in sysfs like the interfaces cfg80211 creates (wiphy_dev) */
++	if (!net->dev.parent && net->ieee80211_ptr && net->ieee80211_ptr->wiphy &&
++	    wiphy_dev(net->ieee80211_ptr->wiphy))
++		SET_NETDEV_DEV(net, wiphy_dev(net->ieee80211_ptr->wiphy));
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
+ 	if (need_rtnl_lock) {
+ 		rtnl_lock();
+@@ -9634,7 +9676,8 @@
+ #ifdef DHD_COREDUMP
+ 	dhd->pub.memdump_enabled = DUMP_MEMFILE;
+ #else
+-	dhd->pub.memdump_enabled = DUMP_MEMFILE_BUGON;
++	/* Pixel 6/pmOS: without DHD_COREDUMP this would be DUMP_MEMFILE_BUGON (kernel BUG on a FW trap) */
++	dhd->pub.memdump_enabled = DUMP_DISABLED;
+ #endif /* DHD_COREDUMP */
+ #endif /* CUSTOMER_HW4_DEBUG */
+ 	/* Check the memdump capability */
+@@ -10144,8 +10187,9 @@
+ 
+ #if defined(BCMPCIE_OOB_HOST_WAKE)
+ 	dhd_bus_oob_intr_set(dhdp, TRUE);
+-#else
++#elif defined(BCMSDIO)
+ 	/* Enable oob at firmware */
++	/* Pixel 6/pmOS: SDIO only - PCIe without a wake pin has no dhd_enable_oob_intr */
+ 	dhd_enable_oob_intr(dhd->pub.bus, TRUE);
+ #endif /* BCMPCIE_OOB_HOST_WAKE */
+ #ifdef PCIE_FULL_DONGLE
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/dhd_linux_lb.c
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/dhd_linux_lb.c
+@@ -323,6 +323,18 @@
+ }
+ #endif /* LINUX_VERSION_CODE < 4.10.0 */
+ 
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 10, 0))
++/*
++ * Pixel 6/pmOS: cpuhp_setup_state(CPUHP_AP_ONLINE_DYN, ...) allocates a
++ * dynamic state and returns its number; exactly that one must be removed.
++ * Google removed CPUHP_AP_ONLINE_DYN itself - the "dhd" entry stayed behind
++ * after rmmod with pointers into the unloaded module, and the next CPU
++ * hotplug (deep sleep takes the secondary cores offline) jumped into
++ * nothing: the phone hung on "rmmod bcmdhd4389, then deep sleep".
++ */
++static int dhd_cpuhp_state = -1;
++#endif
++
+ int dhd_register_cpuhp_callback(dhd_info_t *dhd)
+ {
+ 	int cpuhp_ret = 0;
+@@ -333,6 +345,8 @@
+ 	if (cpuhp_ret < 0) {
+ 		DHD_ERROR(("%s(): cpuhp_setup_state failed %d RX LB won't happen \r\n",
+ 			__FUNCTION__, cpuhp_ret));
++	} else {
++		dhd_cpuhp_state = cpuhp_ret;
+ 	}
+ #else
+ 	/*
+@@ -351,7 +365,10 @@
+ 	int ret = 0;
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 10, 0))
+ 	/* Don't want to call tear down while unregistering */
+-	cpuhp_remove_state_nocalls(CPUHP_AP_ONLINE_DYN);
++	if (dhd_cpuhp_state > 0) {
++		cpuhp_remove_state_nocalls(dhd_cpuhp_state);
++		dhd_cpuhp_state = -1;
++	}
+ #else
+ 	if (dhd->cpu_notifier.notifier_call != NULL) {
+ 		unregister_cpu_notifier(&dhd->cpu_notifier);
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/dhd_log_dump.c
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/dhd_log_dump.c
+@@ -208,7 +208,8 @@
+ 
+ 	dhd_info = (dhd_info_t *)dhdp->info;
+ 	/* in case of trap get preserve logs from ETD */
+-#if defined(BCMPCIE) && defined(EWP_ETD_PRSRV_LOGS)
++/* Pixel 6/pmOS: the definition is in dhd_pcie.c inside DHD_SSSR_DUMP */
++#if defined(BCMPCIE) && defined(EWP_ETD_PRSRV_LOGS) && defined(DHD_SSSR_DUMP)
+ 	if (dhdp->dongle_trap_occured &&
+ 			dhdp->extended_trap_data) {
+ 		dhdpcie_get_etd_preserve_logs(dhdp, (uint8 *)dhdp->extended_trap_data,
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/dhd_pcie_linux.c
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/dhd_pcie_linux.c
+@@ -105,6 +105,8 @@
+ #define BCMPCI_DEV_ID PCI_ANY_ID
+ #endif
+ 
++extern int dhd_plat_pcie_link_an(void);
++
+ #ifdef FORCE_TPOWERON
+ extern uint32 tpoweron_scale;
+ #endif /* FORCE_TPOWERON */
+@@ -892,6 +894,17 @@
+ 		return ret;
+ 	}
+ 
++	/*
++	 * Pixel 6: If the link is still asleep (resume_early runs before
++	 * resume) or the chip is reset/unpowered, any BAR access
++	 * (pcie_corereg) freezes the bus. Only the wake reason would be
++	 * lost.
++	 */
++	if (!bus->dhd || bus->dhd->dongle_reset || !dhd_plat_pcie_link_an()) {
++		DHD_INFO(("%s: Link aus oder Chip aus, kein Registerzugriff\n", __FUNCTION__));
++		return ret;
++	}
++
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 9))
+ 	/* On fc30 (linux ver 5.0.9),
+ 	 *  PMEStat of PMCSR(cfg reg) is cleared before this callback by kernel.
+@@ -1665,6 +1678,14 @@
+ 		return -ENODEV;
+ 	}
+ 
++#ifdef WL_CFG80211
++	/*
++	 * Parent device for the wiphy and the network interfaces (only the SDIO path set it): with it
++	 * wlan0 sits below the PCI device in sysfs like with mainline drivers, and user space
++	 * (e.g. PowerDevil) recognises a wake-up by the Wi-Fi chip as a network wake-up.
++	 */
++	wl_cfg80211_set_parent_dev(&pdev->dev);
++#endif /* WL_CFG80211 */
+ 	if (dhdpcie_init (pdev)) {
+ 		DHD_ERROR(("%s: PCIe Enumeration failed\n", __FUNCTION__));
+ 		return -ENODEV;
+--- /dev/null
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/include/pmos_compat.h
+@@ -0,0 +1,35 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Pixel 6 / postmarketOS: adaptations of bcmdhd (written for Linux 6.18)
++ * to Linux 7.3. Pulled into every translation unit with "-include"
++ * (Kbuild). Local, not for upstream.
++ */
++#ifndef _PMOS_COMPAT_H_
++#define _PMOS_COMPAT_H_
++
++#include <linux/preempt.h>
++#include <linux/string.h>
++#include <linux/types.h>
++
++/*
++ * strncpy() is gone in 7.x. Same semantics as before: at most n
++ * characters, pad the rest with 0, no guaranteed termination.
++ */
++static inline char *pmos_strncpy(char *dst, const char *src, size_t n)
++{
++	size_t i;
++
++	for (i = 0; i < n && src[i]; i++)
++		dst[i] = src[i];
++	for (; i < n; i++)
++		dst[i] = '\0';
++	return dst;
++}
++#define strncpy(d, s, n) pmos_strncpy((d), (s), (n))
++
++/* in_irq() was removed, its successor is in_hardirq() */
++#ifndef in_irq
++#define in_irq() in_hardirq()
++#endif
++
++#endif /* _PMOS_COMPAT_H_ */
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/wl_cfg80211.c
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/wl_cfg80211.c
+@@ -1321,8 +1321,11 @@
+ #ifdef WL_GCMP
+ 	WLAN_CIPHER_SUITE_GCMP,
+ 	WLAN_CIPHER_SUITE_GCMP_256,
++	/* Pixel 6/pmOS: BIP_GMAC_128/256 are already listed above with MFP - 7.3 rejects duplicates */
++#if !defined(MFP) || (LINUX_VERSION_CODE < KERNEL_VERSION(4, 0, 0))
+ 	WLAN_CIPHER_SUITE_BIP_GMAC_128,
+ 	WLAN_CIPHER_SUITE_BIP_GMAC_256,
++#endif
+ #endif /* WL_GCMP */
+ };
+ 
+@@ -8454,6 +8457,72 @@
+ }
+ 
+ #undef IF_COUNTERS_PARAM_CONTAINER_LEN_MAX
++
++/*
++ * Pixel 6 (local): NetworkManager queries the connected station every
++ * 6 s (periodic_update, nl80211 GET/DUMP_STATION). Each query wakes the PCIe
++ * bus via dhd_wl_ioctl and thereby blocks the SICD system idle state. Android
++ * stops RSSI polling while the screen is off (ClientModeImpl.handleScreenStateChanged
++ * -> enableRssiPolling(false)); NetworkManager has no setting for this.
++ * Same effect here: while suspend mode is in force (SETSUSPENDMODE 1, set by
++ * the sleep helper when the display is off; dhd->early_suspended), the
++ * driver answers queries for the most recently queried connected station
++ * from that last reply, without waking the bus. A deliberate deviation
++ * (done in the driver instead of the querier). Only the scalar fields that
++ * get_station fills are copied.
++ */
++static void
++wl_sta_cache_copy(struct station_info *dst, const struct station_info *src)
++{
++	dst->filled = src->filled;
++	dst->connected_time = src->connected_time;
++	dst->inactive_time = src->inactive_time;
++	dst->rx_bytes = src->rx_bytes;
++	dst->tx_bytes = src->tx_bytes;
++	dst->signal = src->signal;
++	dst->chains = src->chains;
++	(void)memcpy_s(dst->chain_signal, sizeof(dst->chain_signal),
++		src->chain_signal, sizeof(src->chain_signal));
++	dst->txrate = src->txrate;
++	dst->rxrate = src->rxrate;
++	dst->rx_packets = src->rx_packets;
++	dst->tx_packets = src->tx_packets;
++	dst->tx_retries = src->tx_retries;
++	dst->tx_failed = src->tx_failed;
++	dst->rx_dropped_misc = src->rx_dropped_misc;
++}
++
++static bool
++wl_sta_cache_usable(struct bcm_cfg80211 *cfg, struct net_device *dev)
++{
++	dhd_pub_t *dhd = (dhd_pub_t *)(cfg->pub);
++
++	return dhd && dhd->early_suspended && cfg->sta_cache_valid &&
++		cfg->sta_cache_dev == dev && wl_get_drv_status(cfg, CONNECTED, dev);
++}
++
++static bool
++wl_sta_cache_hit(struct bcm_cfg80211 *cfg, struct net_device *dev, const u8 *mac,
++	struct station_info *sinfo)
++{
++	if (!wl_sta_cache_usable(cfg, dev) ||
++	    memcmp(mac, cfg->sta_cache_mac, ETHER_ADDR_LEN) != 0)
++		return FALSE;
++	wl_sta_cache_copy(sinfo, &cfg->sta_cache);
++	return TRUE;
++}
++
++static void
++wl_sta_cache_store(struct bcm_cfg80211 *cfg, struct net_device *dev, const u8 *mac,
++	const struct station_info *sinfo)
++{
++	bzero(&cfg->sta_cache, sizeof(cfg->sta_cache));
++	wl_sta_cache_copy(&cfg->sta_cache, sinfo);
++	(void)memcpy_s(cfg->sta_cache_mac, ETHER_ADDR_LEN, mac, ETHER_ADDR_LEN);
++	cfg->sta_cache_dev = dev;
++	cfg->sta_cache_valid = TRUE;
++}
++
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 16, 0))
+ static s32
+ wl_cfg80211_get_station(struct wiphy *wiphy, struct wireless_dev *wdev,
+@@ -8485,6 +8554,7 @@
+ 	wl_rate_info_t *rates = NULL;
+ #endif /* WL_RATE_INFO */
+ 	u8 *curmacp = NULL;
++	bool sta_cache_ok = FALSE;	/* Pixel 6 */
+ 
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 0, 0)) || defined(WL_COMPAT_WIRELESS)
+ 	s8 eabuf[ETHER_ADDR_STR_LEN];
+@@ -8498,6 +8568,9 @@
+ 	s32 ifidx = DHD_BAD_IF;
+ 
+ 	RETURN_EIO_IF_NOT_UP(cfg);
++	/* Pixel 6: display off - last reply, do not wake the bus */
++	if (wl_sta_cache_hit(cfg, dev, mac, sinfo))
++		return 0;
+ 
+ 	if (cfg80211_to_wl_iftype(dev->ieee80211_ptr->iftype, &wl_iftype, &wl_mode) < 0) {
+ 		return -EINVAL;
+@@ -8751,6 +8824,7 @@
+ 					STA_INFO_BIT(INFO_RX_DROP_MISC) |
+ 					STA_INFO_BIT(INFO_TX_PACKETS) |
+ 					STA_INFO_BIT(INFO_TX_FAILED));
++			sta_cache_ok = (err == 0);	/* Pixel 6: complete reply */
+ get_station_err:
+ 			if (err && (err != -ENODATA)) {
+ 				/* Disconnect due to zero BSSID or error to get RSSI */
+@@ -8813,6 +8887,8 @@
+ 			WL_ERR(("Invalid device mode %d\n", wl_get_mode_by_netdev(cfg, dev)));
+ 	}
+ error:
++	if (sta_cache_ok && !err && wl_iftype == WL_IF_TYPE_STA)
++		wl_sta_cache_store(cfg, dev, mac, sinfo);	/* Pixel 6 */
+ 	if (buf) {
+ 		MFREE(cfg->osh, buf, WLC_IOCTL_MEDLEN);
+ 	}
+@@ -8836,7 +8912,8 @@
+ 
+ 	WL_DBG(("%s: enter, idx=%d\n", __FUNCTION__, idx));
+ 
+-	if (idx == 0) {
++	/* Pixel 6: display off - list from the last query, do not wake the bus */
++	if (idx == 0 && !wl_sta_cache_usable(cfg, ndev)) {
+ 		assoc_maclist->count = MAX_NUM_OF_ASSOCIATED_DEV;
+ 		err = wldev_ioctl_get(ndev, WLC_GET_ASSOCLIST,
+ 			assoc_maclist, sizeof(cfg->assoclist));
+@@ -10550,7 +10627,9 @@
+ 	struct net_device *dev = NULL;
+ 	s32 err = BCME_OK;
+ 	s32 bssidx = 0;
++#if (LINUX_VERSION_CODE < KERNEL_VERSION(7, 0, 0))
+ 	u32 id;
++#endif
+ 	bool ack = false;
+ 	s8 eabuf[ETHER_ADDR_STR_LEN];
+ 
+@@ -10598,11 +10677,15 @@
+ 			return -EFAULT;
+ 		}
+ 	}
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
++	/* Pixel 6/pmOS: from 7.x on cfg80211 allocates the cookie (*cookie is left alone) */
++#else
+ 	*cookie = 0;
+ 	id = cfg->send_action_id++;
+ 	if (id == 0)
+ 		id = cfg->send_action_id++;
+ 	*cookie = id;
++#endif
+ 	mgmt = (const struct ieee80211_mgmt *)buf;
+ 	if (ieee80211_is_mgmt(mgmt->frame_control)) {
+ 		if (ieee80211_is_probe_resp(mgmt->frame_control)) {
+@@ -10742,6 +10825,16 @@
+ 	return err;
+ }
+ 
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
++/* Pixel 6/pmOS: 7.x passes the cookie by value */
++static s32
++wl_cfg80211_mgmt_tx_v7(struct wiphy *wiphy, bcm_struct_cfgdev *cfgdev,
++	struct cfg80211_mgmt_tx_params *params, u64 cookie)
++{
++	return wl_cfg80211_mgmt_tx(wiphy, cfgdev, params, &cookie);
++}
++#endif
++
+ #if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0))
+ static void
+ wl_cfg80211_mgmt_frame_register(struct wiphy *wiphy, bcm_struct_cfgdev *cfgdev,
+@@ -11439,9 +11532,17 @@
+ 	.set_pmksa = wl_cfg80211_set_pmksa,
+ 	.del_pmksa = wl_cfg80211_del_pmksa,
+ 	.flush_pmksa = wl_cfg80211_flush_pmksa,
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
++	.remain_on_channel = wl_cfgscan_remain_on_channel_v7,
++#else
+ 	.remain_on_channel = wl_cfgscan_remain_on_channel,
++#endif
+ 	.cancel_remain_on_channel = wl_cfgscan_cancel_remain_on_channel,
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
++	.mgmt_tx = wl_cfg80211_mgmt_tx_v7,
++#else
+ 	.mgmt_tx = wl_cfg80211_mgmt_tx,
++#endif
+ #if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0))
+ 	.mgmt_frame_register = wl_cfg80211_mgmt_frame_register,
+ #endif /* LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0) */
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/wl_cfg80211.h
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/wl_cfg80211.h
+@@ -2190,6 +2190,11 @@
+ 	wl_ctx_tsinfo_t tsinfo;
+ 	struct wl_pmk_list *spmk_info_list;	/* single pmk info list */
+ 	struct bcm_assoclist assoclist;
++	/* Pixel 6: last station query, used in suspend mode (wl_sta_cache_*) */
++	struct net_device *sta_cache_dev;
++	u8 sta_cache_mac[ETH_ALEN];
++	bool sta_cache_valid;
++	struct station_info sta_cache;
+ 	chanspec_t acs_chspec;	/* Selected chanspec in case of ACS */
+ 	u32 join_iovar_ver;
+ 	struct delayed_work ap_work;     /* AP linkup timeout handler */
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/wl_cfgscan.c
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/wl_cfgscan.c
+@@ -5384,7 +5384,9 @@
+ #endif /* WL_CFG80211_P2P_DEV_IF */
+ {
+ 	s32 target_channel;
++#if (LINUX_VERSION_CODE < KERNEL_VERSION(7, 0, 0))
+ 	u32 id;
++#endif
+ 	s32 err = BCME_OK;
+ 	struct net_device *ndev = NULL;
+ 	struct bcm_cfg80211 *cfg = wiphy_priv(wiphy);
+@@ -5507,11 +5509,16 @@
+ 		WL_DBG(("Success\n"));
+ 		(void)memcpy_s(&cfg->remain_on_chan, sizeof(struct ieee80211_channel),
+ 			channel, sizeof(struct ieee80211_channel));
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
++		/* Pixel 6/pmOS: from 7.x on cfg80211 allocates the cookie */
++		cfg->last_roc_id = *cookie;
++#else
+ 		id = ++cfg->last_roc_id;
+ 		if (id == 0) {
+ 			id = ++cfg->last_roc_id;
+ 		}
+ 		*cookie = id;
++#endif
+ 
+ 		/* Notify userspace that listen has started */
+ 		CFG80211_READY_ON_CHANNEL(cfgdev, *cookie, channel, channel_type, duration, flags);
+@@ -5523,6 +5530,17 @@
+ 	}
+ 	return err;
+ }
++
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)) && defined(WL_CFG80211_P2P_DEV_IF)
++/* Pixel 6/pmOS: 7.x passes the cookie by value */
++s32
++wl_cfgscan_remain_on_channel_v7(struct wiphy *wiphy, bcm_struct_cfgdev *cfgdev,
++	struct ieee80211_channel *channel, unsigned int duration, u64 cookie,
++	const u8 *rx_addr)
++{
++	return wl_cfgscan_remain_on_channel(wiphy, cfgdev, channel, duration, &cookie, rx_addr);
++}
++#endif
+ 
+ s32
+ wl_cfgscan_cancel_remain_on_channel(struct wiphy *wiphy,
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/wl_cfgscan.h
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/wl_cfgscan.h
+@@ -151,6 +151,12 @@
+ extern s32 wl_cfgscan_remain_on_channel(struct wiphy *wiphy, bcm_struct_cfgdev *cfgdev,
+ 	struct ieee80211_channel *channel, unsigned int duration, u64 *cookie,
+ 	const u8 *rx_addr);
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
++/* Pixel 6/pmOS: wrapper with the 7.x signature (cookie passed by value) */
++extern s32 wl_cfgscan_remain_on_channel_v7(struct wiphy *wiphy, bcm_struct_cfgdev *cfgdev,
++	struct ieee80211_channel *channel, unsigned int duration, u64 cookie,
++	const u8 *rx_addr);
++#endif
+ #else
+ extern s32 wl_cfgscan_remain_on_channel(struct wiphy *wiphy, bcm_struct_cfgdev *cfgdev,
+ 	struct ieee80211_channel *channel, enum nl80211_channel_type channel_type,
