@@ -37,6 +37,7 @@ firmware, card identifiers, or calibration data.
 
 %prep
 %autosetup -p1 -n linux-%{version}
+cp %{SOURCE4} MIT-LICENSE
 
 %build
 %make_build -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 \
@@ -68,7 +69,7 @@ test "$(modinfo -F vermagic drivers/soc/google/nfc/pixel6a_st21nfc.ko | cut -d '
 %systemd_postun_with_restart pixel6a-nfc-setup.service
 
 %files
-%license COPYING %{SOURCE4}
+%license COPYING MIT-LICENSE
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-nfc/
 %{_libexecdir}/pixel6a/nfc-setup.sh
 %{_unitdir}/pixel6a-nfc-setup.service
