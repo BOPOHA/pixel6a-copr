@@ -1,0 +1,70 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] trusty: Add a manual Bluejay fast-call test
+
+Check the real firmware version and select a supported transport API.
+Require enable=1 and the Bluejay machine. Bound the version string.
+Do not send firmware load, reset, test, or debug commands.
+This test does not prove GSA, AOC, or audio playback.
+---
+diff --git a/drivers/trusty/pixel6a_trusty_test.c b/drivers/trusty/pixel6a_trusty_test.c
+new file mode 100644
+--- /dev/null
++++ b/drivers/trusty/pixel6a_trusty_test.c
+@@ -0,0 +1,48 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Check the Bluejay Trusty fast-call interface. */
++#include <linux/arm-smccc.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/trusty/smcall.h>
++
++static bool enable;
++module_param(enable, bool, 0400);
++MODULE_PARM_DESC(enable, "Enable the Bluejay Trusty fast-call test");
++static char version_text[257];
++module_param_string(version, version_text, sizeof(version_text), 0400);
++static uint api_version;
++module_param(api_version, uint, 0400);
++
++static int __init pixel6a_trusty_test_init(void)
++{
++	struct arm_smccc_res result;
++	int length, i, value;
++
++	if (!enable || !of_machine_is_compatible("google,gs101-bluejay"))
++		return -ENODEV;
++	arm_smccc_smc(SMC_FC_GET_VERSION_STR, -1, 0, 0, 0, 0, 0, 0, &result);
++	length = (s32)result.a0;
++	if (length <= 0 || length > 256)
++		return -EPROTO;
++	for (i = 0; i < length; i++) {
++		arm_smccc_smc(SMC_FC_GET_VERSION_STR, i, 0, 0, 0, 0, 0, 0, &result);
++		value = (s32)result.a0;
++		if (value < 32 || value > 126)
++			return -EPROTO;
++		version_text[i] = value;
++	}
++	arm_smccc_smc(SMC_FC_API_VERSION, TRUSTY_API_VERSION_CURRENT,
++		      0, 0, 0, 0, 0, 0, &result);
++	value = (s32)result.a0;
++	if (value < 0 || value > TRUSTY_API_VERSION_CURRENT)
++		return -EPROTONOSUPPORT;
++	api_version = value;
++	pr_info("Trusty fast-call test: version %s; API %u\n", version_text, api_version);
++	return 0;
++}
++
++static void __exit pixel6a_trusty_test_exit(void) { }
++module_init(pixel6a_trusty_test_init);
++module_exit(pixel6a_trusty_test_exit);
++MODULE_LICENSE("GPL");
++MODULE_DESCRIPTION("Bluejay Trusty fast-call test");
+diff --git a/drivers/trusty/Kbuild b/drivers/trusty/Kbuild
+--- a/drivers/trusty/Kbuild
++++ b/drivers/trusty/Kbuild
+@@ -16,3 +16,5 @@
+ obj-$(CONFIG_TRUSTY_TEST)	+= trusty-test.o
+ obj-$(CONFIG_TRUSTY_VIRTIO)	+= trusty-virtio.o
+ obj-$(CONFIG_TRUSTY_VIRTIO_IPC)	+= trusty-ipc.o
++
++obj-m += pixel6a_trusty_test.o

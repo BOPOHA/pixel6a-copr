@@ -14,6 +14,9 @@ rpm_flags := --define '_topdir $(top)' --define '_sourcedir $(top)/SOURCES' \
 	--define '_smp_build_ncpus $(jobs)' $(rpmbuild_flags)
 
 .PHONY: build clean srpm sources native-wifi-source native-vendor-source
+.PHONY: native-trusty-source
+native-trusty-source: $(source)
+	bash scripts/export-native-trusty-source.sh "$(if $(source_archive),$(source_archive),out/native-trusty-source.tar.xz)"
 native-vendor-source: $(source)
 	bash scripts/export-native-vendor-source.sh "$(if $(source_archive),$(source_archive),out/native-vendor-source.tar.xz)"
 

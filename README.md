@@ -7,6 +7,11 @@ Fedora 45. Community sources enter the build only through RPM patches.
 
 ## Current device results
 
+Audio work starts with the [Google Trusty core transport](drivers/trusty/README.md).
+The core and a bounded manual Bluejay probe compile with exact kernel 32
+development files. The Pixel 6 reference uses the same CPU affinity and
+platform callback fixes. Firmware transport and audio tests are pending.
+
 The user now prefers Google's BCM4389 vendor driver with Fedora patches.
 The [source review and plan](docs/vendor-wifi-review.md) verifies the
 community import against Google and checks today's driver commit.
