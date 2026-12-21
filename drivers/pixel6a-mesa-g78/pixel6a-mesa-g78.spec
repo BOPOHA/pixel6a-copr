@@ -6,7 +6,7 @@
 %global __requires_exclude ^(libEGL|libGLESv1_CM|libGLESv2|libGL\\.so|libglapi|libgallium).*\\.so.*$
 Name:           pixel6a-mesa-g78
 Version:        26.3.2
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Private Mesa G78 rendering libraries for Pixel 6a
 License:        MIT AND BSD-3-Clause AND SGI-B-2.0
 URL:            https://www.mesa3d.org/
@@ -21,6 +21,7 @@ BuildRequires:  llvm-devel
 BuildRequires:  spirv-llvm-translator-devel
 BuildRequires:  spirv-tools-devel
 BuildRequires:  glslang-devel
+BuildRequires:  python3-packaging
 BuildRequires:  python3-mako
 BuildRequires:  python3-pyyaml
 BuildRequires:  libdrm-devel
@@ -63,6 +64,9 @@ test -s %{buildroot}%{private_prefix}/lib/libGLESv2.so.2.0.0
 %{private_prefix}/
 
 %changelog
+* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 26.3.2-2
+- Add the Python version parser required by Mesa configuration.
+
 * Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 26.3.2-1
 - Add the measured G78 product model for private rendering tests.
 - Keep system Mesa libraries and desktop startup unchanged.

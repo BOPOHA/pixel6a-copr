@@ -5,7 +5,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        50%{?dist}
+Release:        51%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -49,6 +49,7 @@ Patch84:        0084-panel-use-standard-linux-drm-api.patch
 Patch85:        0085-panel-add-bluejay-build-option.patch
 Patch86:        0086-drm-select-pixel6a-native-interfaces.patch
 Patch104:       0104-gpio-select-pixel6a-native-interfaces.patch
+Patch105:       0105-media-select-native-camera-dma-interfaces.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc
@@ -98,7 +99,7 @@ grep -qx 'CONFIG_THERMAL_EMERGENCY_POWEROFF_DELAY_MS=5000' .config
 grep -qx 'CONFIG_CMA_SIZE_MBYTES=128' .config
 grep -qx '# CONFIG_CPU_IDLE is not set' .config
 grep -qx 'CONFIG_USB_ETH=m' .config
-for setting in MEDIA_SUPPORT VIDEO_DEV VIDEO_IMX355 V4L2_FWNODE DMABUF_HEAPS_SYSTEM DMABUF_HEAPS_CMA REGULATOR_SLG51000 DRM_PANEL_SAMSUNG_S6E3FC3_6A DRM_SCHED DRM_PANFROST CPUFREQ_DT PIXEL6A_ACPM_THERMAL VIRTIO VIRTIO_MMIO NFC NFC_NCI NFC_PIXEL6A_ST21NFC PIXEL6A_NFC_TEST SND_SEQUENCER PIXEL6A_BT_TEST PCIE_GS101_TEST CFG80211 BT BT_HCIUART SND SND_SOC PIXEL6A_TMU_MONITOR SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24 TOUCHSCREEN_ST_FTS_V521_SPI DRM_PIXEL6A_DISPLAY_HANDOFF; do
+for setting in VIDEO_PIXEL6A_NATIVE_INTERFACES VIDEOBUF2_CORE VIDEOBUF2_V4L2 VIDEOBUF2_MEMOPS VIDEOBUF2_DMA_CONTIG VIDEOBUF2_VMALLOC MEDIA_SUPPORT VIDEO_DEV VIDEO_IMX355 V4L2_FWNODE DMABUF_HEAPS_SYSTEM DMABUF_HEAPS_CMA REGULATOR_SLG51000 DRM_PANEL_SAMSUNG_S6E3FC3_6A DRM_SCHED DRM_PANFROST CPUFREQ_DT PIXEL6A_ACPM_THERMAL VIRTIO VIRTIO_MMIO NFC NFC_NCI NFC_PIXEL6A_ST21NFC PIXEL6A_NFC_TEST SND_SEQUENCER PIXEL6A_BT_TEST PCIE_GS101_TEST CFG80211 BT BT_HCIUART SND SND_SOC PIXEL6A_TMU_MONITOR SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24 TOUCHSCREEN_ST_FTS_V521_SPI DRM_PIXEL6A_DISPLAY_HANDOFF; do
     grep -qx "CONFIG_${setting}=m" .config || { echo "Set CONFIG_${setting}=m."; exit 1; }
 done
 test "$(make -s ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" kernelrelease)" = "%{kver}"
@@ -154,6 +155,11 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 %{_prefix}/lib/modules/%{kver}/build
 
 %changelog
+* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-51
+- Add the selected Videobuf2 DMA interfaces for native camera capture.
+- Check each resolved interface before compilation.
+- Keep the tested CPU limits, CMA pool, and kernel 33 recovery.
+
 * Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-50
 - Add camera media, sensor, DMA heap, and PMIC GPIO interfaces.
 - Keep camera hardware nodes disabled until their tests pass.

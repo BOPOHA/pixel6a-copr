@@ -1,0 +1,26 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] media: Select native Pixel 6a camera DMA interfaces
+
+The GS101 CSI receiver needs the Videobuf2 DMA interfaces. Select the
+hidden dependencies explicitly. Keep camera hardware nodes disabled.
+
+---
+--- a/drivers/media/platform/Kconfig
++++ b/drivers/media/platform/Kconfig
+@@ -94,4 +94,16 @@
+ source "drivers/media/platform/via/Kconfig"
+ source "drivers/media/platform/xilinx/Kconfig"
+ 
++
++config VIDEO_PIXEL6A_NATIVE_INTERFACES
++    tristate "Pixel 6a native camera DMA interfaces"
++    depends on VIDEO_DEV && MEDIA_CONTROLLER && VIDEO_V4L2_SUBDEV_API
++    depends on OF && COMMON_CLK
++    select V4L2_FWNODE
++    select VIDEOBUF2_DMA_CONTIG
++    select VIDEOBUF2_VMALLOC
++    help
++      Build the DMA and V4L2 interfaces for native Pixel 6a camera tests.
++      This option does not enable a camera hardware node.
++
+ endif # MEDIA_PLATFORM_DRIVERS
