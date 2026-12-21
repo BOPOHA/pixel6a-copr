@@ -6,7 +6,10 @@ The module and development paths use the exact kernel release.
 
 The patches are unchanged copies from `pixel6a-aoc`. Keep imported license
 headers. Use public COPR SCM builds and strict RPM signature checks.
-Hardware validation on kernel 35 remains pending.
+Signed 69-service startup, ALSA, microphone, desktop PipeWire,
+WirePlumber, and Pulse client playback pass.
+The combined cold RAM kernel 35 audio and CPU cooling tests pass.
+Audible quality, Bluetooth audio, and suspend remain pending.
 
 Use native builds, RAM boot, and timed recovery. Keep Wi-Fi release 6.
 Keep authenticated firmware and factory calibration checks. Block direct

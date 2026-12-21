@@ -14,7 +14,7 @@ signed driver RPMs. The private notebook takes native source archives. Keep all 
 | --- | --- | --- |
 | `kernel-pixel6a` release 21 | Installed boot kernel. Keep it until the next authorized flash. | `11566777` |
 | `kernel-pixel6a` release 33 | Cold RAM boot, ext4, USB SSH, Phosh, touch, and Bluetooth discovery pass. | `11568071` |
-| `kernel-pixel6a` release 35 | Signed cold RAM boot, three CPU cooling maps and limits, and a ten-second load pass. Real hot-trip protection remains untested. | `11568814` |
+| `kernel-pixel6a` release 35 | Signed cold RAM boot, signed audio, desktop audio, three CPU cooling maps, low operating point transitions, and a two-minute load pass. Real hot-trip protection remains untested. | `11568814` |
 | `kernel-pixel6a` release 34 | RAM boot and polled thermal zones pass. CPU cooling is blocked by a configuration error. | `11568739` |
 | `pixel6a-wifi-vendor` release 6 | Signed connection, routing, Internet, and 100 MB SHA256 transfers pass. Keep this source active. | `11567917` |
 | `pixel6a-wifi-vendor-kernel35` release 6 | Signed exact kernel 35 build, connection, and direct HTTPS pass. | `11568845` |
@@ -25,8 +25,14 @@ signed driver RPMs. The private notebook takes native source archives. Keep all 
 | `pixel6a-gsa` release 1 | Signed authenticated AOC load passes. | `11568089` |
 | `pixel6a-aoc` release 1 | Signed AOC transport, ALSA playback, microphone, and native PipeWire tests pass. | `11568551` |
 | `pixel6a-amplifiers` release 1 | Both protected CS35L41 paths and factory calibration readback pass. | `11568553` |
+| `pixel6a-trusty-kernel35` release 4 | Exact signed kernel 35 Trusty, Virtio, IPC, and shared mapping pass. | `11569001` |
+| `pixel6a-gsa-kernel35` release 1 | Exact signed authenticated AOC load passes. | `11569015` |
+| `pixel6a-aoc-kernel35` release 1 | 69 services, ALSA, desktop PipeWire, WirePlumber, and Pulse client tests pass. | `11569018` |
+| `pixel6a-amplifiers-kernel35` release 1 | Protected bindings, factory calibration, and lowest-volume PCM pass. | `11569004` |
 
-Audio tests use RAM kernel `7.3.0-pixel6a.33.fc45.aarch64`. The mandatory
+Audio tests pass on RAM kernels 33 and 35. The current combined test uses
+`7.3.0-pixel6a.35.fc45.aarch64`. Keep the exact kernel 33 audio packages
+and development files installed for recovery. The mandatory
 sound test uses the lowest nonzero PCM volume. Output is muted after the
 test. Audible quality, Bluetooth audio, all PCM endpoints, and suspend
 remain untested. A second AOC firmware load needs a cold RAM boot.
@@ -110,6 +116,10 @@ It does not require a separate package path list.
 | `pixel6a-wifi-vendor-kernel33` | `drivers/pixel6a-wifi-vendor-kernel33` | `pixel6a-wifi-vendor-kernel33.spec` | `main` |
 | `pixel6a-wifi-vendor-kernel34` | `drivers/pixel6a-wifi-vendor-kernel34` | `pixel6a-wifi-vendor-kernel34.spec` | `main` |
 | `pixel6a-wifi-vendor-kernel35` | `drivers/pixel6a-wifi-vendor-kernel35` | `pixel6a-wifi-vendor-kernel35.spec` | `main` |
+| `pixel6a-trusty-kernel35` | `drivers/pixel6a-trusty-kernel35` | `pixel6a-trusty-kernel35.spec` | `main` |
+| `pixel6a-gsa-kernel35` | `drivers/pixel6a-gsa-kernel35` | `pixel6a-gsa-kernel35.spec` | `main` |
+| `pixel6a-aoc-kernel35` | `drivers/pixel6a-aoc-kernel35` | `pixel6a-aoc-kernel35.spec` | `main` |
+| `pixel6a-amplifiers-kernel35` | `drivers/pixel6a-amplifiers-kernel35` | `pixel6a-amplifiers-kernel35.spec` | `main` |
 
 The public aarch64 project repository is also a build repository:
 `https://download.copr.fedorainfracloud.org/results/vorona/pixel6a-copr/fedora-45-aarch64/`.
