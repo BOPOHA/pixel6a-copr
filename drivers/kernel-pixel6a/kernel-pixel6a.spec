@@ -91,7 +91,7 @@ for setting in EXYNOS_IOMMU OF_OVERLAY DYNAMIC_DEBUG BRCMDBG SOUND SERIAL_DEV_BU
     grep -qx "CONFIG_${setting}=y" .config || { echo "Set CONFIG_${setting}=y."; exit 1; }
 done
 grep -qx 'CONFIG_USB_ETH=m' .config
-for setting in VIRTIO VIRTIO_RING NFC NFC_NCI NFC_PIXEL6A_ST21NFC PIXEL6A_NFC_TEST SND_SEQUENCER PIXEL6A_BT_TEST PCIE_GS101_TEST CFG80211 BRCMFMAC BT BT_HCIUART SND SND_SOC PIXEL6A_TMU_MONITOR SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24 TOUCHSCREEN_ST_FTS_V521_SPI DRM_PIXEL6A_DISPLAY_HANDOFF; do
+for setting in VIRTIO VIRTIO_RING VIRTIO_MMIO NFC NFC_NCI NFC_PIXEL6A_ST21NFC PIXEL6A_NFC_TEST SND_SEQUENCER PIXEL6A_BT_TEST PCIE_GS101_TEST CFG80211 BRCMFMAC BT BT_HCIUART SND SND_SOC PIXEL6A_TMU_MONITOR SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24 TOUCHSCREEN_ST_FTS_V521_SPI DRM_PIXEL6A_DISPLAY_HANDOFF; do
     grep -qx "CONFIG_${setting}=m" .config || { echo "Set CONFIG_${setting}=m."; exit 1; }
 done
 test "$(make -s ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" kernelrelease)" = "%{kver}"
@@ -148,7 +148,7 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 
 %changelog
 * Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-33
-- Enable Virtio core, Virtio ring, Exynos IOMMU, and Device Tree overlays.
+- Enable Virtio MMIO, core, ring, Exynos IOMMU, and Device Tree overlays.
 - Keep the tested hardware source unchanged for audio transport RAM tests.
 
 * Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-32
