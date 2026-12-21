@@ -17,8 +17,8 @@ words and 28 parameters per model. No private calibration values appear
 in the source. EEPROM identity and learned state are read at runtime.
 
 Default module loading only reads voltage, temperature, and reset state.
-Explicit `apply=1` requires Bluejay, M5, an unbound reporting driver, USB
-power, charge inhibit, a known battery identity, and valid learned CRC.
+Explicit `apply=1` requires Bluejay, M5, an unbound reporting driver,
+charge inhibit, a known battery identity, and valid learned CRC.
 Model writes, readback, lock checks, parameter restore, and model loading
 must pass before the reset flag is cleared. EEPROM and charger registers
 are never written. Unknown models and invalid saved state stop the helper.
@@ -37,3 +37,18 @@ SOC validation uses `reg_to_percentage()` from `maxfg_common.h`.
 Its integer conversion is `val >> 8`. The first test incorrectly rejected
 fractional SOC above 100.00 percent. The final check follows Google.
 No stock Android image or partition flash is used for this repair.
+
+## Cold startup correction in release 2
+
+Physical cold startup failed in release 1 before USB power was online.
+The helper incorrectly required ONLINE=1. The current boot is recovered
+with the same signed helper after USB becomes online. Stock model load,
+learned-state restore, unchanged EEPROM, reporting, and charge inhibit pass.
+
+Patch 3 removes the external USB power requirement. The pinned stock M5
+model loader has no such requirement. Battery voltage, temperature,
+identity, saved-state CRC, charge inhibit, model contents, locks, and load
+checks remain required. The helper never enables charging. This permits
+protected initialization when the phone starts on battery power.
+Physical cold startup qualification remains open until the corrected
+package and automatic service pass a new physical power-on test.

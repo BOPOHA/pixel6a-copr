@@ -1,0 +1,27 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] Allow stock gauge initialization on battery power
+
+The stock M5 loader does not require external USB power.
+Keep charge inhibit, voltage, temperature, identity, CRC, model, and lock checks.
+
+--- a/pixel6a-gauge-init.c
++++ b/pixel6a-gauge-init.c
+@@ -378,12 +378,12 @@
+ 		ret = -EBUSY;
+ 		goto done;
+ 	}
+-	ret = supply_property("max77759-charger", POWER_SUPPLY_PROP_ONLINE, 1);
+-	if (!ret)
+-		ret = supply_property("max77759-charger", POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR,
+-				      POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE);
+-	if (ret)
+-		goto done;
++	ret = supply_property("max77759-charger", POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR,
++			      POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE);
++	if (ret) {
++		pr_err("Gauge initialization requires verified charge inhibit.\n");
++		goto done;
++	}
+ 	eeprom = nvmem_device_find("0-00501", match_eeprom);
+ 	if (IS_ERR(eeprom)) {
+ 		ret = PTR_ERR(eeprom);
