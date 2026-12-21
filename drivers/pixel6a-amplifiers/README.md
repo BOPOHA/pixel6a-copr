@@ -18,3 +18,9 @@ Use retained stock inputs. Do not bypass speaker protection.
 
 Source:
 https://android.googlesource.com/kernel/google-modules/amplifiers/+/33976d763bc0ace11603e7ecb207fc2b6e3f2608/
+
+Night tests must block stored ALSA volume restore. Masking alsa-state
+alone is insufficient. The direct udev restore rule can restore volume
+750 after card registration. Disable that rule for the test boot, mask
+the restore services, wait for udev, and verify PCM volume 1 and both
+outputs off. A real signed module reload passes these checks.
