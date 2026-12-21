@@ -1,0 +1,2599 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] aoc: Require authenticated Bluejay RAM tests
+
+Read the documented GS101 product and revision registers.
+Use a wake source and CPU latency request during firmware boot.
+Require GSA authentication. Keep ACPM restart disabled.
+Do not use fixed chip values or successful no-op PMU reads.
+---
+--- a/COPYING
++++ b/COPYING
+@@ -0,0 +1,20 @@
++The Linux Kernel is provided under:
++
++	SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note
++
++Being under the terms of the GNU General Public License version 2 only,
++according with:
++
++	LICENSES/preferred/GPL-2.0
++
++With an explicit syscall exception, as stated at:
++
++	LICENSES/exceptions/Linux-syscall-note
++
++In addition, other licenses may also apply. Please see:
++
++	Documentation/process/license-rules.rst
++
++for more details.
++
++All contributions to the Linux Kernel are subject to this COPYING file.
+--- a/SHA256SUMS
++++ b/SHA256SUMS
+@@ -0,0 +1,70 @@
++fb5a425bd3b3cd6071a3a9aff9909a859e7c1158d54d32e07658398cd67eb6a0  ./COPYING
++c01d0463b9b0746bdbe2f804cbec525490cc99e3fbbe5333ec37def00ab5ad61  ./build-info
++601f1db561576421e5c87f060d28960cb559a454187c95a05e12384d67f9eb6b  ./drivers/soc/google/aoc/Kbuild
++a37fe9afc01e99c2dc611c832b7230890d1185fc90f81ae8f50b324f1c6b85ec  ./drivers/soc/google/aoc/Kconfig
++601f1db561576421e5c87f060d28960cb559a454187c95a05e12384d67f9eb6b  ./drivers/soc/google/aoc/Makefile
++3af2d4bdba9a1490019a163303fa5c99906c48de09747b44b43ae37ad96696ed  ./drivers/soc/google/aoc/aoc-interface-gs101.h
++31e286ed2cee8141ca47143981c9486084e677812e3fc850a6ba8ba7217070aa  ./drivers/soc/google/aoc/aoc-interface-gs201.h
++bf4023fe8ada392e5c3532f80ff14c49400ba7fda0ad2221c5a8aca9c8cc8a2b  ./drivers/soc/google/aoc/aoc-interface-zuma.h
++9e59e3af1fea339b313116280ad12cea1af06004bde17c047c474beec946bc09  ./drivers/soc/google/aoc/aoc-interface.h
++53fa228bd33119b4b82fee3472412645b134fcf7283f51721d6766c42ec196cf  ./drivers/soc/google/aoc/aoc.c
++a30dd9eaf0437bdf369f64ce4f19619750db09ec47c6a666ee5a222bac98df4b  ./drivers/soc/google/aoc/aoc.h
++0b4735833f975f692d981f8ba68d00a0bb15444dc9ee5d92ff424563e43c91b5  ./drivers/soc/google/aoc/aoc_channel_dev.c
++8ac08c64f9895236b6223c7962fcc63fe20970742fb5301c75c5fe9a7fac6f61  ./drivers/soc/google/aoc/aoc_char_dev.c
++121bca0671c59402234b31936f918c9a55ccb70b37c51ad7463534dfc253c8d9  ./drivers/soc/google/aoc/aoc_control_dev.c
++d1a82a202da5eb16486b6479d5fd2d3a7449f852122965e0bf12f92bdfb82126  ./drivers/soc/google/aoc/aoc_dummy_drv.c
++397b89876f80a084a831e2fadb5255e21170a869d017286d04b0bbd3145b3151  ./drivers/soc/google/aoc/aoc_firmware.c
++439a777636b3ceb89ad592877d4f6171ef5c1e7508013e9898e8483019388859  ./drivers/soc/google/aoc/aoc_firmware.h
++740659363a99812a1661522a6c59064701d8c1308b7e09359cf12e447ed8f0fa  ./drivers/soc/google/aoc/aoc_ipc_core.c
++23bb9f2f9bcc641fab0826574a416c8c50c325939081bb4a25e5b4b10529296c  ./drivers/soc/google/aoc/aoc_ipc_core.h
++1b90a4e9482f1fb9ea7a43b447fc4f3ac6584709d450e20e77c974f74e77f58e  ./drivers/soc/google/aoc/aoc_ipc_core_internal.h
++cbb03b02e316b34dfae5a655f4a9c320343884ac379c8e9a939a5376a11d7321  ./drivers/soc/google/aoc/aoc_ramdump_regions.h
++ff0f4a36d4224898a9c2add137e536761625e0f36277e5fd2918df52f8786718  ./drivers/soc/google/aoc/aoc_service_core.c
++940e13e4710a2b09bfb7a794646138d66bfcfdfb0f89f8d3b42120e7691432d1  ./drivers/soc/google/aoc/aoc_tbn_service_dev.c
++fd6c92dcd116b5c6ab9076fb6a6e45eaee74bc18c990a5068b1c2a078a6b45d3  ./drivers/soc/google/aoc/aoc_tbn_service_dev.h
++d2e70355e0faf26387101b7eed609e8a51d8fcbe7a61542a85cfaca20f400143  ./drivers/soc/google/aoc/aoc_unit_test_dev.c
++ff070cd0e42fc7613460f8b324a9ba6a2fb3d17e46311535c020b7edc41d93f3  ./drivers/soc/google/aoc/aoc_uwb_platform_drv.c
++39738154a0427aad6430f362a0de669d16f90b2df3e407fe0f23db1dc64c0966  ./drivers/soc/google/aoc/aoc_uwb_service_dev.c
++cc620600fb27f7e1cb698769ff88b8e73580cf052ab4e8dae6b17e173ee8be74  ./drivers/soc/google/aoc/aoc_uwb_service_dev.h
++16c32c10aa5568445acdf423d374c0b586b3af03a60956b4bb217387a2a28b5c  ./drivers/soc/google/aoc/aoc_v1.c
++c6677212317e7baf596841304ef46f12e4bbd90648d57c23929cd5be2bb0ce8e  ./drivers/soc/google/aoc/ion_physical_heap.c
++883e22f41f604e741b2769240cc8bf25f3f3b954cbe9bb6e7a5b2d4fca240a8c  ./drivers/soc/google/aoc/ion_physical_heap.h
++f120a0e1d1c366e8a327aa200cd0f3950be94824246b740e2e7db0d670f20f88  ./drivers/soc/google/aoc/mailbox-wc.c
++533586dd789def1d0d1ad5917c10f8b137bf33a921691e36398ff15cca89b2f2  ./drivers/soc/google/aoc/pixel6a_aoc_platform.c
++dce6b9b6e9f0e1c749b24ecd9fe5dc22c803d18f2ec46cfa2d4ea352aa7e6371  ./drivers/soc/google/aoc/pixel6a_aoc_platform.h
++a2442be0f209dcff85c9e1284e7ccc14cfd3afd7e1b0260f0708b956ca546fd0  ./drivers/soc/google/aoc/uapi/aoc.h
++2403de5af8f671d75fb11259335c641022343ffa04907397a57295fd4b24a13f  ./drivers/soc/google/aoc/uapi/aoc_channel_dev.h
++286a409876c6adb59b1a313a284ada2bd356369270d86268df87d7fcc0baf35b  ./drivers/soc/google/aoc-alsa/Kbuild
++286a409876c6adb59b1a313a284ada2bd356369270d86268df87d7fcc0baf35b  ./drivers/soc/google/aoc-alsa/Makefile
++f6bc32cf072bbb8b29ac895c54d050ba14bcab6d3135e7a99836a89990f3e15b  ./drivers/soc/google/aoc-alsa/aoc_alsa.h
++de39198da495bbc5ba7c4c644c1db04ec628584f50a50d1454d05b6de20ea86e  ./drivers/soc/google/aoc-alsa/aoc_alsa_card.c
++f0fc3afafc8ba779025a77b9df361d35ff73045007d7588d671ddddd546df5d7  ./drivers/soc/google/aoc-alsa/aoc_alsa_compr.c
++c1e3fdd8e58b462f09f054b4c67824a5988b88e04813669c3e6e1d04e4931a1e  ./drivers/soc/google/aoc-alsa/aoc_alsa_ctl.c
++cfb0f35982eb1442aff1bdead5cdcc380aba148a80414b8f2747c85a0bb05ace  ./drivers/soc/google/aoc-alsa/aoc_alsa_dp.c
++41d3f157bfe2e71a65d8ada587dcee5b2f95714fe31af5a1d02357e195938204  ./drivers/soc/google/aoc-alsa/aoc_alsa_drv.c
++d1b695a541335b6398e4d6a6914dd5a38e93bed651f597f3dbfdb192997336cd  ./drivers/soc/google/aoc-alsa/aoc_alsa_drv.h
++8cd7a62b538a407ddfbec18d842c4b98e32aaf7ed2bf4854e56c9fb1f3322c5e  ./drivers/soc/google/aoc-alsa/aoc_alsa_hw.c
++abf8d64af63bb1ba18c0f0be0dcf2abf3de7615e402982f8699501b7f8a28fe0  ./drivers/soc/google/aoc-alsa/aoc_alsa_incall.c
++07053f77294410c4256d091602646281f4fdec08273ad1568023b57a16d460cf  ./drivers/soc/google/aoc-alsa/aoc_alsa_nohost.c
++f80d2b9f3cf6b13d2c7203606b4cbb7e61fb129c56e07b6dc9ddde2c8cc00d9b  ./drivers/soc/google/aoc-alsa/aoc_alsa_path.c
++7c878f9c90f81f9506263e24b585d2ca5b1ccb491d397bfd6f1760502fd2d7eb  ./drivers/soc/google/aoc-alsa/aoc_alsa_path.h
++d713873c70702dee39d4749b1282910d163dabb15d57025c7e021e5e58a4c416  ./drivers/soc/google/aoc-alsa/aoc_alsa_pcm.c
++e771e26875074eec79bddbfb646f02d2f478d3af65c755d010ffd16c7d9cc08a  ./drivers/soc/google/aoc-alsa/aoc_alsa_usb.c
++8a392aa0231710d6b1c3af6a2e7510679ef6fdfa4ae9929772f0ecd66f58bede  ./drivers/soc/google/aoc-alsa/aoc_alsa_voice.c
++72d6a3278193dd59132e35d06d00c3f08cd8fd975cc74f061e14e4c7f0dcbd32  ./drivers/soc/google/aoc-alsa/aoc_alsa_voip.c
++f7a378b3e63c8f282b797655110330dd054e790b916b35fe0e5403d8a20bc381  ./drivers/soc/google/aoc-alsa/audiometrics.h
++cb2f9229f9f19356a41b1c59fbfba18c2550bfa447e61371a70be12918357ed7  ./drivers/soc/google/aoc-alsa/google-aoc-enum.h
++999326933bb594335c5b663493e2483653cf7c29e24465deccbc507d9f7f7aae  ./include/linux/gsa/gsa_aoc.h
++e1b7770cf244dddde4c0a482b724e7a5a30fe57cfd08da4987a5432cef771e05  ./include/linux/gsa/gsa_dsp.h
++efcca67bca487c84395bdc01ff7e0ea42804f6c28416c45e38a2cd4103bdacfc  ./include/linux/gsa/gsa_image_auth.h
++ef1abb09be4776171ef450f210f148b0dddd91f83668ec69d366017b864a76d6  ./include/linux/gsa/gsa_kdn.h
++b31fec54be26a05447da17d67eb80ba551f194e23504c2457e0636ace982abb1  ./include/linux/gsa/gsa_sjtag.h
++a9c6fe6e86e6f56f8295f4b758521cca40b8d7a01c3fb4e2f080e611a05ddd5b  ./include/linux/gsa/gsa_tpu.h
++05785547c4b4502cfade5badcee7c1afe62c447b5354a4174806d275c6e45618  ./include/linux/platform_data/sscoredump.h
++84cbfe3f46a944f93ca67c6b7cb835bde3ca873d48d781bb9c09c7079f3759bc  ./include/linux/trusty/arm_ffa.h
++fff1d7aef34dfacea819adda5ea55023a3f3e3debfee580e425e170bf057ced6  ./include/linux/trusty/sm_err.h
++467d701f1952cb963a30b05ea29367cff4fcbb5393f3f36387f6bbc947e17e84  ./include/linux/trusty/smcall.h
++1e228e8ba46b3ff76f6f5d1181bcbc66cb675748d97cc4311ae17a8ff0763f62  ./include/linux/trusty/trusty.h
++c21791a86620f0cf58ae23d3a02a95e045b880a0a0029e5c523159f91476a54f  ./include/linux/trusty/trusty_ipc.h
++dcc28fc20f63475b19570749b62a0807f5a9e06b9910616012b6783ad543ab04  ./include/uapi/linux/gsa.h
++235c52a830cbaa4e273800a380c88ff05bb5d70bbe4fac57d0539b2033b422c0  ./include/uapi/linux/trusty/ipc.h
+--- a/build-info
++++ b/build-info
+@@ -0,0 +1 @@
++kernel_release=7.3.0-pixel6a.33.fc45.aarch64
+--- a/drivers/soc/google/aoc/Kbuild
++++ b/drivers/soc/google/aoc/Kbuild
+@@ -1,23 +1,9 @@
+-# SPDX-License-Identifier: GPL-2.0
+-
+-ccflags-y	+= -I$(srctree)/../private/google-modules/aoc_ipc
+-ccflags-y	+= -I$(srctree)/../private/google-modules/soc/gs/drivers/dma-buf/heaps
+-ccflags-y	+= -I$(srctree)/../private/google-modules/trusty/include
+-ccflags-y	+= -I$(srctree)/drivers/dma-buf
+-
+-obj-$(CONFIG_WC_MBOX)			+= mailbox-wc.o
+-
+-obj-$(CONFIG_AOC_DRIVER)		+= aoc_core.o
+-aoc_core-objs	:= aoc.o ../aoc_ipc/aoc_ipc_core.o aoc_firmware.o ion_physical_heap.o aoc_service_core.o
+-ifneq ($(filter y, $(CONFIG_SOC_GS101) $(CONFIG_SOC_GS201) $(CONFIG_SOC_ZUMA)),)
+-aoc_core-objs	+= aoc_v1.o
+-endif
+-
+-obj-$(CONFIG_AOC_CHAR_DRIVER)		+= aoc_char_dev.o
+-obj-$(CONFIG_AOC_CONTROL_DRIVER)	+= aoc_control_dev.o
+-obj-$(CONFIG_AOC_CHAN_DRIVER)		+= aoc_channel_dev.o
+-obj-$(CONFIG_AOC_UWB_DRIVER)		+= aoc_uwb_platform_drv.o aoc_uwb_service_dev.o
+-obj-$(CONFIG_AOC_TBN_DRIVER)		+= aoc_tbn_service_dev.o
+-obj-$(CONFIG_AOC_UNIT_TEST_DRIVER) 	+= aoc_unit_test_dev.o
+-
+-headers-y	:= uapi/aoc.h
++# SPDX-License-Identifier: GPL-2.0-only
++ccflags-y += -I$(src) -I$(src)/../../../../include
++ccflags-y += -I$(src)/../../../../include/uapi -I$(GSA_HEADERS)/include
++ccflags-y += -DCONFIG_SOC_GS101=1 -DCONFIG_GSA_MODULE=1
++obj-$(CONFIG_WC_MBOX) += mailbox-wc.o
++obj-$(CONFIG_AOC_DRIVER) += aoc_core.o
++aoc_core-objs := aoc.o aoc_ipc_core.o aoc_firmware.o aoc_service_core.o aoc_v1.o
++obj-$(CONFIG_AOC_DRIVER) += aoc_channel_dev.o aoc_char_dev.o aoc_control_dev.o
++obj-m += pixel6a_aoc_platform.o
+--- a/drivers/soc/google/aoc/Makefile
++++ b/drivers/soc/google/aoc/Makefile
+@@ -1,10 +1,9 @@
+-# SPDX-License-Identifier: GPL-2.0
+-ccflags-y += -I$(src)
+-obj-$(CONFIG_WC_MBOX)		+= mailbox-wc.o
+-obj-$(CONFIG_AOC_DRIVER)	+= aoc_core.o
++# SPDX-License-Identifier: GPL-2.0-only
++ccflags-y += -I$(src) -I$(src)/../../../../include
++ccflags-y += -I$(src)/../../../../include/uapi -I$(GSA_HEADERS)/include
++ccflags-y += -DCONFIG_SOC_GS101=1 -DCONFIG_GSA_MODULE=1
++obj-$(CONFIG_WC_MBOX) += mailbox-wc.o
++obj-$(CONFIG_AOC_DRIVER) += aoc_core.o
+ aoc_core-objs := aoc.o aoc_ipc_core.o aoc_firmware.o aoc_service_core.o aoc_v1.o
+-# Local (S.2.3): Android's device and control drivers unchanged. aoc_channel_dev
+-# reports every system sleep to the USF service (SUSPEND_PREPARE/WAKEUP_COMPLETE) and
+-# provides the channels /dev/acd-*, aoc_char_dev the character devices (e.g.
+-# acd-debug), aoc_control_dev the statistics under .../control/.
+-obj-$(CONFIG_AOC_DRIVER)	+= aoc_channel_dev.o aoc_char_dev.o aoc_control_dev.o
++obj-$(CONFIG_AOC_DRIVER) += aoc_channel_dev.o aoc_char_dev.o aoc_control_dev.o
++obj-m += pixel6a_aoc_platform.o
+--- a/drivers/soc/google/aoc/aoc.c
++++ b/drivers/soc/google/aoc/aoc.c
+@@ -39,14 +39,10 @@
+ #include <linux/wait.h>
+ #include <linux/workqueue.h>
+ #include <linux/mutex.h>
+-#include <soc/google/acpm_ipc_ctrl.h>
+-#include <soc/google/debug-snapshot.h>
+-#include <soc/google/exynos-cpupm.h>
+-#include <soc/google/exynos-pmu-if.h>
+-#include <soc/google/gs-chipid.h>
+ 
+ #include <linux/gsa/gsa_aoc.h>
+ 
++#include "pixel6a_aoc_platform.h"
+ #include "aoc_firmware.h"
+ #include "aoc_ramdump_regions.h"
+ 
+@@ -103,11 +99,11 @@
+ module_param(aoc_autoload_firmware, bool, 0644);
+ MODULE_PARM_DESC(aoc_autoload_firmware, "Automatically load firmware if true");
+ 
+-static bool aoc_disable_restart = false;
+-module_param(aoc_disable_restart, bool, 0644);
++static bool aoc_disable_restart = true;
++module_param(aoc_disable_restart, bool, 0444);
+ MODULE_PARM_DESC(aoc_disable_restart, "Prevent AoC from restarting after crashing.");
+ 
+-static bool aoc_panic_on_req_timeout = true;
++static bool aoc_panic_on_req_timeout = false;
+ module_param(aoc_panic_on_req_timeout, bool, 0644);
+ MODULE_PARM_DESC(aoc_panic_on_req_timeout, "Enable kernel panic when aoc_req times out.");
+ 
+@@ -528,14 +524,14 @@
+ 	if ((dt_prevent_aoc_load) && (!first_load_prevented)) {
+ 		dev_err(dev, "DTS settings prevented AoC firmware from being loaded\n");
+ 		first_load_prevented = true;
+-		return;
++		goto free_fw;
+ 	}
+ 
+ 	aoc_board_config_parse(prvdata->dev->of_node, &board_id, &board_rev);
+ 
+ 	if (!fw) {
+ 		dev_err(dev, "Failed to load AoC firmware image\n");
+-		return;
++		goto free_fw;
+ 	}
+ 
+ 	if (prvdata->force_release_aoc) {
+@@ -550,8 +546,6 @@
+ 			fw_data[i].value = board_rev;
+ 	}
+ 
+-	request_aoc_on(prvdata, true);
+-
+ 	if (!fw->data) {
+ 		dev_err(dev, "firmware image contains no data\n");
+ 		goto free_fw;
+@@ -608,11 +602,16 @@
+ 	{
+ 		bool commit_rc = _aoc_fw_commit(fw, aoc_dram_virt_mapping + AOC_BINARY_DRAM_OFFSET);
+ 		if (!commit_rc) {
+-			dev_err(dev, "FW commit failed!\n");
++			dev_err(dev, "Firmware copy failed.\n");
++			goto free_fw;
+ 		}
+ 	}
+ 
+ 	gsa_enabled = of_property_read_bool(prvdata->dev->of_node, "gsa-enabled");
++	if (!gsa_enabled) {
++		dev_err(dev, "Use authenticated GSA firmware loading.\n");
++		goto free_fw;
++	}
+ 
+ 	if (gsa_enabled) {
+ 		int rc;
+@@ -627,6 +626,8 @@
+ 		write_reset_trampoline(fw);
+ 	}
+ 
++	request_aoc_on(prvdata, true);
++
+ 	aoc_pass_fw_information(aoc_dram_translate(prvdata, ipc_offset),
+ 			fw_data, ARRAY_SIZE(fw_data));
+ 
+@@ -634,7 +635,7 @@
+ 
+ 	/* AOC needs DRAM while booting, so prevent AP from sleep. */
+ 	dev_info(dev, "preventing AP from sleep for 2 sec for aoc boot\n");
+-	disable_power_mode(0, POWERMODE_TYPE_SYSTEM);
++	pixel6a_aoc_boot_hold(true);
+ 	prvdata->ipc_base = aoc_dram_translate(prvdata, ipc_offset);
+ 
+ 	/* start AOC */
+@@ -646,7 +647,7 @@
+ 			 * Local: Android never releases the SICD block here
+ 			 * (SICD would stay blocked until reboot) - release it.
+ 			 */
+-			enable_power_mode(0, POWERMODE_TYPE_SYSTEM);
++			pixel6a_aoc_boot_hold(false);
+ 			goto free_fw;
+ 		}
+ 	} else {
+@@ -662,15 +663,19 @@
+ 
+ 	msleep(2000);
+ 	dev_info(dev, "re-enabling low power mode\n");
+-	enable_power_mode(0, POWERMODE_TYPE_SYSTEM);
++	pixel6a_aoc_boot_hold(false);
+ 
+ 	release_firmware(fw);
++	atomic_set(&prvdata->fw_load_active, 0);
++	complete_all(&prvdata->fw_load_done);
+ 	return;
+ 
+ free_fw:
+ 	/* Change aoc_state to offline due to abnormal firmware */
+ 	aoc_state = AOC_STATE_OFFLINE;
+ 	release_firmware(fw);
++	atomic_set(&prvdata->fw_load_active, 0);
++	complete_all(&prvdata->fw_load_done);
+ }
+ 
+ phys_addr_t aoc_service_ring_base_phys_addr(struct aoc_service_dev *dev, aoc_direction dir,
+@@ -898,12 +903,21 @@
+ int start_firmware_load(struct device *dev)
+ {
+ 	struct aoc_prvdata *prvdata = dev_get_drvdata(dev);
+-
++	int ret;
++
++	if (atomic_cmpxchg(&prvdata->fw_load_active, 0, 1))
++		return -EBUSY;
++	reinit_completion(&prvdata->fw_load_done);
+ 	dev_notice(dev, "attempting to load firmware \"%s\"\n",
+ 		   prvdata->firmware_name);
+-	return request_firmware_nowait(THIS_MODULE, true,
++	ret = request_firmware_nowait(THIS_MODULE, true,
+ 				       prvdata->firmware_name, dev, GFP_KERNEL,
+ 				       dev, aoc_fw_callback);
++	if (ret) {
++		atomic_set(&prvdata->fw_load_active, 0);
++		complete_all(&prvdata->fw_load_done);
++	}
++	return ret;
+ }
+ 
+ static ssize_t firmware_show(struct device *dev, struct device_attribute *attr,
+@@ -2290,7 +2304,7 @@
+ {
+ 	/* Shim: ION/dma-buf handle translation needs the Samsung dma-heap
+ 	 * driver, which is not wired up here. Not needed for basic audio. */
+-	return -EINVAL;
++	return -EOPNOTSUPP;
+ }
+ 
+ static int platform_probe_parse_dt(struct device *dev, struct device_node *aoc_node)
+@@ -2372,6 +2386,13 @@
+ 		goto err_failed_prvdata_alloc;
+ 	}
+ 	platform_set_drvdata(pdev, prvdata);
++	init_completion(&prvdata->fw_load_done);
++	complete_all(&prvdata->fw_load_done);
++
++	if (!of_property_read_bool(aoc_node, "gsa-enabled") || !aoc_disable_restart) {
++		rc = -EOPNOTSUPP;
++		goto err_failed_prvdata_alloc;
++	}
+ 
+ 	if (platform_probe_parse_dt(dev, aoc_node) < 0) {
+ 		rc = -EINVAL;
+@@ -2389,7 +2410,7 @@
+ 	prvdata->disable_monitor_mode = 0;
+ 	prvdata->enable_uart_tx = 0;
+ 	prvdata->force_voltage_nominal = 0;
+-	prvdata->no_ap_resets = 0;
++	prvdata->no_ap_resets = 1;
+ 	prvdata->reset_hysteresis_trigger_ms = 10000;
+ 	prvdata->last_reset_time_ns = ktime_get_real_ns();
+ 	prvdata->reset_wait_time_index = 0;
+@@ -2467,7 +2488,7 @@
+ 		 * AoC SysMMU is programmed by the GSA/hwmgr in the secure world. Without
+ 		 * an iommus phandle there are no SysMMU IRQs - mark as invalid.
+ 		 */
+-		dev_info(dev, "kein iommus-phandle – SysMMU über GSA (ok)\n");
++		dev_info(dev, "GSA supplies AOC IOMMU setup.\n");
+ 		prvdata->iommu_nonsecure_irq = 0;
+ 		prvdata->iommu_secure_irq = 0;
+ 	} else {
+@@ -2483,11 +2504,7 @@
+ 	aoc_sram_virt_mapping = devm_ioremap_resource(dev, aoc_sram_resource);
+ 
+ 	prvdata->dram_size = resource_size(&prvdata->dram_resource);
+-	if (!devm_request_mem_region(dev, prvdata->dram_resource.start, prvdata->dram_size, dev_name(dev))) {
+-		dev_err(dev, "Failed to claim dram resource %pR\n", &prvdata->dram_resource);
+-		rc = -EIO;
+-		goto err_sram_dram_map;
+-	}
++	/* The no-map Device Tree reservation already owns this memory. */
+ 
+ 	aoc_dram_virt_mapping = devm_ioremap_wc(dev, prvdata->dram_resource.start, prvdata->dram_size);
+ 
+@@ -2531,7 +2548,7 @@
+ 		 * secure world (gsa-enabled). A Linux IOMMU domain is therefore
+ 		 * not needed; without a sysmmu_asoc driver there is none - continue.
+ 		 */
+-		dev_info(dev, "keine Linux-IOMMU-Domäne – SysMMU über GSA (ok)\n");
++		dev_info(dev, "GSA supplies the secure AOC IOMMU domain.\n");
+ 	}
+ 
+ 	aoc_configure_ssmt(pdev);
+@@ -2620,7 +2637,11 @@
+ 	pr_debug("platform_remove\n");
+ 
+ 	prvdata = platform_get_drvdata(pdev);
+-	acpm_ipc_release_channel(pdev->dev.of_node, prvdata->acpm_async_id);
++	wait_for_completion(&prvdata->fw_load_done);
++	cancel_delayed_work_sync(&prvdata->monitor_work);
++	cancel_work_sync(&prvdata->online_work);
++	cancel_work_sync(&prvdata->watchdog_work);
++	configure_crash_interrupts(prvdata, false);
+ 	for (i = 0; i < prvdata->sensor_power_count; i++) {
+ 		if (prvdata->sensor_regulator[i]) {
+ 			regulator_put(prvdata->sensor_regulator[i]);
+@@ -2686,6 +2707,7 @@
+ {
+ 	pr_debug("system driver exit\n");
+ 
++	platform_device_unregister(&sscd_dev);
+ 	platform_driver_unregister(&aoc_driver);
+ 
+ 	bus_unregister(&aoc_bus_type);
+--- a/drivers/soc/google/aoc/aoc.h
++++ b/drivers/soc/google/aoc/aoc.h
+@@ -13,6 +13,7 @@
+ #define AOC_H
+ 
+ #include <linux/cdev.h>
++#include <linux/completion.h>
+ #include <linux/delay.h>
+ #include <linux/device.h>
+ #include <linux/interrupt.h>
+@@ -21,7 +22,6 @@
+ #include <linux/platform_device.h>
+ #include <linux/sizes.h>
+ #include <linux/timer.h>
+-#include <soc/google/debug-snapshot.h>
+ #include "aoc_ipc_core.h"
+ 
+ /* TODO: Remove internal calls, or promote to "public" */
+@@ -88,6 +88,8 @@
+ 				bool mapped, void *ctx);
+ 
+ struct aoc_prvdata {
++	struct completion fw_load_done;
++	atomic_t fw_load_active;
+ 	struct mbox_slot *mbox_channels;
+ 	struct aoc_service_dev **services;
+ 
+--- a/drivers/soc/google/aoc/aoc_v1.c
++++ b/drivers/soc/google/aoc/aoc_v1.c
+@@ -11,9 +11,6 @@
+ #include <linux/of_irq.h>
+ #include <linux/platform_device.h>
+ #include <linux/pm_runtime.h>
+-#include <soc/google/exynos-cpupm.h>
+-#include <soc/google/exynos-pmu-if.h>
+-#include <soc/google/acpm_ipc_ctrl.h>
+ 
+ #if IS_ENABLED(CONFIG_EXYNOS_ITMON)
+ #include <soc/google/exynos-itmon.h>
+@@ -55,18 +52,6 @@
+ }
+ #endif
+ 
+-static void acpm_aoc_reset_callback(unsigned int *cmd, unsigned int size)
+-{
+-	struct aoc_prvdata *prvdata;
+-
+-	if (!aoc_platform_device)
+-		return;
+-
+-	prvdata = platform_get_drvdata(aoc_platform_device);
+-	prvdata->aoc_reset_done = true;
+-	wake_up(&prvdata->aoc_reset_wait_queue);
+-}
+-
+ bool aoc_release_from_reset(struct aoc_prvdata *prvdata)
+ {
+ 	u32 pcu_value;
+@@ -105,128 +90,18 @@
+ }
+ EXPORT_SYMBOL_GPL(wait_for_aoc_status);
+ 
+-__attribute__((unused))
+ int aoc_watchdog_restart(struct aoc_prvdata *prvdata,
+-	struct aoc_module_parameters *aoc_module_params)
+-{
+-	/* 4100 * 0.244 us * 100 = 100 ms */
+-	const int aoc_watchdog_value_ssr = 4100 * 100;
+-	const int aoc_reset_timeout_ms = 1000;
+-	const int aoc_reset_tries = 3;
+-	const u32 aoc_watchdog_control_ssr = 0x3F;
+-	const unsigned int custom_in_offset = 0x3AC4;
+-	const unsigned int custom_out_offset = 0x3AC0;
+-	int aoc_req_rc, rc;
+-	void __iomem *pcu;
+-	unsigned int custom_in;
+-	unsigned int custom_out;
+-	int ret;
+-	bool aoc_reset_successful;
+-	int i;
+-
+-	pcu = aoc_sram_translate(prvdata->aoc_pcu_base);
+-	if (!pcu)
+-		return -ENODEV;
+-
+-	if (*(aoc_module_params->aoc_disable_restart))
+-		return AOC_RESTART_DISABLED_RC;
+-
+-	aoc_reset_successful = false;
+-	for (i = 0; i < aoc_reset_tries; i++) {
+-		dev_info(prvdata->dev, "asserting aoc_req\n");
+-		request_aoc_on(prvdata, true);
+-		aoc_req_rc = wait_for_aoc_status(prvdata, true);
+-		if (aoc_req_rc) {
+-			dev_err(prvdata->dev, "timed out waiting for aoc_ack\n");
+-			notify_timeout_aoc_status();
+-			continue;
+-		}
+-		dev_info(prvdata->dev, "resetting aoc\n");
+-		writel(AOC_PCU_WATCHDOG_KEY_UNLOCK, pcu + AOC_PCU_WATCHDOG_KEY_OFFSET);
+-		if ((readl(pcu + AOC_PCU_WATCHDOG_CONTROL_OFFSET) &
+-				AOC_PCU_WATCHDOG_CONTROL_KEY_ENABLED_MASK) == 0) {
+-			dev_err(prvdata->dev, "unlock aoc watchdog failed\n");
+-		}
+-		writel(aoc_watchdog_value_ssr, pcu + AOC_PCU_WATCHDOG_VALUE_OFFSET);
+-		writel(aoc_watchdog_control_ssr, pcu + AOC_PCU_WATCHDOG_CONTROL_OFFSET);
+-
+-		dev_info(prvdata->dev, "waiting for aoc reset to finish\n");
+-		if (wait_event_timeout(prvdata->aoc_reset_wait_queue, prvdata->aoc_reset_done,
+-				       aoc_reset_timeout_ms) == 0) {
+-			ret = exynos_pmu_read(custom_out_offset, &custom_out);
+-			dev_err(prvdata->dev,
+-				"AoC reset timeout custom_out=%d, ret=%d\n", custom_out, ret);
+-			ret = exynos_pmu_read(custom_in_offset, &custom_in);
+-			dev_err(prvdata->dev,
+-				"AoC reset timeout custom_in=%d, ret=%d\n", custom_in, ret);
+-			dev_err(prvdata->dev, "PCU_WATCHDOG_CONTROL = 0x%x\n",
+-				readl(pcu + AOC_PCU_WATCHDOG_CONTROL_OFFSET));
+-			dev_err(prvdata->dev, "PCU_WATCHDOG_VALUE = 0x%x\n",
+-				readl(pcu + AOC_PCU_WATCHDOG_VALUE_OFFSET));
+-		} else {
+-			aoc_reset_successful = true;
+-			break;
+-		}
+-	}
+-
+-	if (aoc_req_rc && *(aoc_module_params->aoc_panic_on_req_timeout)) {
+-		dev_err(prvdata->dev, "timed out too many times waiting for aoc_ack, triggering kernel panic\n");
+-		/* Sleep to ensure aocd can process notification of timeout before panic */
+-		msleep(1000);
+-		panic("AoC kernel panic: timed out waiting for aoc_ack");
+-	}
+-
+-	if (!aoc_reset_successful) {
+-		/* Trigger acpm ramdump since we timed out the aoc reset request */
+-		dbg_snapshot_emergency_reboot("AoC Restart timed out");
+-		return -ETIMEDOUT;
+-	}
+-	reset_sensor_power(prvdata, false);
+-	dev_info(prvdata->dev, "aoc reset finished\n");
+-	prvdata->aoc_reset_done = false;
+-
+-	/* Restore IOMMU settings by briefly setting AoC to runtime active. Since IOMMU is a
+-	 * supplier to AoC, it will be set to runtime active as a side effect. */
+-	rc = pm_runtime_set_active(prvdata->dev);
+-	if (rc < 0) {
+-		dev_err(prvdata->dev, "iommu restore failed: pm_runtime_resume rc = %d\n", rc);
+-		return rc;
+-	}
+-	rc = pm_runtime_set_suspended(prvdata->dev);
+-	if (rc < 0) {
+-		dev_err(prvdata->dev, "iommu restore failed: pm_runtime_suspend rc = %d\n", rc);
+-		return rc;
+-	}
+-
+-	rc = start_firmware_load(prvdata->dev);
+-	if (rc) {
+-		dev_err(prvdata->dev, "load aoc firmware failed: rc = %d\n", rc);
+-		return rc;
+-	}
+-
+-	return rc;
++    struct aoc_module_parameters *aoc_module_params)
++{
++    /* The ACPM reset callback is not available on this RAM test kernel. */
++    return AOC_RESTART_DISABLED_RC;
+ }
+ EXPORT_SYMBOL_GPL(aoc_watchdog_restart);
+ 
+ int platform_specific_probe(struct platform_device *pdev, struct aoc_prvdata *prvdata)
+ {
+-	unsigned int acpm_async_size;
+-	struct device *dev = &pdev->dev;
+-	struct device_node *aoc_node = dev->of_node;
+-
+-	int rc = 0, ret = acpm_ipc_request_channel(aoc_node, acpm_aoc_reset_callback,
+-				       &prvdata->acpm_async_id, &acpm_async_size);
+-	if (ret < 0) {
+-		dev_err(dev, "failed to register acpm aoc reset callback\n");
+-		rc = -EIO;
+-	}
+-
+-#if IS_ENABLED(CONFIG_EXYNOS_ITMON)
+-	prvdata->itmon_nb.notifier_call = aoc_itmon_notifier;
+-	itmon_notifier_chain_register(&prvdata->itmon_nb);
+-#endif
+-
+-	return rc;
++    dev_info(&pdev->dev, "AOC restart stays disabled for this RAM test.\n");
++    return 0;
+ }
+ EXPORT_SYMBOL_GPL(platform_specific_probe);
+ 
+--- a/drivers/soc/google/aoc/pixel6a_aoc_platform.c
++++ b/drivers/soc/google/aoc/pixel6a_aoc_platform.c
+@@ -0,0 +1,93 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#include <linux/io.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/of_address.h>
++#include <linux/mutex.h>
++#include <linux/pm_qos.h>
++#include <linux/pm_wakeup.h>
++#include "pixel6a_aoc_platform.h"
++
++static bool enable;
++module_param(enable, bool, 0400);
++MODULE_PARM_DESC(enable, "Read verified Bluejay product and revision registers");
++static u32 revision, chip_type, product_id;
++static struct wakeup_source *boot_wakeup;
++static struct pm_qos_request boot_latency;
++static DEFINE_MUTEX(boot_lock);
++static bool boot_held;
++
++u32 gs_chipid_get_revision(void) { return revision; }
++EXPORT_SYMBOL_GPL(gs_chipid_get_revision);
++u32 gs_chipid_get_type(void) { return chip_type; }
++EXPORT_SYMBOL_GPL(gs_chipid_get_type);
++u32 gs_chipid_get_product_id(void) { return product_id; }
++EXPORT_SYMBOL_GPL(gs_chipid_get_product_id);
++
++void pixel6a_aoc_boot_hold(bool hold)
++{
++    mutex_lock(&boot_lock);
++    if (hold && !boot_held) {
++        __pm_stay_awake(boot_wakeup);
++        cpu_latency_qos_add_request(&boot_latency, 0);
++        boot_held = true;
++    } else if (!hold && boot_held) {
++        cpu_latency_qos_remove_request(&boot_latency);
++        __pm_relax(boot_wakeup);
++        boot_held = false;
++    }
++    mutex_unlock(&boot_lock);
++}
++EXPORT_SYMBOL_GPL(pixel6a_aoc_boot_hold);
++
++static int __init pixel6a_aoc_platform_init(void)
++{
++    struct device_node *node;
++    struct resource resource;
++    void __iomem *chipid;
++    u32 product, subrev;
++    int ret;
++
++    if (!enable || !of_machine_is_compatible("google,gs101-bluejay"))
++        return -ENODEV;
++    node = of_find_node_by_path("/chipid@10000000");
++    if (node) {
++        ret = of_address_to_resource(node, 0, &resource);
++        of_node_put(node);
++    } else {
++        /* Use the pinned GS101 product and revision resource. */
++        resource.start = 0x10000000;
++        resource.end = resource.start + 0x20 - 1;
++        ret = 0;
++    }
++    if (ret || resource.start != 0x10000000 || resource_size(&resource) < 0x14)
++        return -EINVAL;
++    chipid = ioremap(resource.start, 0x20);
++    if (!chipid)
++        return -ENOMEM;
++    /* Read only the documented product and revision registers. */
++    product = readl(chipid);
++    subrev = readl(chipid + 0x10);
++    iounmap(chipid);
++    product_id = product & 0xfffff000;
++    chip_type = product & 0xff;
++    revision = ((product & 0xf) << 4) | ((subrev >> 16) & 0xf);
++    if (product_id != 0x09845000)
++        return -ENODEV;
++    boot_wakeup = wakeup_source_register(NULL, "pixel6a-aoc-boot");
++    if (!boot_wakeup)
++        return -ENOMEM;
++    pr_info("pixel6a-aoc: product=%08x revision=%02x type=%02x\n",
++            product_id, revision, chip_type);
++    return 0;
++}
++
++static void __exit pixel6a_aoc_platform_exit(void)
++{
++    pixel6a_aoc_boot_hold(false);
++    wakeup_source_unregister(boot_wakeup);
++}
++module_init(pixel6a_aoc_platform_init);
++module_exit(pixel6a_aoc_platform_exit);
++MODULE_LICENSE("GPL");
++MODULE_DESCRIPTION("Bluejay AOC product reads and boot wake hold");
+--- a/drivers/soc/google/aoc/pixel6a_aoc_platform.h
++++ b/drivers/soc/google/aoc/pixel6a_aoc_platform.h
+@@ -0,0 +1,9 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef PIXEL6A_AOC_PLATFORM_H
++#define PIXEL6A_AOC_PLATFORM_H
++#include <linux/types.h>
++u32 gs_chipid_get_revision(void);
++u32 gs_chipid_get_type(void);
++u32 gs_chipid_get_product_id(void);
++void pixel6a_aoc_boot_hold(bool hold);
++#endif
+--- a/drivers/soc/google/aoc-alsa/Kbuild
++++ b/drivers/soc/google/aoc-alsa/Kbuild
+@@ -1,14 +1,7 @@
+ # SPDX-License-Identifier: GPL-2.0
+-#
+-# ASoC-based ALSA driver gluing all the audio amplifier drivers
+-#
+-
+-obj-$(CONFIG_AOC_DRIVER)	+= aoc_alsa_dev.o
+-obj-$(CONFIG_AOC_DRIVER)	+= aoc_alsa_dev_util.o
+-aoc_alsa_dev_util-objs		:= aoc_alsa_path.o aoc_alsa_drv.o \
+-				   aoc_alsa_pcm.o aoc_alsa_voice.o \
+-				   aoc_alsa_compr.o aoc_alsa_ctl.o aoc_alsa_hw.o \
+-				   aoc_alsa_nohost.o aoc_alsa_incall.o  aoc_alsa_voip.o \
+-				   aoc_alsa_usb.o aoc_alsa_dp.o
+-aoc_alsa_dev-objs		:= aoc_alsa_card.o
+-
++ccflags-y += -I$(src)/../../../../include -I$(src)/../../../../include/uapi -DCONFIG_SOC_GS101=1 -I$(src) -I$(src)/../aoc 
++obj-$(CONFIG_AOC_ALSA) += aoc_alsa_dev.o aoc_alsa_dev_util.o
++aoc_alsa_dev_util-objs := aoc_alsa_path.o aoc_alsa_drv.o aoc_alsa_pcm.o \
++	aoc_alsa_voice.o aoc_alsa_compr.o aoc_alsa_ctl.o aoc_alsa_hw.o \
++	aoc_alsa_nohost.o aoc_alsa_incall.o aoc_alsa_voip.o
++aoc_alsa_dev-objs := aoc_alsa_card.o
+--- a/drivers/soc/google/aoc-alsa/Makefile
++++ b/drivers/soc/google/aoc-alsa/Makefile
+@@ -1,5 +1,5 @@
+ # SPDX-License-Identifier: GPL-2.0
+-ccflags-y += -I$(src) -I$(src)/../aoc -I$(srctree)/sound/usb
++ccflags-y += -I$(src)/../../../../include -I$(src)/../../../../include/uapi -DCONFIG_SOC_GS101=1 -I$(src) -I$(src)/../aoc 
+ obj-$(CONFIG_AOC_ALSA) += aoc_alsa_dev.o aoc_alsa_dev_util.o
+ aoc_alsa_dev_util-objs := aoc_alsa_path.o aoc_alsa_drv.o aoc_alsa_pcm.o \
+ 	aoc_alsa_voice.o aoc_alsa_compr.o aoc_alsa_ctl.o aoc_alsa_hw.o \
+--- a/drivers/soc/google/aoc-alsa/aoc_alsa.h
++++ b/drivers/soc/google/aoc-alsa/aoc_alsa.h
+@@ -33,7 +33,8 @@
+ 
+ #include "aoc-interface.h"
+ #include "google-aoc-enum.h"
+-#include "usbaudio.h"
++#include <linux/usb.h>
++struct snd_usb_audio;
+ 
+ #define AOC_SND_CARD "aoc-snd-card"
+ #define ALSA_AOC_CMD "alsa-aoc"
+--- a/drivers/soc/google/aoc-alsa/aoc_alsa_card.c
++++ b/drivers/soc/google/aoc-alsa/aoc_alsa_card.c
+@@ -1857,7 +1857,7 @@
+ 	chip->voice_pcm_wait_time_in_ms = DEFAULT_VOICE_PCM_WAIT_TIME_IN_MSECS;
+ 
+ 	/* Default values for playback volume and mute */
+-	chip->volume = 1000;
++	chip->volume = 1;
+ 	chip->mute = 1;
+ 
+ 	/* Default values for incall mic gain and mute */
+@@ -1878,6 +1878,20 @@
+ 
+ 	of_node_put(aoc_node);
+ 	return 0;
++}
++
++static const struct snd_soc_dapm_widget bluejay_speaker_widgets[] = {
++    SND_SOC_DAPM_SPK("Left Speaker", NULL),
++    SND_SOC_DAPM_SPK("Right Speaker", NULL),
++};
++static const struct snd_soc_dapm_route bluejay_speaker_routes[] = {
++    { "Left Speaker", NULL, "SPK" },
++    { "Right Speaker", NULL, "R SPK" },
++};
++
++static void aoc_card_wakeup_release(void *data)
++{
++	wakeup_source_unregister(data);
+ }
+ 
+ static int aoc_snd_card_probe(struct platform_device *pdev)
+@@ -1927,6 +1941,11 @@
+ 	}
+ 
+ 	pdata->g_chip.wakelock = wakeup_source_register(dev, dev_name(dev));
++	if (!pdata->g_chip.wakelock)
++		return -ENOMEM;
++	ret = devm_add_action_or_reset(dev, aoc_card_wakeup_release, pdata->g_chip.wakelock);
++	if (ret)
++		return ret;
+ 
+ 	card->driver_name = AOC_SND_CARD;
+ 	card->owner = THIS_MODULE;
+@@ -1939,6 +1958,18 @@
+ 		goto err;
+ 	}
+ 
++    if (of_machine_is_compatible("google,gs101-bluejay")) {
++        int i;
++        for (i = 0; i < card->num_links; i++) {
++            if (card->dai_link[i].id == TDM_0_RX && card->dai_link[i].num_codecs == 2) {
++                card->dapm_widgets = bluejay_speaker_widgets;
++                card->num_dapm_widgets = ARRAY_SIZE(bluejay_speaker_widgets);
++                card->dapm_routes = bluejay_speaker_routes;
++                card->num_dapm_routes = ARRAY_SIZE(bluejay_speaker_routes);
++                break;
++            }
++        }
++    }
+ 	snd_soc_card_set_drvdata(card, &pdata->g_chip);
+ 	ret = snd_soc_register_card(card);
+ 	if (ret < 0) {
+@@ -1949,6 +1980,7 @@
+ 		goto err;
+ 	}
+ 
++	platform_set_drvdata(pdev, card);
+ 	return 0;
+ 
+ err:
+--- a/drivers/soc/google/aoc-alsa/aoc_alsa_ctl.c
++++ b/drivers/soc/google/aoc-alsa/aoc_alsa_ctl.c
+@@ -104,6 +104,40 @@
+ 	return 0;
+ }
+ 
++static int snd_aoc_ctl_put(struct snd_kcontrol *kcontrol,
++                          struct snd_ctl_elem_value *ucontrol)
++{
++    struct aoc_chip *chip = snd_kcontrol_chip(kcontrol);
++    long value = ucontrol->value.integer.value[0];
++    int old_volume, old_mute, ret, changed;
++
++    if (!chip)
++        return -ENODEV;
++    if (value < 0 ||
++        value > (kcontrol->private_value == PCM_PLAYBACK_VOLUME ? CTRL_VOL_MAX : 1))
++        return -EINVAL;
++    if (mutex_lock_interruptible(&chip->audio_mutex))
++        return -EINTR;
++    old_volume = chip->volume;
++    old_mute = chip->mute;
++    if (kcontrol->private_value == PCM_PLAYBACK_VOLUME)
++        chip->volume = alsa2chip(value);
++    else if (kcontrol->private_value == PCM_PLAYBACK_MUTE)
++        chip->mute = !value;
++    else {
++        mutex_unlock(&chip->audio_mutex);
++        return -EINVAL;
++    }
++    changed = old_volume != chip->volume || old_mute != chip->mute;
++    ret = changed ? aoc_audio_set_ctls(chip) : 0;
++    if (ret < 0) {
++        chip->volume = old_volume;
++        chip->mute = old_mute;
++    }
++    mutex_unlock(&chip->audio_mutex);
++    return ret < 0 ? ret : changed;
++}
++
+ static int snd_aoc_ctl_get(struct snd_kcontrol *kcontrol,
+ 			   struct snd_ctl_elem_value *ucontrol)
+ {
+@@ -117,7 +151,7 @@
+ 	if (kcontrol->private_value == PCM_PLAYBACK_VOLUME)
+ 		ucontrol->value.integer.value[0] = chip2alsa(chip->volume);
+ 	else if (kcontrol->private_value == PCM_PLAYBACK_MUTE)
+-		ucontrol->value.integer.value[0] = chip->mute;
++		ucontrol->value.integer.value[0] = !chip->mute;
+ 
+ 	mutex_unlock(&chip->audio_mutex);
+ 	return 0;
+@@ -2455,12 +2489,11 @@
+ 		.iface = SNDRV_CTL_ELEM_IFACE_MIXER,
+ 		.name = "PCM Playback Volume",
+ 		.index = 0,
+-		.access = SNDRV_CTL_ELEM_ACCESS_READWRITE |
+-			  SNDRV_CTL_ELEM_ACCESS_TLV_READ,
++		.access = SNDRV_CTL_ELEM_ACCESS_READWRITE,
+ 		.private_value = PCM_PLAYBACK_VOLUME,
+ 		.info = snd_aoc_ctl_info,
+ 		.get = snd_aoc_ctl_get,
+-		.put = NULL,
++		.put = snd_aoc_ctl_put,
+ 		.count = 1,
+ 	},
+ 	{
+@@ -2471,7 +2504,7 @@
+ 		.private_value = PCM_PLAYBACK_MUTE,
+ 		.info = snd_aoc_ctl_info,
+ 		.get = snd_aoc_ctl_get,
+-		.put = NULL,
++		.put = snd_aoc_ctl_put,
+ 		.count = 1,
+ 	},
+ 	{
+--- a/drivers/soc/google/aoc-alsa/aoc_alsa_hw.c
++++ b/drivers/soc/google/aoc-alsa/aoc_alsa_hw.c
+@@ -3123,7 +3123,7 @@
+ 		if (dst == -1)
+ 			continue;
+ 
+-		err = aoc_audio_volume_set(chip, chip->volume, src, dst);
++		err = aoc_audio_volume_set(chip, chip->mute ? 0 : chip->volume, src, dst);
+ 		if (err < 0) {
+ 			pr_err("ERR:%d in volume setting\n", err);
+ 			goto out;
+--- a/drivers/soc/google/aoc-alsa/aoc_alsa_path.c
++++ b/drivers/soc/google/aoc-alsa/aoc_alsa_path.c
+@@ -12,7 +12,6 @@
+ #include <linux/device.h>
+ #include <linux/module.h>
+ #include <linux/of.h>
+-#include <linux/of_gpio.h>
+ #include <linux/platform_device.h>
+ #include <linux/string.h>
+ #include <sound/soc.h>
+--- a/drivers/soc/google/aoc-alsa/aoc_alsa_pcm.c
++++ b/drivers/soc/google/aoc-alsa/aoc_alsa_pcm.c
+@@ -431,7 +431,7 @@
+ 	pr_debug("rtd->pcm->nonatomic = %d\n", rtd->pcm->nonatomic);
+ 
+ 	/* TODO: refactor needed on mapping between device number and entrypoint */
+-	alsa_stream->entry_point_idx = (idx == 7) ? HAPTICS : idx;
++	alsa_stream->entry_point_idx = AOC_ID_TO_INDEX(rtd->dai_link->id);
+ 	mutex_unlock(&chip->audio_mutex);
+ 
+ 	return 0;
+--- a/include/linux/gsa/gsa_aoc.h
++++ b/include/linux/gsa/gsa_aoc.h
+@@ -0,0 +1,98 @@
++/* SPDX-License-Identifier: GPL-2.0-only
++ *
++ * Copyright (C) 2021 Google LLC
++ */
++#ifndef __LINUX_GSA_AOC_H
++#define __LINUX_GSA_AOC_H
++
++#include <linux/device.h>
++#include <linux/types.h>
++
++/*
++ * GSA AOC Firmware Management interface
++ */
++
++/**
++ * gsa_load_aoc_fw_image() - load specified AOC firmware image
++ * @gsa: pointer to GSA &struct device
++ * @img_hdr: dma address of AOC image meta information
++ * @img_body: physical address of AOC image body
++ *
++ * This routine authenticates, locks and loads AOC firmware image specified by
++ * @img_hdr/@img_body parameters.
++ *
++ * The AOC firmware image consists of two parts: a header (always 4K in size)
++ * containing image meta information (including authentication parameters and
++ * loading instructions) and image body which contains firmware itself. The
++ * image header must be loaded into memory region allocated by calling
++ * dma_alloc_coherent() for GSA device. This memory chunk can be discarded
++ * after gsa_load_aoc_fw_image() call is complete. Firmware image body should
++ * be loaded into physically contiguous memory region with base address matching
++ * the AOC load address specified within AOC image header. This buffer becomes
++ * inaccessible for duration of this call and remains inaccessible after if load
++ * operation is successful.
++ *
++ * In general, the following sequence should happen:
++ *   - GSA copies in the image header then authenticates and validates it
++ *   - GSA locks down memory region containing firmware body making it
++ *     inaccessible by outside world
++ *   - GSA authenticates image firmware and if successful
++ *   - GSA configure and prepare it for execution
++ *
++ * Return: 0 on success, negative error otherwise
++ */
++int gsa_load_aoc_fw_image(struct device *gsa,
++			  dma_addr_t img_meta,
++			  phys_addr_t img_body);
++
++/**
++ * gsa_unload_aoc_fw_image() - unlocks and unloads AOC firmware image
++ * @gsa: pointer to GSA &struct device
++ *
++ * This routine unlocks memory regions locked by previously loaded AOC firmware
++ * making them accessible for out side worlds,
++ *
++ * Return: 0 on success, negative error otherwise
++ */
++int gsa_unload_aoc_fw_image(struct device *gsa);
++
++/**
++ * enum gsa_aoc_state - AOC state
++ * @GSA_AOC_STATE_INACTIVE:  AOC firmware is not loaded and AOC is in reset
++ * @GSA_AOC_STATE_LOADED:    AOC firmware image is loaded but AOC is in reset
++ * @GSA_AOC_STATE_RUNNING:   AOC is running
++ */
++enum gsa_aoc_state {
++	GSA_AOC_STATE_INACTIVE = 0,
++	GSA_AOC_STATE_LOADED,
++	GSA_AOC_STATE_RUNNING,
++};
++
++/**
++ * enum gsa_aoc_cmd - AOC management commands
++ * @GSA_AOC_GET_STATE:     return current AOC state
++ * @GSA_AOC_START:         take AOC out of reset and start executing loaded
++ *                         firmware
++ * @GSA_AOC_SHUTDOWN:      put AOC into reset and return to loaded state
++ * @GSA_AOC_RELEASE_RESET: take AOC A32 out of reset
++ * @GSA_AOC_RESET:         put AOC into reset
++ */
++enum gsa_aoc_cmd {
++	GSA_AOC_GET_STATE = 0,
++	GSA_AOC_START = 1,
++	GSA_AOC_SHUTDOWN = 4,
++	GSA_AOC_RELEASE_RESET = 5,
++	GSA_AOC_RESET = 6,
++};
++
++/**
++ * gsa_send_aoc_cmd() - execute specified AOC management command
++ * @gsa: pointer to GSA &struct device
++ * @cmd: &enum gsa_aoc_cmd to execute
++ *
++ * Return: new AOC state (&enum gsa_aoc_state) on success, negative error code
++ *         otherwise.
++ */
++int gsa_send_aoc_cmd(struct device *gsa, enum gsa_aoc_cmd cmd);
++
++#endif /* __LINUX_GSA_IMG_H */
+--- a/include/linux/gsa/gsa_dsp.h
++++ b/include/linux/gsa/gsa_dsp.h
+@@ -0,0 +1,100 @@
++/* SPDX-License-Identifier: GPL-2.0-only
++ *
++ * Copyright (C) 2023 Google LLC
++ */
++#ifndef __LINUX_GSA_DSP_H
++#define __LINUX_GSA_DSP_H
++
++#include <linux/device.h>
++#include <linux/types.h>
++
++/*
++ * GSA DSP Firmware Management interface
++ */
++
++/**
++ * gsa_load_dsp_fw_image() - load specified DSP firmware image
++ * @gsa: pointer to GSA &struct device
++ * @img_hdr: dma address of DSP image meta information
++ * @img_body: physical address of DSP image body
++ *
++ * This routine authenticates, locks and loads DSP firmware image specified by
++ * @img_hdr/@img_body parameters.
++ *
++ * The DSP firmware image consists of two parts: a header (always 4K in size)
++ * containing image meta information (including authentication parameters and
++ * loading instructions) and image body which contains firmware itself. The
++ * image header must be loaded into memory region allocated by calling
++ * dma_alloc_coherent() for GSA device. This memory chunk can be discarded
++ * after gsa_load_dsp_fw_image() call is complete. Firmware image body should
++ * be loaded into physically contiguous memory region with base address matching
++ * the DSP load address specified within DSP image header. This buffer becomes
++ * inaccessible for duration of this call and remains inaccessible after if load
++ * operation is successful.
++ *
++ * In general, the following sequence should happen:
++ *   - GSA copies in the image header then authenticates and validates it
++ *   - GSA locks down memory region containing firmware body making it
++ *     inaccessible by outside world
++ *   - GSA authenticates image firmware and if successful
++ *   - GSA configure and prepare it for execution
++ *
++ * Return: 0 on success, negative error otherwise
++ */
++int gsa_load_dsp_fw_image(struct device *gsa, dma_addr_t img_meta, phys_addr_t img_body);
++
++/**
++ * gsa_unload_dsp_fw_image() - unlocks and unloads DSP firmware image
++ * @gsa: pointer to GSA &struct device
++ *
++ * This routine unlocks memory regions locked by previously loaded DSP firmware
++ * making them accessible for out side worlds,
++ *
++ * Return: 0 on success, negative error otherwise
++ */
++int gsa_unload_dsp_fw_image(struct device *gsa);
++
++/**
++ * enum gsa_dsp_state - DSP state
++ * @GSA_DSP_STATE_INACTIVE:  All DSP firmware images are not loaded
++ * @GSA_DSP_STATE_LOADING:   DSP firmware images are loading
++ * @GSA_DSP_STATE_LOADED:    All DSP firmware images are loaded
++ * @GSA_DSP_STATE_RUNNING:   DSP is running
++ * @GSA_DSP_STATE_SUSPENDED: DSP is suspended
++ */
++enum gsa_dsp_state {
++	GSA_DSP_STATE_INACTIVE = 0,
++	GSA_DSP_STATE_LOADING,
++	GSA_DSP_STATE_LOADED,
++	GSA_DSP_STATE_RUNNING,
++	GSA_DSP_STATE_SUSPENDED,
++};
++
++/**
++ * enum gsa_dsp_cmd - DSP management commands
++ * @GSA_DSP_GET_STATE: return current DSP state
++ * @GSA_DSP_START:     take DSP out of reset and start executing loaded
++ *                     firmware
++ * @GSA_DSP_SUSPEND:   put DSP into suspended state
++ * @GSA_DSP_RESUME:    take DSP out of suspended state and resume executing
++ * @GSA_DSP_SHUTDOWN:  reset DSP
++ */
++enum gsa_dsp_cmd {
++	GSA_DSP_GET_STATE = 0,
++	GSA_DSP_START,
++	GSA_DSP_SUSPEND,
++	GSA_DSP_RESUME,
++	GSA_DSP_SHUTDOWN,
++};
++
++/**
++ * gsa_send_dsp_cmd() - execute specified DSP management command
++ * @gsa: pointer to GSA &struct device
++ * @cmd: &enum gsa_dsp_cmd to execute
++ *
++ * Return: new DSP state (&enum gsa_dsp_state) on success, negative error code
++ *         otherwise.
++ */
++int gsa_send_dsp_cmd(struct device *gsa, enum gsa_dsp_cmd cmd);
++
++#endif /* __LINUX_GSA_DSP_H */
+--- a/include/linux/gsa/gsa_image_auth.h
++++ b/include/linux/gsa/gsa_image_auth.h
+@@ -0,0 +1,36 @@
++/* SPDX-License-Identifier: GPL-2.0-only
++ *
++ * Copyright (C) 2022 Google LLC
++ */
++#ifndef __LINUX_GSA_IMAGE_AUTH_H
++#define __LINUX_GSA_IMAGE_AUTH_H
++
++#include <linux/device.h>
++#include <linux/types.h>
++
++/*
++ * GSA Image authentication interface
++ */
++
++/**
++ * gsp_authenticate_image() - authenticate a generic binary image
++ * @gsa: pointer to GSA &struct device
++ * @img_hdr: dma address of image meta information
++ * @img_body: physical address of image body
++ *
++ * This routine authenticates the binary image specified by
++ * @img_hdr/@img_body parameters.
++ *
++ * The binary image consists of two parts: a header (always 4K in size)
++ * containing image meta information (including authentication parameters and
++ * loading instructions) and image body which contains the image itself. The
++ * image header must be loaded into memory region allocated by calling
++ * dma_alloc_coherent() for GSA device. This memory chunk can be discarded
++ * after gsa_authenticate_image() call is complete. Image body should
++ * be loaded into physically contiguous memory region.
++ *
++ * Return: 0 on success, negative error otherwise
++ */
++int gsa_authenticate_image(struct device *gsa, dma_addr_t img_meta, phys_addr_t img_body);
++
++#endif /* __LINUX_GSA_IMAGE_AUTH_H */
+--- a/include/linux/gsa/gsa_kdn.h
++++ b/include/linux/gsa/gsa_kdn.h
+@@ -0,0 +1,111 @@
++/* SPDX-License-Identifier: GPL-2.0-only
++ *
++ * Copyright 2020 Google LLC
++ */
++#ifndef __LINUX_GSA_KDN_H
++#define __LINUX_GSA_KDN_H
++
++#include <linux/device.h>
++#include <linux/types.h>
++
++/*
++ * GSA KDN interface
++ *
++ * KDN is a hardware block in the UFS storage controller that can be used
++ * by GSA to program storage encryption keys. There are 16 individually
++ * programmable key slots. The keys programmed in these slots can be used
++ * to perform inline data encryption. GSA exclusively controls the sender
++ * side of KDN interface and is the only entity that can manage these keys.
++ */
++
++/*
++ * The UFS CMVP module requires an uninitialized key in the KDN Master Key
++ * table to perform self tests with zero key. Thus the total number of KDN
++ * slots is decreased by one from 16 and is 15.
++ */
++#define KDN_SLOT_NUM 15
++
++/**
++ * enum kdn_op_mode - KDN operating mode
++ * @KDN_FMP_MODE: legacy FMP mode
++ * @KDN_HW_KDF_MODE: HW key derivation mode
++ * @KDN_SW_KDF_MODE: SW key derivation mode
++ */
++enum kdn_op_mode {
++	KDN_FMP_MODE = 0,
++	KDN_HW_KDF_MODE = 1,
++	KDN_SW_KDF_MODE = 2,
++};
++
++/**
++ * enum kdn_ufs_descr_type - UFS descriptor type
++ * @KDN_UFS_DESCR_TYPE_PRDT: use PRDT descriptor
++ * @KDN_UFS_DESCR_TYPE_UTRD: use UTRD descriptor
++ */
++enum kdn_ufs_descr_type {
++	KDN_UFS_DESCR_TYPE_PRDT = 0,
++	KDN_UFS_DESCR_TYPE_UTRD = 1,
++};
++
++/**
++ * gsa_kdn_set_operating_mode - configure KDN operating mode
++ * @gsa: pointer to GSA device
++ * @mode: &enum kdn_op_mode value to select crypto engine operating mode
++ * @descr: one of &enum kdn_ufs_descr_type to select UFS descriptor format
++ *
++ * Return: 0 on success, negative error code otherwise
++ */
++int gsa_kdn_set_operating_mode(struct device *gsa,
++			       enum kdn_op_mode mode,
++			       enum kdn_ufs_descr_type descr);
++
++/**
++ * gsa_kdn_derive_raw_secret() - derive a raw secret
++ * @gsa: pointer to GSA device
++ * @buf: pointer to the buffer to store the derived secret
++ * @buf_sz: size of the buffer specified by @buf parameter
++ * @key_blob: pointer to the buffer containing ESK wrapped KDN key blob
++ * @key_blob_len: number of bytes in @key_blob buffer
++ *
++ * This routine derives a 256-bit value from specified ESK wrapped GSA KDN key.
++ *
++ * Return: number of bytes placed into @buf buffer on success or a negative
++ * error code otherwise.
++ */
++int gsa_kdn_derive_raw_secret(struct device *gsa, void *buf, size_t buf_sz,
++			      const void *key_blob, size_t key_blob_len);
++
++/**
++ * gsa_kdn_program_key() - program specified ESK wrapped GSA KDN key
++ * @gsa: pointer to GSA device
++ * @slot: KDN slot to program specified key into
++ * @key_blob: pointer to the buffer containing ESK wrapped KDN key blob
++ * @key_blob_len: number of bytes in @key_blob buffer
++ *
++ * This routine modifies the key in the specified KDN slot (0-15 is a valid
++ * key slot range). If a new key is specified (@key_blob and @key_blob_len
++ * specify a buffer containing a valid ESK wrapped GSA KDN), the new key is
++ * programmed. If a new key is not specified (@key_blob is NULL and
++ * @key_blob_len is 0), the previously programmed key in the slot (if any)
++ * is erased. If the caller specifies an invalid key, the previously
++ * programmed key remains unchanged and an error is returned.
++ *
++ * Return: 0 on success or a negative error code otherwise
++ */
++int gsa_kdn_program_key(struct device *gsa, u32 slot, const void *key_blob,
++			size_t key_blob_len);
++
++
++/**
++ * gsa_kdn_restore_keys() - reprogram all previously programmed KDN keys
++ * @gsa: pointer to GSA device
++ *
++ * This routine can be called to restore the KDN controller state in
++ * case the storage controller loses its state due to a power collapse.
++ *
++ * Return: 0 on success or a negative error code otherwise
++ */
++int gsa_kdn_restore_keys(struct device *gsa);
++
++
++#endif /* __LINUX_GSA_KDN_H */
+--- a/include/linux/gsa/gsa_sjtag.h
++++ b/include/linux/gsa/gsa_sjtag.h
+@@ -0,0 +1,130 @@
++/* SPDX-License-Identifier: GPL-2.0-only
++ *
++ * Copyright 2021 Google LLC
++ */
++#ifndef __LINUX_GSA_SJTAG_H
++#define __LINUX_GSA_SJTAG_H
++
++#include <linux/device.h>
++#include <linux/types.h>
++
++/*
++ * GSA SJTAG interface.
++ *
++ * In general, the following call sequence is expected:
++ *
++ * call gsa_sjtag_get_chip_id() - to retrieve chip ID
++ *
++ * call gsa_sjtag_get_pub_key_hash() - to retrieve the hash (SHA512) of the
++ * SJTAG public key programmed in GSA OTP.
++ *
++ * call gsa_sjtag_set_pub_key() - to start SJTAG authentication session
++ *
++ * call gsa_sjtag_get_challenge() - to retrieve the challenge generated by
++ * SJTAG hardware to be send to the SJTAG server for signing.
++ *
++ * call gsa_sjtag_send_srv_response() - to send the response received from
++ * the  SJTAG server.
++ *
++ * It is expected that after successfully completing all steps GSA SJTAG will be
++ * enabled on this device.
++ */
++
++/**
++ * gsa_sjtag_get_status() - get status for SJTAG GSA HW block
++ * @gsa: pointer to GSA device
++ * @debug_allowed: pointer to u32 variable to store debug allowed state
++ *                 (can be NULL)
++ * @hw_state: pointer to u32 variable to store SJTAG hw state (can be NULL)
++ * @debug_time: pointer to u32 variable to store debug time state of SJTAG
++ *              block (can be NULL)
++ *
++ * Calling this routine does not change SJTAG state.
++ *
++ * Return: 0 on success, negative error code otherwise.
++ */
++int gsa_sjtag_get_status(struct device *gsa, u32 *debug_allowed, u32 *hw_state,
++			 u32 *debug_time);
++
++/**
++ * gsa_sjtag_get_chip_id() - get SJTAG chip ID
++ * @gsa: pointer to GSA device
++ * @chip_id: pointer to array to place chip id into.
++ *
++ * Calling this routine does not change SJTAG state.
++ *
++ * Return: 0 on success, negative error code otherwise.
++ */
++int gsa_sjtag_get_chip_id(struct device *gsa, u32 id[2]);
++
++/**
++ * gsa_sjtag_get_pub_key_hash() - retrieve the hash of the SJTAG public key
++ * @gsa: pointer to GSA device
++ * @hash: pointer to the buffer to store SJTAG public key hash
++ * @size: size of the buffer specified by @hash parameter
++ * @cmd_status: pointer to variable to store sjtag operation status
++ *
++ * Calling this routine does not change SJTAG state.
++ *
++ * Return: number of bytes placed into @hash buffer on success or a negative
++ * error code otherwise.
++ */
++int gsa_sjtag_get_pub_key_hash(struct device *gsa, void *hash, size_t size,
++			       u32 *cmd_status);
++
++/**
++ * gsa_sjtag_set_pub_key() - program SJTAG public key
++ * @gsa: pointer to GSA device
++ * @pub: pointer to the buffer containing SJTAG public key to program
++ * @size: size of the key specified by @pub parameter
++ * @cmd_status: pointer to variable to store sjtag operation status
++ *
++ * Calling this routine initiates SJTAG authentication sequence.
++ *
++ * Return: 0 on success or a negative error code otherwise.
++ */
++int gsa_sjtag_set_pub_key(struct device *gsa, const void *pub, size_t size,
++			  u32 *cmd_status);
++
++/**
++ * gsa_sjtag_get_challenge() - get SJTAG challenge
++ * @gsa: pointer to GSA device
++ * @challenge: pointer to the buffer to store SJTAG challenge
++ * @size: size of the buffer specified by @challenge parameter
++ * @cmd_status: pointer to variable to store sjtag operation status
++ *
++ * This routine can be only invoked after successful invocation of
++ * gsa_sjtag_set_pub_key() routine. This call advances SJTAG state machine.
++ *
++ * Return: number of bytes placed into @challenge buffer on success or a
++ * negative error code otherwise.
++ */
++int gsa_sjtag_get_challenge(struct device *gsa, void *challenge, size_t size,
++			    u32 *cmd_status);
++
++/**
++ * gsa_sjtag_send_srv_response() - send SJTAG server response
++ * @gsa: pointer to GSA device
++ * @rsp: pointer to the buffer containing server response to the SJTAG challenge
++ *       obtained by calling gsa_sjtag_get_challenge() routine
++ * @size: size of the server response specified by @rsp parameter
++ * @cmd_status: pointer to variable to store sjtag operation status
++ *
++ * This is the last call in SJTAG authentication sequence.
++ *
++ * Return: 0 on success or a negative error code otherwise.
++ */
++int gsa_sjtag_send_srv_response(struct device *gsa,
++				const void *rsp, size_t size,
++				u32 *cmd_status);
++
++/**
++ * gsa_sjtag_end_session() - end current SJTAG session
++ * @gsa: pointer to GSA device
++ * @status: pointer to variable to store sjtag operation status
++ *
++ * Return: 0 on success or a negative error code otherwise.
++ */
++int gsa_sjtag_end_session(struct device *gsa, u32 *cmd_status);
++
++#endif /* __LINUX_GSA_SJTAG_H */
+--- a/include/linux/gsa/gsa_tpu.h
++++ b/include/linux/gsa/gsa_tpu.h
+@@ -0,0 +1,100 @@
++/* SPDX-License-Identifier: GPL-2.0-only
++ *
++ * Copyright (C) 2020 Google LLC
++ */
++#ifndef __LINUX_GSA_TPU_H
++#define __LINUX_GSA_TPU_H
++
++#include <linux/device.h>
++#include <linux/types.h>
++
++/*
++ * GSA TPU Firmware Management interface
++ */
++
++/**
++ * gsa_load_tpu_fw_image() - load specified TPU firmware image
++ * @gsa: pointer to GSA &struct device
++ * @img_hdr: dma address of TPU image meta information
++ * @img_body: physical address of TPU image body
++ *
++ * This routine authenticates, locks and loads TPU firmware image specified by
++ * @img_hdr/@img_body parameters.
++ *
++ * The TPU firmware image consists of two parts: a header (always 4K in size)
++ * containing image meta information (including authentication parameters and
++ * loading instructions) and image body which contains firmware itself. The
++ * image header must be loaded into memory region allocated by calling
++ * dma_alloc_coherent() for GSA device. This memory chunk can be discarded
++ * after gsa_load_tpu_fw_image() call is complete. Firmware image body should
++ * be loaded into physically contiguous memory region with base address matching
++ * the TPU load address specified within TPU image header. This buffer becomes
++ * inaccessible for duration of this call and remains inaccessible after if load
++ * operation is successful.
++ *
++ * In general, the following sequence should happen:
++ *   - GSA copies in the image header then authenticates and validates it
++ *   - GSA locks down memory region containing firmware body making it
++ *     inaccessible by outside world
++ *   - GSA authenticates image firmware and if successful
++ *   - GSA configure and prepare it for execution
++ *
++ * Return: 0 on success, negative error otherwise
++ */
++int gsa_load_tpu_fw_image(struct device *gsa,
++			  dma_addr_t img_meta,
++			  phys_addr_t img_body);
++
++/**
++ * gsa_unload_tpu_fw_image() - unlocks and unloads TPU firmware image
++ * @gsa: pointer to GSA &struct device
++ *
++ * This routine unlocks memory regions locked by previously loaded TPU firmware
++ * making them accessible for out side worlds,
++ *
++ * Return: 0 on success, negative error otherwise
++ */
++int gsa_unload_tpu_fw_image(struct device *gsa);
++
++/**
++ * enum gsa_tpu_state - TPU state
++ * @GSA_TPU_STATE_INACTIVE:  TPU firmware is not loaded and TPU is in reset
++ * @GSA_TPU_STATE_LOADED:    TPU firmware image is loaded but TPU is in reset
++ * @GSA_TPU_STATE_RUNNING:   TPU is running
++ * @GSA_TPU_STATE_SUSPENDED: TPU is suspended
++ */
++enum gsa_tpu_state {
++	GSA_TPU_STATE_INACTIVE = 0,
++	GSA_TPU_STATE_LOADED,
++	GSA_TPU_STATE_RUNNING,
++	GSA_TPU_STATE_SUSPENDED,
++};
++
++/**
++ * enum gsa_tpu_cmd - TPU management commands
++ * @GSA_TPU_GET_STATE: return current TPU state
++ * @GSA_TPU_START:     take TPU out of reset and start executing loaded
++ *                     firmware
++ * @GSA_TPU_SUSPEND:   put TPU into suspended state
++ * @GSA_TPU_RESUME:    take TPU out of suspended state and resume executing
++ * @GSA_TPU_SHUTDOWN:  reset TPU
++ */
++enum gsa_tpu_cmd {
++	GSA_TPU_GET_STATE = 0,
++	GSA_TPU_START,
++	GSA_TPU_SUSPEND,
++	GSA_TPU_RESUME,
++	GSA_TPU_SHUTDOWN,
++};
++
++/**
++ * gsa_send_tpu_cmd() - execute specified TPU management command
++ * @gsa: pointer to GSA &struct device
++ * @cmd: &enum gsa_tpu_cmd to execute
++ *
++ * Return: new TPU state (&enum gsa_tpu_state) on success, negative error code
++ *         otherwise.
++ */
++int gsa_send_tpu_cmd(struct device *gsa, enum gsa_tpu_cmd cmd);
++
++#endif /* __LINUX_GSA_IMG_H */
+--- a/include/linux/trusty/arm_ffa.h
++++ b/include/linux/trusty/arm_ffa.h
+@@ -0,0 +1,597 @@
++/* SPDX-License-Identifier: MIT */
++/*
++ * Copyright (C) 2020 Google, Inc.
++ *
++ * Trusty and TF-A also have a copy of this header.
++ * Please keep the copies in sync.
++ */
++#ifndef __LINUX_TRUSTY_ARM_FFA_H
++#define __LINUX_TRUSTY_ARM_FFA_H
++
++/*
++ * Subset of Arm PSA Firmware Framework for Arm v8-A 1.0 EAC 1_0
++ * (https://developer.arm.com/docs/den0077/a) needed for shared memory.
++ */
++
++#include "smcall.h"
++
++#ifndef STATIC_ASSERT
++#define STATIC_ASSERT(e) _Static_assert(e, #e)
++#endif
++
++#define FFA_CURRENT_VERSION_MAJOR (1U)
++#define FFA_CURRENT_VERSION_MINOR (0U)
++
++#define FFA_VERSION_TO_MAJOR(version) ((version) >> 16)
++#define FFA_VERSION_TO_MINOR(version) ((version) & (0xffff))
++#define FFA_VERSION(major, minor) (((major) << 16) | (minor))
++#define FFA_CURRENT_VERSION \
++	FFA_VERSION(FFA_CURRENT_VERSION_MAJOR, FFA_CURRENT_VERSION_MINOR)
++
++#define SMC_ENTITY_SHARED_MEMORY 4
++
++#define SMC_FASTCALL_NR_SHARED_MEMORY(nr) \
++	SMC_FASTCALL_NR(SMC_ENTITY_SHARED_MEMORY, nr)
++#define SMC_FASTCALL64_NR_SHARED_MEMORY(nr) \
++	SMC_FASTCALL64_NR(SMC_ENTITY_SHARED_MEMORY, nr)
++
++/**
++ * FF-A specification mentions explicitly about '4K pages'. This should
++ * not be confused with the kernel PAGE_SIZE, which is the translation
++ * granule kernel is configured and may be one among 4K, 16K and 64K.
++ */
++#define FFA_PAGE_SIZE		SZ_4K
++
++/**
++ * typedef ffa_endpoint_id16_t - Endpoint ID
++ *
++ * Current implementation only supports VMIDs. FFA spec also support stream
++ * endpoint ids.
++ */
++typedef uint16_t ffa_endpoint_id16_t;
++
++/**
++ * struct ffa_cons_mrd - Constituent memory region descriptor
++ * @address:
++ *         Start address of contiguous memory region. Must be 4K page aligned.
++ * @page_count:
++ *         Number of 4K pages in region.
++ * @reserved_12_15:
++ *         Reserve bytes 12-15 to pad struct size to 16 bytes.
++ */
++struct ffa_cons_mrd {
++	uint64_t address;
++	uint32_t page_count;
++	uint32_t reserved_12_15;
++};
++STATIC_ASSERT(sizeof(struct ffa_cons_mrd) == 16);
++
++/**
++ * struct ffa_comp_mrd - Composite memory region descriptor
++ * @total_page_count:
++ *         Number of 4k pages in memory region. Must match sum of
++ *         @address_range_array[].page_count.
++ * @address_range_count:
++ *         Number of entries in @address_range_array.
++ * @reserved_8_15:
++ *         Reserve bytes 8-15 to pad struct size to 16 byte alignment and
++ *         make @address_range_array 16 byte aligned.
++ * @address_range_array:
++ *         Array of &struct ffa_cons_mrd entries.
++ */
++struct ffa_comp_mrd {
++	uint32_t total_page_count;
++	uint32_t address_range_count;
++	uint64_t reserved_8_15;
++	struct ffa_cons_mrd address_range_array[];
++};
++STATIC_ASSERT(sizeof(struct ffa_comp_mrd) == 16);
++
++/**
++ * typedef ffa_mem_attr8_t - Memory region attributes
++ *
++ * * @FFA_MEM_ATTR_DEVICE_NGNRNE:
++ *     Device-nGnRnE.
++ * * @FFA_MEM_ATTR_DEVICE_NGNRE:
++ *     Device-nGnRE.
++ * * @FFA_MEM_ATTR_DEVICE_NGRE:
++ *     Device-nGRE.
++ * * @FFA_MEM_ATTR_DEVICE_GRE:
++ *     Device-GRE.
++ * * @FFA_MEM_ATTR_NORMAL_MEMORY_UNCACHED
++ *     Normal memory. Non-cacheable.
++ * * @FFA_MEM_ATTR_NORMAL_MEMORY_CACHED_WB
++ *     Normal memory. Write-back cached.
++ * * @FFA_MEM_ATTR_NON_SHAREABLE
++ *     Non-shareable. Combine with FFA_MEM_ATTR_NORMAL_MEMORY_*.
++ * * @FFA_MEM_ATTR_OUTER_SHAREABLE
++ *     Outer Shareable. Combine with FFA_MEM_ATTR_NORMAL_MEMORY_*.
++ * * @FFA_MEM_ATTR_INNER_SHAREABLE
++ *     Inner Shareable. Combine with FFA_MEM_ATTR_NORMAL_MEMORY_*.
++ */
++typedef uint8_t ffa_mem_attr8_t;
++#define FFA_MEM_ATTR_DEVICE_NGNRNE ((1U << 4) | (0x0U << 2))
++#define FFA_MEM_ATTR_DEVICE_NGNRE ((1U << 4) | (0x1U << 2))
++#define FFA_MEM_ATTR_DEVICE_NGRE ((1U << 4) | (0x2U << 2))
++#define FFA_MEM_ATTR_DEVICE_GRE ((1U << 4) | (0x3U << 2))
++#define FFA_MEM_ATTR_NORMAL_MEMORY_UNCACHED ((2U << 4) | (0x1U << 2))
++#define FFA_MEM_ATTR_NORMAL_MEMORY_CACHED_WB ((2U << 4) | (0x3U << 2))
++#define FFA_MEM_ATTR_NON_SHAREABLE (0x0U << 0)
++#define FFA_MEM_ATTR_OUTER_SHAREABLE (0x2U << 0)
++#define FFA_MEM_ATTR_INNER_SHAREABLE (0x3U << 0)
++
++/**
++ * typedef ffa_mem_perm8_t - Memory access permissions
++ *
++ * * @FFA_MEM_ATTR_RO
++ *     Request or specify read-only mapping.
++ * * @FFA_MEM_ATTR_RW
++ *     Request or allow read-write mapping.
++ * * @FFA_MEM_PERM_NX
++ *     Deny executable mapping.
++ * * @FFA_MEM_PERM_X
++ *     Request executable mapping.
++ */
++typedef uint8_t ffa_mem_perm8_t;
++#define FFA_MEM_PERM_RO (1U << 0)
++#define FFA_MEM_PERM_RW (1U << 1)
++#define FFA_MEM_PERM_NX (1U << 2)
++#define FFA_MEM_PERM_X (1U << 3)
++
++/**
++ * typedef ffa_mem_flag8_t - Endpoint memory flags
++ *
++ * * @FFA_MEM_FLAG_OTHER
++ *     Other borrower. Memory region must not be or was not retrieved on behalf
++ *     of this endpoint.
++ */
++typedef uint8_t ffa_mem_flag8_t;
++#define FFA_MEM_FLAG_OTHER (1U << 0)
++
++/**
++ * typedef ffa_mtd_flag32_t - Memory transaction descriptor flags
++ *
++ * * @FFA_MTD_FLAG_ZERO_MEMORY
++ *     Zero memory after unmapping from sender (must be 0 for share).
++ * * @FFA_MTD_FLAG_TIME_SLICING
++ *     Not supported by this implementation.
++ * * @FFA_MTD_FLAG_ZERO_MEMORY_AFTER_RELINQUISH
++ *     Zero memory after unmapping from borrowers (must be 0 for share).
++ * * @FFA_MTD_FLAG_TYPE_MASK
++ *     Bit-mask to extract memory management transaction type from flags.
++ * * @FFA_MTD_FLAG_TYPE_SHARE_MEMORY
++ *     Share memory transaction flag.
++ *     Used by @SMC_FC_FFA_MEM_RETRIEVE_RESP to indicate that memory came from
++ *     @SMC_FC_FFA_MEM_SHARE and by @SMC_FC_FFA_MEM_RETRIEVE_REQ to specify that
++ *     it must have.
++ * * @FFA_MTD_FLAG_ADDRESS_RANGE_ALIGNMENT_HINT_MASK
++ *     Not supported by this implementation.
++ */
++typedef uint32_t ffa_mtd_flag32_t;
++#define FFA_MTD_FLAG_ZERO_MEMORY (1U << 0)
++#define FFA_MTD_FLAG_TIME_SLICING (1U << 1)
++#define FFA_MTD_FLAG_ZERO_MEMORY_AFTER_RELINQUISH (1U << 2)
++#define FFA_MTD_FLAG_TYPE_MASK (3U << 3)
++#define FFA_MTD_FLAG_TYPE_SHARE_MEMORY (1U << 3)
++#define FFA_MTD_FLAG_ADDRESS_RANGE_ALIGNMENT_HINT_MASK (0x1FU << 5)
++
++/**
++ * struct ffa_mapd - Memory access permissions descriptor
++ * @endpoint_id:
++ *         Endpoint id that @memory_access_permissions and @flags apply to.
++ *         (&typedef ffa_endpoint_id16_t).
++ * @memory_access_permissions:
++ *         FFA_MEM_PERM_* values or'ed together (&typedef ffa_mem_perm8_t).
++ * @flags:
++ *         FFA_MEM_FLAG_* values or'ed together (&typedef ffa_mem_flag8_t).
++ */
++struct ffa_mapd {
++	ffa_endpoint_id16_t endpoint_id;
++	ffa_mem_perm8_t memory_access_permissions;
++	ffa_mem_flag8_t flags;
++};
++STATIC_ASSERT(sizeof(struct ffa_mapd) == 4);
++
++/**
++ * struct ffa_emad - Endpoint memory access descriptor.
++ * @mapd:  &struct ffa_mapd.
++ * @comp_mrd_offset:
++ *         Offset of &struct ffa_comp_mrd form start of &struct ffa_mtd.
++ * @reserved_8_15:
++ *         Reserved bytes 8-15. Must be 0.
++ */
++struct ffa_emad {
++	struct ffa_mapd mapd;
++	uint32_t comp_mrd_offset;
++	uint64_t reserved_8_15;
++};
++STATIC_ASSERT(sizeof(struct ffa_emad) == 16);
++
++/**
++ * struct ffa_mtd - Memory transaction descriptor.
++ * @sender_id:
++ *         Sender endpoint id.
++ * @memory_region_attributes:
++ *         FFA_MEM_ATTR_* values or'ed together (&typedef ffa_mem_attr8_t).
++ * @reserved_3:
++ *         Reserved bytes 3. Must be 0.
++ * @flags:
++ *         FFA_MTD_FLAG_* values or'ed together (&typedef ffa_mtd_flag32_t).
++ * @handle:
++ *         Id of shared memory object. Most be 0 for MEM_SHARE.
++ * @tag:   Client allocated tag. Must match original value.
++ * @reserved_24_27:
++ *         Reserved bytes 24-27. Must be 0.
++ * @emad_count:
++ *         Number of entries in @emad. Must be 1 in current implementation.
++ *         FFA spec allows more entries.
++ * @emad:
++ *         Endpoint memory access descriptor array (see @struct ffa_emad).
++ */
++struct ffa_mtd {
++	ffa_endpoint_id16_t sender_id;
++	ffa_mem_attr8_t memory_region_attributes;
++	uint8_t reserved_3;
++	ffa_mtd_flag32_t flags;
++	uint64_t handle;
++	uint64_t tag;
++	uint32_t reserved_24_27;
++	uint32_t emad_count;
++	struct ffa_emad emad[];
++};
++STATIC_ASSERT(sizeof(struct ffa_mtd) == 32);
++
++/**
++ * struct ffa_mem_relinquish_descriptor - Relinquish request descriptor.
++ * @handle:
++ *         Id of shared memory object to relinquish.
++ * @flags:
++ *         If bit 0 is set clear memory after unmapping from borrower. Must be 0
++ *         for share. Bit[1]: Time slicing. Not supported, must be 0. All other
++ *         bits are reserved 0.
++ * @endpoint_count:
++ *         Number of entries in @endpoint_array.
++ * @endpoint_array:
++ *         Array of endpoint ids.
++ */
++struct ffa_mem_relinquish_descriptor {
++	uint64_t handle;
++	uint32_t flags;
++	uint32_t endpoint_count;
++	ffa_endpoint_id16_t endpoint_array[];
++};
++STATIC_ASSERT(sizeof(struct ffa_mem_relinquish_descriptor) == 16);
++
++/**
++ * enum ffa_error - FF-A error code
++ * @FFA_ERROR_NOT_SUPPORTED:
++ *         Operation contained possibly valid parameters not supported by the
++ *         current implementation. Does not match FF-A 1.0 EAC 1_0 definition.
++ * @FFA_ERROR_INVALID_PARAMETERS:
++ *         Invalid parameters. Conditions function specific.
++ * @FFA_ERROR_NO_MEMORY:
++ *         Not enough memory.
++ * @FFA_ERROR_DENIED:
++ *         Operation not allowed. Conditions function specific.
++ *
++ * FF-A 1.0 EAC 1_0 defines other error codes as well but the current
++ * implementation does not use them.
++ */
++enum ffa_error {
++	FFA_ERROR_NOT_SUPPORTED = -1,
++	FFA_ERROR_INVALID_PARAMETERS = -2,
++	FFA_ERROR_NO_MEMORY = -3,
++	FFA_ERROR_DENIED = -6,
++};
++
++/**
++ * SMC_FC32_FFA_MIN - First 32 bit SMC opcode reserved for FFA
++ */
++#define SMC_FC32_FFA_MIN SMC_FASTCALL_NR_SHARED_MEMORY(0x60)
++
++/**
++ * SMC_FC32_FFA_MAX - Last 32 bit SMC opcode reserved for FFA
++ */
++#define SMC_FC32_FFA_MAX SMC_FASTCALL_NR_SHARED_MEMORY(0x7F)
++
++/**
++ * SMC_FC64_FFA_MIN - First 64 bit SMC opcode reserved for FFA
++ */
++#define SMC_FC64_FFA_MIN SMC_FASTCALL64_NR_SHARED_MEMORY(0x60)
++
++/**
++ * SMC_FC64_FFA_MAX - Last 64 bit SMC opcode reserved for FFA
++ */
++#define SMC_FC64_FFA_MAX SMC_FASTCALL64_NR_SHARED_MEMORY(0x7F)
++
++/**
++ * SMC_FC_FFA_ERROR - SMC error return opcode
++ *
++ * Register arguments:
++ *
++ * * w1:     VMID in [31:16], vCPU in [15:0]
++ * * w2:     Error code (&enum ffa_error)
++ */
++#define SMC_FC_FFA_ERROR SMC_FASTCALL_NR_SHARED_MEMORY(0x60)
++
++/**
++ * SMC_FC_FFA_SUCCESS - 32 bit SMC success return opcode
++ *
++ * Register arguments:
++ *
++ * * w1:     VMID in [31:16], vCPU in [15:0]
++ * * w2-w7:  Function specific
++ */
++#define SMC_FC_FFA_SUCCESS SMC_FASTCALL_NR_SHARED_MEMORY(0x61)
++
++/**
++ * SMC_FC64_FFA_SUCCESS - 64 bit SMC success return opcode
++ *
++ * Register arguments:
++ *
++ * * w1:             VMID in [31:16], vCPU in [15:0]
++ * * w2/x2-w7/x7:    Function specific
++ */
++#define SMC_FC64_FFA_SUCCESS SMC_FASTCALL64_NR_SHARED_MEMORY(0x61)
++
++/**
++ * SMC_FC_FFA_VERSION - SMC opcode to return supported FF-A version
++ *
++ * Register arguments:
++ *
++ * * w1:     Major version bit[30:16] and minor version in bit[15:0] supported
++ *           by caller. Bit[31] must be 0.
++ *
++ * Return:
++ * * w0:     &SMC_FC_FFA_SUCCESS
++ * * w2:     Major version bit[30:16], minor version in bit[15:0], bit[31] must
++ *           be 0.
++ *
++ * or
++ *
++ * * w0:     SMC_FC_FFA_ERROR
++ * * w2:     FFA_ERROR_NOT_SUPPORTED if major version passed in is less than the
++ *           minimum major version supported.
++ */
++#define SMC_FC_FFA_VERSION SMC_FASTCALL_NR_SHARED_MEMORY(0x63)
++
++/**
++ * SMC_FC_FFA_FEATURES - SMC opcode to check optional feature support
++ *
++ * Register arguments:
++ *
++ * * w1:     FF-A function ID
++ *
++ * Return:
++ * * w0:     &SMC_FC_FFA_SUCCESS
++ * * w2:     Bit[0]: Supports custom buffers for memory transactions.
++ *           Bit[1:0]: For RXTX_MAP min buffer size and alignment boundary.
++ *           Other bits must be 0.
++ * * w3:     For FFA_MEM_RETRIEVE_REQ, bit[7-0]: Number of times receiver can
++ *           retrieve each memory region before relinquishing it specified as
++ *           ((1U << (value + 1)) - 1 (or value = bits in reference count - 1).
++ *           For all other bits and commands: must be 0.
++ * or
++ *
++ * * w0:     SMC_FC_FFA_ERROR
++ * * w2:     FFA_ERROR_NOT_SUPPORTED if function is not implemented, or
++ *           FFA_ERROR_INVALID_PARAMETERS if function id is not valid.
++ */
++#define SMC_FC_FFA_FEATURES SMC_FASTCALL_NR_SHARED_MEMORY(0x64)
++
++/**
++ * SMC_FC_FFA_RXTX_MAP - 32 bit SMC opcode to map message buffers
++ *
++ * Register arguments:
++ *
++ * * w1:     TX address
++ * * w2:     RX address
++ * * w3:     RX/TX page count in bit[5:0]
++ *
++ * Return:
++ * * w0:     &SMC_FC_FFA_SUCCESS
++ */
++#define SMC_FC_FFA_RXTX_MAP SMC_FASTCALL_NR_SHARED_MEMORY(0x66)
++
++/**
++ * SMC_FC64_FFA_RXTX_MAP - 64 bit SMC opcode to map message buffers
++ *
++ * Register arguments:
++ *
++ * * x1:     TX address
++ * * x2:     RX address
++ * * x3:     RX/TX page count in bit[5:0]
++ *
++ * Return:
++ * * w0:     &SMC_FC_FFA_SUCCESS
++ */
++#define SMC_FC64_FFA_RXTX_MAP SMC_FASTCALL64_NR_SHARED_MEMORY(0x66)
++#ifdef CONFIG_64BIT
++#define SMC_FCZ_FFA_RXTX_MAP SMC_FC64_FFA_RXTX_MAP
++#else
++#define SMC_FCZ_FFA_RXTX_MAP SMC_FC_FFA_RXTX_MAP
++#endif
++
++/**
++ * SMC_FC_FFA_RXTX_UNMAP - SMC opcode to unmap message buffers
++ *
++ * Register arguments:
++ *
++ * * w1:     ID in [31:16]
++ *
++ * Return:
++ * * w0:     &SMC_FC_FFA_SUCCESS
++ */
++#define SMC_FC_FFA_RXTX_UNMAP SMC_FASTCALL_NR_SHARED_MEMORY(0x67)
++
++/**
++ * SMC_FC_FFA_ID_GET - SMC opcode to get endpoint id of caller
++ *
++ * Return:
++ * * w0:     &SMC_FC_FFA_SUCCESS
++ * * w2:     ID in bit[15:0], bit[31:16] must be 0.
++ */
++#define SMC_FC_FFA_ID_GET SMC_FASTCALL_NR_SHARED_MEMORY(0x69)
++
++/**
++ * SMC_FC_FFA_MEM_DONATE - 32 bit SMC opcode to donate memory
++ *
++ * Not supported.
++ */
++#define SMC_FC_FFA_MEM_DONATE SMC_FASTCALL_NR_SHARED_MEMORY(0x71)
++
++/**
++ * SMC_FC_FFA_MEM_LEND - 32 bit SMC opcode to lend memory
++ *
++ * Not currently supported.
++ */
++#define SMC_FC_FFA_MEM_LEND SMC_FASTCALL_NR_SHARED_MEMORY(0x72)
++
++/**
++ * SMC_FC_FFA_MEM_SHARE - 32 bit SMC opcode to share memory
++ *
++ * Register arguments:
++ *
++ * * w1:     Total length
++ * * w2:     Fragment length
++ * * w3:     Address
++ * * w4:     Page count
++ *
++ * Return:
++ * * w0:     &SMC_FC_FFA_SUCCESS
++ * * w2/w3:  Handle
++ *
++ * or
++ *
++ * * w0:     &SMC_FC_FFA_MEM_FRAG_RX
++ * * w1-:    See &SMC_FC_FFA_MEM_FRAG_RX
++ *
++ * or
++ *
++ * * w0:     SMC_FC_FFA_ERROR
++ * * w2:     Error code (&enum ffa_error)
++ */
++#define SMC_FC_FFA_MEM_SHARE SMC_FASTCALL_NR_SHARED_MEMORY(0x73)
++
++/**
++ * SMC_FC64_FFA_MEM_SHARE - 64 bit SMC opcode to share memory
++ *
++ * Register arguments:
++ *
++ * * w1:     Total length
++ * * w2:     Fragment length
++ * * x3:     Address
++ * * w4:     Page count
++ *
++ * Return:
++ * * w0:     &SMC_FC_FFA_SUCCESS
++ * * w2/w3:  Handle
++ *
++ * or
++ *
++ * * w0:     &SMC_FC_FFA_MEM_FRAG_RX
++ * * w1-:    See &SMC_FC_FFA_MEM_FRAG_RX
++ *
++ * or
++ *
++ * * w0:     SMC_FC_FFA_ERROR
++ * * w2:     Error code (&enum ffa_error)
++ */
++#define SMC_FC64_FFA_MEM_SHARE SMC_FASTCALL64_NR_SHARED_MEMORY(0x73)
++
++/**
++ * SMC_FC_FFA_MEM_RETRIEVE_REQ - 32 bit SMC opcode to retrieve shared memory
++ *
++ * Register arguments:
++ *
++ * * w1:     Total length
++ * * w2:     Fragment length
++ * * w3:     Address
++ * * w4:     Page count
++ *
++ * Return:
++ * * w0:             &SMC_FC_FFA_MEM_RETRIEVE_RESP
++ * * w1/x1-w5/x5:    See &SMC_FC_FFA_MEM_RETRIEVE_RESP
++ */
++#define SMC_FC_FFA_MEM_RETRIEVE_REQ SMC_FASTCALL_NR_SHARED_MEMORY(0x74)
++
++/**
++ * SMC_FC64_FFA_MEM_RETRIEVE_REQ - 64 bit SMC opcode to retrieve shared memory
++ *
++ * Register arguments:
++ *
++ * * w1:     Total length
++ * * w2:     Fragment length
++ * * x3:     Address
++ * * w4:     Page count
++ *
++ * Return:
++ * * w0:             &SMC_FC_FFA_MEM_RETRIEVE_RESP
++ * * w1/x1-w5/x5:    See &SMC_FC_FFA_MEM_RETRIEVE_RESP
++ */
++#define SMC_FC64_FFA_MEM_RETRIEVE_REQ SMC_FASTCALL64_NR_SHARED_MEMORY(0x74)
++
++/**
++ * SMC_FC_FFA_MEM_RETRIEVE_RESP - Retrieve 32 bit SMC return opcode
++ *
++ * Register arguments:
++ *
++ * * w1:     Total length
++ * * w2:     Fragment length
++ */
++#define SMC_FC_FFA_MEM_RETRIEVE_RESP SMC_FASTCALL_NR_SHARED_MEMORY(0x75)
++
++/**
++ * SMC_FC_FFA_MEM_RELINQUISH - SMC opcode to relinquish shared memory
++ *
++ * Input in &struct ffa_mem_relinquish_descriptor format in message buffer.
++ *
++ * Return:
++ * * w0:     &SMC_FC_FFA_SUCCESS
++ */
++#define SMC_FC_FFA_MEM_RELINQUISH SMC_FASTCALL_NR_SHARED_MEMORY(0x76)
++
++/**
++ * SMC_FC_FFA_MEM_RECLAIM - SMC opcode to reclaim shared memory
++ *
++ * Register arguments:
++ *
++ * * w1/w2:  Handle
++ * * w3:     Flags
++ *
++ * Return:
++ * * w0:     &SMC_FC_FFA_SUCCESS
++ */
++#define SMC_FC_FFA_MEM_RECLAIM SMC_FASTCALL_NR_SHARED_MEMORY(0x77)
++
++/**
++ * SMC_FC_FFA_MEM_FRAG_RX - SMC opcode to request next fragment.
++ *
++ * Register arguments:
++ *
++ * * w1/w2:  Cookie
++ * * w3:     Fragment offset.
++ * * w4:     Endpoint id ID in [31:16], if client is hypervisor.
++ *
++ * Return:
++ * * w0:             &SMC_FC_FFA_MEM_FRAG_TX
++ * * w1/x1-w5/x5:    See &SMC_FC_FFA_MEM_FRAG_TX
++ */
++#define SMC_FC_FFA_MEM_FRAG_RX SMC_FASTCALL_NR_SHARED_MEMORY(0x7A)
++
++/**
++ * SMC_FC_FFA_MEM_FRAG_TX - SMC opcode to transmit next fragment
++ *
++ * Register arguments:
++ *
++ * * w1/w2:  Cookie
++ * * w3:     Fragment length.
++ * * w4:     Sender endpoint id ID in [31:16], if client is hypervisor.
++ *
++ * Return:
++ * * w0:             &SMC_FC_FFA_MEM_FRAG_RX or &SMC_FC_FFA_SUCCESS.
++ * * w1/x1-w5/x5:    See opcode in w0.
++ */
++#define SMC_FC_FFA_MEM_FRAG_TX SMC_FASTCALL_NR_SHARED_MEMORY(0x7B)
++
++#endif /* __LINUX_TRUSTY_ARM_FFA_H */
+--- a/include/linux/trusty/sm_err.h
++++ b/include/linux/trusty/sm_err.h
+@@ -0,0 +1,28 @@
++/* SPDX-License-Identifier: MIT */
++/*
++ * Copyright (c) 2013 Google Inc. All rights reserved
++ *
++ * Trusty and TF-A also have a copy of this header.
++ * Please keep the copies in sync.
++ */
++#ifndef __LINUX_TRUSTY_SM_ERR_H
++#define __LINUX_TRUSTY_SM_ERR_H
++
++/* Errors from the secure monitor */
++#define SM_ERR_UNDEFINED_SMC		0xFFFFFFFF /* Unknown SMC (defined by ARM DEN 0028A(0.9.0) */
++#define SM_ERR_INVALID_PARAMETERS	-2
++#define SM_ERR_INTERRUPTED		-3	/* Got interrupted. Call back with restart SMC */
++#define SM_ERR_UNEXPECTED_RESTART	-4	/* Got an restart SMC when we didn't expect it */
++#define SM_ERR_BUSY			-5	/* Temporarily busy. Call back with original args */
++#define SM_ERR_INTERLEAVED_SMC		-6	/* Got a trusted_service SMC when a restart SMC is required */
++#define SM_ERR_INTERNAL_FAILURE		-7	/* Unknown error */
++#define SM_ERR_NOT_SUPPORTED		-8
++#define SM_ERR_NOT_ALLOWED		-9	/* SMC call not allowed */
++#define SM_ERR_END_OF_INPUT		-10
++#define SM_ERR_PANIC			-11	/* Secure OS crashed */
++#define SM_ERR_FIQ_INTERRUPTED		-12	/* Got interrupted by FIQ. Call back with SMC_SC_RESTART_FIQ on same CPU */
++#define SM_ERR_CPU_IDLE			-13	/* SMC call waiting for another CPU */
++#define SM_ERR_NOP_INTERRUPTED		-14	/* Got interrupted. Call back with new SMC_SC_NOP */
++#define SM_ERR_NOP_DONE			-15	/* Cpu idle after SMC_SC_NOP (not an error) */
++
++#endif
+--- a/include/linux/trusty/smcall.h
++++ b/include/linux/trusty/smcall.h
+@@ -0,0 +1,154 @@
++/* SPDX-License-Identifier: MIT */
++/*
++ * Copyright (c) 2013-2014 Google Inc. All rights reserved
++ *
++ * Trusty and TF-A also have a copy of this header.
++ * Please keep the copies in sync.
++ */
++#ifndef __LINUX_TRUSTY_SMCALL_H
++#define __LINUX_TRUSTY_SMCALL_H
++
++#define SMC_NUM_ENTITIES	64
++#define SMC_NUM_ARGS		4
++#define SMC_NUM_PARAMS		(SMC_NUM_ARGS - 1)
++
++#define SMC_IS_FASTCALL(smc_nr)	((smc_nr) & 0x80000000)
++#define SMC_IS_SMC64(smc_nr)	((smc_nr) & 0x40000000)
++#define SMC_ENTITY(smc_nr)	(((smc_nr) & 0x3F000000) >> 24)
++#define SMC_FUNCTION(smc_nr)	((smc_nr) & 0x0000FFFF)
++
++#define SMC_NR(entity, fn, fastcall, smc64) ((((fastcall) & 0x1U) << 31) | \
++					     (((smc64) & 0x1U) << 30) | \
++					     (((entity) & 0x3FU) << 24) | \
++					     ((fn) & 0xFFFFU) \
++					    )
++
++#define SMC_FASTCALL_NR(entity, fn)	SMC_NR((entity), (fn), 1, 0)
++#define SMC_STDCALL_NR(entity, fn)	SMC_NR((entity), (fn), 0, 0)
++#define SMC_FASTCALL64_NR(entity, fn)	SMC_NR((entity), (fn), 1, 1)
++#define SMC_STDCALL64_NR(entity, fn)	SMC_NR((entity), (fn), 0, 1)
++
++#define	SMC_ENTITY_ARCH			0	/* ARM Architecture calls */
++#define	SMC_ENTITY_CPU			1	/* CPU Service calls */
++#define	SMC_ENTITY_SIP			2	/* SIP Service calls */
++#define	SMC_ENTITY_OEM			3	/* OEM Service calls */
++#define	SMC_ENTITY_STD			4	/* Standard Service calls */
++#define	SMC_ENTITY_RESERVED		5	/* Reserved for future use */
++#define	SMC_ENTITY_TRUSTED_APP		48	/* Trusted Application calls */
++#define	SMC_ENTITY_TRUSTED_OS		50	/* Trusted OS calls */
++#define	SMC_ENTITY_LOGGING		51	/* Used for secure -> nonsecure logging */
++#define	SMC_ENTITY_TEST			52	/* Used for secure -> nonsecure tests */
++#define	SMC_ENTITY_SECURE_MONITOR	60	/* Trusted OS calls internal to secure monitor */
++
++/* FC = Fast call, SC = Standard call */
++#define SMC_SC_RESTART_LAST	SMC_STDCALL_NR(SMC_ENTITY_SECURE_MONITOR, 0)
++#define SMC_SC_LOCKED_NOP	SMC_STDCALL_NR(SMC_ENTITY_SECURE_MONITOR, 1)
++
++/**
++ * SMC_SC_RESTART_FIQ - Re-enter trusty after it was interrupted by an fiq
++ *
++ * No arguments, no return value.
++ *
++ * Re-enter trusty after returning to ns to process an fiq. Must be called iff
++ * trusty returns SM_ERR_FIQ_INTERRUPTED.
++ *
++ * Enable by selecting api version TRUSTY_API_VERSION_RESTART_FIQ (1) or later.
++ */
++#define SMC_SC_RESTART_FIQ	SMC_STDCALL_NR(SMC_ENTITY_SECURE_MONITOR, 2)
++
++/**
++ * SMC_SC_NOP - Enter trusty to run pending work.
++ *
++ * No arguments.
++ *
++ * Returns SM_ERR_NOP_INTERRUPTED or SM_ERR_NOP_DONE.
++ * If SM_ERR_NOP_INTERRUPTED is returned, the call must be repeated.
++ *
++ * Enable by selecting api version TRUSTY_API_VERSION_SMP (2) or later.
++ */
++#define SMC_SC_NOP		SMC_STDCALL_NR(SMC_ENTITY_SECURE_MONITOR, 3)
++
++/**
++ * SMC API for supporting shared-memory based trusty-linux info exchange
++ *
++ * SMC_SC_SCHED_SHARE_REGISTER - enter trusty to establish a shared-memory region
++ * Arguments:
++ * param[0]: shared-memory client-id
++ * param[1]: shared-memory buffer-id
++ * param[2]: shared-memory block size
++ *
++ * returns:
++ * SM_ERR_INTERNAL_FAILURE on failure.
++ * 0 on success.
++ */
++#define SMC_SC_SCHED_SHARE_REGISTER   SMC_STDCALL_NR(SMC_ENTITY_SECURE_MONITOR, 4)
++
++/**
++ * SMC API for supporting shared-memory based trusty-linux info exchange
++ *
++ * SMC_SC_SCHED_SHARE_UNREGISTER - enter trusty to release the shared-memory region
++ * Arguments:
++ * param[0]: shared-memory client-id
++ * param[1]: shared-memory buffer-id
++ *
++ * returns:
++ * SM_ERR_INTERNAL_FAILURE on failure.
++ * 0 on success.
++ */
++#define SMC_SC_SCHED_SHARE_UNREGISTER \
++	SMC_STDCALL_NR(SMC_ENTITY_SECURE_MONITOR, 5)
++
++/*
++ * Return from secure os to non-secure os with return value in r1
++ */
++#define SMC_SC_NS_RETURN	SMC_STDCALL_NR(SMC_ENTITY_SECURE_MONITOR, 0)
++
++#define SMC_FC_RESERVED		SMC_FASTCALL_NR(SMC_ENTITY_SECURE_MONITOR, 0)
++#define SMC_FC_FIQ_EXIT		SMC_FASTCALL_NR(SMC_ENTITY_SECURE_MONITOR, 1)
++#define SMC_FC_REQUEST_FIQ	SMC_FASTCALL_NR(SMC_ENTITY_SECURE_MONITOR, 2)
++
++#define TRUSTY_IRQ_TYPE_NORMAL		(0)
++#define TRUSTY_IRQ_TYPE_PER_CPU		(1)
++#define TRUSTY_IRQ_TYPE_DOORBELL	(2)
++#define SMC_FC_GET_NEXT_IRQ	SMC_FASTCALL_NR(SMC_ENTITY_SECURE_MONITOR, 3)
++
++#define SMC_FC_CPU_SUSPEND	SMC_FASTCALL_NR(SMC_ENTITY_SECURE_MONITOR, 7)
++#define SMC_FC_CPU_RESUME	SMC_FASTCALL_NR(SMC_ENTITY_SECURE_MONITOR, 8)
++
++#define SMC_FC_AARCH_SWITCH	SMC_FASTCALL_NR(SMC_ENTITY_SECURE_MONITOR, 9)
++#define SMC_FC_GET_VERSION_STR	SMC_FASTCALL_NR(SMC_ENTITY_SECURE_MONITOR, 10)
++
++/**
++ * SMC_FC_API_VERSION - Find and select supported API version.
++ *
++ * @r1: Version supported by client.
++ *
++ * Returns version supported by trusty.
++ *
++ * If multiple versions are supported, the client should start by calling
++ * SMC_FC_API_VERSION with the largest version it supports. Trusty will then
++ * return a version it supports. If the client does not support the version
++ * returned by trusty and the version returned is less than the version
++ * requested, repeat the call with the largest supported version less than the
++ * last returned version.
++ *
++ * This call must be made before any calls that are affected by the api version.
++ */
++#define TRUSTY_API_VERSION_RESTART_FIQ	(1)
++#define TRUSTY_API_VERSION_SMP		(2)
++#define TRUSTY_API_VERSION_SMP_NOP	(3)
++#define TRUSTY_API_VERSION_PHYS_MEM_OBJ	(4)
++#define TRUSTY_API_VERSION_MEM_OBJ	(5)
++#define TRUSTY_API_VERSION_CURRENT	(5)
++#define SMC_FC_API_VERSION	SMC_FASTCALL_NR(SMC_ENTITY_SECURE_MONITOR, 11)
++
++/* TRUSTED_OS entity calls */
++#define SMC_SC_VIRTIO_GET_DESCR	SMC_STDCALL_NR(SMC_ENTITY_TRUSTED_OS, 20)
++#define SMC_SC_VIRTIO_START	SMC_STDCALL_NR(SMC_ENTITY_TRUSTED_OS, 21)
++#define SMC_SC_VIRTIO_STOP	SMC_STDCALL_NR(SMC_ENTITY_TRUSTED_OS, 22)
++
++#define SMC_SC_VDEV_RESET	SMC_STDCALL_NR(SMC_ENTITY_TRUSTED_OS, 23)
++#define SMC_SC_VDEV_KICK_VQ	SMC_STDCALL_NR(SMC_ENTITY_TRUSTED_OS, 24)
++#define SMC_NC_VDEV_KICK_VQ	SMC_STDCALL_NR(SMC_ENTITY_TRUSTED_OS, 25)
++
++#endif /* __LINUX_TRUSTY_SMCALL_H */
+--- a/include/linux/trusty/trusty.h
++++ b/include/linux/trusty/trusty.h
+@@ -0,0 +1,107 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Copyright (C) 2013 Google, Inc.
++ */
++#ifndef __LINUX_TRUSTY_TRUSTY_H
++#define __LINUX_TRUSTY_TRUSTY_H
++
++#include <linux/kernel.h>
++#include <linux/trusty/sm_err.h>
++#include <linux/types.h>
++#include <linux/device.h>
++#include <linux/pagemap.h>
++
++
++/*
++ * map Trusty priorities to Linux nice values (see trusty-sched-share.h)
++ */
++#define LINUX_NICE_FOR_TRUSTY_PRIORITY_LOW  10
++#define LINUX_NICE_FOR_TRUSTY_PRIORITY_NORMAL  0
++#define LINUX_NICE_FOR_TRUSTY_PRIORITY_HIGH  MIN_NICE
++
++#if IS_ENABLED(CONFIG_TRUSTY)
++s32 trusty_std_call32(struct device *dev, u32 smcnr, u32 a0, u32 a1, u32 a2);
++s32 trusty_fast_call32(struct device *dev, u32 smcnr, u32 a0, u32 a1, u32 a2);
++#ifdef CONFIG_64BIT
++s64 trusty_fast_call64(struct device *dev, u64 smcnr, u64 a0, u64 a1, u64 a2);
++#endif
++#else
++static inline s32 trusty_std_call32(struct device *dev, u32 smcnr,
++				    u32 a0, u32 a1, u32 a2)
++{
++	return SM_ERR_UNDEFINED_SMC;
++}
++static inline s32 trusty_fast_call32(struct device *dev, u32 smcnr,
++				     u32 a0, u32 a1, u32 a2)
++{
++	return SM_ERR_UNDEFINED_SMC;
++}
++#ifdef CONFIG_64BIT
++static inline s64 trusty_fast_call64(struct device *dev,
++				     u64 smcnr, u64 a0, u64 a1, u64 a2)
++{
++	return SM_ERR_UNDEFINED_SMC;
++}
++#endif
++#endif
++
++struct notifier_block;
++enum {
++	TRUSTY_CALL_PREPARE,
++	TRUSTY_CALL_RETURNED,
++};
++int trusty_call_notifier_register(struct device *dev,
++				  struct notifier_block *n);
++int trusty_call_notifier_unregister(struct device *dev,
++				    struct notifier_block *n);
++const char *trusty_version_str_get(struct device *dev);
++u32 trusty_get_api_version(struct device *dev);
++bool trusty_get_panic_status(struct device *dev);
++
++struct ns_mem_page_info {
++	u64 paddr;
++	u8 ffa_mem_attr;
++	u8 ffa_mem_perm;
++	u64 compat_attr;
++};
++
++int trusty_encode_page_info(struct ns_mem_page_info *inf,
++			    struct page *page, pgprot_t pgprot);
++
++struct scatterlist;
++typedef u64 trusty_shared_mem_id_t;
++int trusty_share_memory(struct device *dev, trusty_shared_mem_id_t *id,
++			struct scatterlist *sglist, unsigned int nents,
++			pgprot_t pgprot);
++int trusty_share_memory_compat(struct device *dev, trusty_shared_mem_id_t *id,
++			       struct scatterlist *sglist, unsigned int nents,
++			       pgprot_t pgprot);
++int trusty_transfer_memory(struct device *dev, u64 *id,
++			   struct scatterlist *sglist, unsigned int nents,
++			   pgprot_t pgprot, u64 tag, bool lend);
++int trusty_reclaim_memory(struct device *dev, trusty_shared_mem_id_t id,
++			  struct scatterlist *sglist, unsigned int nents);
++
++struct dma_buf;
++void trusty_register_func_for_dma_buf(
++	u64 (*get_ffa_tag)(struct dma_buf *dma_buf),
++	int (*get_shared_mem_id)(struct dma_buf *dma_buf,
++		trusty_shared_mem_id_t *id));
++
++struct trusty_nop {
++	struct list_head node;
++	u32 args[3];
++};
++
++static inline void trusty_nop_init(struct trusty_nop *nop,
++				   u32 arg0, u32 arg1, u32 arg2) {
++	INIT_LIST_HEAD(&nop->node);
++	nop->args[0] = arg0;
++	nop->args[1] = arg1;
++	nop->args[2] = arg2;
++}
++
++void trusty_enqueue_nop(struct device *dev, struct trusty_nop *nop);
++void trusty_dequeue_nop(struct device *dev, struct trusty_nop *nop);
++
++#endif
+--- a/include/linux/trusty/trusty_ipc.h
++++ b/include/linux/trusty/trusty_ipc.h
+@@ -0,0 +1,90 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Copyright (C) 2015 Google, Inc.
++ */
++#ifndef __LINUX_TRUSTY_TRUSTY_IPC_H
++#define __LINUX_TRUSTY_TRUSTY_IPC_H
++
++#include <linux/list.h>
++#include <linux/scatterlist.h>
++#include <linux/trusty/trusty.h>
++#include <linux/types.h>
++#include <uapi/linux/trusty/ipc.h>
++
++struct tipc_chan;
++
++struct tipc_msg_buf {
++	void *buf_va;
++	struct scatterlist sg;
++	trusty_shared_mem_id_t buf_id;
++	size_t buf_sz;
++	size_t wpos;
++	size_t rpos;
++	size_t shm_cnt;
++	struct list_head node;
++};
++
++enum tipc_chan_event {
++	TIPC_CHANNEL_CONNECTED = 1,
++	TIPC_CHANNEL_DISCONNECTED,
++	TIPC_CHANNEL_SHUTDOWN,
++};
++
++struct tipc_chan_ops {
++	void (*handle_event)(void *cb_arg, int event);
++	struct tipc_msg_buf *(*handle_msg)(void *cb_arg,
++					   struct tipc_msg_buf *mb);
++	void (*handle_release)(void *cb_arg);
++};
++
++struct tipc_chan *tipc_create_channel(struct device *dev,
++				      const struct tipc_chan_ops *ops,
++				      void *cb_arg);
++
++int tipc_chan_connect(struct tipc_chan *chan, const char *port);
++
++int tipc_chan_queue_msg(struct tipc_chan *chan, struct tipc_msg_buf *mb);
++
++int tipc_chan_shutdown(struct tipc_chan *chan);
++
++void tipc_chan_destroy(struct tipc_chan *chan);
++
++struct tipc_msg_buf *tipc_chan_get_rxbuf(struct tipc_chan *chan);
++
++void tipc_chan_put_rxbuf(struct tipc_chan *chan, struct tipc_msg_buf *mb);
++
++struct tipc_msg_buf *
++tipc_chan_get_txbuf_timeout(struct tipc_chan *chan, long timeout);
++
++void tipc_chan_put_txbuf(struct tipc_chan *chan, struct tipc_msg_buf *mb);
++
++static inline size_t mb_avail_space(struct tipc_msg_buf *mb)
++{
++	return mb->buf_sz - mb->wpos;
++}
++
++static inline size_t mb_avail_data(struct tipc_msg_buf *mb)
++{
++	return mb->wpos - mb->rpos;
++}
++
++static inline void *mb_put_data(struct tipc_msg_buf *mb, size_t len)
++{
++	void *pos = (u8 *)mb->buf_va + mb->wpos;
++
++	BUG_ON(mb->wpos + len > mb->buf_sz);
++	mb->wpos += len;
++	return pos;
++}
++
++static inline void *mb_get_data(struct tipc_msg_buf *mb, size_t len)
++{
++	void *pos = (u8 *)mb->buf_va + mb->rpos;
++
++	BUG_ON(mb->rpos + len > mb->wpos);
++	mb->rpos += len;
++	return pos;
++}
++
++#endif /* __LINUX_TRUSTY_TRUSTY_IPC_H */
++
+--- a/include/uapi/linux/gsa.h
++++ b/include/uapi/linux/gsa.h
+@@ -0,0 +1,23 @@
++/* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
++/*
++ * include/linux/gsa.h
++ *
++ * Copyright (C) 2023 Google Inc
++ */
++
++#ifndef GSA_H
++#define GSA_H
++
++#include <linux/types.h>
++
++#define GSA_IOC_MAGIC		'g'
++
++struct gsa_ioc_load_app_req {
++	__u64 buf;
++	__u32 len;
++};
++
++#define GSA_IOC_LOAD_APP	_IOW(GSA_IOC_MAGIC, 1, \
++				     struct gsa_ioc_load_app_req)
++
++#endif /* GSA_H */
+--- a/include/uapi/linux/trusty/ipc.h
++++ b/include/uapi/linux/trusty/ipc.h
+@@ -0,0 +1,65 @@
++/* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
++
++#ifndef _UAPI_LINUX_TRUSTY_IPC_H_
++#define _UAPI_LINUX_TRUSTY_IPC_H_
++
++#include <linux/ioctl.h>
++#include <linux/types.h>
++#include <linux/uio.h>
++
++/**
++ * enum transfer_kind - How to send an fd to Trusty
++ * @TRUSTY_SHARE:       Memory will be accessible by Linux and Trusty. On ARM it
++ *                      will be mapped as nonsecure. Suitable for shared memory.
++ *                      The paired fd must be a "dma_buf".
++ * @TRUSTY_LEND:        Memory will be accessible only to Trusty. On ARM it will
++ *                      be transitioned to "Secure" memory if Trusty is in
++ *                      TrustZone. This transfer kind is suitable for donating
++ *                      video buffers or other similar resources. The paired fd
++ *                      may need to come from a platform-specific allocator for
++ *                      memory that may be transitioned to "Secure".
++ * @TRUSTY_SEND_SECURE: Send memory that is already "Secure". Memory will be
++ *                      accessible only to Trusty. The paired fd may need to
++ *                      come from a platform-specific allocator that returns
++ *                      "Secure" buffers.
++ *
++ * Describes how the user would like the resource in question to be sent to
++ * Trusty. Options may be valid only for certain kinds of fds.
++ */
++enum transfer_kind {
++	TRUSTY_SHARE = 0,
++	TRUSTY_LEND = 1,
++	TRUSTY_SEND_SECURE = 2,
++};
++
++/**
++ * struct trusty_shm - Describes a transfer of memory to Trusty
++ * @fd:       The fd to transfer
++ * @transfer: How to transfer it - see &enum transfer_kind
++ */
++struct trusty_shm {
++	__s32 fd;
++	__u32 transfer;
++};
++
++/**
++ * struct tipc_send_msg_req - Request struct for @TIPC_IOC_SEND_MSG
++ * @iov:     Pointer to an array of &struct iovec describing data to be sent
++ * @shm:     Pointer to an array of &struct trusty_shm describing any file
++ *           descriptors to be transferred.
++ * @iov_cnt: Number of elements in the @iov array
++ * @shm_cnt: Number of elements in the @shm array
++ */
++struct tipc_send_msg_req {
++	__u64 iov;
++	__u64 shm;
++	__u64 iov_cnt;
++	__u64 shm_cnt;
++};
++
++#define TIPC_IOC_MAGIC			'r'
++#define TIPC_IOC_CONNECT		_IOW(TIPC_IOC_MAGIC, 0x80, char *)
++#define TIPC_IOC_SEND_MSG		_IOW(TIPC_IOC_MAGIC, 0x81, \
++					     struct tipc_send_msg_req)
++
++#endif
