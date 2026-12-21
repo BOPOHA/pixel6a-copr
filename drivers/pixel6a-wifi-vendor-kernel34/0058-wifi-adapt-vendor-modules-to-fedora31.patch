@@ -1,0 +1,533 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] wifi: Adapt the vendor modules to Fedora kernel 31
+
+Source: original Fedora integration change after patches 55, 56, and 57.
+Use existing kernel development files and a separate PCIe module.
+Keep chip power separate from link control. Use the existing WLAN GPIO.
+Disable untested OOB wake and automatic PCIe runtime idle for this test.
+The full vendor firmware message protocol remains unchanged.
+---
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/Kbuild
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/Kbuild
+@@ -36,6 +36,8 @@
+ # Pixel 6 / postmarketOS: Google code path without Google's kernel tree
+ CONFIG_SOC_GOOGLE := y
+ DHDCFLAGS += -DCONFIG_SOC_GOOGLE
++# Use the kernel 7 authorization API and the external PCIe provider.
++DHDCFLAGS += -DWL_MLO_BKPORT_NEW_PORT_AUTH -DCONFIG_PCIE_GS101_MODULE=1
+ DHDCFLAGS += -include $(BCMDHD_ROOT)/include/pmos_compat.h
+ # as in Google's Makefile (EXTRA_CFLAGS) for the out-of-tree build
+ DHDCFLAGS += -Wno-missing-prototypes
+@@ -78,8 +80,8 @@
+ CONFIG_WLAIBSS=y
+ CONFIG_WL_RELMCAST=y
+ # Out-of-band host wake (wl_host_wake = gpa7-0 in the DT) as on Google's kernel
+-CONFIG_BCMDHD_OOB_HOST_WAKE=y
+-CONFIG_BCMDHD_GET_OOB_STATE=y
++CONFIG_BCMDHD_OOB_HOST_WAKE=
++CONFIG_BCMDHD_GET_OOB_STATE=
+ 
+ DHDCFLAGS += -DCONFIG_BCMDHD=$(CONFIG_BCMDHD)
+ DHDCFLAGS += -DCONFIG_BCMDHD_PCIE=$(CONFIG_BCMDHD_PCIE)
+@@ -95,8 +97,6 @@
+ DHDCFLAGS += -DCONFIG_WLAN_REGION_CODE=$(CONFIG_WLAN_REGION_CODE)
+ DHDCFLAGS += -DCONFIG_WLAIBSS=$(CONFIG_WLAIBSS)
+ DHDCFLAGS += -DCONFIG_WL_RELMCAST=$(CONFIG_WL_RELMCAST)
+-DHDCFLAGS += -DCONFIG_BCMDHD_OOB_HOST_WAKE=$(CONFIG_BCMDHD_OOB_HOST_WAKE)
+-DHDCFLAGS += -DCONFIG_BCMDHD_GET_OOB_STATE=$(CONFIG_BCMDHD_GET_OOB_STATE)
+ DHDCFLAGS += -DCONFIG_DHD_SET_RANDOM_MAC_VAL=$(CONFIG_DHD_SET_RANDOM_MAC_VAL)
+ endif
+ 
+@@ -572,7 +572,6 @@
+ endif
+ # Runtime PM feature
+ 	# Pixel 6/pmOS: as on Google's kernel (bus goes to D3 after 5 x 100 ms idle, link off)
+-	DHDCFLAGS += -DDHD_PCIE_RUNTIMEPM -DMAX_IDLE_COUNT=5
+ 
+ #AXI error logging
+ DHDCFLAGS += -DDNGL_AXI_ERROR_LOGGING
+@@ -934,7 +933,6 @@
+ 	DHDCFLAGS += -DDHD_CAP_PLATFORM="\"exynos \""
+ 	DHDCFLAGS += -DCONFIG_ARCH_EXYNOS
+ 	DHDCFLAGS += -DDHD_MODULE_INIT_FORCE_SUCCESS
+-	DHDCFLAGS += -DSUPPORT_MULTIPLE_NVRAM -DSUPPORT_MULTIPLE_CLMBLOB
+ 	DHDCFLAGS += -DDHD_LB_TXP_DEFAULT_ENAB
+ 	# Pixel 6/pmOS: no DHD_SSSR_COREDUMP
+ 	DHDCFLAGS += -DDHD_REDUCE_PM_LOG
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/dhd_custom_google.c
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/dhd_custom_google.c
+@@ -34,7 +34,7 @@
+ #include <linux/skbuff.h>
+ #include <linux/fcntl.h>
+ #include <linux/fs.h>
+-#include <linux/of_gpio.h>
++#include <linux/of.h>
+ #ifdef CONFIG_WIFI_CONTROL_FUNC
+ #include <linux/wlan_plat.h>
+ #else
+@@ -146,6 +146,7 @@
+ #define WIFI_MAC "wlan_mac1"
+ static u8 wlan_mac[6] = {0};
+ 
++#ifdef SUPPORT_MULTIPLE_NVRAM
+ typedef struct {
+     char hw_id[MAX_HW_INFO_LEN];
+     char sku[MAX_HW_INFO_LEN];
+@@ -172,6 +173,7 @@
+ 	{ {"G03Z5"}, {"JPN"} },
+ 	{ {"G1AZG"}, {"EU"} }
+ };
++#endif
+ 
+ static int
+ dhd_wlan_get_mac_addr(unsigned char *buf)
+@@ -523,127 +525,19 @@
+ int
+ dhd_wifi_init_gpio(void)
+ {
+-	int gpio_reg_on_val;
+-	/* ========== WLAN_PWR_EN ============ */
+-	const char *wlan_node = DHD_DT_COMPAT_ENTRY;
+-	struct device_node *root_node __free(device_node);
+-
+-	root_node = of_find_compatible_node(NULL, NULL, wlan_node);
+-	if (!root_node) {
+-		DHD_ERROR(("failed to get device node of BRCM WLAN\n"));
+-		return -ENODEV;
+-	}
+-
+-	wlan_reg_on = of_get_named_gpio(root_node, WIFI_WL_REG_ON_PROPNAME, 0);
+-	if (!gpio_is_valid(wlan_reg_on)) {
+-		/*
+-		 * Pixel 6/pmOS: WLAN_EN is owned by pcie-gs101 (pm_resume/pm_suspend).
+-		 * Still set up the wake line.
+-		 */
+-		DHD_ERROR(("%s: kein wl_reg_on, Strom über pcie-gs101\n", __FUNCTION__));
+-		goto host_wake;
+-	}
+-
+-	/* ========== WLAN_PWR_EN ============ */
+-	DHD_INFO(("%s: gpio_wlan_power : %d\n", __FUNCTION__, wlan_reg_on));
+-
+-	/*
+-	 * For reg_on, gpio_request will fail if the gpio is configured to output-high
+-	 * in the dts using gpio-hog, so do not return error for failure.
+-	 */
+-	if (gpio_request_one(wlan_reg_on, GPIOF_OUT_INIT_HIGH, "WL_REG_ON")) {
+-		DHD_ERROR(("%s: Failed to request gpio %d for WL_REG_ON, "
+-			"might have configured in the dts\n",
+-			__FUNCTION__, wlan_reg_on));
+-	} else {
+-		DHD_ERROR(("%s: gpio_request WL_REG_ON done - WLAN_EN: GPIO %d\n",
+-			__FUNCTION__, wlan_reg_on));
+-	}
+-
+-	gpio_reg_on_val = gpio_get_value(wlan_reg_on);
+-	DHD_INFO(("%s: Initial WL_REG_ON: [%d]\n",
+-		__FUNCTION__, gpio_get_value(wlan_reg_on)));
+-
+-	if (gpio_reg_on_val == 0) {
+-		DHD_INFO(("%s: WL_REG_ON is LOW, drive it HIGH\n", __FUNCTION__));
+-		if (gpio_direction_output(wlan_reg_on, 1)) {
+-			DHD_ERROR(("%s: WL_REG_ON is failed to pull up\n", __FUNCTION__));
+-			return -EIO;
+-		}
+-	}
+-
+-	DHD_ERROR(("%s: WL_REG_ON is pulled up\n", __FUNCTION__));
+-
+-	/* Wait for WIFI_TURNON_DELAY due to power stability */
+-	msleep(WIFI_TURNON_DELAY);
+-
+-host_wake:
+-#ifdef CONFIG_BCMDHD_OOB_HOST_WAKE
+-	/* ========== WLAN_HOST_WAKE ============ */
+-	wlan_host_wake_up = of_get_named_gpio(root_node,
+-		WIFI_WLAN_HOST_WAKE_PROPNAME, 0);
+-	DHD_INFO(("%s: gpio_wlan_host_wake : %d\n", __FUNCTION__, wlan_host_wake_up));
+-
+-	if (gpio_request_one(wlan_host_wake_up, GPIOF_IN, "WLAN_HOST_WAKE")) {
+-		DHD_ERROR(("%s: Failed to request gpio %d for WLAN_HOST_WAKE\n",
+-			__FUNCTION__, wlan_host_wake_up));
+-			return -ENODEV;
+-	} else {
+-		DHD_ERROR(("%s: gpio_request WLAN_HOST_WAKE done"
+-			" - WLAN_HOST_WAKE: GPIO %d\n",
+-			__FUNCTION__, wlan_host_wake_up));
+-	}
+-
+-	if (gpio_direction_input(wlan_host_wake_up)) {
+-		DHD_ERROR(("%s: Failed to set WL_HOST_WAKE gpio direction\n", __FUNCTION__));
+-	}
+-
+-	wlan_host_wake_irq = gpio_to_irq(wlan_host_wake_up);
+-#endif /* CONFIG_BCMDHD_OOB_HOST_WAKE */
++	int ret = gs101_pcie_link_an(pcie_ch_num);
++
++	/* The PCIe provider owns WLAN enable. Test host wake separately. */
++	if (ret < 0)
++		return ret;
++	DHD_INFO(("Fedora PCIe provider is available on channel %d.\n", pcie_ch_num));
+ 	return 0;
+ }
+ 
+ int
+ dhd_wlan_power(int onoff)
+ {
+-	DHD_INFO(("------------------------------------------------\n"));
+-	DHD_INFO(("------------------------------------------------\n"));
+-	DHD_INFO(("%s Enter: power %s\n", __func__, onoff ? "on" : "off"));
+-
+-	if (!gpio_is_valid(wlan_reg_on)) {
+-		/*
+-		 * Pixel 6/pmOS: WL_REG_ON is owned by pcie-gs101. Off = link off and
+-		 * chip unpowered; on = chip powered, the link follows with pm_resume.
+-		 */
+-		return gs101_pcie_wlan_power(pcie_ch_num, onoff);
+-	}
+-
+-	if (onoff) {
+-		if (gpio_direction_output(wlan_reg_on, 1)) {
+-			DHD_ERROR(("%s: WL_REG_ON is failed to pull up\n", __FUNCTION__));
+-			return -EIO;
+-		}
+-		if (gpio_get_value(wlan_reg_on)) {
+-			DHD_INFO(("WL_REG_ON on-step-2 : [%d]\n",
+-				gpio_get_value(wlan_reg_on)));
+-		} else {
+-			DHD_ERROR(("[%s] gpio value is 0. We need reinit.\n", __func__));
+-			if (gpio_direction_output(wlan_reg_on, 1)) {
+-				DHD_ERROR(("%s: WL_REG_ON is "
+-					"failed to pull up\n", __func__));
+-			}
+-		}
+-	} else {
+-		if (gpio_direction_output(wlan_reg_on, 0)) {
+-			DHD_ERROR(("%s: WL_REG_ON is failed to pull up\n", __FUNCTION__));
+-			return -EIO;
+-		}
+-		if (gpio_get_value(wlan_reg_on)) {
+-			DHD_INFO(("WL_REG_ON on-step-2 : [%d]\n",
+-				gpio_get_value(wlan_reg_on)));
+-		}
+-	}
+-	return 0;
++	return gs101_pcie_wlan_power(pcie_ch_num, onoff);
+ }
+ EXPORT_SYMBOL(dhd_wlan_power);
+ 
+@@ -662,30 +556,8 @@
+ static int
+ dhd_wlan_set_carddetect(int val)
+ {
+-#ifdef EXYNOS_PCIE_RC_ONOFF
+-	struct device_node *root_node __free(device_node);
+-	const char *wlan_node = DHD_DT_COMPAT_ENTRY;
+-
+-	root_node = of_find_compatible_node(NULL, NULL, wlan_node);
+-	if (!root_node) {
+-		DHD_ERROR(("failed to get device node of BRCM WLAN\n"));
+-		return -ENODEV;
+-	}
+-
+-	if (of_property_read_u32(root_node, "ch-num", &pcie_ch_num)) {
+-		DHD_INFO(("%s: Failed to parse the channel number\n", __FUNCTION__));
+-		return -EINVAL;
+-	}
+-	/* ========== WLAN_PCIE_NUM ============ */
+-	DHD_INFO(("%s: pcie_ch_num : %d\n", __FUNCTION__, pcie_ch_num));
+-#endif /* EXYNOS_PCIE_RC_ONOFF */
+-
+-	if (val) {
+-		exynos_pcie_pm_resume(pcie_ch_num);
+-	} else {
+-		printk(KERN_INFO "%s Ignore carddetect: %d\n", __FUNCTION__, val);
+-	}
+-	return 0;
++	/* Return the real link error. The driver controls power separately. */
++	return val ? exynos_pcie_pm_resume(pcie_ch_num) : 0;
+ }
+ 
+ #include <linux/exynos-pci-noti.h>
+@@ -944,17 +816,7 @@
+ int
+ dhd_wlan_deinit(void)
+ {
+-	if (gpio_is_valid(wlan_host_wake_up)) {
+-		gpio_free(wlan_host_wake_up);
+-	}
+-	if (gpio_is_valid(wlan_reg_on)) {
+-		gpio_free(wlan_reg_on);
+-	}
+-
+-#ifdef DHD_COREDUMP
+-	platform_device_unregister(&sscd_dev);
+-#endif /* DHD_COREDUMP */
+-
++	/* GPIO resources belong to the PCIe provider. */
+ 	return 0;
+ }
+ 
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/dhd_pcie_linux.c
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/dhd_pcie_linux.c
+@@ -246,7 +246,7 @@
+ #endif /* BCMPCI_DEV_ID != PCI_ANY_ID && BCMPCI_NOOTP_DEV_ID */
+ 	{ 0, 0, 0, 0, 0, 0, 0}
+ };
+-MODULE_DEVICE_TABLE(pci, dhdpcie_pci_devid);
++/* Load the initial Fedora candidate with explicit firmware paths. */
+ 
+ /* Power Management Hooks */
+ #ifdef DHD_PCIE_RUNTIMEPM
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/dhd_pktlog.c
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/dhd_pktlog.c
+@@ -34,6 +34,7 @@
+ #include <dhd_wlfc.h>
+ #include <dhd_debug.h>
+ #include <linux/sched/clock.h>
++#include <linux/vmalloc.h>
+ 
+ #ifdef DHD_COMPACT_PKT_LOG
+ #include <bcmip.h>
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/include/linuxver.h
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/include/linuxver.h
+@@ -399,7 +399,23 @@
+ #endif /* LINUX_VERSION_CODE < KERNEL_VERSION(4, 15, 0) */
+ 
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 19, 0)
+-#define rtc_time_to_tm(a, b) rtc_time64_to_tm(a, b)
++/* Kernel 31 has time conversion without an RTC driver. */
++static inline void dhd_time64_to_rtc_tm(time64_t seconds, struct rtc_time *out)
++{
++	struct tm calendar;
++
++	time64_to_tm(seconds, 0, &calendar);
++	out->tm_sec = calendar.tm_sec;
++	out->tm_min = calendar.tm_min;
++	out->tm_hour = calendar.tm_hour;
++	out->tm_mday = calendar.tm_mday;
++	out->tm_mon = calendar.tm_mon;
++	out->tm_year = calendar.tm_year;
++	out->tm_wday = calendar.tm_wday;
++	out->tm_yday = calendar.tm_yday;
++	out->tm_isdst = 0;
++}
++#define rtc_time_to_tm(a, b) dhd_time64_to_rtc_tm(a, b)
+ #else
+ #define rtc_time_to_tm(a, b) rtc_time_to_tm(a, b)
+ #endif /* LINUX_VER >= 3.19.0 */
+--- /dev/null
++++ b/drivers/pci/controller/dwc/pixel6a-vendor/Kbuild
+@@ -0,0 +1,3 @@
++obj-m := pixel6a_vendor_pcie.o
++pixel6a_vendor_pcie-y := pcie-gs101-drv.o pcie-gs101-seq.o pcie-gs101-cal.o pcie-gs101-exynos.o
++ccflags-y += -I$(src)/.. -I$(src)/include -DCONFIG_PCIE_GS101_MODULE=1
+--- a/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101-drv.c
++++ b/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101-drv.c
+@@ -34,7 +34,6 @@
+ #include <linux/regmap.h>
+ #include <linux/regulator/consumer.h>
+ #include <linux/seq_file.h>
+-#include <linux/soc/samsung/exynos-pmu.h>
+ #include <linux/string.h>
+ 
+ #include "pcie-gs101.h"
+@@ -115,7 +114,7 @@
+  * Kill switch: without it the driver does not touch channel 0. Takes effect
+  * at runtime with "echo 11920000.pcie > /sys/bus/platform/drivers/gs101-pcie/bind".
+  */
+-static bool gs101_pcie_mit_modem = true;
++static bool gs101_pcie_mit_modem;
+ module_param_named(modem, gs101_pcie_mit_modem, bool, 0644);
+ MODULE_PARM_DESC(modem, "PCIe-Kanal 0 (Modem) in Betrieb nehmen (Vorgabe 1)");
+ 
+@@ -192,9 +191,16 @@
+ {
+ 	int ret;
+ 
+-	if (on == p->chip_on || !p->vpcie)	/* das Modem versorgt cpif */
++	if (on == p->chip_on || p->k->modem)
+ 		return 0;
+-	ret = on ? regulator_enable(p->vpcie) : regulator_disable(p->vpcie);	/* an: 200 ms (DT) */
++	if (p->wlan_enable) {
++		gpiod_set_value_cansleep(p->wlan_enable, on);
++		if (on)
++			msleep(200);
++		ret = 0;
++	} else {
++		ret = on ? regulator_enable(p->vpcie) : regulator_disable(p->vpcie);
++	}
+ 	if (!ret)
+ 		p->chip_on = on;
+ 	return ret;
+@@ -227,7 +233,6 @@
+ 	int ret;
+ 
+ 	/* Android exynos_pcie_rc_poweron (use-sicd): busy */
+-	exynos_update_ip_idle_status(p->idle_ip, EXYNOS_IDLE_IP_BESCHAEFTIGT);
+ 	p->l1ss_link = gs101_pcie_l1ss_wahl(p);
+ 	p->pci.l1ss_support = p->l1ss_link;	/* otherwise dw_pcie_setup_rc() clears the L1SS capability */
+ 	ret = regulator_enable(p->vdd18);
+@@ -267,7 +272,6 @@
+ err_vdd18:
+ 	regulator_disable(p->vdd18);
+ err_idle:
+-	exynos_update_ip_idle_status(p->idle_ip, EXYNOS_IDLE_IP_RUHEND);
+ 	return ret;
+ }
+ 
+@@ -288,7 +292,6 @@
+ 	regulator_disable(p->vdd18);
+ 	p->powered = false;
+ 	/* Android exynos_pcie_rc_poweroff (use-sicd): ruhend */
+-	exynos_update_ip_idle_status(p->idle_ip, EXYNOS_IDLE_IP_RUHEND);
+ }
+ 
+ /* Schritte 5–10 (Spec 3.3): PHY, Resets, EQ aus, PERST# frei, ELBI */
+@@ -581,11 +584,19 @@
+ 
+ static irqreturn_t gs101_pcie_irq(int irq, void *data);
+ 
++static int gs101_pcie_map_irq(const struct pci_dev *dev, u8 slot, u8 pin)
++{
++	struct gs101_pcie *p = to_gs101_pcie(to_dw_pcie_from_pp(dev->bus->sysdata));
++
++	return pin ? p->irq : 0;
++}
++
+ static int gs101_pcie_host_init(struct dw_pcie_rp *pp)
+ {
+ 	struct gs101_pcie *p = to_gs101_pcie(to_dw_pcie_from_pp(pp));
+ 	int ret;
+ 
++	pp->bridge->map_irq = gs101_pcie_map_irq;
+ 	ret = gs101_pcie_power_on(p);
+ 	if (ret)
+ 		return dev_err_probe(p->dev, ret, "Einschalten fehlgeschlagen\n");
+@@ -745,22 +756,6 @@
+  * rising edge. If another MSI arrives during processing it would stay
+  * pending; briefly masking everything and unmasking creates a new edge.
+  */
+-static void gs101_pcie_msi(struct gs101_pcie *p)
+-{
+-	struct dw_pcie_rp *pp = &p->pci.pp;
+-	u32 ctrl;
+-
+-	p->msis++;
+-	dw_handle_msi_irq(pp);
+-	guard(raw_spinlock)(&pp->lock);
+-	for (ctrl = 0; ctrl < pp->num_vectors / MAX_MSI_IRQS_PER_CTRL; ctrl++) {
+-		dw_pcie_writel_dbi(&p->pci, PCIE_MSI_INTR0_MASK + ctrl * MSI_REG_CTRL_BLOCK_SIZE,
+-				   ~0);
+-		dw_pcie_writel_dbi(&p->pci, PCIE_MSI_INTR0_MASK + ctrl * MSI_REG_CTRL_BLOCK_SIZE,
+-				   pp->irq_mask[ctrl]);
+-	}
+-}
+-
+ /*
+  * Shared with the endpoint's INTx and the root port services (PME, AER,
+  * bwctrl) on the same SPI. Acknowledges all ELBI status bits as Android does,
+@@ -785,8 +780,6 @@
+ 	if (!gs101_pcie_irq_owned(st, p->irq_en))
+ 		return IRQ_NONE;
+ 
+-	if (st[2] & p->irq_en[2] & IRQ2_MSI_RISING)
+-		gs101_pcie_msi(p);
+ 	if (st[1] & p->irq_en[1] & IRQ1_LINK_DOWN) {
+ 		p->link_downs++;
+ 		p->irq_en[1] &= ~IRQ1_LINK_DOWN;
+@@ -921,8 +914,12 @@
+ 	p->pci.elbi_base = p->base[GS101_PCIE_RG_ELBI];
+ 	/* only one word in CMU_HSI2, which the clock driver already owns: do not request */
+ 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "cmu");
+-	if (!res && !p->k->modem)
+-		return dev_err_probe(dev, -EINVAL, "Bereich „cmu“ fehlt\n");
++	if (!res && !p->k->modem) {
++		/* Kernel 31 uses the GS101 HSI2 clock block at this address. */
++		p->cmu = devm_ioremap(dev, 0x14400800, sizeof(u32));
++		if (!p->cmu)
++			return -ENOMEM;
++	}
+ 	if (res) {
+ 		p->cmu = devm_ioremap(dev, res->start, resource_size(res));
+ 		if (!p->cmu)
+@@ -937,8 +934,13 @@
+ 
+ 	p->pmu = syscon_regmap_lookup_by_phandle_args(dev->of_node, "samsung,pmu-syscon",
+ 						      1, &p->pmu_off);
++	if (IS_ERR(p->pmu) && PTR_ERR(p->pmu) == -EINVAL) {
++		/* Kernel 31 has the GS101 PMU phandle without an offset cell. */
++		p->pmu = syscon_regmap_lookup_by_phandle(dev->of_node, "samsung,pmu-syscon");
++		p->pmu_off = 0x3ec4;
++	}
+ 	if (IS_ERR(p->pmu))
+-		return dev_err_probe(dev, PTR_ERR(p->pmu), "PMU fehlt\n");
++		return dev_err_probe(dev, PTR_ERR(p->pmu), "Cannot get the GS101 PMU.\n");
+ 
+ 	p->num_clks = devm_clk_bulk_get_all(dev, &p->clks);
+ 	if (p->num_clks < 0)
+@@ -964,9 +966,16 @@
+ 	if (IS_ERR(p->vdd085))
+ 		return dev_err_probe(dev, PTR_ERR(p->vdd085), "vdd085 fehlt\n");
+ 	if (!p->k->modem) {
+-		p->vpcie = devm_regulator_get(dev, "vpcie");
+-		if (IS_ERR(p->vpcie))
+-			return dev_err_probe(dev, PTR_ERR(p->vpcie), "vpcie (WL_REG_ON) fehlt\n");
++
++		if (of_find_property(dev->of_node, "vpcie-supply", NULL)) {
++			p->vpcie = devm_regulator_get(dev, "vpcie");
++			if (IS_ERR(p->vpcie))
++				return dev_err_probe(dev, PTR_ERR(p->vpcie), "Cannot get WLAN power.\n");
++		} else {
++			p->wlan_enable = devm_gpiod_get(dev, "wlan-enable", GPIOD_OUT_LOW);
++			if (IS_ERR(p->wlan_enable))
++				return dev_err_probe(dev, PTR_ERR(p->wlan_enable), "Cannot get WLAN enable.\n");
++		}
+ 	}
+ 
+ 	p->perst = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);	/* PERST# gesetzt */
+@@ -990,10 +999,7 @@
+ 	 * Android exynos_pcie_rc_probe: with use-sicd = "true" an idle-ip,
+ 	 * idle right away; busy as long as the link is powered.
+ 	 */
+-	if (of_property_match_string(dev->of_node, "use-sicd", "true") == 0) {
+-		p->idle_ip = exynos_get_idle_ip_index(dev_name(dev));
+-		exynos_update_ip_idle_status(p->idle_ip, EXYNOS_IDLE_IP_RUHEND);
+-	}
++	/* Custom system idle interfaces are not present in kernel 31. */
+ 
+ 	ret = gs101_pcie_compat_init(p);
+ 	if (ret)
+@@ -1024,11 +1030,10 @@
+ }
+ 
+ static const struct of_device_id gs101_pcie_of_match[] = {
+-	{ .compatible = "google,gs101-pcie", .data = &gs101_pcie_wlan },
+-	{ .compatible = "google,gs101-pcie-modem", .data = &gs101_pcie_modem },
++	{ .compatible = "google,gs101-pcie-test", .data = &gs101_pcie_wlan },
+ 	{ }
+ };
+-MODULE_DEVICE_TABLE(of, gs101_pcie_of_match);
++/* Load this candidate manually. Do not add an automatic device alias. */
+ 
+ /*
+  * Android exynos_pcie_rc_suspend_noirq: with the link down, isolate the PHY.
+@@ -1125,7 +1130,7 @@
+ 	.remove = gs101_pcie_remove,
+ 	.shutdown = gs101_pcie_shutdown,
+ 	.driver = {
+-		.name = "gs101-pcie",
++		.name = "pixel6a-vendor-pcie",
+ 		.of_match_table = gs101_pcie_of_match,
+ 		.pm = pm_sleep_ptr(&gs101_pcie_pm_ops),
+ 	},
+--- a/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101.h
++++ b/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101.h
+@@ -68,6 +68,7 @@
+ 	int num_ia_clks;
+ 	struct regulator *vdd18;
+ 	struct regulator *vdd085;
++	struct gpio_desc *wlan_enable;
+ 	struct regulator *vpcie;			/* WL_REG_ON (regulator-fixed), nur WLAN */
+ 	struct gpio_desc *perst;
+ 	int irq;
