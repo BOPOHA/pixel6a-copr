@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: MIT
 # Maintainer: Anatolii Vorona <vorona.tolik@gmail.com>
 %global debug_package %{nil}
+%global toolchain clang
 %global private_prefix %{_libdir}/pixel6a-mesa-g78
 %global __provides_exclude_from ^%{private_prefix}/.*$
 %global __requires_exclude ^(libEGL|libGLESv1_CM|libGLESv2|libGL\\.so|libglapi|libgallium).*\\.so.*$
 Name:           pixel6a-mesa-g78
 Version:        26.3.2
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Private Mesa G78 rendering libraries for Pixel 6a
 License:        MIT AND BSD-3-Clause AND SGI-B-2.0
 URL:            https://www.mesa3d.org/
@@ -16,6 +17,7 @@ ExclusiveArch:  aarch64
 BuildRequires:  meson
 BuildRequires:  ninja-build
 BuildRequires:  clang
+BuildRequires:  lld
 BuildRequires:  clang-devel
 BuildRequires:  llvm-devel
 BuildRequires:  spirv-llvm-translator-devel
@@ -64,6 +66,9 @@ test -s %{buildroot}%{private_prefix}/lib/libGLESv2.so.2.0.0
 %{private_prefix}/
 
 %changelog
+* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 26.3.2-3
+- Use the Fedora Clang build flags for C and C++ checks.
+
 * Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 26.3.2-2
 - Add the Python version parser required by Mesa configuration.
 
