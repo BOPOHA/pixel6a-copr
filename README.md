@@ -300,3 +300,15 @@ DMA heaps, and GPIO register map interfaces. Kernel 50 adds these
 interfaces. Camera hardware nodes stay disabled. This build does not
 claim camera capture. Keep tested kernel 40 RAM images and installed
 kernel 33 recovery. Public SCM builds create the source RPM.
+
+## Kernel 50 driver preparation
+
+Kernel 50 build 11572767 passes. Nine exact driver package sources retain
+the kernel 40 driver patches. Camera framework interfaces are present.
+Camera hardware nodes stay disabled. Kernel 33 stays installed recovery.
+
+The native G78 port binds at fixed 151 MHz on kernel 40. Mesa EGL startup
+fails, so GPU rendering and automatic GPU startup remain untested. The
+GPU packages contain documented source patches and do not enable nodes.
+The NFC unit uses a desktop start request without a stop dependency. This
+keeps NFC active across the native display desktop restart.

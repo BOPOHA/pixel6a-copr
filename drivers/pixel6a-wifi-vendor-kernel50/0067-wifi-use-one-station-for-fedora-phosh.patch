@@ -1,0 +1,36 @@
+From: Fedora Pixel 6a contributors
+Subject: [PATCH] wifi: Use one station interface for Fedora Phosh
+
+Phosh 0.57 selects the first NetworkManager Wi-Fi device for scans.
+The vendor driver registers aware_nmi0 as a dummy station before the
+primary device. Its scan path is not a normal Wi-Fi station. Keep one
+station for Fedora bring-up. Omit the Android NMI dummy interface and
+secondary station. Keep the Google scan and data protocols unchanged.
+NAN and dual-station integration remain separate work.
+---
+diff --git a/drivers/net/wireless/broadcom/bcmdhd4389/wl_cfg80211.h b/drivers/net/wireless/broadcom/bcmdhd4389/wl_cfg80211.h
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/wl_cfg80211.h
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/wl_cfg80211.h
+@@ -123,7 +123,8 @@
+ #define WL_SOFTAP_6G
+ #endif /* WL_6G_BAND && !WL_DISABLE_SOFTAP_6G */
+ 
+-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0) && !defined(WL_NMI_IF))
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0) && !defined(WL_NMI_IF) && \
++    !defined(PIXEL6A_FEDORA_PRIMARY_ONLY))
+ #define WL_NMI_IF
+ #endif /* LINUX_VERSION_CODE >= (4, 17, 0) && !(WL_NMI_IF) */
+ 
+diff --git a/drivers/net/wireless/broadcom/bcmdhd4389/Kbuild b/drivers/net/wireless/broadcom/bcmdhd4389/Kbuild
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/Kbuild
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/Kbuild
+@@ -718,7 +718,8 @@
+ 
+ DHDCFLAGS += -DDHD_CLEANUP_KEEP_ALIVE
+ # Interface Concurrency
+-DHDCFLAGS += -DWL_DUAL_STA -DWL_DUAL_APSTA
++# Keep one station interface for the Fedora mobile shell.
++DHDCFLAGS += -DPIXEL6A_FEDORA_PRIMARY_ONLY
+ # Support to update clm/nvram through downloading OTA
+ DHDCFLAGS += -DSUPPORT_OTA_UPDATE
+ 
