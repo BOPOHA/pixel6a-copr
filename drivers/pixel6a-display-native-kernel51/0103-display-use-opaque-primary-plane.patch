@@ -1,0 +1,18 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] drm: Limit the primary plane to opaque frames
+
+The current primary plane does not expose a blend mode property.
+Keep XRGB8888 until alpha blending is implemented and tested.
+This removes the DRM warning without claiming alpha support.
+
+---
+--- a/drivers/gpu/drm/pixel6a-native/drivers/gpu/drm/gs101/gs101_dpp.c
++++ b/drivers/gpu/drm/pixel6a-native/drivers/gpu/drm/gs101/gs101_dpp.c
+@@ -74,7 +74,6 @@
+ 
+ static const u32 gs101_dpp_formats[] = {
+ 	DRM_FORMAT_XRGB8888,
+-	DRM_FORMAT_ARGB8888,
+ };
+ 
+ bool gs101_dpp_ready(struct drm_plane *plane)

@@ -1,0 +1,89 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] drm: Add a staged DSI probe mode
+
+Keep the DRM master disabled for the first DSI tests.
+Hold existing display clocks and require active power domains.
+Read PHY isolation state instead of changing it at probe.
+A later full handover requires dsi_probe_only=0.
+
+---
+--- a/drivers/gpu/drm/pixel6a-native/drivers/gpu/drm/gs101/gs101_drm.h
++++ b/drivers/gpu/drm/pixel6a-native/drivers/gpu/drm/gs101/gs101_drm.h
+@@ -17,6 +17,7 @@
+ 
+ /* debugfs directory "gs101-drm", created when the module is loaded */
+ extern struct dentry *gs101_debugfs_root;
++extern bool gs101_dsi_probe_only;
+ 
+ struct drm_crtc;
+ struct drm_plane;
+--- a/drivers/gpu/drm/pixel6a-native/drivers/gpu/drm/gs101/gs101_drm_drv.c
++++ b/drivers/gpu/drm/pixel6a-native/drivers/gpu/drm/gs101/gs101_drm_drv.c
+@@ -34,6 +34,9 @@
+ #include "gs101_hiber.h"
+ 
+ struct dentry *gs101_debugfs_root;
++bool gs101_dsi_probe_only = true;
++module_param_named(dsi_probe_only, gs101_dsi_probe_only, bool, 0444);
++MODULE_PARM_DESC(dsi_probe_only, "Register DSI without a DRM master for staged tests");
+ 
+ bool gs101_pd_keep = true;
+ module_param_named(pd_keep, gs101_pd_keep, bool, 0444);
+@@ -611,6 +614,8 @@
+ 	ret = platform_register_drivers(gs101_drivers, ARRAY_SIZE(gs101_drivers));
+ 	if (ret)
+ 		return ret;
++	if (gs101_dsi_probe_only)
++		return 0;
+ 	ret = platform_driver_register(&gs101_drm_platform_driver);
+ 	if (ret)
+ 		goto err_drivers;
+--- a/drivers/gpu/drm/pixel6a-native/drivers/gpu/drm/gs101/gs101_dsim.c
++++ b/drivers/gpu/drm/pixel6a-native/drivers/gpu/drm/gs101/gs101_dsim.c
+@@ -1529,7 +1529,9 @@
+ 	dsim->panel = panel;
+ 	dev_info(dsim->dev, "Panel %s angemeldet (%u Lanes)\n",
+ 		 dev_name(&device->dev), device->lanes);
+-	/* only now bind along: the panel holds VCI before simpledrm is displaced */
++	if (gs101_dsi_probe_only)
++		return 0;
++	/* Bind only after the panel holds its supply. */
+ 	return component_add(dsim->dev, &gs101_dsim_component_ops);
+ }
+ 
+@@ -1671,8 +1673,24 @@
+ 		return dev_err_probe(dev, ret, "ULPS-Eintritt-Ablauf\n");
+ 	dsim->n_ulps_in = ret;
+ 
++	/* Require both active power domains and the active PHY before access. */
++	if (!dsim->pmu)
++		return -ENODEV;
++	{
++		u32 dpu, disp, phy;
++
++		ret = regmap_read(dsim->pmu, 0x2204, &dpu);
++		if (!ret)
++			ret = regmap_read(dsim->pmu, 0x2284, &disp);
++		if (!ret)
++			ret = regmap_read(dsim->pmu, GS101_PHY_CTRL_MIPI_DCPHY_M4M4, &phy);
++		if (ret)
++			return ret;
++		if ((dpu & 0xf) != 1 || (disp & 0xf) != 1 || !(phy & MIPI_PHY_ISO_BYPASS))
++			return -EAGAIN;
++	}
+ 	/* domains on (bootloader): runtime PM "active" with a reference (phase 5d.2) */
+-	ret = gs101_pd_init(&dsim->pd, dev, false);
++	ret = gs101_pd_init(&dsim->pd, dev, gs101_dsi_probe_only);
+ 	if (ret)
+ 		return ret;
+ 	/* Hibernation step 3 like Android's dsim_probe; devm undoes it with pm_runtime_disable */
+@@ -1692,8 +1710,7 @@
+ 			why, status1);
+ 
+ 	dsim->state = GS101_DSIM_ADOPTED;
+-	/* Check the SMC path: the PHY is on (bootloader), bit 0 stays 1 */
+-	gs101_dsim_phy_power(dsim, true);
++	/* Keep the verified bootloader PHY state. */
+ 
+ 	dev_info(dev, "DSIM0 Version 0x%08x übernommen (Command-Mode), D-PHY %pa, PMU %s, SYSREG %s, TE-pinctrl %s, Init %d/Stopp %d Schritte\n",
+ 		 readl(dsim->regs + DSIM_VERSION), &dsim->dphy_phys,
