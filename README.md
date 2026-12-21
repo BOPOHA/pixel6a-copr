@@ -12,8 +12,8 @@ signed driver RPMs. The private notebook takes native source archives. Keep all 
 
 | Package | Current result | Public build |
 | --- | --- | --- |
-| `kernel-pixel6a` release 21 | Installed boot kernel. Keep it until the next authorized flash. | `11566777` |
-| `kernel-pixel6a` release 33 | Cold RAM boot, ext4, USB SSH, Phosh, touch, and Bluetooth discovery pass. | `11568071` |
+| `kernel-pixel6a` release 21 | Historical boot kernel. Kernel 33 replaced it in the active boot slot. | `11566777` |
+| `kernel-pixel6a` release 33 | Installed recovery fallback, image readbacks, normal reboot, ext4, USB SSH, Phosh, touch, and Bluetooth discovery pass. | `11568071` |
 | `kernel-pixel6a` release 35 | Signed cold RAM boot, signed audio, desktop audio, three CPU cooling maps, low operating point transitions, and a two-minute load pass. Real hot-trip protection remains untested. | `11568814` |
 | `kernel-pixel6a` release 34 | RAM boot and polled thermal zones pass. CPU cooling is blocked by a configuration error. | `11568739` |
 | `pixel6a-wifi-vendor` release 6 | Signed connection, routing, Internet, and 100 MB SHA256 transfers pass. Keep this source active. | `11567917` |
@@ -30,17 +30,18 @@ signed driver RPMs. The private notebook takes native source archives. Keep all 
 | `pixel6a-aoc-kernel35` release 1 | 69 services, ALSA, desktop PipeWire, WirePlumber, and Pulse client tests pass. | `11569018` |
 | `pixel6a-amplifiers-kernel35` release 1 | Protected bindings, factory calibration, and lowest-volume PCM pass. | `11569004` |
 
-Audio tests pass on RAM kernels 33 and 35. The current combined test uses
-`7.3.0-pixel6a.35.fc45.aarch64`. Keep the exact kernel 33 audio packages
-and development files installed for recovery. The mandatory
+Audio tests pass on RAM kernels 33 and 35. The combined development test
+used `7.3.0-pixel6a.35.fc45.aarch64`. Installed kernel 33 is now the tested
+recovery fallback and normal reboot default. Driver setup is manual.
+Keep the exact kernel 33 audio packages and development files installed
+for recovery. The mandatory
 sound test uses the lowest nonzero PCM volume. Output is muted after the
 test. Audible quality, Bluetooth audio, all PCM endpoints, and suspend
 remain untested. A second AOC firmware load needs a cold RAM boot.
 
 Private hardware test tools and raw records are in the private notebook.
-The image repository keeps image build tools. Current tests do not flash
-phone partitions. The next authorized persistent update must use tested
-kernel 33 or later as the default.
+The image repository keeps image build tools. The authorized kernel 33
+recovery update is complete. Further driver tests use RAM boot.
 
 ## Repository layout
 
