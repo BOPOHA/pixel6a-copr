@@ -1,0 +1,23 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] drm: Select Pixel 6a native display interfaces
+
+Select hidden DRM helpers through an explicit build option.
+Keep native display hardware binding separate.
+
+---
+--- a/drivers/gpu/drm/Kconfig
++++ b/drivers/gpu/drm/Kconfig
+@@ -370,3 +370,13 @@
+ # Separate option because drm_panel_orientation_quirks.c is shared with fbdev
+ config DRM_PANEL_ORIENTATION_QUIRKS
+ 	tristate
++
++config DRM_PIXEL6A_NATIVE_INTERFACES
++	bool "Pixel 6a native display interfaces"
++	depends on DRM=y
++	select DRM_GEM_DMA_HELPER
++	select DRM_BRIDGE_CONNECTOR
++	select DRM_DISPLAY_HELPER
++	help
++	  Build the DMA and bridge interfaces for exact-kernel native
++	  GS101 display module tests. This option does not bind hardware.
