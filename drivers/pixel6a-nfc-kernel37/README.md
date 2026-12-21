@@ -6,7 +6,16 @@ core initialization. Normal ST idle bytes do not stop the interrupt.
 The patch keeps its GPL-2.0-only license. It contains no firmware or
 card data.
 
-Native build, mode setup, and a five-second ISO 14443 polling start and
-stop test pass. Physical card detection is in progress. NFC bus activation
-stays manual. Keep installed kernel 33 recovery and timed RAM tests.
+Native exact kernel 37 build, mode setup, bounded ISO 14443 polling,
+and two separate target detections pass. Signed COPR build 11571816 and installation
+pass. The current hardware test uses the native build of the same source.
+Repeated detection, card reading, NDEF, cold startup, and suspend remain
+untested. NFC bus activation stays manual. Keep installed kernel 33
+recovery and timed RAM tests.
 Keep audio muted. No partitions were flashed.
+
+The mode sequence follows public ST HAL source at commit
+`91b182c6f6efcfb2b01ce0f77930c6a814314b5c`. The driver sends proprietary
+NCI mode command `2f02020201`, waits for reset notification, and sends
+second core initialization `2001020000`. No firmware download or NFC
+calibration write is part of this test.

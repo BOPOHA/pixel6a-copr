@@ -12,6 +12,7 @@ signed driver RPMs. The private notebook takes native source archives. Keep all 
 
 | Package | Current result | Public build |
 | --- | --- | --- |
+| `pixel6a-nfc-kernel37` release 1 | Signed build and installation pass. Native mode setup, polling, and two separate target detections pass. Bus activation stays manual. | `11571816` |
 | `pixel6a-bluetooth-input-kernel37` release 1 | Signed build, native UHID registration, and synthetic mouse creation pass. The user confirms a paired mouse and pointer. | `11571658` |
 | `kernel-pixel6a` release 37 | Signed build, cold RAM boot, adaptive CPU caps below 1500 MHz, two-minute load, watchdog recovery, and Linux critical software event pass. Real overheat shutdown remains untested. | `11571425` |
 | `pixel6a-wifi-vendor-kernel37` release 7.1 | Signed installation, cold automatic startup, scan, saved connection, and local 100 MB HTTP tests pass. | `11571455` |
@@ -244,3 +245,15 @@ The user confirms physical mouse pairing and the pointer. Buttons and
 wheel remain untested. The Bluetooth Settings page opens after starting
 the session radio helper. Keep audio muted and kernel 33 installed
 recovery. Cold startup remains untested. No partitions were flashed.
+
+## Kernel 37 NFC detection
+
+The direct NCI driver now sends the documented ST NFC On command. It
+waits for reset notification and completes a second core initialization.
+Normal idle bytes do not disable the interrupt. Native exact kernel 37
+builds, mode setup, bounded polling, and two separate target detections pass.
+Signed build 11571816 and installation pass. The current hardware test
+uses the native build of the same source. Bus activation stays manual.
+Repeated detection, card reading, NDEF, cold startup, and suspend remain
+untested. Keep audio muted, timed RAM tests, and kernel 33 recovery.
+No partitions were flashed. See [NFC source](drivers/pixel6a-nfc-kernel37/README.md).
