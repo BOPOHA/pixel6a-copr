@@ -15780,7 +15780,9 @@ Keep imported licenses. Firmware stays private.
 +
 +MODULE_LICENSE("GPL");
 +MODULE_DESCRIPTION("AoC Unit Test Driver");
-+MODULE_AUTHOR("Alex Iacobucci <alexiacobucci@google.com>");--- a/drivers/soc/google/aoc/aoc_uwb_platform_drv.c
++MODULE_AUTHOR("Alex Iacobucci <alexiacobucci@google.com>");
+\ No newline at end of file
+--- a/drivers/soc/google/aoc/aoc_uwb_platform_drv.c
 +++ b/drivers/soc/google/aoc/aoc_uwb_platform_drv.c
 @@ -0,0 +1,146 @@
 +/* SPDX-License-Identifier: GPL-2.0-only
