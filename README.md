@@ -117,13 +117,11 @@ do not build an SRPM. See [build reuse](docs/module-builds.md).
 
 ```sh
 make clean
-make clean-cache
 ```
 
-`make clean` removes the full `out/` directory and `build/rpm/`.
-It removes RPM output, source exports, and temporary RPM files.
-It keeps the downloaded Linux archive and build caches in `build/`.
-`make clean-cache` also removes the full `build/` directory.
+`make clean` removes the full `out/` and `build/` directories.
+This includes RPM files, source exports, the downloaded Linux archive,
+and build caches. The command checks that both directories are absent.
 Keep required RPMs and keys elsewhere before a full clean.
 
 ## Maintainer and license
@@ -159,6 +157,8 @@ Remove failed, canceled, superseded, and obsolete standalone Wi-Fi builds.
 The old `pixel6a-wifi` package entry is removed. On 21 December 2026,
 cleanup removed 63 obsolete builds. Five successful builds remained.
 The active package entries use `main` and the directories listed above.
+`make copr-sync` applied all three source configurations successfully.
+No new kernel build was needed because the kernel source is unchanged.
 
 Before removing another build, check its ID against the current result
 table. Keep the project signing key and aarch64 build repository.

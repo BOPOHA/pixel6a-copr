@@ -21,7 +21,7 @@ rpm_flags := --define '_topdir $(top)' --define '_sourcedir $(top)/SOURCES' \
 	--define '_tmppath $(top)/TMP' --define 'dist $(dist)' \
 	--define '_smp_build_ncpus $(jobs)' $(rpmbuild_flags)
 
-.PHONY: build clean clean-cache srpm sources native-vendor-source
+.PHONY: build clean srpm sources native-vendor-source
 .PHONY: native-trusty-source
 .PHONY: copr-sync copr-build copr-build-all
 copr-sync:
@@ -68,9 +68,5 @@ $(source):
 
 clean:
 	@printf 'Remove all output and RPM build files.\n'
-	rm -rf -- "$(CURDIR)/out" "$(CURDIR)/build/rpm"
-	@test ! -e "$(CURDIR)/out"
-
-clean-cache: clean
-	@printf 'Remove the kernel source and build caches.\n'
-	rm -rf -- "$(CURDIR)/build"
+	rm -rf -- "$(CURDIR)/out" "$(CURDIR)/build"
+	@test ! -e "$(CURDIR)/out" && test ! -e "$(CURDIR)/build"
