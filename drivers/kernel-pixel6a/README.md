@@ -1,16 +1,25 @@
 # Bluejay kernel and development RPMs
 
-Linux 7.3 is the base. Kernel release 32 is the verified RAM test kernel.
+Linux 7.3 is the base. Kernel release 35 is the verified RAM test kernel.
 The spec builds the kernel, modules, Bluejay DTB, and exact development
 files. Initial framebuffer and USB gadget options are in `bluejay_defconfig`.
 Downstream code enters only through separate RPM Patch sources.
 
 ## Current result
 
-Kernel 32, COPR `11567884`, passes RAM boot with persistent Fedora ext4,
-USB SSH, simpledrm, Phosh with Pixman, physical touch, and Bluetooth scan.
-Kernel 21 remains in the installed boot images. Full thermal protection,
-power off, native panel control, GPU, and audio remain pending.
+Kernel 33 is the installed recovery fallback. Both installed image
+readbacks and a normal reboot pass. Kernel 35 RAM tests pass signed audio,
+protected amplifiers, microphone capture, desktop audio, and CPU cooling.
+The user confirmed a short speaker test at 60 percent volume. Protected
+audio starts automatically on kernels 33 and 35. The sink starts muted.
+CPU cooling starts automatically on kernel 35 at minimum frequency.
+Real hot-trip protection remains untested.
+
+Kernel 36 adds DSI, backlight, DRM scheduler, Panfrost, and software thermal
+emulation interfaces. It includes the standard DRM Bluejay panel port.
+Native panel compilation and Kconfig checks pass. Full kernel linking,
+DSI host integration, display power, visible output, and GPU operation
+still need tests. Keep simpledrm and use RAM boot. Do not flash partitions.
 
 ## Patch list
 
@@ -40,12 +49,9 @@ power off, native panel control, GPU, and audio remain pending.
 | [23](0023-thermal-add-bluejay-acpm-monitor.patch) | thermal: Add an optional Bluejay ACPM temperature monitor |
 | [24](0024-power-fix-max77759-voltage-report-units.patch) | power: Report MAX77759 charge voltage in microvolts |
 | [25](0025-pci-add-manual-gs101-port1-test.patch) | pci: Add a manual GS101 port 1 bring-up test |
-| [26](0026-wifi-add-bcm4389-c1-test-entry.patch) | brcmfmac: Add BCM4389 C1 test IDs and RAM base |
 | [27](0027-bluetooth-add-manual-bluejay-uart-test.patch) | bluetooth: Add a manual Bluejay UART test |
-| [28](0028-wifi-use-bcm4389-sysmem-bank-fields.patch) | brcmfmac: Use BCM4389 SYSMEM bank fields |
 | [29](0029-bluetooth-defer-first-bcm4389-baud-update.patch) | bluetooth: Defer the first BCM4389 baud update |
 | [30](0030-nfc-add-manual-bluejay-direct-nci-test.patch) | nfc: Add a manual Bluejay direct NCI transport test |
-| [31](0031-wifi-check-mapped-memory-dump-limit.patch) | brcmfmac: Check the mapped memory dump limit |
 | [59](0059-clk-correct-gs101-apm-selector-fields.patch) | clk: Correct the GS101 APM clock selector fields |
 | [60](0060-bluetooth-add-bcm4389-uart-firmware-transfer.patch) | Bluetooth: Add BCM4389C1 UART firmware transfer |
 | [61](0061-arm64-preserve-bluejay-radio-address-properties.patch) | arm64: Preserve Bluejay bootloader radio address properties |
@@ -61,10 +67,19 @@ Google clock fields and selected Pixel 6 BCM4389C1 UART changes.
 Patch 61 preserves only bounded provisioned radio address properties.
 No device address is stored in public source.
 
-Patches 26, 28, and 31 remain required by the unchanged kernel 32 spec.
-The removed standalone Wi-Fi package does not use them. The active
-Wi-Fi driver is the separate vendor RPM. Remove this kernel comparison
-path when a new kernel release is prepared.
+Release 36 removes patches 26, 28, and 31 and the brcmfmac comparison
+configuration. Wi-Fi uses the separate tested vendor release 6 package.
+Historical kernel 32 and 35 artifacts remain available.
+
+Patches 83 and 84 import the pinned Google Bluejay panel and adapt it to
+the standard Linux DRM panel API. The 19 initialization commands and
+128-byte DSC PPS match the stock source. Patch 85 adds the module build
+option. This port has only the stock 60 Hz SDR mode. It needs a supported
+DSI host, verified display power, and the correct physical panel.
+No display or GPU node is added to the Bluejay Device Tree.
+
+Source:
+https://android.googlesource.com/kernel/devices/google/bluejay/+/4dfaec9d2702c67a33093e2bf8cab0c9dd9db075/display/panel-samsung-s6e3fc3_6a.c
 
 Sources:
 
@@ -93,9 +108,8 @@ and is excluded from this repository's open-source license.
 ## Audio transport RAM build
 
 Release 33 enables Virtio core, Virtio ring, Exynos IOMMU, and Device Tree
-overlays. It keeps the tested hardware source unchanged. Keep kernel 32
-as the verified RAM image and kernel 21 in the installed boot partitions.
-Test release 33 in RAM before any persistent boot update. Exact driver
+overlays. It keeps the tested hardware source unchanged. Kernel 33 is now the installed recovery fallback.
+Use RAM boot for further driver tests. Exact driver
 RPMs must match release 33. Keep the tested Wi-Fi release 6 source.
 
 ## Kernel 34 CPU thermal test
@@ -130,3 +144,16 @@ passes at 300, 400, and 500 MHz. CPU temperatures stay near 41 to 42 C.
 Real hot-trip protection and suspend remain untested.
 Keep cpufreq_dt blacklisted until verified thermal zones and maps are
 ready. Do not apply heat stress before cooling limits pass.
+
+## Kernel 36 display and cooling interfaces
+
+The standard DRM panel source compiles on the phone with exact kernel 35
+files. Kernel 35 cannot link it because DSI and backlight exports are
+absent. Release 36 supplies these interfaces and checks the resolved
+configuration before compilation. It builds the DRM scheduler and
+Panfrost as modules. Mali-G78 model and GS101 power support remain pending.
+Software thermal emulation permits a governor response test without
+physical heat stress. It does not prove real hot-trip protection.
+
+Keep the signed release 6 Wi-Fi source. New external modules need exact
+kernel 36 development files. Keep kernel 33 recovery packages installed.

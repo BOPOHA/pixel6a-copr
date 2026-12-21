@@ -5,7 +5,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        35%{?dist}
+Release:        36%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -36,17 +36,17 @@ Patch22:        0022-power-add-max77759-charge-inhibit.patch
 Patch23:        0023-thermal-add-bluejay-acpm-monitor.patch
 Patch24:        0024-power-fix-max77759-voltage-report-units.patch
 Patch25:        0025-pci-add-manual-gs101-port1-test.patch
-Patch26:        0026-wifi-add-bcm4389-c1-test-entry.patch
 Patch27:        0027-bluetooth-add-manual-bluejay-uart-test.patch
-Patch28:        0028-wifi-use-bcm4389-sysmem-bank-fields.patch
 Patch29:        0029-bluetooth-defer-first-bcm4389-baud-update.patch
 Patch30:        0030-nfc-add-manual-bluejay-direct-nci-test.patch
-Patch31:        0031-wifi-check-mapped-memory-dump-limit.patch
 Patch59:        0059-clk-correct-gs101-apm-selector-fields.patch
 Patch60:        0060-bluetooth-add-bcm4389-uart-firmware-transfer.patch
 Patch61:        0061-arm64-preserve-bluejay-radio-address-properties.patch
 Patch78:        0078-thermal-import-pixel6-acpm-driver.patch
 Patch79:        0079-thermal-use-polled-bluejay-cpu-zones.patch
+Patch83:        0083-panel-import-bluejay-s6e3fc3-source.patch
+Patch84:        0084-panel-use-standard-linux-drm-api.patch
+Patch85:        0085-panel-add-bluejay-build-option.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc
@@ -89,11 +89,11 @@ export KBUILD_BUILD_USER=fedora KBUILD_BUILD_HOST=build
 export KBUILD_BUILD_TIMESTAMP="$(date -u -d "@${SOURCE_DATE_EPOCH:-0}")"
 export KBUILD_BUILD_VERSION=1
 make ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" bluejay_defconfig
-for setting in CPU_FREQ CPUFREQ_DT_PLATDEV PM_OPP CPU_THERMAL THERMAL_OF CPU_FREQ_DEFAULT_GOV_POWERSAVE EXYNOS_IOMMU OF_OVERLAY DYNAMIC_DEBUG BRCMDBG SOUND SERIAL_DEV_BUS BT_HCIUART_SERDEV BT_HCIUART_BCM BRCMFMAC_PCIE MAGIC_SYSRQ WATCHDOG_SYSFS NVMEM NVMEM_SYSFS NVMEM_REBOOT_MODE MODULE_UNLOAD ARM64_4K_PAGES ARM64_VA_BITS_48 ARM64_PA_BITS_48 INPUT_EVDEV SPI_S3C64XX INPUT_TOUCHSCREEN SQUASHFS_XATTR SQUASHFS_XZ SQUASHFS_ZSTD DRM_SIMPLEDRM FB_DEVICE DEBUG_FS USB_GADGET USB_CONFIGFS USB_CONFIGFS_ECM USB_CONFIGFS_RNDIS USB_DWC3_EXYNOS TYPEC_TCPCI_MAXIM S3C2410_WATCHDOG POWER_RESET_SYSCON POWER_RESET_SYSCON_POWEROFF SYSCON_REBOOT_MODE PSTORE PSTORE_CONSOLE PSTORE_PMSG PSTORE_RAM SECURITY_SELINUX RD_LZ4; do
+for setting in DRM_MIPI_DSI BACKLIGHT_CLASS_DEVICE THERMAL_EMULATION CPU_FREQ CPUFREQ_DT_PLATDEV PM_OPP CPU_THERMAL THERMAL_OF CPU_FREQ_DEFAULT_GOV_POWERSAVE EXYNOS_IOMMU OF_OVERLAY DYNAMIC_DEBUG SOUND SERIAL_DEV_BUS BT_HCIUART_SERDEV BT_HCIUART_BCM MAGIC_SYSRQ WATCHDOG_SYSFS NVMEM NVMEM_SYSFS NVMEM_REBOOT_MODE MODULE_UNLOAD ARM64_4K_PAGES ARM64_VA_BITS_48 ARM64_PA_BITS_48 INPUT_EVDEV SPI_S3C64XX INPUT_TOUCHSCREEN SQUASHFS_XATTR SQUASHFS_XZ SQUASHFS_ZSTD DRM_SIMPLEDRM FB_DEVICE DEBUG_FS USB_GADGET USB_CONFIGFS USB_CONFIGFS_ECM USB_CONFIGFS_RNDIS USB_DWC3_EXYNOS TYPEC_TCPCI_MAXIM S3C2410_WATCHDOG POWER_RESET_SYSCON POWER_RESET_SYSCON_POWEROFF SYSCON_REBOOT_MODE PSTORE PSTORE_CONSOLE PSTORE_PMSG PSTORE_RAM SECURITY_SELINUX RD_LZ4; do
     grep -qx "CONFIG_${setting}=y" .config || { echo "Set CONFIG_${setting}=y."; exit 1; }
 done
 grep -qx 'CONFIG_USB_ETH=m' .config
-for setting in CPUFREQ_DT PIXEL6A_ACPM_THERMAL VIRTIO VIRTIO_MMIO NFC NFC_NCI NFC_PIXEL6A_ST21NFC PIXEL6A_NFC_TEST SND_SEQUENCER PIXEL6A_BT_TEST PCIE_GS101_TEST CFG80211 BRCMFMAC BT BT_HCIUART SND SND_SOC PIXEL6A_TMU_MONITOR SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24 TOUCHSCREEN_ST_FTS_V521_SPI DRM_PIXEL6A_DISPLAY_HANDOFF; do
+for setting in DRM_PANEL_SAMSUNG_S6E3FC3_6A DRM_SCHED DRM_PANFROST CPUFREQ_DT PIXEL6A_ACPM_THERMAL VIRTIO VIRTIO_MMIO NFC NFC_NCI NFC_PIXEL6A_ST21NFC PIXEL6A_NFC_TEST SND_SEQUENCER PIXEL6A_BT_TEST PCIE_GS101_TEST CFG80211 BT BT_HCIUART SND SND_SOC PIXEL6A_TMU_MONITOR SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24 TOUCHSCREEN_ST_FTS_V521_SPI DRM_PIXEL6A_DISPLAY_HANDOFF; do
     grep -qx "CONFIG_${setting}=m" .config || { echo "Set CONFIG_${setting}=m."; exit 1; }
 done
 test "$(make -s ARCH=arm64 LLVM=1 LOCALVERSION=".%{release}.%{_arch}" kernelrelease)" = "%{kver}"
@@ -149,6 +149,12 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 %{_prefix}/lib/modules/%{kver}/build
 
 %changelog
+* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-36
+- Add the standard DRM panel port with stock Bluejay command and DSC data.
+- Build DSI, backlight, DRM scheduler, and Panfrost interfaces for RAM tests.
+- Enable software thermal emulation for cooling response tests.
+- Remove the brcmfmac comparison path. Keep vendor Wi-Fi release 6.
+
 * Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-35
 - Correct the CPUFREQ_DT configuration symbols.
 - Check required CPU frequency and cooling settings before compilation.

@@ -12,6 +12,7 @@ signed driver RPMs. The private notebook takes native source archives. Keep all 
 
 | Package | Current result | Public build |
 | --- | --- | --- |
+| `kernel-pixel6a` release 36 | Standard DRM panel source and native configuration checks pass. Public build and hardware tests remain pending. | Pending |
 | `kernel-pixel6a` release 21 | Historical boot kernel. Kernel 33 replaced it in the active boot slot. | `11566777` |
 | `kernel-pixel6a` release 33 | Installed recovery fallback, image readbacks, normal reboot, ext4, USB SSH, Phosh, touch, and Bluetooth discovery pass. | `11568071` |
 | `kernel-pixel6a` release 35 | Signed cold RAM boot, signed audio, desktop audio, three CPU cooling maps, low operating point transitions, and a two-minute load pass. Real hot-trip protection remains untested. | `11568814` |
@@ -32,12 +33,13 @@ signed driver RPMs. The private notebook takes native source archives. Keep all 
 
 Audio tests pass on RAM kernels 33 and 35. The combined development test
 used `7.3.0-pixel6a.35.fc45.aarch64`. Installed kernel 33 is now the tested
-recovery fallback and normal reboot default. Driver setup is manual.
+recovery fallback and normal reboot default. Protected audio starts automatically on kernels 33 and 35. CPU cooling
+starts automatically on kernel 35 at minimum frequency.
 Keep the exact kernel 33 audio packages and development files installed
-for recovery. The mandatory
-sound test uses the lowest nonzero PCM volume. Output is muted after the
-test. Audible quality, Bluetooth audio, all PCM endpoints, and suspend
-remain untested. A second AOC firmware load needs a cold RAM boot.
+for recovery. The user confirmed the two-second speaker test at
+60 percent volume. The sink stays muted after tests. Stereo balance,
+distortion, Bluetooth audio, remaining endpoints, and suspend are pending.
+A second AOC firmware load needs a cold RAM boot.
 
 Private hardware test tools and raw records are in the private notebook.
 The image repository keeps image build tools. The authorized kernel 33
@@ -79,7 +81,8 @@ See [kernel patches](drivers/kernel-pixel6a/README.md),
 [AOC sources](drivers/pixel6a-aoc/README.md), and
 [amplifier sources](drivers/pixel6a-amplifiers/README.md).
 The obsolete standalone brcmfmac package and unused patches are removed.
-Three brcmfmac patches remain in the kernel spec for the comparison path. The current Wi-Fi tests use the vendor driver.
+Release 36 removes the three kernel brcmfmac comparison patches.
+Wi-Fi tests keep the separate vendor release 6 source.
 
 ## Build commands
 

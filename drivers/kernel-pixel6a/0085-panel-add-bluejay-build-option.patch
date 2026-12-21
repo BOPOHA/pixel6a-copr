@@ -1,0 +1,32 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] panel: Add the Bluejay panel build option
+
+Source: Google Bluejay 4dfaec9d2702c67a33093e2bf8cab0c9dd9db075.
+Keep the original GPL license and copyright.
+---
+--- a/drivers/gpu/drm/panel/Kconfig
++++ b/drivers/gpu/drm/panel/Kconfig
+@@ -995,6 +995,16 @@
+ 	select DRM_MIPI_DSI
+ 	select VIDEOMODE_HELPERS
+ 
++config DRM_PANEL_SAMSUNG_S6E3FC3_6A
++	tristate "Samsung S6E3FC3_6A Bluejay panel"
++	depends on OF && GPIOLIB && REGULATOR
++	depends on BACKLIGHT_CLASS_DEVICE
++	select DRM_MIPI_DSI
++	help
++	  Use the stock Bluejay 1080 by 2400 command mode and DSC data.
++	  This driver needs a supported DSI host and the correct panel.
++	  It does not supply the GS101 display controller or power domains.
++
+ config DRM_PANEL_SAMSUNG_S6E3FC2X01
+ 	tristate "Samsung S6E3FC2X01 DSI panel controller"
+ 	depends on GPIOLIB
+--- a/drivers/gpu/drm/panel/Makefile
++++ b/drivers/gpu/drm/panel/Makefile
+@@ -137,3 +137,4 @@
+ obj-$(CONFIG_DRM_PANEL_VISIONOX_R66451) += panel-visionox-r66451.o
+ obj-$(CONFIG_DRM_PANEL_WIDECHIPS_WS2401) += panel-widechips-ws2401.o
+ obj-$(CONFIG_DRM_PANEL_XINPENG_XPP055C272) += panel-xinpeng-xpp055c272.o
++obj-$(CONFIG_DRM_PANEL_SAMSUNG_S6E3FC3_6A) += panel-samsung-s6e3fc3_6a.o
