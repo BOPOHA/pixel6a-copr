@@ -35,3 +35,10 @@ test, use a cold RAM reboot. Do not force module removal.
 
 Build with public COPR SCM. Do not build a host source RPM.
 Firmware, calibration, raw device logs, and network identities stay private.
+
+Patch 101 adds staged DSI probing. The default dsi_probe_only=1 keeps
+the DRM master disabled. The DSI host holds the supplied display clocks.
+Probe requires both active power domains and an active PHY. It reads
+isolation state and does not change it. Full display handover needs an
+explicit dsi_probe_only=0 and complete hardware prerequisites.
+Native staged mode compilation and linking pass. Hardware remains open.

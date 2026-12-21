@@ -6,7 +6,7 @@
 
 Name:           pixel6a-display-native-kernel38
 Version:        7.3
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Native GS101 display modules for Pixel 6a kernel 38
 License:        GPL-2.0-only
 URL:            https://github.com/Rocho-EL-Locho/linux-gs101
@@ -15,6 +15,7 @@ Patch0:         0097-display-import-native-reference.patch
 Patch1:         0098-display-adapt-bluejay-kernel38.patch
 Patch2:         0099-display-import-bluejay-panel.patch
 Patch3:         0100-display-preserve-bluejay-panel-handover.patch
+Patch4:         0101-display-add-staged-dsi-probe.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  clang
@@ -69,6 +70,10 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-display-native/
 
 %changelog
+* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-2
+- Add staged DSI probing without a DRM master.
+- Require active power domains and keep PHY state at probe.
+
 * Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-1
 - Import documented GS101 DRM and SysMMU v8 source.
 - Use verified Bluejay clocks and checked panel handover.
