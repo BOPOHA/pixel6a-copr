@@ -244,7 +244,8 @@ mouse creation, start, and removal test pass without movement reports.
 The user confirms physical mouse pairing and the pointer. Buttons and
 wheel remain untested. The Bluetooth Settings page opens after starting
 the session radio helper. Keep audio muted and kernel 33 installed
-recovery. Cold startup remains untested. No partitions were flashed.
+recovery. Controller cold startup passes during NFC release 2 RAM tests.
+Saved mouse reconnection remains untested. No partitions were flashed.
 
 ## Kernel 37 NFC detection
 

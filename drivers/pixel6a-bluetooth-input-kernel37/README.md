@@ -13,6 +13,7 @@ is required. The package contains no firmware or calibration data.
 Public signed build 11571658 passes. Native build, module registration,
 and synthetic mouse creation, start, and removal pass. The user confirms
 a paired mouse and its pointer. The Bluetooth Settings page opens after
-the session radio fix. Buttons, wheel, cold startup, and suspend remain
-untested. Keep kernel 33 installed recovery. Keep audio muted. No
+the session radio fix. Controller cold startup passes during NFC release
+2 RAM tests. Saved mouse reconnection, buttons, wheel, data, audio, and
+suspend remain untested. Keep kernel 33 installed recovery. Keep audio muted. No
 partitions were flashed during this work.
