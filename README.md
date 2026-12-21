@@ -6,22 +6,35 @@ Do not build an SRPM on the development host.
 
 This repository builds without the boot or image repository. The boot
 repository takes a kernel RPM. The image repository takes RPMs and
-source archives for device tests. Keep all three repositories independent.
+signed driver RPMs. The private notebook takes native source archives. Keep all three repositories independent.
 
 ## Packages and current results
 
 | Package | Current result | Public build |
 | --- | --- | --- |
-| `kernel-pixel6a` release 21 | Installed boot kernel and cold recovery fallback. | `11566777` |
-| `kernel-pixel6a` and `kernel-pixel6a-devel` release 32 | Kernel 32 RAM boot, persistent ext4, USB SSH, Phosh, touch, and Bluetooth discovery pass. | `11567884` |
-| `pixel6a-wifi-vendor` release 6 | Signed RPM passes connection, Wi-Fi routing, Internet requests, and 100 MB transfers with SHA256. | `11567917` |
-| `pixel6a-wifi-vendor` release 7 | Build passes. The Phosh scan correction needs a device test. | `11567956` |
-| `pixel6a-trusty` release 1 | Public build, native build, and firmware fast-call test pass. Full transport and audio remain pending. | `11567975` |
+| `kernel-pixel6a` release 21 | Installed boot kernel. Keep it until the next authorized flash. | `11566777` |
+| `kernel-pixel6a` release 33 | Cold RAM boot, ext4, USB SSH, Phosh, touch, and Bluetooth discovery pass. | `11568071` |
+| `kernel-pixel6a` release 35 | Signed cold RAM boot, three CPU cooling maps and limits, and a ten-second load pass. Real hot-trip protection remains untested. | `11568814` |
+| `kernel-pixel6a` release 34 | RAM boot and polled thermal zones pass. CPU cooling is blocked by a configuration error. | `11568739` |
+| `pixel6a-wifi-vendor` release 6 | Signed connection, routing, Internet, and 100 MB SHA256 transfers pass. Keep this source active. | `11567917` |
+| `pixel6a-wifi-vendor-kernel35` release 6 | Signed exact kernel 35 build, connection, and direct HTTPS pass. | `11568845` |
+| `pixel6a-wifi-vendor-kernel33` release 6 | Exact kernel 33 build, connection, and direct HTTPS pass. | `11568083` |
+| `pixel6a-wifi-vendor-kernel34` release 6 | Signed exact kernel 34 build, connection, and direct HTTPS pass. | `11568810` |
+| `pixel6a-wifi-vendor` release 7 | Build passes. Its Phosh scan correction needs a device test. | `11567956` |
+| `pixel6a-trusty` release 4 | Signed API 5, IRQ, shared memory, Virtio, and IPC tests pass. | `11568149` |
+| `pixel6a-gsa` release 1 | Signed authenticated AOC load passes. | `11568089` |
+| `pixel6a-aoc` release 1 | Signed AOC transport, ALSA playback, microphone, and native PipeWire tests pass. | `11568551` |
+| `pixel6a-amplifiers` release 1 | Both protected CS35L41 paths and factory calibration readback pass. | `11568553` |
 
-The device uses RAM kernel `7.3.0-pixel6a.32.fc45.aarch64`. Kernel 21
-remains in the installed boot partitions. The image repository records
-the hardware roadmap and test commands. Wi-Fi scan and speed work are
-deferred. No new phone partition was flashed during driver tests.
+Audio tests use RAM kernel `7.3.0-pixel6a.33.fc45.aarch64`. The mandatory
+sound test uses the lowest nonzero PCM volume. Output is muted after the
+test. Audible quality, Bluetooth audio, all PCM endpoints, and suspend
+remain untested. A second AOC firmware load needs a cold RAM boot.
+
+Private hardware test tools and raw records are in the private notebook.
+The image repository keeps image build tools. Current tests do not flash
+phone partitions. The next authorized persistent update must use tested
+kernel 33 or later as the default.
 
 ## Repository layout
 
@@ -54,10 +67,12 @@ docs/module-builds.md
 Each spec has its required local sources and patches beside it.
 See [kernel patches](drivers/kernel-pixel6a/README.md),
 [Wi-Fi sources](drivers/pixel6a-wifi-vendor/README.md), and
-[Trusty sources](drivers/pixel6a-trusty/README.md).
+[Trusty sources](drivers/pixel6a-trusty/README.md),
+[GSA sources](drivers/pixel6a-gsa/README.md),
+[AOC sources](drivers/pixel6a-aoc/README.md), and
+[amplifier sources](drivers/pixel6a-amplifiers/README.md).
 The obsolete standalone brcmfmac package and unused patches are removed.
-Three brcmfmac patches remain in the kernel 32 spec. They are required
-to reproduce that kernel. The current Wi-Fi tests use the vendor driver.
+Three brcmfmac patches remain in the kernel spec for the comparison path. The current Wi-Fi tests use the vendor driver.
 
 ## Build commands
 
@@ -89,6 +104,12 @@ It does not require a separate package path list.
 | `kernel-pixel6a` | `drivers/kernel-pixel6a` | `kernel-pixel6a.spec` | `main` |
 | `pixel6a-wifi-vendor` | `drivers/pixel6a-wifi-vendor` | `pixel6a-wifi-vendor.spec` | `main` |
 | `pixel6a-trusty` | `drivers/pixel6a-trusty` | `pixel6a-trusty.spec` | `main` |
+| `pixel6a-gsa` | `drivers/pixel6a-gsa` | `pixel6a-gsa.spec` | `main` |
+| `pixel6a-aoc` | `drivers/pixel6a-aoc` | `pixel6a-aoc.spec` | `main` |
+| `pixel6a-amplifiers` | `drivers/pixel6a-amplifiers` | `pixel6a-amplifiers.spec` | `main` |
+| `pixel6a-wifi-vendor-kernel33` | `drivers/pixel6a-wifi-vendor-kernel33` | `pixel6a-wifi-vendor-kernel33.spec` | `main` |
+| `pixel6a-wifi-vendor-kernel34` | `drivers/pixel6a-wifi-vendor-kernel34` | `pixel6a-wifi-vendor-kernel34.spec` | `main` |
+| `pixel6a-wifi-vendor-kernel35` | `drivers/pixel6a-wifi-vendor-kernel35` | `pixel6a-wifi-vendor-kernel35.spec` | `main` |
 
 The public aarch64 project repository is also a build repository:
 `https://download.copr.fedorainfracloud.org/results/vorona/pixel6a-copr/fedora-45-aarch64/`.
@@ -110,7 +131,7 @@ make native-vendor-source source_archive=out/native-vendor-source.tar.xz
 make native-trusty-source source_archive=out/native-trusty-source.tar.xz
 ```
 
-Pass each archive to the independent image repository. These commands
+Pass each archive to the private notebook for native device tests. These commands
 do not build an SRPM. See [build reuse](docs/module-builds.md).
 
 ## Cleanup
@@ -150,15 +171,14 @@ in temporary directories. No local SRPM was built for these checks.
 
 ## COPR cleanup
 
-Keep the tested kernel 32 build and its exact development RPM. Keep
+Keep tested kernel 32 and 33 builds and their exact development RPMs. Keep
 kernel 21 as the installed recovery fallback. Keep tested Wi-Fi release
 6 and the release 7 candidate. Keep the current successful Trusty build.
 Remove failed, canceled, superseded, and obsolete standalone Wi-Fi builds.
 The old `pixel6a-wifi` package entry is removed. On 21 December 2026,
 cleanup removed 63 obsolete builds. Five successful builds remained.
 The active package entries use `main` and the directories listed above.
-`make copr-sync` applied all three source configurations successfully.
-No new kernel build was needed because the kernel source is unchanged.
+Later audio and thermal builds extend this historical cleanup result.
 
 Before removing another build, check its ID against the current result
 table. Keep the project signing key and aarch64 build repository.

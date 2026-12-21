@@ -116,3 +116,17 @@ https://github.com/Rocho-EL-Locho/linux-gs101/blob/6128a6d38e88848ea4b3d9ce2ece2
 
 Stock trip data:
 https://android.googlesource.com/kernel/devices/google/gs101/+/refs/tags/android-16.0.0_r0.9/dts/gs101.dtsi
+
+## Kernel 35 CPU frequency correction
+
+Kernel 34 RAM boot and polled thermal zone tests pass. It lacks the
+cpufreq_dt module because its configuration used CPU_FREQ_DT instead of
+CPUFREQ_DT. Release 35 corrects CPUFREQ_DT and CPUFREQ_DT_PLATDEV. The RPM
+build checks these settings, PM_OPP, CPU thermal support, and the
+powersave governor before compilation. Signed cold RAM boot, native
+thermal helper build, three thermal zones, CPU cooling maps, maximum
+cooling states, and minimum frequency limits pass. A ten-second load
+passes at 300, 400, and 500 MHz. CPU temperatures stay near 41 to 42 C.
+Real hot-trip protection and suspend remain untested.
+Keep cpufreq_dt blacklisted until verified thermal zones and maps are
+ready. Do not apply heat stress before cooling limits pass.

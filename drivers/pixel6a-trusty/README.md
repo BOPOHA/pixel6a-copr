@@ -11,6 +11,7 @@ It does not provide an ALSA card.
 | 66 | Manual bounded Bluejay firmware version and API test. |
 | 68 | Temporary Bluejay node with a Linux Device Tree changeset. |
 | 69 | Linux 7.3 Virtio and IPC APIs, module aliases, and optional Virtio node. |
+| 75 | Linux 7.3 shared buffer mapping, IPC removal order, and Virtio release references. |
 
 Sources:
 
@@ -21,24 +22,23 @@ The Pixel 6 port uses the same platform callback and CPU affinity changes.
 Fedora also checks the affinity return value. CPU hotplug remains untested.
 Keep the Trusty and FF-A firmware protocols unchanged.
 
-Release 3 adds Virtio, IPC, and exact headers and symbols for GSA.
+Release 4 fixes shared memory mapping and transport removal.
+The package supplies Virtio, IPC, and exact headers and symbols for GSA.
 Set `virtio=1` only during a timed kernel 33 RAM test.
 
 ## Current result
 
-Public COPR `11567975` and native compilation pass. The native build
-took 10.537 seconds with four Clang jobs and ccache. Source and objects
-used 1.4 MB. The firmware fast-call test returned a valid version and
-API 5. USB SSH, Wi-Fi, and Phosh stayed active. Unbound module removal
-passed. Signed release 1 installation, API 5, and removal pass.
+Signed release 4, public COPR `11568149`, and native compilation pass.
+Firmware API 5, real IRQ traffic, eight shared pages, Virtio buffer
+mapping, IPC, and removal pass on kernel 33. Signed GSA authentication,
+AOC firmware, ALSA playback and microphone capture, and native PipeWire
+also pass. Audible quality, long use, CPU hotplug, and suspend remain
+untested.
 
-The probe needs `enable=1` and the Bluejay machine. It bounds the version
-string and sends no firmware load, reset, test-service, or debug command.
-Use USB SSH and timed recovery. The temporary Device Tree node passes
-two core bind and removal cycles and two IRQ bind and removal cycles.
-Firmware IRQ 13 is registered. Its count is zero, so IRQ delivery remains
-untested. Eight shared-page registration and reclaim tests pass across
-two node cycles. Virtio, IPC, GSA, AOC, and playback remain pending.
+Use USB SSH and timed recovery. The test node requires the Bluejay
+machine and explicit enable parameters. Keep firmware authentication and
+memory protection active. Use a cold RAM boot before another AOC firmware
+load. The second load can trigger the AOC watchdog.
 
 The node module needs `enable=1`. Set `memory=1` to test four shared pages. Set `irq=0` for a core-only test.
 The default `irq=1` adds the stock SGI range and the live GIC templates.
