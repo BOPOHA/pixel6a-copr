@@ -6,7 +6,7 @@
 
 Name:           pixel6a-trusty
 Version:        7.3
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Google Trusty authenticated transport for Pixel 6a
 License:        GPL-2.0-only
 URL:            https://android.googlesource.com/kernel/google-modules/trusty/
@@ -16,6 +16,7 @@ Patch65:        0065-trusty-adapt-external-core-to-fedora32.patch
 Patch66:        0066-trusty-add-bluejay-fast-call-test.patch
 Patch68:        0068-trusty-add-temporary-bluejay-node.patch
 Patch69:        0069-trusty-adapt-virtio-ipc-to-linux73.patch
+Patch75:        0075-trusty-use-virtio-maps-and-safe-ipc-removal.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  clang
@@ -84,6 +85,10 @@ done
 /usr/src/pixel6a-trusty/%{kver}/
 
 %changelog
+* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-4
+- Use Linux 7.3 Virtio maps and safe IPC removal.
+- Native HWMGR state, IRQ delivery, and removal tests pass.
+
 * Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-3
 - Build Virtio and IPC with Linux 7.3 APIs and exact kernel 33.
 - Add exact Trusty headers and symbols for authenticated GSA builds.
