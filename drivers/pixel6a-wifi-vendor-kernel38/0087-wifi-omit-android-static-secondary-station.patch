@@ -1,0 +1,18 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] wifi: Omit the Android static secondary station
+
+Release 7 removes NMI and dual station options. WL_STATIC_IF still
+registers wlan1. Omit this separate option for one Phosh station.
+Keep the Google scan and data protocols unchanged.
+---
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/Kbuild
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/Kbuild
+@@ -154,7 +154,7 @@
+ DHDCFLAGS += -DWAIT_FOR_DISCONNECT_MAX=20
+ 
+ #static if
+-DHDCFLAGS += -DWL_STATIC_IF
++# Keep only the primary interface for Fedora.
+ 
+ # Wapi
+ #DHDCFLAGS += -DBCMWAPI_WPI -DBCMWAPI_WAI
