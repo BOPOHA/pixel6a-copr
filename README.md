@@ -12,7 +12,7 @@ signed driver RPMs. The private notebook takes native source archives. Keep all 
 
 | Package | Current result | Public build |
 | --- | --- | --- |
-| `pixel6a-bluetooth-input-kernel37` release 1 | Signed build, native UHID registration, and synthetic mouse creation pass. Physical mouse input remains unconfirmed. | `11571658` |
+| `pixel6a-bluetooth-input-kernel37` release 1 | Signed build, native UHID registration, and synthetic mouse creation pass. The user confirms a paired mouse and pointer. | `11571658` |
 | `kernel-pixel6a` release 37 | Signed build, cold RAM boot, adaptive CPU caps below 1500 MHz, two-minute load, watchdog recovery, and Linux critical software event pass. Real overheat shutdown remains untested. | `11571425` |
 | `pixel6a-wifi-vendor-kernel37` release 7.1 | Signed installation, cold automatic startup, scan, saved connection, and local 100 MB HTTP tests pass. | `11571455` |
 | `pixel6a-trusty-kernel37` release 4 | Signed installation and cold protected audio startup pass. | `11571453` |
@@ -240,5 +240,7 @@ configuration lacks UHID. BlueZ 5.88 uses userspace HID by default.
 The new exact kernel 37 package builds unchanged Linux 7.3 UHID source.
 Public signed build 11571658 passes. Native registration and a synthetic
 mouse creation, start, and removal test pass without movement reports.
-Physical mouse pairing and pointer input remain unconfirmed. Keep audio
-muted. Keep kernel 33 installed recovery. No partition writes are needed.
+The user confirms physical mouse pairing and the pointer. Buttons and
+wheel remain untested. The Bluetooth Settings page opens after starting
+the session radio helper. Keep audio muted and kernel 33 installed
+recovery. Cold startup remains untested. No partitions were flashed.

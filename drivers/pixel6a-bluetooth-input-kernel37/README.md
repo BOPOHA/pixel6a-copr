@@ -11,6 +11,8 @@ existing exact kernel 37 HID exports. No new kernel or partition write
 is required. The package contains no firmware or calibration data.
 
 Public signed build 11571658 passes. Native build, module registration,
-and synthetic mouse creation, start, and removal pass. Physical mouse
-pairing and pointer input require the user test. Keep kernel 33
-installed recovery. Keep audio muted during mouse tests.
+and synthetic mouse creation, start, and removal pass. The user confirms
+a paired mouse and its pointer. The Bluetooth Settings page opens after
+the session radio fix. Buttons, wheel, cold startup, and suspend remain
+untested. Keep kernel 33 installed recovery. Keep audio muted. No
+partitions were flashed during this work.
