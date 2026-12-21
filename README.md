@@ -35,6 +35,13 @@ Its native test passed real interrupts and firmware commands on kernel 31.
 Startup then stopped at the required provisioned Wi-Fi address check.
 Kernel 32 preserves that bootloader address. Vendor release 6 builds
 against exact kernel 32 development files for the next hardware test.
+Public release 6 build `11567917` passed. Its signed RPM passed native
+DNF installation, firmware startup, saved connection, DHCP, Wi-Fi routing,
+and 100 MB download and upload with SHA256 checks. Download took 2.2
+seconds. Upload took 2.0 seconds. IP HTTP and Google HTTPS passed after
+the transfer. Native modules also passed three direct Internet rounds
+and the same transfer test. Module unload and saved reconnect passed.
+Long traffic, firmware fault recovery, runtime PM, and suspend remain.
 
 Kernel 32 prepares the [Bluetooth clock and UART candidate](docs/bluetooth-bring-up.md).
 Three separate RPM patches correct verified APM selector fields, add
@@ -42,6 +49,9 @@ BCM4389C1 firmware transfer, and preserve bootloader radio addresses.
 Bluetooth hardware validation remains pending. The boot and image
 repositories remain independent.
 Public kernel 32 build `11567884` passed.
+Kernel 32 RAM boot, radio address preservation, Bluetooth firmware upload,
+controller power, and scan passed. Scan found seven devices. A scan with
+Wi-Fi connected also passed. Pairing and Bluetooth audio remain untested.
 
 Wi-Fi release 22 passed public SCM build `11567749`, all four source
 tests, signatures, native update, PCIe, scan, association, and DHCP.
