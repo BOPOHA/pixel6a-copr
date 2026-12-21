@@ -5,7 +5,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3
-Release:        33%{?dist}
+Release:        34%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -45,6 +45,8 @@ Patch31:        0031-wifi-check-mapped-memory-dump-limit.patch
 Patch59:        0059-clk-correct-gs101-apm-selector-fields.patch
 Patch60:        0060-bluetooth-add-bcm4389-uart-firmware-transfer.patch
 Patch61:        0061-arm64-preserve-bluejay-radio-address-properties.patch
+Patch78:        0078-thermal-import-pixel6-acpm-driver.patch
+Patch79:        0079-thermal-use-polled-bluejay-cpu-zones.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc
@@ -147,6 +149,11 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 %{_prefix}/lib/modules/%{kver}/build
 
 %changelog
+* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-34
+- Add documented polled ACPM CPU thermal zones.
+- Enable CPU frequency and cooling with the powersave governor.
+- Require verified thermal trips before a manual frequency driver test.
+
 * Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-33
 - Enable Virtio MMIO, core, ring, Exynos IOMMU, and Device Tree overlays.
 - Keep the tested hardware source unchanged for audio transport RAM tests.

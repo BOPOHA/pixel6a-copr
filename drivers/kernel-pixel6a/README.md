@@ -97,3 +97,22 @@ overlays. It keeps the tested hardware source unchanged. Keep kernel 32
 as the verified RAM image and kernel 21 in the installed boot partitions.
 Test release 33 in RAM before any persistent boot update. Exact driver
 RPMs must match release 33. Keep the tested Wi-Fi release 6 source.
+
+## Kernel 34 CPU thermal test
+
+Patches 78 and 79 import the pinned Pixel 6 ACPM temperature driver and
+adapt it to the public Linux thermal APIs. The polled driver keeps firmware
+thresholds, interrupts, and calibration unchanged. Kernel 33 native tests
+pass three CPU zones, stock passive and hot trips, and complete removal.
+
+Kernel 34 adds CPU frequency and CPU cooling support. Its default governor
+is powersave. Keep `cpufreq_dt` blacklisted during test setup. Register the
+verified thermal zones and cooling maps before a manual driver load.
+Use timed recovery and RAM boot. Frequency control and cooling still need
+a kernel 34 hardware test. Wi-Fi continues with the release 6 source.
+
+Reference:
+https://github.com/Rocho-EL-Locho/linux-gs101/blob/6128a6d38e88848ea4b3d9ce2ece221c9b46de50/drivers/thermal/samsung/gs101-acpm-tmu.c
+
+Stock trip data:
+https://android.googlesource.com/kernel/devices/google/gs101/+/refs/tags/android-16.0.0_r0.9/dts/gs101.dtsi
