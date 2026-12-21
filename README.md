@@ -251,9 +251,10 @@ recovery. Cold startup remains untested. No partitions were flashed.
 The direct NCI driver now sends the documented ST NFC On command. It
 waits for reset notification and completes a second core initialization.
 Normal idle bytes do not disable the interrupt. Native exact kernel 37
-builds, mode setup, bounded polling, and two separate target detections pass.
-Signed build 11571816 and installation pass. The current hardware test
-uses the native build of the same source. Bus activation stays manual.
-Repeated detection, card reading, NDEF, cold startup, and suspend remain
-untested. Keep audio muted, timed RAM tests, and kernel 33 recovery.
+builds, mode setup, bounded polling, and three separate target detections
+pass. The user accepts detection. Signed release 2 build 11572034 and
+installation pass. The guarded NFC service starts the signed module
+automatically after two cold kernel 37 RAM boots. Card reading, NDEF,
+long repeated tests, and suspend remain untested. Keep audio muted, timed
+RAM tests, and kernel 33 recovery.
 No partitions were flashed. See [NFC source](drivers/pixel6a-nfc-kernel37/README.md).
