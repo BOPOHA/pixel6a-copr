@@ -47,6 +47,8 @@ The manual probe requires `enable=1` and the Bluejay machine. It checks
 the real firmware version and selects a supported API. The version string
 is bounded. It sends no firmware load, reset, test-service, or debug
 command. Use USB SSH and a three-minute recovery timer.
+The native manual fast-call test passed. Firmware returned a valid
+version string and API 5. USB SSH, Wi-Fi, and Phosh stayed active.
 
 The core needs a correct live Trusty Device Tree node for full transport.
 Virtio, IPC, GSA authenticated load, AOC service transport, ALSA, and

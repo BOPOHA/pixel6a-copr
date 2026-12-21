@@ -10,7 +10,11 @@ Fedora 45. Community sources enter the build only through RPM patches.
 Audio work starts with the [Google Trusty core transport](drivers/trusty/README.md).
 The core and a bounded manual Bluejay probe compile with exact kernel 32
 development files. The Pixel 6 reference uses the same CPU affinity and
-platform callback fixes. Firmware transport and audio tests are pending.
+platform callback fixes. The native firmware fast-call test passed with
+API 5. Full transport and audio tests are pending. Public COPR build
+`11567975` prepares the signed candidate. See the image repository's
+session checkpoint for the next audio steps. Wi-Fi scan selection and
+performance work are deferred at the user's request.
 
 The user now prefers Google's BCM4389 vendor driver with Fedora patches.
 The [source review and plan](docs/vendor-wifi-review.md) verifies the
