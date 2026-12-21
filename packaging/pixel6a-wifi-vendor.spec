@@ -1,11 +1,11 @@
 %global debug_package %{nil}
-%global kver 7.3.0-pixel6a.31.fc45.aarch64
+%global kver 7.3.0-pixel6a.32.fc45.aarch64
 %global driver_dir drivers/net/wireless/broadcom/bcmdhd4389
 %global pcie_dir drivers/pci/controller/dwc/pixel6a-vendor
 
 Name:           pixel6a-wifi-vendor
 Version:        7.3
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Google BCM4389 vendor driver test for Pixel 6a
 License:        GPL-2.0-only
 URL:            https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/
@@ -30,7 +30,7 @@ Requires:       kmod
 
 %description
 The complete Google BCM4389 vendor Wi-Fi protocol with a separate GS101
-PCIe module. Both modules use exact kernel 31 development files. Google
+PCIe module. Both modules use exact kernel 32 development files. Google
 source, community changes, and Fedora changes are separate Patch sources.
 Firmware and calibration remain private device inputs. This first test
 disables out-of-band wake and automatic PCIe runtime idle. Test active
@@ -77,6 +77,9 @@ modinfo -F depends %{driver_dir}/bcmdhd4389.ko | grep -q pixel6a_vendor_pcie
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi-vendor/
 
 %changelog
+* Mon Dec 21 2026 Fedora Pixel 6a contributors - 7.3-6
+- Build for kernel 32 with preserved bootloader radio addresses.
+
 * Mon Dec 21 2026 Fedora Pixel 6a contributors - 7.3-5
 - Use the verified Bluejay INTx line instead of the MSI line.
 - Keep the current kernel and boot partitions for the external test.

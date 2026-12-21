@@ -12,6 +12,8 @@ mkdir -p out
 work=$(mktemp -d "$repo/out/.vendor-source.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 rpmspec -P packaging/pixel6a-wifi-vendor.spec > "$work/spec.txt"
+kver=$(awk '/^BuildRequires:[[:space:]]+kernel-pixel6a-devel-uname-r = / { print $4 }' "$work/spec.txt")
+[[ $kver =~ ^7\.3\.0-pixel6a\.[0-9]+\.fc45\.aarch64$ ]]
 tar -xJf "$archive" -C "$work" linux-7.3/COPYING \
     linux-7.3/drivers/pci/controller/dwc/pcie-designware.h \
     linux-7.3/drivers/pci/pci.h
@@ -22,7 +24,7 @@ done < <(awk '/^Patch[0-9]+:/ { print $2 }' "$work/spec.txt")
 mv "$work/linux-7.3" "$work/source"
 cp "$work/spec.txt" "$work/source/pixel6a-wifi-vendor.spec.txt"
 printf 'source_commit=%s\nkernel_release=%s\n' "$(git rev-parse HEAD)" \
-    7.3.0-pixel6a.31.fc45.aarch64 > "$work/source/build-info"
+    "$kver" > "$work/source/build-info"
 (
     cd "$work/source"
     find . -type f ! -name SHA256SUMS -print0 | sort -z |

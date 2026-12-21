@@ -31,7 +31,10 @@ commands. Public COPR build `11567899` passed. Native registration passed,
 but firmware commands still timed out. The IRQ count stayed at zero.
 The Bluejay bootloader tree uses SPI 509 for INTx. The current test tree
 uses SPI 510 for MSI. Vendor release 5 selects the verified INTx line.
-Its hardware test is pending. The external fix keeps kernel 31.
+Its native test passed real interrupts and firmware commands on kernel 31.
+Startup then stopped at the required provisioned Wi-Fi address check.
+Kernel 32 preserves that bootloader address. Vendor release 6 builds
+against exact kernel 32 development files for the next hardware test.
 
 Kernel 32 prepares the [Bluetooth clock and UART candidate](docs/bluetooth-bring-up.md).
 Three separate RPM patches correct verified APM selector fields, add
