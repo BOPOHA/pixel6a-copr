@@ -1,0 +1,485 @@
+diff --git a/pixel6a-gauge-init.c b/pixel6a-gauge-init.c
+new file mode 100644
+--- /dev/null
++++ b/pixel6a-gauge-init.c
+@@ -0,0 +1,437 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#include <linux/delay.h>
++#include <linux/device.h>
++#include <linux/i2c.h>
++#include <linux/module.h>
++#include <linux/nvmem-consumer.h>
++#include <linux/of.h>
++#include <linux/power_supply.h>
++#include <linux/unaligned.h>
++#include "max_m5_reg.h"
++#include "bluejay-gauge-models.h"
++
++/* These addresses are from the pinned Google max_m5.h. */
++#define MAX_M5_TCURVE 0xb9
++#define MAX_M5_VFSOC 0xff
++
++static bool apply;
++module_param(apply, bool, 0400);
++static unsigned int state;
++static unsigned int voltage_uv;
++static int temperature_decic;
++static bool restored;
++static bool initialized;
++module_param(state, uint, 0444);
++module_param(voltage_uv, uint, 0444);
++module_param(temperature_decic, int, 0444);
++module_param(restored, bool, 0444);
++module_param(initialized, bool, 0444);
++
++enum parameter {
++	IAVG_EMPTY, RELAXCFG, LEARNCFG, CONFIG, CONFIG2, FULLSOCTHR,
++	FULLCAPREP, DESIGNCAP, DPACC, DQACC, FULLCAPNOM, VEMPTY,
++	QRES00, QRES10, QRES20, QRES30, RCOMP0, TEMPCO, ICHGTERM,
++	TGAIN, TOFF, TCURVE, MISCCFG, ATRATE, CONVGCFG, FILTERCFG,
++	TASKPERIOD, CGAIN, PARAMETER_COUNT
++};
++
++static int read_word(struct i2c_client *client, u8 reg, u16 *value)
++{
++	int ret = i2c_smbus_read_word_data(client, reg);
++	if (ret < 0)
++		return ret;
++	*value = ret;
++	return 0;
++}
++
++static int write_word(struct i2c_client *client, u8 reg, u16 value)
++{
++	int ret = i2c_smbus_write_word_data(client, reg, value);
++	if (ret < 0)
++		pr_err("Gauge write failed at register %02x.\n", reg);
++	return ret;
++}
++
++static int write_verify(struct i2c_client *client, u8 reg, u16 value)
++{
++	u16 actual;
++	int ret, attempt;
++	for (attempt = 0; attempt < 3; attempt++) {
++		ret = write_word(client, reg, value);
++		if (ret)
++			return ret;
++		ret = read_word(client, reg, &actual);
++		if (ret)
++			return ret;
++		if (actual == value)
++			return 0;
++		msleep(5);
++	}
++	pr_err("Gauge readback failed at register %02x.\n", reg);
++	return -EIO;
++}
++
++static int supply_property(const char *name, enum power_supply_property prop,
++			   int expected)
++{
++	struct power_supply *supply = power_supply_get_by_name(name);
++	union power_supply_propval value;
++	int ret;
++	if (!supply)
++		return -ENODEV;
++	ret = power_supply_get_property(supply, prop, &value);
++	power_supply_put(supply);
++	if (ret)
++		return ret;
++	return value.intval == expected ? 0 : -EPERM;
++}
++
++static int measurements(struct i2c_client *client)
++{
++	u16 value;
++	int ret = read_word(client, MAX_M5_VCELL, &value);
++	if (ret)
++		return ret;
++	voltage_uv = (u64)value * 625 / 8;
++	ret = read_word(client, MAX_M5_TEMP, &value);
++	if (ret)
++		return ret;
++	temperature_decic = (s16)value * 10 / 256;
++	if (voltage_uv < 3000000 || voltage_uv > 4450000 ||
++	    temperature_decic < 100 || temperature_decic >= 400) {
++		pr_err("Gauge measurement is outside the startup range: %u uV, %d tenths C.\n", voltage_uv, temperature_decic);
++		return -ERANGE;
++	}
++	return 0;
++}
++
++static int match_eeprom(struct device *device, const void *name)
++{
++	return !strcmp(dev_name(device), name);
++}
++
++static u8 state_crc(const u8 *data, size_t length)
++{
++	u8 crc = 0xff;
++	unsigned int bit;
++	while (length--) {
++		crc ^= *data++;
++		for (bit = 0; bit < 8; bit++)
++			crc = crc & 0x80 ? (crc << 1) ^ 0x07 : crc << 1;
++	}
++	return crc;
++}
++
++static int restore_state(const u8 *data, u16 *params)
++{
++	u16 values[11];
++	int i, maximum = params[DESIGNCAP] * 110 / 100;
++	if (state_crc(data, 22) != data[22])
++		return -EBADMSG;
++	for (i = 0; i < ARRAY_SIZE(values); i++)
++		values[i] = get_unaligned_le16(data + 2 * i);
++	if (!values[0] || values[0] == 0xff || values[0] == 0xffff ||
++	    !values[1] || values[1] == 0xffff ||
++	    !values[2] || values[2] > maximum ||
++	    !values[4] || values[4] > maximum ||
++	    (values[5] == 0xffff && values[6] == 0xffff &&
++	     values[7] == 0xffff && values[8] == 0xffff))
++		return -ERANGE;
++	params[RCOMP0] = values[0];
++	params[TEMPCO] = values[1];
++	params[FULLCAPREP] = values[2];
++	params[FULLCAPNOM] = values[4];
++	params[QRES00] = values[5];
++	params[QRES10] = values[6];
++	params[QRES20] = values[7];
++	params[QRES30] = values[8];
++	if (params[TASKPERIOD] != 0x2d00 || params[DPACC] != 0x3200)
++		return -EINVAL;
++	params[DQACC] = params[FULLCAPNOM] >> 2;
++	restored = true;
++	return 0;
++}
++
++static int model_lock(struct i2c_client *client, bool lock)
++{
++	int first = write_word(client, 0x62, lock ? 0 : 0x59);
++	int second = write_word(client, 0x63, lock ? 0 : 0xc4);
++	return first ? first : second;
++}
++
++static int update_model(struct i2c_client *client, const u16 *model)
++{
++	u16 actual;
++	int ret, cleanup, i;
++	ret = model_lock(client, false);
++	if (ret)
++		goto lock;
++	for (i = 0; i < 48; i++) {
++		ret = write_verify(client, 0x80 + i, model[i]);
++		if (ret)
++			goto lock;
++	}
++lock:
++	cleanup = model_lock(client, true);
++	if (cleanup)
++		return cleanup;
++	if (ret)
++		return ret;
++	for (i = 0; i < 48; i++) {
++		ret = read_word(client, 0x80 + i, &actual);
++		if (ret || actual != 0xffff)
++			return ret ? ret : -EACCES;
++	}
++	return 0;
++}
++
++static int update_parameters(struct i2c_client *client, const u16 *p)
++{
++	u16 vfsoc;
++	int ret, cleanup;
++#define M5_WRITE(reg, value) do { ret = write_word(client, reg, value); if (ret) goto done; } while (0)
++#define M5_VERIFY(reg, value) do { ret = write_verify(client, reg, value); if (ret) goto done; } while (0)
++	M5_VERIFY(MAX_M5_REPCAP, 0);
++	M5_VERIFY(MAX_M5_RELAXCFG, p[RELAXCFG]);
++	M5_VERIFY(0x60, 0x80);
++	ret = read_word(client, MAX_M5_VFSOC, &vfsoc);
++	if (ret)
++		goto done;
++	M5_VERIFY(MAX_M5_VFSOC0, vfsoc);
++	M5_VERIFY(MAX_M5_LEARNCFG, p[LEARNCFG]);
++	M5_WRITE(MAX_M5_CONFIG, p[CONFIG]);
++	M5_WRITE(MAX_M5_CONFIG2, p[CONFIG2]);
++	M5_WRITE(MAX_M5_FULLSOCTHR, p[FULLSOCTHR]);
++	M5_VERIFY(MAX_M5_FULLCAPREP, p[FULLCAPREP]);
++	M5_VERIFY(MAX_M5_DESIGNCAP, p[DESIGNCAP]);
++	M5_VERIFY(MAX_M5_DPACC, p[DPACC]);
++	M5_VERIFY(MAX_M5_DQACC, p[DQACC]);
++	M5_VERIFY(MAX_M5_FULLCAPNOM, p[FULLCAPNOM]);
++	M5_WRITE(MAX_M5_VEMPTY, p[VEMPTY]);
++	M5_VERIFY(MAX_M5_QRTABLE00, p[QRES00]);
++	M5_VERIFY(MAX_M5_QRTABLE10, p[QRES10]);
++	M5_VERIFY(MAX_M5_QRTABLE20, p[QRES20]);
++	M5_VERIFY(MAX_M5_QRTABLE30, p[QRES30]);
++	M5_VERIFY(MAX_M5_RCOMP0, p[RCOMP0]);
++	M5_VERIFY(MAX_M5_TEMPCO, p[TEMPCO]);
++	M5_WRITE(MAX_M5_TASKPERIOD, p[TASKPERIOD]);
++	M5_WRITE(MAX_M5_ICHGTERM, p[ICHGTERM]);
++	M5_WRITE(MAX_M5_TGAIN, p[TGAIN]);
++	M5_WRITE(MAX_M5_TOFF, p[TOFF]);
++	M5_WRITE(MAX_M5_MISCCFG, p[MISCCFG]);
++	M5_VERIFY(0x60, 0x80);
++	M5_WRITE(MAX_M5_ATRATE, p[ATRATE]);
++	M5_VERIFY(MAX_M5_CV_MIXCAP, p[FULLCAPNOM] * 75 / 100);
++	M5_VERIFY(MAX_M5_CV_HALFTIME, 0x600);
++	M5_WRITE(MAX_M5_CONVGCFG, p[CONVGCFG]);
++done:
++	cleanup = write_verify(client, 0x60, 0);
++	if (cleanup)
++		return cleanup;
++	if (ret)
++		return ret;
++	ret = write_word(client, MAX_M5_TCURVE, p[TCURVE]);
++	if (!ret)
++		ret = write_word(client, MAX_M5_FILTERCFG, p[FILTERCFG]);
++	if (!ret)
++		ret = write_word(client, MAX_M5_CGAIN, p[CGAIN]);
++#undef M5_WRITE
++#undef M5_VERIFY
++	return ret;
++}
++
++static int load_model(struct i2c_client *client, const struct bluejay_model *model,
++		      const u16 *params, u16 history)
++{
++	u16 value, capacity, fullcaprep, fullcapnom, cycles;
++	int ret, attempt, threshold, retry;
++	for (attempt = 0; attempt < 20; attempt++) {
++		ret = read_word(client, MAX_M5_FSTAT, &value);
++		if (ret)
++			return ret;
++		if (!(value & MAX_M5_FSTAT_DNR))
++			break;
++		msleep(50);
++	}
++	if (attempt == 20)
++		return -ETIMEDOUT;
++	ret = read_word(client, MAX_M5_CONFIG2, &value);
++	if (ret || (value & MAX_M5_CONFIG2_LDMDL))
++		return ret ? ret : -EBUSY;
++	ret = update_model(client, model->words);
++	if (ret)
++		return ret;
++	for (retry = 0; retry < 3; retry++) {
++	msleep(500);
++	ret = update_parameters(client, params);
++	if (ret)
++		return ret;
++	ret = read_word(client, MAX_M5_CONFIG2, &value);
++	if (!ret)
++		ret = write_word(client, MAX_M5_CONFIG2, value | MAX_M5_CONFIG2_LDMDL);
++	if (ret)
++		return ret;
++	for (attempt = 0; attempt < 20; attempt++) {
++		msleep(50);
++		ret = read_word(client, MAX_M5_CONFIG2, &value);
++		if (ret)
++			return ret;
++		if (value & MAX_M5_CONFIG2_LDMDL)
++			continue;
++		ret = read_word(client, MAX_M5_REPCAP, &capacity);
++		if (ret)
++			return ret;
++		if (capacity)
++			break;
++	}
++	if (attempt == 20)
++		return -ETIMEDOUT;
++	ret = read_word(client, MAX_M5_TALRTTH, &value);
++	if (!ret)
++		ret = write_verify(client, MAX_M5_TALRTTH,
++				   (value & 0xff) | model->version << 8);
++	if (ret)
++		return ret;
++	ret = read_word(client, MAX_M5_FULLCAPREP, &fullcaprep);
++	if (!ret)
++		ret = read_word(client, MAX_M5_FULLCAPNOM, &fullcapnom);
++	if (ret)
++		return ret;
++	threshold = abs((int)params[FULLCAPNOM] - params[FULLCAPREP]) +
++		    params[DESIGNCAP] / 100;
++	if (abs((int)fullcaprep - fullcapnom) > threshold) {
++		pr_warn("Gauge capacity difference exceeds the stock limit. Retry %d.\n", retry + 1);
++		continue;
++	}
++	if (!fullcaprep || !fullcapnom ||
++	    fullcaprep > params[DESIGNCAP] * 110 / 100 ||
++	    fullcapnom > params[DESIGNCAP] * 110 / 100) {
++		pr_err("Gauge capacity is outside the stock range: rep=%u nom=%u design=%u.\n", fullcaprep, fullcapnom, params[DESIGNCAP]);
++		return -ERANGE;
++	}
++	break;
++	}
++	if (retry == 3)
++		return -ERANGE;
++	ret = read_word(client, MAX_M5_CYCLES, &cycles);
++	if (ret)
++		return ret;
++	if (history != 0xffff && (u16)(history << 1) > cycles) {
++		ret = write_verify(client, MAX_M5_CYCLES, history << 1);
++		if (ret)
++			return ret;
++	}
++	ret = measurements(client);
++	if (ret)
++		return ret;
++	ret = read_word(client, MAX_M5_REPSOC, &value);
++	/* Google reports integer SOC as the upper byte. */
++	if (ret || (value >> 8) > 100) {
++		pr_err("Gauge SOC check fails: %u.\n", value);
++		return ret ? ret : -ERANGE;
++	}
++	ret = read_word(client, MAX_M5_STATUS, &value);
++	if (!ret)
++		ret = write_word(client, MAX_M5_STATUS, value & ~MAX_M5_STATUS_POR);
++	if (!ret)
++		ret = read_word(client, MAX_M5_STATUS, &value);
++	if (ret || (value & MAX_M5_STATUS_POR))
++		return ret ? ret : -EIO;
++	state = value;
++	initialized = true;
++	return 0;
++}
++
++static int __init gauge_init(void)
++{
++	struct device *device;
++	struct i2c_client *client;
++	struct nvmem_device *eeprom;
++	const struct bluejay_model *model = NULL;
++	u16 params[PARAMETER_COUNT], value, history;
++	u8 battery_id, saved[23], history_bytes[2];
++	int ret = -ENODEV, i;
++
++	if (!of_machine_is_compatible("google,gs101-bluejay"))
++		return -ENODEV;
++	device = bus_find_device_by_name(&i2c_bus_type, NULL, "1-0036");
++	if (!device)
++		return -ENODEV;
++	client = i2c_verify_client(device);
++	if (!client || client->addr != 0x36)
++		goto done;
++	ret = read_word(client, MAX_M5_DEVNAME, &value);
++	if (ret)
++		goto done;
++	if ((value >> 8) != 0x62 && (value >> 8) != 0x63) {
++		ret = -ENODEV;
++		goto done;
++	}
++	ret = read_word(client, MAX_M5_STATUS, &value);
++	if (ret)
++		goto done;
++	state = value;
++	ret = measurements(client);
++	if (ret || !apply || !(state & MAX_M5_STATUS_POR))
++		goto done;
++	if (client->dev.driver) {
++		ret = -EBUSY;
++		goto done;
++	}
++	ret = supply_property("max77759-charger", POWER_SUPPLY_PROP_ONLINE, 1);
++	if (!ret)
++		ret = supply_property("max77759-charger", POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR,
++				      POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE);
++	if (ret)
++		goto done;
++	eeprom = nvmem_device_find("0-00501", match_eeprom);
++	if (IS_ERR(eeprom)) {
++		ret = PTR_ERR(eeprom);
++		goto done;
++	}
++	ret = nvmem_device_read(eeprom, 0x17, 1, &battery_id);
++	if (ret >= 0)
++		ret = nvmem_device_read(eeprom, 0x42, sizeof(saved), saved);
++	if (ret >= 0)
++		ret = nvmem_device_read(eeprom, 0x5a, sizeof(history_bytes), history_bytes);
++	nvmem_device_put(eeprom);
++	if (ret < 0)
++		goto done;
++	for (i = 0; i < ARRAY_SIZE(bluejay_models); i++) {
++		if (bluejay_models[i].battery_id == battery_id) {
++			model = &bluejay_models[i];
++			break;
++		}
++	}
++	if (!model) {
++		ret = -ENODATA;
++		goto done;
++	}
++	memcpy(params, model->parameters, sizeof(params));
++	ret = restore_state(saved, params);
++	if (ret) {
++		pr_err("Gauge saved state validation fails.\n");
++		goto done;
++	}
++	history = get_unaligned_le16(history_bytes);
++	ret = load_model(client, model, params, history);
++	if (ret) {
++		i = model_lock(client, true);
++		if (write_verify(client, 0x60, 0) || i)
++			pr_err("Gauge lock cleanup failed. Keep charge inhibited.\n");
++	}
++done:
++	put_device(device);
++	if (ret)
++		pr_err("Gauge initialization stops with error %d.\n", ret);
++	else
++		pr_info("Gauge check passes. Initialized=%u. Learned state restored=%u.\n",
++			initialized, restored);
++	return ret;
++}
++
++static void __exit gauge_exit(void) { }
++module_init(gauge_init);
++module_exit(gauge_exit);
++MODULE_LICENSE("GPL");
++MODULE_DESCRIPTION("Initialize the Bluejay M5 gauge from the stock model and saved state");
+diff --git a/bluejay-gauge-models.h b/bluejay-gauge-models.h
+new file mode 100644
+--- /dev/null
++++ b/bluejay-gauge-models.h
+@@ -0,0 +1,38 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Copyright 2020 Google LLC. Stock board model data. */
++/* Generated from gs101-bluejay-battery-data.dtsi. */
++struct bluejay_model { u8 battery_id; u8 version; u16 words[48]; u16 parameters[28]; };
++static const struct bluejay_model bluejay_models[] = {
++	{ .battery_id = 1, .version = 8,
++	  .words = {
++		0xa4d0, 0xb810, 0xb950, 0xb9c0, 0xbb30, 0xbca0, 0xbe80, 0xbfa0,
++		0xc2d0, 0xc5b0, 0xc950, 0xcbe0, 0xcfa0, 0xd520, 0xdaf0, 0xdce0,
++		0x0140, 0x1410, 0x22f0, 0x0d90, 0x0db0, 0x15e0, 0x17e0, 0x0dc0,
++		0x05f0, 0x0850, 0x09d0, 0x04f0, 0x07d0, 0x06b0, 0x05f0, 0x05f0,
++		0x0200, 0x0200, 0x0200, 0x0200, 0x0200, 0x0200, 0x0200, 0x0200,
++		0x0200, 0x0200, 0x0200, 0x0200, 0x0200, 0x0200, 0x0200, 0x0200,
++	  },
++	  .parameters = {
++		0xf060, 0x043c, 0x260e, 0x4217, 0x0090, 0x5f00, 0x0897, 0x0897,
++		0x3200, 0x0225, 0x0897, 0xa561, 0x1b00, 0x0c80, 0x0580, 0x0500,
++		0x0700, 0x1002, 0x0560, 0xed51, 0x1eba, 0x0014, 0x3870, 0x1900,
++		0x2241, 0xc615, 0x2d00, 0x03de,
++	  },
++	},
++	{ .battery_id = 3, .version = 9,
++	  .words = {
++		0xa500, 0xb750, 0xb8a0, 0xbad0, 0xbc00, 0xbd10, 0xbdf0, 0xbee0,
++		0xc080, 0xc290, 0xc5d0, 0xc910, 0xcf30, 0xd270, 0xd5a0, 0xdc80,
++		0x0110, 0x1310, 0x0c10, 0x1400, 0x1630, 0x1a00, 0x1800, 0x10e0,
++		0x0cf0, 0x07e0, 0x07f0, 0x0710, 0x06b0, 0x06e0, 0x0660, 0x0660,
++		0x0200, 0x0200, 0x0200, 0x0200, 0x0200, 0x0200, 0x0200, 0x0200,
++		0x0200, 0x0200, 0x0200, 0x0200, 0x0200, 0x0200, 0x0200, 0x0200,
++	  },
++	  .parameters = {
++		0xf060, 0x043c, 0x260e, 0x4217, 0x0090, 0x5f00, 0x08b1, 0x08b1,
++		0x3200, 0x022c, 0x08b1, 0xa561, 0x3503, 0x1000, 0x0580, 0x0480,
++		0x0720, 0x1a02, 0x0560, 0xed51, 0x1eba, 0x0014, 0x3870, 0x1900,
++		0x2241, 0xc615, 0x2d00, 0x03de,
++	  },
++	},
++};
