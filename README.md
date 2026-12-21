@@ -259,3 +259,17 @@ automatically after two cold kernel 37 RAM boots. Card reading, NDEF,
 long repeated tests, and suspend remain untested. Keep audio muted, timed
 RAM tests, and kernel 33 recovery.
 No partitions were flashed. See [NFC source](drivers/pixel6a-nfc-kernel37/README.md).
+
+## Kernel 40 display memory preparation
+
+Kernel 40 adds a 128 MB CMA pool for native display DMA. Native Kconfig
+checks pass. Kernel 38 has no CMA pool, and its required display buffer
+allocation fails. CPU idle stays disabled. Display, GPU, and camera nodes
+stay separate from the kernel build. Kernel 33 remains installed recovery.
+
+Eight exact kernel 40 package sources keep the tested kernel 38 driver
+patches unchanged. Native display uses staged DSI probing by default.
+Kernel 38 signed registration, real panel power and brightness reads,
+and cold RAM recovery pass. Full DRM handover remains pending.
+Build these packages after the exact kernel development RPM passes.
+All source RPMs are built through public COPR SCM.

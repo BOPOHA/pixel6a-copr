@@ -190,3 +190,9 @@ CONFIG_THERMAL_EMULATION=y
 
 # Allow orderly shutdown before emergency thermal power off.
 CONFIG_THERMAL_EMERGENCY_POWEROFF_DELAY_MS=5000
+
+# Reserve memory for native 32-bit display DMA buffers.
+CONFIG_CMA=y
+CONFIG_DMA_CMA=y
+CONFIG_CMA_SIZE_MBYTES=128
+CONFIG_CMA_DEBUGFS=y

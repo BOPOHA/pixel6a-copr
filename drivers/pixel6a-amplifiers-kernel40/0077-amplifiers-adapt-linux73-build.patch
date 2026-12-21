@@ -1,0 +1,615 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] asoc: Adapt external amplifier builds to Linux 7.3
+
+Use current ASoC APIs. Disable unavailable compressed buffer calls.
+Keep PCM support and speaker protection firmware paths.
+---
+--- a/drivers/soc/google/amplifiers/Kbuild
++++ b/drivers/soc/google/amplifiers/Kbuild
+@@ -0,0 +1,6 @@
++# SPDX-License-Identifier: GPL-2.0-only
++ccflags-y += -I$(src)/cs35l41/include -I$(src)/snd_soc_wm_adsp
++obj-m += snd-soc-wm-adsp.o snd-soc-cs35l41.o snd-soc-cs35l41-spi.o
++snd-soc-wm-adsp-y := snd_soc_wm_adsp/wm_adsp.o
++snd-soc-cs35l41-y := cs35l41/cs35l41.o cs35l41/cs35l41-tables.o
++snd-soc-cs35l41-spi-y := cs35l41/cs35l41-spi.o
+--- a/drivers/soc/google/amplifiers/cs35l41/cs35l41-i2c.c
++++ b/drivers/soc/google/amplifiers/cs35l41/cs35l41-i2c.c
+@@ -26,7 +26,6 @@
+ #include <linux/regulator/consumer.h>
+ #include <linux/gpio/consumer.h>
+ #include <linux/of_device.h>
+-#include <linux/of_gpio.h>
+ #include <linux/regmap.h>
+ #include <linux/gpio.h>
+ #include <linux/acpi.h>
+--- a/drivers/soc/google/amplifiers/cs35l41/cs35l41.c
++++ b/drivers/soc/google/amplifiers/cs35l41/cs35l41.c
+@@ -27,7 +27,6 @@
+ #include <linux/regulator/consumer.h>
+ #include <linux/gpio/consumer.h>
+ #include <linux/of_device.h>
+-#include <linux/of_gpio.h>
+ #include <linux/regmap.h>
+ #include <sound/core.h>
+ #include <sound/pcm.h>
+@@ -320,7 +319,7 @@
+ 			   struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 	struct soc_enum *soc_enum = (struct soc_enum *)kcontrol->private_value;
+@@ -336,7 +335,7 @@
+ 			   struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 	int ret = 0;
+@@ -363,7 +362,7 @@
+ 			   struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 
+@@ -380,7 +379,7 @@
+ 			   struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 
+@@ -403,7 +402,7 @@
+ 			   struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 
+@@ -416,7 +415,7 @@
+ 			   struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 	dev_info(cs35l41->dev, "%s: old booted value: %d new boot value: %ld\n",
+@@ -431,7 +430,7 @@
+ 			   struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 
+@@ -444,7 +443,7 @@
+ 			   struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 	bool force_int_changed = (cs35l41->force_int !=
+@@ -484,11 +483,11 @@
+ 			   struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 	struct snd_soc_dapm_context *dapm =
+-		snd_soc_component_get_dapm(component);
++		snd_soc_component_to_dapm(component);
+ 	int ret, retries, timeout = 100;
+ 	u32 status;
+ 
+@@ -562,10 +561,10 @@
+ 
+ 	if (cs35l41->dsp.preloaded) {
+ 		dev_info(cs35l41->dev, "Reload DSP\n");
+-		snd_soc_component_disable_pin(component, "DSP1 Preload");
++		snd_soc_dapm_disable_pin(snd_soc_component_to_dapm(component), "DSP1 Preload");
+ 		snd_soc_dapm_sync(dapm);
+ 		usleep_range(4000, 5000);
+-		snd_soc_component_force_enable_pin(component, "DSP1 Preload");
++		snd_soc_dapm_force_enable_pin(snd_soc_component_to_dapm(component), "DSP1 Preload");
+ 		snd_soc_dapm_sync(dapm);
+ 		flush_work(&cs35l41->dsp.boot_work);
+ 	}
+@@ -582,7 +581,7 @@
+ 			   struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 	unsigned int val = 0;
+@@ -609,7 +608,7 @@
+ 			   struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 
+@@ -622,7 +621,7 @@
+ 				   struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 	bool valid_transition = cs35l41->hibernate_force_wake !=
+@@ -677,7 +676,7 @@
+ 				      struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 
+@@ -831,7 +830,7 @@
+ 	int ret = 0;
+ 
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 
+@@ -851,7 +850,7 @@
+ 					struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 	struct soc_enum *soc_enum;
+@@ -873,7 +872,7 @@
+ 					struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 
+@@ -886,7 +885,7 @@
+ 				   struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 
+@@ -899,7 +898,7 @@
+ 				   struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 
+@@ -953,7 +952,7 @@
+ 				     struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 
+@@ -966,7 +965,7 @@
+ 			   struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 
+@@ -1080,7 +1079,7 @@
+ 	struct soc_enum *soc_enum;
+ 	unsigned int i = ucontrol->value.enumerated.item[0];
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	soc_enum = (struct soc_enum *)kcontrol->private_value;
+@@ -1118,7 +1117,7 @@
+ 	struct cs35l41_private *cs35l41;
+ 	int ret = 0;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	ucontrol->value.enumerated.item[0] = cs35l41->vol_ctl.output_dev;
+@@ -1351,7 +1350,7 @@
+ 	struct snd_soc_component *component;
+ 	struct cs35l41_private *cs35l41;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	ucontrol->value.integer.value[0] = (long)cs35l41->vol_ctl.dig_vol;
+@@ -1366,7 +1365,7 @@
+ 	struct cs35l41_private *cs35l41;
+ 	int ret = 0;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	if (ucontrol->value.integer.value[0] < 0 ||
+@@ -1388,7 +1387,7 @@
+ 	struct snd_soc_component *component;
+ 	struct cs35l41_private *cs35l41;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	ucontrol->value.integer.value[0] =
+@@ -1403,7 +1402,7 @@
+ 	struct snd_soc_component *component;
+ 	struct cs35l41_private *cs35l41;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	dev_info(cs35l41->dev,
+@@ -1417,7 +1416,7 @@
+ 	struct snd_soc_component *component;
+ 	struct cs35l41_private *cs35l41;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	ucontrol->value.integer.value[0] =
+@@ -1432,7 +1431,7 @@
+ 	struct snd_soc_component *component;
+ 	struct cs35l41_private *cs35l41;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	if (ucontrol->value.integer.value[0] < 0 ||
+@@ -1471,7 +1470,7 @@
+ 	struct snd_soc_component *component;
+ 	struct cs35l41_private *cs35l41;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	ucontrol->value.integer.value[0] = (long)cs35l41->vol_ctl.ramp_init_att;
+@@ -1484,7 +1483,7 @@
+ 	struct snd_soc_component *component;
+ 	struct cs35l41_private *cs35l41;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	if (ucontrol->value.integer.value[0] < 0 ||
+@@ -1503,7 +1502,7 @@
+ 	struct snd_soc_component *component;
+ 	struct cs35l41_private *cs35l41;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	ucontrol->value.integer.value[0] = (long)cs35l41->vol_ctl.ramp_knee_att;
+@@ -1516,7 +1515,7 @@
+ 	struct snd_soc_component *component;
+ 	struct cs35l41_private *cs35l41;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	if (ucontrol->value.integer.value[0] < 0 ||
+@@ -1535,7 +1534,7 @@
+ 	struct snd_soc_component *component;
+ 	struct cs35l41_private *cs35l41;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	ucontrol->value.integer.value[0] = (long)cs35l41->vol_ctl.ramp_end_time;
+@@ -1548,7 +1547,7 @@
+ 	struct snd_soc_component *component;
+ 	struct cs35l41_private *cs35l41;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	if (ucontrol->value.integer.value[0] < 0 ||
+@@ -1567,7 +1566,7 @@
+ 	struct snd_soc_component *component;
+ 	struct cs35l41_private *cs35l41;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	ucontrol->value.integer.value[0] =
+@@ -1581,7 +1580,7 @@
+ 	struct snd_soc_component *component;
+ 	struct cs35l41_private *cs35l41;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	if (ucontrol->value.integer.value[0] < 0 ||
+@@ -1600,7 +1599,7 @@
+ 	struct snd_soc_component *component;
+ 	struct cs35l41_private	*cs35l41;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	ucontrol->value.integer.value[0] =
+@@ -1614,7 +1613,7 @@
+ 	struct snd_soc_component *component;
+ 	struct cs35l41_private *cs35l41;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	if (ucontrol->value.integer.value[0] < 0 ||
+@@ -1633,7 +1632,7 @@
+ 	struct snd_soc_component *component;
+ 	struct cs35l41_private *cs35l41;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	ucontrol->value.integer.value[0] = cs35l41->speaker_port_blocked;
+@@ -1647,7 +1646,7 @@
+ 	struct snd_soc_component *component;
+ 	struct cs35l41_private *cs35l41;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	ucontrol->value.integer.value[0] = cs35l41->speaker_open_short_status;
+@@ -1661,7 +1660,7 @@
+ 	struct snd_soc_component *component;
+ 	struct cs35l41_private *cs35l41;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	ucontrol->value.integer.value[0] =
+@@ -1675,7 +1674,7 @@
+ 	struct snd_soc_component *component;
+ 	struct cs35l41_private *cs35l41;
+ 
+-	component = snd_soc_kcontrol_component(kcontrol);
++	component = snd_kcontrol_chip(kcontrol);
+ 	cs35l41 = snd_soc_component_get_drvdata(component);
+ 
+ 	if (ucontrol->value.integer.value[0] < 0 ||
+@@ -1704,7 +1703,7 @@
+ 			struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 	struct cs35l41_misc_priv_type *misc_priv = NULL;
+@@ -1727,7 +1726,7 @@
+ 			struct snd_ctl_elem_value *ucontrol)
+ {
+ 	struct snd_soc_component *component =
+-		snd_soc_kcontrol_component(kcontrol);
++		snd_kcontrol_chip(kcontrol);
+ 	struct cs35l41_private *cs35l41 =
+ 		snd_soc_component_get_drvdata(component);
+ 	struct cs35l41_misc_priv_type *misc_priv = NULL;
+@@ -2598,10 +2597,10 @@
+ 	unsigned int asp_fmt, lrclk_fmt, sclk_fmt, clock_mode;
+ 
+ 	switch (fmt & SND_SOC_DAIFMT_MASTER_MASK) {
+-	case SND_SOC_DAIFMT_CBM_CFM:
++	case SND_SOC_DAIFMT_CBP_CFP:
+ 		clock_mode = 1;
+ 		break;
+-	case SND_SOC_DAIFMT_CBS_CFS:
++	case SND_SOC_DAIFMT_CBC_CFC:
+ 		clock_mode = 0;
+ 		break;
+ 	default:
+@@ -3220,7 +3219,7 @@
+ 
+ static void cs35l41_component_ignore_suspend(struct snd_soc_component *component)
+ {
+-	struct snd_soc_dapm_context *dapm = snd_soc_component_get_dapm(component);
++	struct snd_soc_dapm_context *dapm = snd_soc_component_to_dapm(component);
+ 	int i;
+ 
+ 	for (i = 0; i < ARRAY_SIZE(dapm_names); i++) {
+--- a/drivers/soc/google/amplifiers/snd_soc_wm_adsp/wm_adsp.c
++++ b/drivers/soc/google/amplifiers/snd_soc_wm_adsp/wm_adsp.c
+@@ -782,7 +782,7 @@
+ int wm_adsp_fw_get(struct snd_kcontrol *kcontrol,
+ 		   struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
+ 	struct soc_enum *e = (struct soc_enum *)kcontrol->private_value;
+ 	struct wm_adsp *dsp = snd_soc_component_get_drvdata(component);
+ 
+@@ -795,7 +795,7 @@
+ int wm_adsp_fw_put(struct snd_kcontrol *kcontrol,
+ 		   struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
+ 	struct soc_enum *e = (struct soc_enum *)kcontrol->private_value;
+ 	struct wm_adsp *dsp = snd_soc_component_get_drvdata(component);
+ 	int ret = 0;
+@@ -3146,7 +3146,7 @@
+ int wm_adsp2_preloader_get(struct snd_kcontrol *kcontrol,
+ 			   struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
+ 	struct wm_adsp *dsps = snd_soc_component_get_drvdata(component);
+ 	struct soc_mixer_control *mc =
+ 		(struct soc_mixer_control *)kcontrol->private_value;
+@@ -3161,9 +3161,9 @@
+ int wm_adsp2_preloader_put(struct snd_kcontrol *kcontrol,
+ 			   struct snd_ctl_elem_value *ucontrol)
+ {
+-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
+ 	struct wm_adsp *dsps = snd_soc_component_get_drvdata(component);
+-	struct snd_soc_dapm_context *dapm = snd_soc_component_get_dapm(component);
++	struct snd_soc_dapm_context *dapm = snd_soc_component_to_dapm(component);
+ 	struct soc_mixer_control *mc =
+ 		(struct soc_mixer_control *)kcontrol->private_value;
+ 	struct wm_adsp *dsp = &dsps[mc->shift - 1];
+@@ -3177,9 +3177,9 @@
+ 			ucontrol->value.integer.value[0]);
+ 
+ 	if (ucontrol->value.integer.value[0] || dsp->toggle_preload)
+-		snd_soc_component_force_enable_pin(component, preload);
++		snd_soc_dapm_force_enable_pin(snd_soc_component_to_dapm(component), preload);
+ 	else
+-		snd_soc_component_disable_pin(component, preload);
++		snd_soc_dapm_disable_pin(snd_soc_component_to_dapm(component), preload);
+ 
+ 	snd_soc_dapm_sync(dapm);
+ 
+@@ -3188,7 +3188,7 @@
+ 	dsp->preloaded = ucontrol->value.integer.value[0];
+ 
+ 	if (dsp->toggle_preload) {
+-		snd_soc_component_disable_pin(component, preload);
++		snd_soc_dapm_disable_pin(snd_soc_component_to_dapm(component), preload);
+ 		snd_soc_dapm_sync(dapm);
+ 	}
+ 
+@@ -3388,7 +3388,7 @@
+ 
+ 	//if (!dsp->no_preloader) {
+ 		snprintf(preload, ARRAY_SIZE(preload), "%s Preload", dsp->name);
+-		snd_soc_component_disable_pin(component, preload);
++		snd_soc_dapm_disable_pin(snd_soc_component_to_dapm(component), preload);
+ 	//}
+ 
+ 	wm_adsp2_init_debugfs(dsp, component);
+@@ -3523,26 +3523,28 @@
+ 	struct snd_soc_pcm_runtime *rtd = stream->private_data;
+ 	int ret = 0;
+ 
++	if (!IS_REACHABLE(CONFIG_SND_COMPRESS_OFFLOAD))
++		return -EOPNOTSUPP;
+ 	mutex_lock(&dsp->pwr_lock);
+ 
+ 	if (wm_adsp_fw[dsp->fw].num_caps == 0) {
+ 		adsp_err(dsp, "%s: Firmware does not support compressed API\n",
+-			 asoc_rtd_to_codec(rtd, 0)->name);
++			 snd_soc_rtd_to_codec(rtd, 0)->name);
+ 		ret = -ENXIO;
+ 		goto out;
+ 	}
+ 
+ 	if (wm_adsp_fw[dsp->fw].compr_direction != stream->direction) {
+ 		adsp_err(dsp, "%s: Firmware does not support stream direction\n",
+-			 asoc_rtd_to_codec(rtd, 0)->name);
++			 snd_soc_rtd_to_codec(rtd, 0)->name);
+ 		ret = -EINVAL;
+ 		goto out;
+ 	}
+ 
+ 	list_for_each_entry(tmp, &dsp->compr_list, list) {
+-		if (!strcmp(tmp->name, asoc_rtd_to_codec(rtd, 0)->name)) {
++		if (!strcmp(tmp->name, snd_soc_rtd_to_codec(rtd, 0)->name)) {
+ 			adsp_err(dsp, "%s: Only a single stream supported per dai\n",
+-				 asoc_rtd_to_codec(rtd, 0)->name);
++				 snd_soc_rtd_to_codec(rtd, 0)->name);
+ 			ret = -EBUSY;
+ 			goto out;
+ 		}
+@@ -3556,7 +3558,7 @@
+ 
+ 	compr->dsp = dsp;
+ 	compr->stream = stream;
+-	compr->name = asoc_rtd_to_codec(rtd, 0)->name;
++	compr->name = snd_soc_rtd_to_codec(rtd, 0)->name;
+ 
+ 	list_add_tail(&compr->list, &dsp->compr_list);
+ 
+@@ -4235,7 +4237,9 @@
+ 	buf = compr->buf;
+ 
+ 	if (dsp->fatal_error || !buf || buf->error) {
++#if IS_REACHABLE(CONFIG_SND_COMPRESS_OFFLOAD)
+ 		snd_compr_stop_error(stream, SNDRV_PCM_STATE_XRUN);
++#endif
+ 		ret = -EIO;
+ 		goto out;
+ 	}
+@@ -4255,8 +4259,10 @@
+ 			ret = wm_adsp_buffer_get_error(buf);
+ 			if (ret < 0) {
+ 				if (buf->error)
++#if IS_REACHABLE(CONFIG_SND_COMPRESS_OFFLOAD)
+ 					snd_compr_stop_error(stream,
+ 							SNDRV_PCM_STATE_XRUN);
++#endif
+ 				goto out;
+ 			}
+ 
+@@ -4345,7 +4351,9 @@
+ 	compr_dbg(compr, "Requested read of %zu bytes\n", count);
+ 
+ 	if (dsp->fatal_error || !compr->buf || compr->buf->error) {
++#if IS_REACHABLE(CONFIG_SND_COMPRESS_OFFLOAD)
+ 		snd_compr_stop_error(compr->stream, SNDRV_PCM_STATE_XRUN);
++#endif
+ 		return -EIO;
+ 	}
+ 

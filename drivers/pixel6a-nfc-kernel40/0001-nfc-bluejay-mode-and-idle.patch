@@ -1,0 +1,325 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] nfc: Add Bluejay NFC mode setup and ST idle handling
+
+Use the existing Bluejay direct NCI transport from kernel patch 0030.
+Enable NFC mode with the documented ST HAL command. Process the reset
+notification before the second core initialization. Keep normal ST idle
+bytes separate from transport errors. Do not download firmware or change
+calibration storage.
+
+Source: https://android.googlesource.com/platform/hardware/st/nfc/+/91b182c6f6efcfb2b01ce0f77930c6a814314b5c/st21nfc/hal_wrapper.cc
+Source: kernel-pixel6a/0030-nfc-add-manual-bluejay-direct-nci-test.patch
+---
+diff --git a/drivers/soc/google/nfc/pixel6a_st21nfc.c b/drivers/soc/google/nfc/pixel6a_st21nfc.c
+new file mode 100644
+--- /dev/null
++++ b/drivers/soc/google/nfc/pixel6a_st21nfc.c
+@@ -0,0 +1,301 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Use direct NCI packets for the Bluejay ST21NFC transport test. */
++#include <linux/atomic.h>
++#include <linux/delay.h>
++#include <linux/completion.h>
++#include <linux/gpio/consumer.h>
++#include <linux/i2c.h>
++#include <linux/interrupt.h>
++#include <linux/mfd/syscon.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/regmap.h>
++#include <linux/skbuff.h>
++#include <net/nfc/nci_core.h>
++
++#define BLUEJAY_CLK_PAD 0x3e80
++#define BLUEJAY_CLK_ENABLE BIT(0)
++
++struct bluejay_nfc {
++	struct i2c_client *client;
++	struct nci_dev *ndev;
++	struct gpio_desc *reset;
++	struct gpio_desc *irq_gpio;
++	struct regmap *pmu;
++	struct mutex io_lock;
++	u32 saved_clock;
++	bool opened;
++	atomic_t irq_enabled;
++	unsigned int errors;
++	struct completion mode_reset;
++	bool mode_wait;
++};
++
++static int bluejay_nfc_open(struct nci_dev *ndev)
++{
++	struct bluejay_nfc *nfc = nci_get_drvdata(ndev);
++	int ret;
++
++	mutex_lock(&nfc->io_lock);
++	ret = regmap_update_bits(nfc->pmu, BLUEJAY_CLK_PAD,
++				 BLUEJAY_CLK_ENABLE, BLUEJAY_CLK_ENABLE);
++	if (ret)
++		goto out;
++	gpiod_set_value_cansleep(nfc->reset, 0);
++	usleep_range(10000, 15000);
++	gpiod_set_value_cansleep(nfc->reset, 1);
++	usleep_range(80000, 85000);
++	nfc->errors = 0;
++	WRITE_ONCE(nfc->opened, true);
++	atomic_set(&nfc->irq_enabled, 1);
++	enable_irq(nfc->client->irq);
++	dev_info(&nfc->client->dev, "Opened the direct NCI transport.\n");
++out:
++	mutex_unlock(&nfc->io_lock);
++	return ret;
++}
++
++static int bluejay_nfc_close(struct nci_dev *ndev)
++{
++	struct bluejay_nfc *nfc = nci_get_drvdata(ndev);
++	int ret;
++
++	if (!READ_ONCE(nfc->opened))
++		return 0;
++	WRITE_ONCE(nfc->opened, false);
++	if (atomic_xchg(&nfc->irq_enabled, 0))
++		disable_irq(nfc->client->irq);
++	else
++		synchronize_irq(nfc->client->irq);
++	mutex_lock(&nfc->io_lock);
++	gpiod_set_value_cansleep(nfc->reset, 0);
++	ret = regmap_update_bits(nfc->pmu, BLUEJAY_CLK_PAD,
++				 BLUEJAY_CLK_ENABLE, nfc->saved_clock);
++	mutex_unlock(&nfc->io_lock);
++	return ret;
++}
++
++static int bluejay_nfc_send(struct nci_dev *ndev, struct sk_buff *skb)
++{
++	struct bluejay_nfc *nfc = nci_get_drvdata(ndev);
++	int ret;
++
++	mutex_lock(&nfc->io_lock);
++	if (!READ_ONCE(nfc->opened)) {
++		ret = -ENETDOWN;
++		goto out;
++	}
++	ret = i2c_master_send(nfc->client, skb->data, skb->len);
++	if (ret == -EREMOTEIO) {
++		usleep_range(6000, 10000);
++		ret = i2c_master_send(nfc->client, skb->data, skb->len);
++	}
++	if (ret >= 0)
++		ret = ret == skb->len ? 0 : -EREMOTEIO;
++out:
++	mutex_unlock(&nfc->io_lock);
++	kfree_skb(skb);
++	return ret;
++}
++
++static int bluejay_nfc_read(struct bluejay_nfc *nfc, struct sk_buff **result)
++{
++	u8 header[NCI_CTRL_HDR_SIZE];
++	struct sk_buff *skb;
++	unsigned int idle;
++	int ret;
++
++	ret = i2c_master_recv(nfc->client, header, sizeof(header));
++	if (ret != sizeof(header))
++		return ret < 0 ? ret : -EBADMSG;
++	/* Remove the idle bytes defined by the ST21NFC transport. */
++	for (idle = 0; idle < sizeof(header) && header[idle] == 0x7e; idle++)
++		;
++	if (idle == sizeof(header))
++		return -EAGAIN;
++	if (idle) {
++		memmove(header, header + idle, sizeof(header) - idle);
++		ret = i2c_master_recv(nfc->client,
++				      header + sizeof(header) - idle, idle);
++		if (ret != idle)
++			return ret < 0 ? ret : -EBADMSG;
++	}
++	skb = nci_skb_alloc(nfc->ndev, sizeof(header) + header[2], GFP_KERNEL);
++	if (!skb)
++		return -ENOMEM;
++	skb_put_data(skb, header, sizeof(header));
++	if (header[2]) {
++		ret = i2c_master_recv(nfc->client, skb_put(skb, header[2]), header[2]);
++		if (ret != header[2]) {
++			kfree_skb(skb);
++			return ret < 0 ? ret : -EBADMSG;
++		}
++	}
++	dev_info_ratelimited(&nfc->client->dev, "NCI RX header %*ph, length %u.\n",
++			    (int)sizeof(header), header, skb->len);
++	*result = skb;
++	return 0;
++}
++
++static irqreturn_t bluejay_nfc_irq(int irq, void *data)
++{
++	struct bluejay_nfc *nfc = data;
++	struct sk_buff *skb = NULL;
++	int ret;
++
++	if (!READ_ONCE(nfc->opened))
++		return IRQ_HANDLED;
++	mutex_lock(&nfc->io_lock);
++	ret = gpiod_get_value_cansleep(nfc->irq_gpio);
++	if (ret > 0)
++		ret = bluejay_nfc_read(nfc, &skb);
++	mutex_unlock(&nfc->io_lock);
++	if (skb) {
++		nfc->errors = 0;
++		if (READ_ONCE(nfc->mode_wait) && skb->len >= NCI_CTRL_HDR_SIZE &&
++		    skb->data[0] == 0x60 && skb->data[1] == 0x00)
++			complete(&nfc->mode_reset);
++		nci_recv_frame(nfc->ndev, skb);
++	} else if (ret == -EAGAIN) {
++		/* ST idle bytes are not a transport failure. */
++		usleep_range(1000, 1500);
++	} else if (ret < 0) {
++		dev_err_ratelimited(&nfc->client->dev, "NCI receive failed: %d.\n", ret);
++		/* Stop an interrupt storm after repeated transport errors. */
++		if (++nfc->errors == 8 && atomic_xchg(&nfc->irq_enabled, 0))
++			disable_irq_nosync(irq);
++	}
++	return IRQ_HANDLED;
++}
++
++/* Use the ST HAL NFC mode command after the first core initialization. */
++static int bluejay_nfc_mode_rsp(struct nci_dev *ndev, struct sk_buff *skb)
++{
++	if (skb->len < 1) {
++		nci_req_complete(ndev, NCI_STATUS_FAILED);
++		return -EBADMSG;
++	}
++	nci_req_complete(ndev, skb->data[0]);
++	return 0;
++}
++
++static int bluejay_nfc_post_setup(struct nci_dev *ndev)
++{
++	struct bluejay_nfc *nfc = nci_get_drvdata(ndev);
++	const u8 mode_on[] = { 0x02, 0x01 };
++	const u8 init_v2[] = { 0x00, 0x00 };
++	int ret;
++
++	reinit_completion(&nfc->mode_reset);
++	WRITE_ONCE(nfc->mode_wait, true);
++	ret = nci_prop_cmd(ndev, 0x02, sizeof(mode_on), mode_on);
++	if (!ret && !wait_for_completion_timeout(&nfc->mode_reset,
++						msecs_to_jiffies(1000)))
++		ret = -ETIMEDOUT;
++	WRITE_ONCE(nfc->mode_wait, false);
++	if (ret)
++		return ret;
++	/* Complete reset notification processing before the next request. */
++	flush_workqueue(ndev->rx_wq);
++	ret = nci_core_cmd(ndev, NCI_OP_CORE_INIT_CMD, sizeof(init_v2), init_v2);
++	if (!ret)
++		dev_info(&nfc->client->dev, "NFC mode is on. Core initialization passes.\n");
++	return ret;
++}
++
++static const struct nci_driver_ops bluejay_nfc_prop_ops[] = {
++	{ .opcode = nci_opcode_pack(NCI_GID_PROPRIETARY, 0x02),
++	  .rsp = bluejay_nfc_mode_rsp },
++};
++
++static const struct nci_ops bluejay_nfc_ops = {
++	.open = bluejay_nfc_open,
++	.close = bluejay_nfc_close,
++	.send = bluejay_nfc_send,
++	.post_setup = bluejay_nfc_post_setup,
++	.prop_ops = bluejay_nfc_prop_ops,
++	.n_prop_ops = ARRAY_SIZE(bluejay_nfc_prop_ops),
++};
++
++static int bluejay_nfc_probe(struct i2c_client *client)
++{
++	struct bluejay_nfc *nfc;
++	int ret;
++
++	if (!of_machine_is_compatible("google,gs101-bluejay") || client->addr != 0x08)
++		return -ENODEV;
++	if (!i2c_check_functionality(client->adapter, I2C_FUNC_I2C))
++		return -EOPNOTSUPP;
++	nfc = devm_kzalloc(&client->dev, sizeof(*nfc), GFP_KERNEL);
++	if (!nfc)
++		return -ENOMEM;
++	nfc->client = client;
++	mutex_init(&nfc->io_lock);
++	init_completion(&nfc->mode_reset);
++	nfc->pmu = syscon_regmap_lookup_by_compatible("google,gs101-pmu");
++	if (IS_ERR(nfc->pmu))
++		return PTR_ERR(nfc->pmu);
++	ret = regmap_read(nfc->pmu, BLUEJAY_CLK_PAD, &nfc->saved_clock);
++	if (ret)
++		return ret;
++	nfc->saved_clock &= BLUEJAY_CLK_ENABLE;
++	nfc->reset = devm_gpiod_get(&client->dev, "reset", GPIOD_OUT_LOW);
++	if (IS_ERR(nfc->reset))
++		return PTR_ERR(nfc->reset);
++	nfc->irq_gpio = devm_gpiod_get(&client->dev, "irq", GPIOD_IN);
++	if (IS_ERR(nfc->irq_gpio))
++		return PTR_ERR(nfc->irq_gpio);
++	client->irq = gpiod_to_irq(nfc->irq_gpio);
++	if (client->irq < 0)
++		return client->irq;
++	nfc->ndev = nci_allocate_device(&bluejay_nfc_ops,
++		NFC_PROTO_ISO14443_MASK | NFC_PROTO_ISO14443_B_MASK |
++		NFC_PROTO_FELICA_MASK | NFC_PROTO_JEWEL_MASK | NFC_PROTO_NFC_DEP_MASK, 0, 0);
++	if (!nfc->ndev)
++		return -ENOMEM;
++	nci_set_drvdata(nfc->ndev, nfc);
++	nfc->ndev->nfc_dev->dev.parent = &client->dev;
++	ret = devm_request_threaded_irq(&client->dev, client->irq, NULL,
++		bluejay_nfc_irq, IRQF_ONESHOT | IRQF_TRIGGER_HIGH | IRQF_NO_AUTOEN,
++		"bluejay-nci", nfc);
++	if (ret)
++		goto free_nci;
++	ret = nci_register_device(nfc->ndev);
++	if (ret)
++		goto free_irq;
++	i2c_set_clientdata(client, nfc);
++	dev_info(&client->dev, "Registered NCI. Controller initialization remains untested.\n");
++	return 0;
++free_irq:
++	devm_free_irq(&client->dev, client->irq, nfc);
++free_nci:
++	nci_free_device(nfc->ndev);
++	return ret;
++}
++
++static void bluejay_nfc_remove(struct i2c_client *client)
++{
++	struct bluejay_nfc *nfc = i2c_get_clientdata(client);
++
++	nci_unregister_device(nfc->ndev);
++	devm_free_irq(&client->dev, client->irq, nfc);
++	nci_free_device(nfc->ndev);
++}
++
++static const struct of_device_id bluejay_nfc_match[] = {
++	{ .compatible = "pixel6a,st21nfc-test" },
++	{ }
++};
++/* Omit automatic module loading for this initial test. */
++static struct i2c_driver bluejay_nfc_driver = {
++	.driver = {
++		.name = "pixel6a-st21nfc",
++		.of_match_table = bluejay_nfc_match,
++	},
++	.probe = bluejay_nfc_probe,
++	.remove = bluejay_nfc_remove,
++};
++module_i2c_driver(bluejay_nfc_driver);
++MODULE_LICENSE("GPL");
++MODULE_DESCRIPTION("Direct NCI transport test for Bluejay ST21NFC");
+diff --git a/drivers/soc/google/nfc/Kbuild b/drivers/soc/google/nfc/Kbuild
+new file mode 100644
+--- /dev/null
++++ b/drivers/soc/google/nfc/Kbuild
+@@ -0,0 +1,2 @@
++# SPDX-License-Identifier: GPL-2.0-only
++obj-m += pixel6a_st21nfc.o
