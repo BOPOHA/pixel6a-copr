@@ -12,8 +12,15 @@ signed driver RPMs. The private notebook takes native source archives. Keep all 
 
 | Package | Current result | Public build |
 | --- | --- | --- |
+| `kernel-pixel6a` release 37 | Signed build, cold RAM boot, adaptive CPU caps below 1500 MHz, two-minute load, watchdog recovery, and Linux critical software event pass. Real overheat shutdown remains untested. | `11571425` |
+| `pixel6a-wifi-vendor-kernel37` release 7.1 | Signed installation, cold automatic startup, scan, saved connection, and local 100 MB HTTP tests pass. | `11571455` |
+| `pixel6a-trusty-kernel37` release 4 | Signed installation and cold protected audio startup pass. | `11571453` |
+| `pixel6a-gsa-kernel37` release 1 | Signed authenticated AOC load passes. | `11571477` |
+| `pixel6a-aoc-kernel37` release 1 | Signed 69-service transport and desktop node startup pass. No tone was repeated. | `11571483` |
+| `pixel6a-amplifiers-kernel37` release 1 | Signed protected bindings and calibration checks pass. The sink stays muted. | `11571454` |
+| `pixel6a-wifi-vendor-kernel36` release 7.1 | One station interface, real scan, Phosh network list, saved connection, and 100 MB checksum tests pass. | `11571452` |
 | `kernel-pixel6a` release 36 | Signed build, cold RAM boot, automatic audio and CPU cooling, software thermal response, and unbound panel and GPU module tests pass. Native display and GPU hardware remain pending. | `11571046` |
-| `pixel6a-wifi-vendor-kernel36` release 6 | Exact signed build, cold RAM connection, and direct HTTPS pass. Keep release 6. | `11571166` |
+| `pixel6a-wifi-vendor-kernel36` release 6 | Exact signed build, cold RAM connection, and direct HTTPS pass. Keep release 6 RPMs for fallback. | `11571166` |
 | `pixel6a-trusty-kernel36` release 4 | Signed installation and cold automatic audio transport pass. | `11571167` |
 | `pixel6a-gsa-kernel36` release 1 | Signed authenticated AOC load passes. | `11571216` |
 | `pixel6a-aoc-kernel36` release 1 | Signed 69-service transport, ALSA, and automatic desktop nodes pass. | `11571227` |
@@ -22,7 +29,7 @@ signed driver RPMs. The private notebook takes native source archives. Keep all 
 | `kernel-pixel6a` release 33 | Installed recovery fallback, image readbacks, normal reboot, ext4, USB SSH, Phosh, touch, and Bluetooth discovery pass. | `11568071` |
 | `kernel-pixel6a` release 35 | Signed cold RAM boot, signed audio, desktop audio, three CPU cooling maps, low operating point transitions, and a two-minute load pass. Real hot-trip protection remains untested. | `11568814` |
 | `kernel-pixel6a` release 34 | RAM boot and polled thermal zones pass. CPU cooling is blocked by a configuration error. | `11568739` |
-| `pixel6a-wifi-vendor` release 6 | Signed connection, routing, Internet, and 100 MB SHA256 transfers pass. Keep this source active. | `11567917` |
+| `pixel6a-wifi-vendor` release 6 | Signed connection, routing, Internet, and 100 MB SHA256 transfers pass. Keep these RPMs for fallback. | `11567917` |
 | `pixel6a-wifi-vendor-kernel35` release 6 | Signed exact kernel 35 build, connection, and direct HTTPS pass. | `11568845` |
 | `pixel6a-wifi-vendor-kernel33` release 6 | Exact kernel 33 build, connection, and direct HTTPS pass. | `11568083` |
 | `pixel6a-wifi-vendor-kernel34` release 6 | Signed exact kernel 34 build, connection, and direct HTTPS pass. | `11568810` |
@@ -36,10 +43,10 @@ signed driver RPMs. The private notebook takes native source archives. Keep all 
 | `pixel6a-aoc-kernel35` release 1 | 69 services, ALSA, desktop PipeWire, WirePlumber, and Pulse client tests pass. | `11569018` |
 | `pixel6a-amplifiers-kernel35` release 1 | Protected bindings, factory calibration, and lowest-volume PCM pass. | `11569004` |
 
-Audio tests pass on RAM kernels 33, 35, and 36. The current combined development test
-uses `7.3.0-pixel6a.36.fc45.aarch64`. Installed kernel 33 is now the tested
-recovery fallback and normal reboot default. Protected audio starts automatically on kernels 33, 35, and 36. CPU cooling
-starts automatically on kernels 35 and 36 at minimum frequency.
+Protected audio tests pass on kernels 33, 35, 36, and 37. The current combined development test
+uses `7.3.0-pixel6a.37.fc45.aarch64`. Installed kernel 33 is now the tested
+recovery fallback and normal reboot default. Protected audio starts automatically on kernels 33, 35, 36, and 37. CPU cooling
+starts automatically at minimum frequency on kernels 35 and 36. Kernel 37 uses schedutil with stock caps below 1500 MHz.
 Keep the exact kernel 33 audio packages and development files installed
 for recovery. The user confirmed the two-second speaker test at
 60 percent volume. The sink stays muted after tests. Stereo balance,
@@ -87,7 +94,7 @@ See [kernel patches](drivers/kernel-pixel6a/README.md),
 [amplifier sources](drivers/pixel6a-amplifiers/README.md).
 The obsolete standalone brcmfmac package and unused patches are removed.
 Release 36 removes the three kernel brcmfmac comparison patches.
-Wi-Fi tests keep the separate vendor release 6 source.
+Wi-Fi tests now use separate vendor release 7.1. Release 6 RPMs stay as fallback.
 
 ## Build commands
 
@@ -191,7 +198,7 @@ in temporary directories. No local SRPM was built for these checks.
 ## COPR cleanup
 
 Keep tested kernel 32 and 33 builds and their exact development RPMs. Keep
-kernel 21 as the installed recovery fallback. Keep tested Wi-Fi release
+kernel 21 as historical output. Kernel 33 is the installed recovery fallback. Keep tested Wi-Fi release
 6 and the release 7 candidate. Keep the current successful Trusty build.
 Remove failed, canceled, superseded, and obsolete standalone Wi-Fi builds.
 The old `pixel6a-wifi` package entry is removed. On 21 December 2026,
@@ -202,3 +209,24 @@ Later audio and thermal builds extend this historical cleanup result.
 Before removing another build, check its ID against the current result
 table. Keep the project signing key and aarch64 build repository.
 `make clean` removes local output. It does not remove COPR builds.
+
+## Kernel 37 CPU and Wi-Fi tests
+
+Public kernel 37 enables schedutil and checks the five-second thermal
+emergency delay. The private native helper adds a Linux critical trip
+at the stock 115 C limit. Three software warm-temperature responses,
+a two-minute load below 1500 MHz, and a frozen guard watchdog pass.
+The Linux critical software event returns to installed kernel 33.
+This does not prove real overheat shutdown or full stock maximum clocks.
+
+Wi-Fi release 7.1 removes the remaining unconditional Android static
+station flag. Kernel 36 real scan and the Phosh network list pass.
+Kernel 37 cold automatic startup and local HTTP checksum tests pass.
+Local HTTP measures 522 to 592 Mbps down and 332 Mbps up with adaptive
+CPU control. Minimum CPU tests also exceed 500/250 Mbps. This does not
+prove Internet speed or a large CPU-related download improvement.
+
+A private clock service restores the last trusted host time at boot.
+RPM signature checks stay enabled. Chrony synchronizes through Wi-Fi.
+The current audio sink remains muted. Further kernels use RAM boot.
+No partitions were flashed during this CPU and Wi-Fi work.

@@ -163,3 +163,18 @@ protected audio and CPU cooling. Three software thermal response tests
 and unbound panel and GPU module tests pass. The private G78 model port
 compiles and links with exact development files. Native display output,
 GPU power, Mesa rendering, and real hot-trip protection remain pending.
+
+## Kernel 37 adaptive CPU control
+
+Release 37 enables schedutil and checks the resolved governor settings.
+It checks a five-second thermal emergency delay. Public signed build
+11571425, exact driver builds, and cold RAM boots pass. The private CPU
+guard uses stock caps below 1500 MHz. Three warm-temperature software
+responses, a two-minute load, and a frozen guard watchdog pass. Maximum
+CPU temperature is 57 C. The Linux critical software event returns to
+installed kernel 33. A later cold RAM boot restores the shutdown policy.
+
+These tests qualify the bounded adaptive caps. Full stock maximum clocks,
+real overheat shutdown, physical power off, and suspend remain untested.
+Use release 7.1 Wi-Fi for current RAM tests. Keep release 6 RPMs for fallback.
+Keep kernel 33 installed recovery. Do not flash partitions in this work.
