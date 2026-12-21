@@ -10,12 +10,34 @@ top := $(CURDIR)/build/rpm
 source := $(CURDIR)/build/linux-7.3.tar.xz
 package ?= kernel-pixel6a
 spec ?= drivers/$(package)/$(package).spec
+COPR ?= copr-cli
+copr_project ?= vorona/pixel6a-copr
+copr_ref ?= main
+copr_url ?= https://github.com/BOPOHA/pixel6a-copr.git
+copr_chroot ?= fedora-45-aarch64
+copr_specs := $(wildcard drivers/*/*.spec)
+copr_packages := $(basename $(notdir $(copr_specs)))
 rpm_flags := --define '_topdir $(top)' --define '_sourcedir $(top)/SOURCES' \
 	--define '_tmppath $(top)/TMP' --define 'dist $(dist)' \
 	--define '_smp_build_ncpus $(jobs)' $(rpmbuild_flags)
 
 .PHONY: build clean clean-cache srpm sources native-vendor-source
 .PHONY: native-trusty-source
+.PHONY: copr-sync copr-build copr-build-all
+copr-sync:
+	bash scripts/sync-copr.sh "$(copr_project)" "$(copr_ref)" "$(copr_url)" "$(COPR)"
+
+copr-build: copr-sync
+	@test -f "drivers/$(package)/$(package).spec"
+	$(COPR) build-package --name "$(package)" "$(copr_project)" \
+		-r "$(copr_chroot)" --nowait
+
+copr-build-all: copr-sync
+	for name in kernel-pixel6a $(filter-out kernel-pixel6a,$(copr_packages)); do \
+		$(COPR) build-package --name "$$name" "$(copr_project)" \
+			-r "$(copr_chroot)"; \
+	done
+
 native-trusty-source: $(source)
 	bash scripts/export-native-trusty-source.sh "$(if $(source_archive),$(source_archive),out/native-trusty-source.tar.xz)"
 native-vendor-source: $(source)

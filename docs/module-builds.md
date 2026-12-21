@@ -22,7 +22,8 @@ kernel build and a RAM boot test.
 
 COPR builds source RPMs from the complete repository checkout.
 `.copr/Makefile` selects `drivers/PACKAGE/PACKAGE.spec`. The build works
-from the selected driver directory or the repository root.
+from the selected driver directory or the repository root. `make copr-sync`
+sets each package to its current directory and the selected Git ref.
 Only the selected spec's local sources and patches enter RPM SOURCES.
 The kernel source archive is downloaded and checked with SHA256.
 

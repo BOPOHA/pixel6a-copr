@@ -12,7 +12,8 @@ source archives for device tests. Keep all three repositories independent.
 
 | Package | Current result | Public build |
 | --- | --- | --- |
-| `kernel-pixel6a` and `kernel-pixel6a-devel` | Kernel 32 RAM boot, persistent ext4, USB SSH, Phosh, touch, and Bluetooth discovery pass. | `11567884` |
+| `kernel-pixel6a` release 21 | Installed boot kernel and cold recovery fallback. | `11566777` |
+| `kernel-pixel6a` and `kernel-pixel6a-devel` release 32 | Kernel 32 RAM boot, persistent ext4, USB SSH, Phosh, touch, and Bluetooth discovery pass. | `11567884` |
 | `pixel6a-wifi-vendor` release 6 | Signed RPM passes connection, Wi-Fi routing, Internet requests, and 100 MB transfers with SHA256. | `11567917` |
 | `pixel6a-wifi-vendor` release 7 | Build passes. The Phosh scan correction needs a device test. | `11567956` |
 | `pixel6a-trusty` release 1 | Public build, native build, and firmware fast-call test pass. Full transport and audio remain pending. | `11567975` |
@@ -44,6 +45,7 @@ drivers/
     README.md
 scripts/
   stage-sources.sh
+  sync-copr.sh
   export-native-vendor-source.sh
   export-native-trusty-source.sh
 docs/module-builds.md
@@ -59,19 +61,39 @@ to reproduce that kernel. The current Wi-Fi tests use the vendor driver.
 
 ## Build commands
 
-Use public COPR for release builds:
+Push the source commit to GitHub before a COPR build. Sync all package
+entries from the current `drivers/` layout:
 
 ```sh
-copr-cli buildscm vorona/pixel6a-copr \
-    --clone-url https://github.com/BOPOHA/pixel6a-copr.git \
-    --commit YOUR_COMMIT --subdir drivers/kernel-pixel6a \
-    --spec kernel-pixel6a.spec --method make_srpm \
-    --nowait -r fedora-45-aarch64
+make copr-sync
+make copr-build package=pixel6a-trusty
+make copr-build package=pixel6a-wifi-vendor
+make copr-build package=kernel-pixel6a
+make copr-build-all
 ```
 
-Select `drivers/pixel6a-wifi-vendor` or `drivers/pixel6a-trusty` and its
-matching spec for a driver-only build. COPR creates the SRPM itself.
-The project repository supplies the matching kernel development RPM.
+`copr-build` submits one package and returns the build ID. COPR creates
+the source RPM. `copr-build-all` waits for the kernel before it submits
+the driver builds. This lets drivers use the exact kernel development
+RPM. Use a driver-only build when the kernel API and configuration match.
+No local SRPM is built by these targets.
+
+The default project is `vorona/pixel6a-copr`. The default ref is `main`.
+Set `copr_project`, `copr_ref`, or `copr_chroot` to select another target.
+For example, `make copr-build package=pixel6a-trusty copr_ref=COMMIT` builds
+one published commit. `copr-sync` derives package paths from the specs.
+It does not require a separate package path list.
+
+| COPR package | Git subdirectory | Spec | Ref |
+| --- | --- | --- | --- |
+| `kernel-pixel6a` | `drivers/kernel-pixel6a` | `kernel-pixel6a.spec` | `main` |
+| `pixel6a-wifi-vendor` | `drivers/pixel6a-wifi-vendor` | `pixel6a-wifi-vendor.spec` | `main` |
+| `pixel6a-trusty` | `drivers/pixel6a-trusty` | `pixel6a-trusty.spec` | `main` |
+
+The public aarch64 project repository is also a build repository:
+`https://download.copr.fedorainfracloud.org/results/vorona/pixel6a-copr/fedora-45-aarch64/`.
+It supplies `kernel-pixel6a-devel` to external module builds. The Git
+subdirectory and the COPR RPM repository URL are different inputs.
 
 For a local binary build, use a Fedora aarch64 build environment:
 
@@ -127,3 +149,17 @@ RPM parsing, selected source staging, unchanged patch checks, native
 source exports, and COPR command path checks pass for all active specs.
 Shell syntax and documentation link checks pass. The clean targets pass
 in temporary directories. No local SRPM was built for these checks.
+
+## COPR cleanup
+
+Keep the tested kernel 32 build and its exact development RPM. Keep
+kernel 21 as the installed recovery fallback. Keep tested Wi-Fi release
+6 and the release 7 candidate. Keep the current successful Trusty build.
+Remove failed, canceled, superseded, and obsolete standalone Wi-Fi builds.
+The old `pixel6a-wifi` package entry is removed. On 21 December 2026,
+cleanup removed 63 obsolete builds. Five successful builds remained.
+The active package entries use `main` and the directories listed above.
+
+Before removing another build, check its ID against the current result
+table. Keep the project signing key and aarch64 build repository.
+`make clean` removes local output. It does not remove COPR builds.
