@@ -89,3 +89,11 @@ Preserve every imported license and copyright header. Newly authored
 Device Tree files may use `GPL-2.0-only OR MIT`. Existing imported
 GPL-only Device Tree files remain GPL-only. Firmware is a private input
 and is excluded from this repository's open-source license.
+
+## Audio transport RAM build
+
+Release 33 enables Virtio core, Virtio ring, Exynos IOMMU, and Device Tree
+overlays. It keeps the tested hardware source unchanged. Keep kernel 32
+as the verified RAM image and kernel 21 in the installed boot partitions.
+Test release 33 in RAM before any persistent boot update. Exact driver
+RPMs must match release 33. Keep the tested Wi-Fi release 6 source.
