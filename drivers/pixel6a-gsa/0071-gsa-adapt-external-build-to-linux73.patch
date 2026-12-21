@@ -1,0 +1,58 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] gsa: Adapt external build to Linux 7.3
+
+Use exact kernel and Trusty development files. Update the platform remove
+callback and class API. Keep mailbox authentication and HWMGR unchanged.
+The optional pKVM integration stays disabled on the current RAM kernel.
+---
+--- a/drivers/soc/google/gsa/Kbuild
++++ b/drivers/soc/google/gsa/Kbuild
+@@ -1,6 +1,8 @@
+ ## SPDX-License-Identifier: GPL-2.0-only
+ 
+-ccflags-y += -I$(KERNEL_SRC)/../private/google-modules/trusty/include
++ccflags-y += -I$(src)/../../../../include -I$(src)/../../../../include/uapi
++ccflags-y += -I$(TRUSTY_HEADERS)/include
++ccflags-y += -DCONFIG_TRUSTY_MODULE=1 -DCONFIG_TRUSTY_VIRTIO_IPC_MODULE=1
+ 
+ obj-$(CONFIG_GSA) += gsa.o
+ gsa-objs := gsa_core.o gsa_log.o gsa_mbox.o gsa_tz.o
+--- a/drivers/soc/google/gsa/gsa_core.c
++++ b/drivers/soc/google/gsa/gsa_core.c
+@@ -712,7 +712,7 @@
+ 		return ret;
+ 	}
+ 
+-	gsa_cdev_class = class_create(THIS_MODULE, KBUILD_MODNAME);
++	gsa_cdev_class = class_create(KBUILD_MODNAME);
+ 	if (IS_ERR(gsa_cdev_class)) {
+ 		ret = PTR_ERR(gsa_cdev_class);
+ 		unregister_chrdev_region(gsa_cdev_base_num, MAX_DEVICES);
+@@ -861,7 +861,7 @@
+ 	return gsa_cdev_create(dev, &s->cdev_node);
+ }
+ 
+-static int gsa_remove(struct platform_device *pdev)
++static void gsa_remove(struct platform_device *pdev)
+ {
+ 	struct gsa_dev_state *s = platform_get_drvdata(pdev);
+ 
+@@ -872,7 +872,6 @@
+ 	gsa_tz_chan_close(&s->tpu_srv);
+ 	gsa_tz_chan_close(&s->dsp_srv);
+ 
+-	return 0;
+ }
+ 
+ static const struct of_device_id gsa_of_match[] = {
+--- a/drivers/soc/google/gsa/gsa_tz.c
++++ b/drivers/soc/google/gsa/gsa_tz.c
+@@ -225,7 +225,7 @@
+ 			  struct device *dev)
+ {
+ 	ctx->dev = dev;
+-	strlcpy(ctx->port, port, sizeof(ctx->port));
++	strscpy(ctx->port, port, sizeof(ctx->port));
+ 	mutex_init(&ctx->req_lock);
+ 	mutex_init(&ctx->rsp_lock);
+ 	init_completion(&ctx->reply_comp);

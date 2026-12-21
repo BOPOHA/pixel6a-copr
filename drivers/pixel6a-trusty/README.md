@@ -1,7 +1,7 @@
 # Google Trusty transport RPM
 
 Build `pixel6a-trusty` for exact kernel
-`7.3.0-pixel6a.32.fc45.aarch64`. This package prepares an audio dependency.
+`7.3.0-pixel6a.33.fc45.aarch64`. This package prepares an audio dependency.
 It does not provide an ALSA card.
 
 | Patch | Source or change |
@@ -10,6 +10,7 @@ It does not provide an ALSA card.
 | 65 | Linux 7.3 headers, platform callbacks, and CPU affinity. |
 | 66 | Manual bounded Bluejay firmware version and API test. |
 | 68 | Temporary Bluejay node with a Linux Device Tree changeset. |
+| 69 | Linux 7.3 Virtio and IPC APIs, module aliases, and optional Virtio node. |
 
 Sources:
 
@@ -19,6 +20,9 @@ Sources:
 The Pixel 6 port uses the same platform callback and CPU affinity changes.
 Fedora also checks the affinity return value. CPU hotplug remains untested.
 Keep the Trusty and FF-A firmware protocols unchanged.
+
+Release 3 adds Virtio, IPC, and exact headers and symbols for GSA.
+Set `virtio=1` only during a timed kernel 33 RAM test.
 
 ## Current result
 
