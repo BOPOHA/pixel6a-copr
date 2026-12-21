@@ -157,3 +157,9 @@ physical heat stress. It does not prove real hot-trip protection.
 
 Keep the signed release 6 Wi-Fi source. New external modules need exact
 kernel 36 development files. Keep kernel 33 recovery packages installed.
+
+Signed release 36 build 11571046 passes. Two cold RAM boots pass automatic
+protected audio and CPU cooling. Three software thermal response tests
+and unbound panel and GPU module tests pass. The private G78 model port
+compiles and links with exact development files. Native display output,
+GPU power, Mesa rendering, and real hot-trip protection remain pending.
