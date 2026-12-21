@@ -19,3 +19,10 @@ The mode sequence follows public ST HAL source at commit
 NCI mode command `2f02020201`, waits for reset notification, and sends
 second core initialization `2001020000`. No firmware download or NFC
 calibration write is part of this test.
+
+Release 2 adds the original MIT startup script, service, and preset.
+The controller starts after SSH, Phosh, and CPU protection. The helper
+uses a separate recovery timer. It sends no card command. The exact
+kernel 37 condition keeps kernel 33 recovery unchanged. Build and cold
+startup tests for release 2 are pending. Release 1 detection results
+remain valid.
