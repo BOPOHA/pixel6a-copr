@@ -292,3 +292,11 @@ passes brightness changes and compositor use after old session cleanup.
 Release 4 limits the primary plane to opaque XRGB8888 frames. Alpha
 blending remains unimplemented. Native display startup stays disabled
 until its complete test passes. Kernel 33 stays installed recovery.
+
+## Kernel 50 camera framework
+
+Native configuration checks pass for media support, the IMX355 sensor,
+DMA heaps, and GPIO register map interfaces. Kernel 50 adds these
+interfaces. Camera hardware nodes stay disabled. This build does not
+claim camera capture. Keep tested kernel 40 RAM images and installed
+kernel 33 recovery. Public SCM builds create the source RPM.

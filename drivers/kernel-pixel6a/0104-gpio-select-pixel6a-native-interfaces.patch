@@ -1,0 +1,20 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] gpio: Select native Pixel 6a register interfaces
+
+Keep the hardware GPIO nodes disabled.
+
+---
+--- a/drivers/gpio/Kconfig
++++ b/drivers/gpio/Kconfig
+@@ -2157,3 +2157,11 @@
+ endmenu
+ 
+ endif
++
++config GPIO_PIXEL6A_NATIVE_INTERFACES
++	bool "GPIO register interfaces for Pixel 6a native drivers"
++	depends on GPIOLIB && OF
++	select GPIO_REGMAP
++	help
++	  Supply the register map interface for native PMIC GPIO modules.
++	  This option does not enable a hardware GPIO node.
