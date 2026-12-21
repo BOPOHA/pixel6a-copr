@@ -1,0 +1,50 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] panel: Send sleep before the DSI host stops
+
+Keep the stock display-off, sleep-in, and 120 ms delay.
+Send sleep-in in disable. Unprepare only resets the panel and
+releases VCI because the encoder has already stopped the host.
+Keep the original license. Hardware tests are separate.
+
+---
+--- a/drivers/gpu/drm/pixel6a-native/drivers/gpu/drm/panel/panel-samsung-s6e3fc3_6a.c
++++ b/drivers/gpu/drm/pixel6a-native/drivers/gpu/drm/panel/panel-samsung-s6e3fc3_6a.c
+@@ -186,23 +186,25 @@
+         return ret;
+     ctx->enabled = false;
+     ctx->bootloader_initialized = false;
+-    return 0;
+-}
+-
+-static int bluejay_unprepare(struct drm_panel *panel)
+-{
+-    struct bluejay_panel *ctx = to_bluejay(panel);
+-    int ret, power_ret;
+-
+-    if (!ctx->powered)
+-        return 0;
++    /* Send the stock sleep command while the DSI host is active. */
+     ret = mipi_dsi_dcs_enter_sleep_mode(ctx->dsi);
+     msleep(120);
++    return ret;
++}
++
++static int bluejay_unprepare(struct drm_panel *panel)
++{
++    struct bluejay_panel *ctx = to_bluejay(panel);
++    int ret;
++
++    if (!ctx->powered)
++        return 0;
++    /* The encoder stops the DSI host before this callback. */
+     gpiod_set_value_cansleep(ctx->reset, 0);
+-    power_ret = regulator_disable(ctx->vci);
+-    if (!power_ret)
++    ret = regulator_disable(ctx->vci);
++    if (!ret)
+         ctx->powered = false;
+-    return ret ? ret : power_ret;
++    return ret;
+ }
+ 
+ static int bluejay_brightness(struct backlight_device *backlight)
