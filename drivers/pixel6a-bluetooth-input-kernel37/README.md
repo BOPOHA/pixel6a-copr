@@ -1,0 +1,15 @@
+# Bluetooth input for exact kernel 37
+
+The current kernel 37 configuration has HID core and generic HID support,
+but it lacks UHID and HIDP. BlueZ 5.88 uses userspace HID by default.
+Mouse and keyboard input therefore need /dev/uhid.
+
+Build unchanged drivers/hid/uhid.c from the Linux 7.3 Source0 archive.
+Keep its original GPL-2.0-only header. The spec creates only an external
+module Kbuild file. No downstream source is imported. The module uses
+existing exact kernel 37 HID exports. No new kernel or partition write
+is required. The package contains no firmware or calibration data.
+
+Native build and hardware registration tests are in progress. Physical
+mouse pairing and pointer input require the user test. Keep kernel 33
+installed recovery. Keep audio muted during mouse tests.
