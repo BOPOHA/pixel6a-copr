@@ -281,3 +281,14 @@ IOMMUs fail Linux 7.3 registration because the module operations have
 no owner. Native display release 3 adds THIS_MODULE through Patch 0102.
 It keeps identity mode and does not enable hardware nodes. Full display
 output and kernel 40 hardware tests remain open.
+
+## Kernel 40 display update
+
+Signed kernel 40 and eight exact driver packages pass public builds.
+Kernel 40 adds a 128 MB CMA pool. Cold RAM startup passes CPU protection,
+muted audio, Wi-Fi release 7.1, Bluetooth, and NFC. Native display release
+3 passes hardware binding and the DRM output check. The longer test
+passes brightness changes and compositor use after old session cleanup.
+Release 4 limits the primary plane to opaque XRGB8888 frames. Alpha
+blending remains unimplemented. Native display startup stays disabled
+until its complete test passes. Kernel 33 stays installed recovery.

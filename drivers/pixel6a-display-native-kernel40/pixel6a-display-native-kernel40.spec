@@ -6,7 +6,7 @@
 
 Name:           pixel6a-display-native-kernel40
 Version:        7.3
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Native GS101 display modules for Pixel 6a kernel 40
 License:        GPL-2.0-only
 URL:            https://github.com/Rocho-EL-Locho/linux-gs101
@@ -17,6 +17,7 @@ Patch2:         0099-display-import-bluejay-panel.patch
 Patch3:         0100-display-preserve-bluejay-panel-handover.patch
 Patch4:         0101-display-add-staged-dsi-probe.patch
 Patch5:         0102-display-set-iommu-module-owner.patch
+Patch6:         0103-display-use-opaque-primary-plane.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  clang
@@ -71,6 +72,9 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-display-native/
 
 %changelog
+* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-4
+- Limit the first native primary plane to opaque XRGB8888 frames.
+
 * Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-3
 - Set the IOMMU operations module owner for Linux 7.3 registration.
 
