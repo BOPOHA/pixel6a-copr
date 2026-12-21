@@ -1,0 +1,30 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] drm: Build GS101 DSIM CAL as exact-kernel modules
+
+Add module metadata and an external Kbuild file.
+Do not add a probe, Device Tree node, or automatic hardware setup.
+
+---
+--- /dev/null
++++ b/drivers/gpu/drm/pixel6a/Kbuild
+@@ -0,0 +1,5 @@
++# SPDX-License-Identifier: GPL-2.0-only
++obj-m += pixel6a-exynos-el3.o pixel6a-dsim-cal.o
++pixel6a-exynos-el3-y := exynos-pd_el3.o el3-module.o
++pixel6a-dsim-cal-y := cal_9845/dsim_reg.o dpu-dump.o cal-module.o
++ccflags-y += -I$(src)/include -I$(src)/cal_common -I$(src)/cal_9845 -DCONFIG_SOC_GS101=1
+--- /dev/null
++++ b/drivers/gpu/drm/pixel6a/cal-module.c
+@@ -0,0 +1,5 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#include <linux/module.h>
++
++MODULE_DESCRIPTION("GS101 DSIM register library");
++MODULE_LICENSE("GPL");
+--- /dev/null
++++ b/drivers/gpu/drm/pixel6a/el3-module.c
+@@ -0,0 +1,4 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#include <linux/module.h>
++
++MODULE_DESCRIPTION("GS101 secure-call interface");
