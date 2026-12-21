@@ -1,0 +1,197 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] trusty: Use Linux 7.3 Virtio maps and safe IPC removal
+
+Use virtio_map_ops for TIPC shared memory handles.
+Accept payload sizes up to the shared buffer size.
+Keep the Virtio device pointer until IPC buffers are freed.
+Free the Virtio device through its device release callback.
+Skip firmware reset before VIRTIO_START. Clear status after reset.
+Native Bluejay tests pass RX, TX, HWMGR state, IRQ, and removal.
+---
+--- a/drivers/trusty/trusty-virtio.c
++++ b/drivers/trusty/trusty-virtio.c
+@@ -40,6 +40,7 @@
+ 	struct scatterlist	shared_sg;
+ 	trusty_shared_mem_id_t	shared_id;
+ 	size_t			shared_sz;
++	bool			started;
+ 	struct work_struct	check_vqs;
+ 	struct work_struct	kick_vqs;
+ 	struct notifier_block	call_notifier;
+@@ -212,10 +213,19 @@
+ {
+ 	struct trusty_vdev *tvdev = vdev_to_tvdev(vdev);
+ 	struct trusty_ctx *tctx = tvdev->tctx;
++	int ret;
+ 
+ 	dev_dbg(&vdev->dev, "reset vdev_id=%d\n", tvdev->notifyid);
+-	trusty_std_call32(tctx->dev->parent, SMC_SC_VDEV_RESET,
++	if (!tctx->started) {
++		tvdev->vdev_descr->status = 0;
++		return;
++	}
++	ret = trusty_std_call32(tctx->dev->parent, SMC_SC_VDEV_RESET,
+ 			  tvdev->notifyid, 0, 0);
++	if (ret)
++		dev_err(&vdev->dev, "Trusty Virtio reset failed: %d\n", ret);
++	else
++		tvdev->vdev_descr->status = 0;
+ }
+ 
+ static u64 trusty_virtio_get_features(struct virtio_device *vdev)
+@@ -446,6 +456,15 @@
+ 	.bus_name = trusty_virtio_bus_name,
+ };
+ 
++static const struct virtio_map_ops trusty_virtio_map_ops;
++
++static void trusty_virtio_device_release(struct device *dev)
++{
++    struct virtio_device *vdev = container_of(dev, struct virtio_device, dev);
++
++    kfree(vdev_to_tvdev(vdev));
++}
++
+ static int trusty_virtio_add_device(struct trusty_ctx *tctx,
+ 				    struct fw_rsc_vdev *vdev_descr,
+ 				    struct fw_rsc_vdev_vring *vr_descr,
+@@ -462,8 +481,11 @@
+ 	/* setup vdev */
+ 	tvdev->tctx = tctx;
+ 	tvdev->vdev.dev.parent = tctx->dev;
++	tvdev->vdev.dev.release = trusty_virtio_device_release;
+ 	tvdev->vdev.id.device  = vdev_descr->id;
+ 	tvdev->vdev.config = &trusty_virtio_config_ops;
++	tvdev->vdev.map = &trusty_virtio_map_ops;
++	tvdev->vdev.vmap.dma_dev = tctx->dev;
+ 	tvdev->vdev_descr = vdev_descr;
+ 	tvdev->notifyid = vdev_descr->notifyid;
+ 
+@@ -501,7 +523,7 @@
+ 	return 0;
+ 
+ err_register:
+-	kfree(tvdev);
++	put_device(&tvdev->vdev.dev);
+ 	return ret;
+ }
+ 
+@@ -593,7 +615,6 @@
+ 	list_for_each_entry_safe(tvdev, next, &tctx->vdev_list, node) {
+ 		list_del(&tvdev->node);
+ 		unregister_virtio_device(&tvdev->vdev);
+-		kfree(tvdev);
+ 	}
+ }
+ 
+@@ -664,6 +685,7 @@
+ 	}
+ 
+ 	/* attach shared area */
++	tctx->started = true;
+ 	tctx->shared_va = descr_va;
+ 	tctx->shared_id = descr_id;
+ 	tctx->shared_sz = descr_buf_sz;
+@@ -699,18 +721,67 @@
+ 	return ret;
+ }
+ 
+-static dma_addr_t trusty_virtio_dma_map_phys(struct device *dev,
+-					     phys_addr_t phys, size_t size,
++static unsigned int map_calls, map_errors;
++module_param(map_calls, uint, 0400);
++module_param(map_errors, uint, 0400);
++
++static dma_addr_t trusty_virtio_map_page(union virtio_map map,
++				      struct page *page, unsigned long offset, size_t size,
+ 					     enum dma_data_direction dir,
+ 					     unsigned long attrs)
+ {
+-	struct tipc_msg_buf *buf = phys_to_virt(phys);
+-
++	struct tipc_msg_buf *buf = page_address(page) + offset;
++
++	map_calls++;
++	if (!size || size > buf->buf_sz || !buf->buf_id) {
++		map_errors++;
++		return DMA_MAPPING_ERROR;
++	}
+ 	return buf->buf_id;
+ }
+ 
+-static const struct dma_map_ops trusty_virtio_dma_map_ops = {
+-	.map_phys = trusty_virtio_dma_map_phys,
++static void trusty_virtio_unmap_page(union virtio_map map, dma_addr_t handle,
++    size_t size, enum dma_data_direction dir, unsigned long attrs)
++{
++    /* TIPC reclaims the shared buffer when its lifetime ends. */
++}
++
++static bool trusty_virtio_need_sync(union virtio_map map, dma_addr_t handle)
++{
++    return false;
++}
++
++static int trusty_virtio_mapping_error(union virtio_map map, dma_addr_t handle)
++{
++    return handle == DMA_MAPPING_ERROR;
++}
++
++static size_t trusty_virtio_max_mapping_size(union virtio_map map)
++{
++    return SIZE_MAX;
++}
++
++static void *trusty_virtio_map_alloc(union virtio_map map, size_t size,
++    dma_addr_t *handle, gfp_t gfp)
++{
++    /* Trusty shares its preallocated rings through the transport protocol. */
++    return NULL;
++}
++
++static void trusty_virtio_map_free(union virtio_map map, size_t size,
++    void *addr, dma_addr_t handle, unsigned long attrs)
++{
++    WARN_ON(addr);
++}
++
++static const struct virtio_map_ops trusty_virtio_map_ops = {
++    .map_page = trusty_virtio_map_page,
++    .unmap_page = trusty_virtio_unmap_page,
++    .need_sync = trusty_virtio_need_sync,
++    .mapping_error = trusty_virtio_mapping_error,
++    .max_mapping_size = trusty_virtio_max_mapping_size,
++    .alloc = trusty_virtio_map_alloc,
++    .free = trusty_virtio_map_free,
+ };
+ 
+ static int trusty_virtio_probe(struct platform_device *pdev)
+@@ -730,7 +801,7 @@
+ 	INIT_WORK(&tctx->kick_vqs, kick_vqs);
+ 	platform_set_drvdata(pdev, tctx);
+ 
+-	set_dma_ops(&pdev->dev, &trusty_virtio_dma_map_ops);
++	
+ 
+ 	tctx->check_wq = alloc_workqueue("trusty-check-wq",
+ 					 WQ_UNBOUND | WQ_HIGHPRI, 0);
+--- a/drivers/trusty/trusty-ipc.c
++++ b/drivers/trusty/trusty-ipc.c
+@@ -2224,7 +2224,6 @@
+ 
+ 	mutex_lock(&vds->lock);
+ 	vds->state = VDS_DEAD;
+-	vds->vdev = NULL;
+ 	mutex_unlock(&vds->lock);
+ 
+ 	vdev->config->reset(vdev);
+@@ -2235,7 +2234,8 @@
+ 	_cleanup_vq(vds, vds->txvq);
+ 	vds_free_msg_buf_list(vds, &vds->free_buf_list);
+ 
+-	vdev->config->del_vqs(vds->vdev);
++	vdev->config->del_vqs(vdev);
++	vds->vdev = NULL;
+ 
+ 	kref_put(&vds->refcount, _free_vds);
+ }
