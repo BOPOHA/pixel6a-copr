@@ -312,3 +312,14 @@ fails, so GPU rendering and automatic GPU startup remain untested. The
 GPU packages contain documented source patches and do not enable nodes.
 The NFC unit uses a desktop start request without a stop dependency. This
 keeps NFC active across the native display desktop restart.
+
+## Real G78 rendering test
+
+The signed kernel 40 GPU module and native Mesa G78 model patch pass
+three offscreen shader pixel checks. Renderer is Mali-G78 MC20 (Panfrost).
+The fixed test clocks are core 151 MHz and bus 302 MHz. Cold RAM removal
+and automatic native display and radio startup pass.
+
+The pixel6a-mesa-g78 package keeps its libraries in a private prefix.
+It does not replace Fedora Mesa or enable GPU startup. Desktop
+acceleration and full power management still need hardware tests.
