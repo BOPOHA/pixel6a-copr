@@ -11,6 +11,7 @@ Source: https://android.googlesource.com/platform/hardware/st/nfc/+/91b182c6f6ef
 Source: kernel-pixel6a/0030-nfc-add-manual-bluejay-direct-nci-test.patch
 ---
 diff --git a/drivers/soc/google/nfc/pixel6a_st21nfc.c b/drivers/soc/google/nfc/pixel6a_st21nfc.c
+new file mode 100644
 --- /dev/null
 +++ b/drivers/soc/google/nfc/pixel6a_st21nfc.c
 @@ -0,0 +1,301 @@
@@ -316,6 +317,7 @@ diff --git a/drivers/soc/google/nfc/pixel6a_st21nfc.c b/drivers/soc/google/nfc/p
 +MODULE_LICENSE("GPL");
 +MODULE_DESCRIPTION("Direct NCI transport test for Bluejay ST21NFC");
 diff --git a/drivers/soc/google/nfc/Kbuild b/drivers/soc/google/nfc/Kbuild
+new file mode 100644
 --- /dev/null
 +++ b/drivers/soc/google/nfc/Kbuild
 @@ -0,0 +1,2 @@
