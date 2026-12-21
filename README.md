@@ -10,50 +10,44 @@ signed driver RPMs. The private notebook takes native source archives. Keep all 
 
 ## Packages and current results
 
-| Package | Current result | Public build |
-| --- | --- | --- |
-| `pixel6a-nfc-kernel37` release 1 | Signed build and installation pass. Native mode setup, polling, and two separate target detections pass. Bus activation stays manual. | `11571816` |
-| `pixel6a-bluetooth-input-kernel37` release 1 | Signed build, native UHID registration, and synthetic mouse creation pass. The user confirms a paired mouse and pointer. | `11571658` |
-| `kernel-pixel6a` release 37 | Signed build, cold RAM boot, adaptive CPU caps below 1500 MHz, two-minute load, watchdog recovery, and Linux critical software event pass. Real overheat shutdown remains untested. | `11571425` |
-| `pixel6a-wifi-vendor-kernel37` release 7.1 | Signed installation, cold automatic startup, scan, saved connection, and local 100 MB HTTP tests pass. | `11571455` |
-| `pixel6a-trusty-kernel37` release 4 | Signed installation and cold protected audio startup pass. | `11571453` |
-| `pixel6a-gsa-kernel37` release 1 | Signed authenticated AOC load passes. | `11571477` |
-| `pixel6a-aoc-kernel37` release 1 | Signed 69-service transport and desktop node startup pass. No tone was repeated. | `11571483` |
-| `pixel6a-amplifiers-kernel37` release 1 | Signed protected bindings and calibration checks pass. The sink stays muted. | `11571454` |
-| `pixel6a-wifi-vendor-kernel36` release 7.1 | One station interface, real scan, Phosh network list, saved connection, and 100 MB checksum tests pass. | `11571452` |
-| `kernel-pixel6a` release 36 | Signed build, cold RAM boot, automatic audio and CPU cooling, software thermal response, and unbound panel and GPU module tests pass. Native display and GPU hardware remain pending. | `11571046` |
-| `pixel6a-wifi-vendor-kernel36` release 6 | Exact signed build, cold RAM connection, and direct HTTPS pass. Keep release 6 RPMs for fallback. | `11571166` |
-| `pixel6a-trusty-kernel36` release 4 | Signed installation and cold automatic audio transport pass. | `11571167` |
-| `pixel6a-gsa-kernel36` release 1 | Signed authenticated AOC load passes. | `11571216` |
-| `pixel6a-aoc-kernel36` release 1 | Signed 69-service transport, ALSA, and automatic desktop nodes pass. | `11571227` |
-| `pixel6a-amplifiers-kernel36` release 1 | Signed protected bindings and factory calibration checks pass. | `11571168` |
-| `kernel-pixel6a` release 21 | Historical boot kernel. Kernel 33 replaced it in the active boot slot. | `11566777` |
-| `kernel-pixel6a` release 33 | Installed recovery fallback, image readbacks, normal reboot, ext4, USB SSH, Phosh, touch, and Bluetooth discovery pass. | `11568071` |
-| `kernel-pixel6a` release 35 | Signed cold RAM boot, signed audio, desktop audio, three CPU cooling maps, low operating point transitions, and a two-minute load pass. Real hot-trip protection remains untested. | `11568814` |
-| `kernel-pixel6a` release 34 | RAM boot and polled thermal zones pass. CPU cooling is blocked by a configuration error. | `11568739` |
-| `pixel6a-wifi-vendor` release 6 | Signed connection, routing, Internet, and 100 MB SHA256 transfers pass. Keep these RPMs for fallback. | `11567917` |
-| `pixel6a-wifi-vendor-kernel35` release 6 | Signed exact kernel 35 build, connection, and direct HTTPS pass. | `11568845` |
-| `pixel6a-wifi-vendor-kernel33` release 6 | Exact kernel 33 build, connection, and direct HTTPS pass. | `11568083` |
-| `pixel6a-wifi-vendor-kernel34` release 6 | Signed exact kernel 34 build, connection, and direct HTTPS pass. | `11568810` |
-| `pixel6a-wifi-vendor` release 7 | Build passes. Its Phosh scan correction needs a device test. | `11567956` |
-| `pixel6a-trusty` release 4 | Signed API 5, IRQ, shared memory, Virtio, and IPC tests pass. | `11568149` |
-| `pixel6a-gsa` release 1 | Signed authenticated AOC load passes. | `11568089` |
-| `pixel6a-aoc` release 1 | Signed AOC transport, ALSA playback, microphone, and native PipeWire tests pass. | `11568551` |
-| `pixel6a-amplifiers` release 1 | Both protected CS35L41 paths and factory calibration readback pass. | `11568553` |
-| `pixel6a-trusty-kernel35` release 4 | Exact signed kernel 35 Trusty, Virtio, IPC, and shared mapping pass. | `11569001` |
-| `pixel6a-gsa-kernel35` release 1 | Exact signed authenticated AOC load passes. | `11569015` |
-| `pixel6a-aoc-kernel35` release 1 | 69 services, ALSA, desktop PipeWire, WirePlumber, and Pulse client tests pass. | `11569018` |
-| `pixel6a-amplifiers-kernel35` release 1 | Protected bindings, factory calibration, and lowest-volume PCM pass. | `11569004` |
+Current RAM test kernel: `7.3.0-pixel6a.51.fc45.aarch64`.
+Kernel 33 remains the installed recovery and normal reboot default.
+Use RAM boot for new driver tests. Do not flash partitions.
 
-Protected audio tests pass on kernels 33, 35, 36, and 37. The current combined development test
-uses `7.3.0-pixel6a.37.fc45.aarch64`. Installed kernel 33 is now the tested
-recovery fallback and normal reboot default. Protected audio starts automatically on kernels 33, 35, 36, and 37. CPU cooling
-starts automatically at minimum frequency on kernels 35 and 36. Kernel 37 uses schedutil with stock caps below 1500 MHz.
-Keep the exact kernel 33 audio packages and development files installed
-for recovery. The user confirmed the two-second speaker test at
-60 percent volume. The sink stays muted after tests. Stereo balance,
-distortion, Bluetooth audio, remaining endpoints, and suspend are pending.
-A second AOC firmware load needs a cold RAM boot.
+| Package | Verified result | Public build |
+| --- | --- | --- |
+| `kernel-pixel6a` release 51 | Signed installation, checked RAM images, cold boot, automatic driver startup, and native CSI module linking pass. | `11572889` |
+| `pixel6a-trusty-kernel51` release 4 | Automatic Trusty, Virtio, and IPC startup passes. | `11572927` |
+| `pixel6a-gsa-kernel51` release 1 | Authenticated AOC load passes. | `11572940` |
+| `pixel6a-aoc-kernel51` release 1 | 69 services, ALSA, and protected desktop audio startup pass. | `11572954` |
+| `pixel6a-amplifiers-kernel51` release 1 | Protection firmware and factory calibration checks pass. Outputs stay off. | `11572928` |
+| `pixel6a-wifi-vendor-kernel51` release 7.1 | Automatic association and direct Wi-Fi HTTPS pass. | `11572929` |
+| `pixel6a-bluetooth-input-kernel51` release 1 | Signed UHID and automatic controller power pass. Earlier physical mouse input is confirmed. | `11572930` |
+| `pixel6a-nfc-kernel51` release 2 | Automatic setup passes. NFC stays active through desktop restarts. Earlier target detection is accepted. | `11572931` |
+| `pixel6a-display-native-kernel51` release 4 | Native DRM frames, brightness, capture, and automatic startup pass. | `11572932` |
+| `pixel6a-gpu-kernel51` release 1 | Three real shader checks and accelerated Phoc startup pass at fixed 151 MHz. | `11572933` |
+| `pixel6a-camera-gpio-kernel51` release 1 | Six-line registration and automatic startup pass without a line request. | `11572934` |
+| `pixel6a-mesa-g78` release 3 | Private signed libraries provide Mali-G78 OpenGL ES 3.1 to Phoc. System Fedora Mesa stays installed. | `11572901` |
+| `kernel-pixel6a` release 50 | Two cold automatic startup tests pass with signed GPU and camera GPIO. | `11572767` |
+| `kernel-pixel6a` release 40 | Native display, GPU shader, CPU protection, and automatic radio and audio startup pass. | `11572554` |
+| `kernel-pixel6a` release 33 | Installed recovery images, readbacks, and normal reboot pass. | `11568071` |
+| `pixel6a-wifi-vendor` release 6 | Tested connection, routing, Internet, and checksum transfers pass. Keep these RPMs as fallback. | `11567917` |
+
+Exact kernel 51 packages keep the tested kernel 50 driver patches.
+Kernel 51 adds the camera DMA buffer interfaces. Saved startup files
+apply to the current Fedora test root. The repositories stay independent.
+
+CPU control uses schedutil, a 1098 MHz LITTLE floor, caps of 1401, 1491,
+and 1426 MHz, and a 100 ms protection guard. Higher default caps, real
+emergency shutdown, and suspend remain open. Full stock limits stay off.
+Audio starts at volume 0.001 with mute. PCM and both amplifiers stay off.
+AOC firmware loads once per boot. The earlier audible test is confirmed.
+
+Native display and fixed-frequency GPU rendering pass. Full display and
+GPU power transitions, GPU frequency and thermal control, and suspend
+remain open. Camera GPIO and disabled PMIC regulator tests pass. Sensor
+clocks, supplies, CSI hardware, ISP, and capture remain open. These
+results do not prove that every driver function works.
 
 Private hardware test tools and raw records are in the private notebook.
 The image repository keeps image build tools. The authorized kernel 33
