@@ -42,6 +42,11 @@ seconds. Upload took 2.0 seconds. IP HTTP and Google HTTPS passed after
 the transfer. Native modules also passed three direct Internet rounds
 and the same transfer test. Module unload and saved reconnect passed.
 Long traffic, firmware fault recovery, runtime PM, and suspend remain.
+The user reported a broken Phosh access point scan. NetworkManager scan
+completed and found the separate 5 GHz access point. Phosh 0.57 selects
+the first Wi-Fi device. Google creates `aware_nmi0` as a dummy station
+before the primary station. Release 7 keeps one Fedora station for the
+next UI test. NAN and dual-station integration remain separate work.
 
 Kernel 32 prepares the [Bluetooth clock and UART candidate](docs/bluetooth-bring-up.md).
 Three separate RPM patches correct verified APM selector fields, add

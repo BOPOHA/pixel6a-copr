@@ -5,7 +5,7 @@
 
 Name:           pixel6a-wifi-vendor
 Version:        7.3
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        Google BCM4389 vendor driver test for Pixel 6a
 License:        GPL-2.0-only
 URL:            https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/
@@ -16,6 +16,7 @@ Patch57:        0057-pci-import-gs101-vendor-control.patch
 Patch58:        0058-wifi-adapt-vendor-modules-to-fedora31.patch
 Patch62:        0062-wifi-register-vendor-pci-interrupt-before-start.patch
 Patch63:        0063-pci-use-bluejay-intx-for-vendor-wifi.patch
+Patch67:        0067-wifi-use-one-station-for-fedora-phosh.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -77,6 +78,10 @@ modinfo -F depends %{driver_dir}/bcmdhd4389.ko | grep -q pixel6a_vendor_pcie
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi-vendor/
 
 %changelog
+* Mon Dec 21 2026 Fedora Pixel 6a contributors - 7.3-7
+- Keep one station interface for Phosh scan selection.
+- Omit the Android NMI dummy interface and secondary station.
+
 * Mon Dec 21 2026 Fedora Pixel 6a contributors - 7.3-6
 - Build for kernel 32 with preserved bootloader radio addresses.
 
