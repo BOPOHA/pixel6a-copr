@@ -1,0 +1,72 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] drm: Keep TE off until panel start commands finish
+
+Keep the stock TE command after all other panel start commands.
+Keep TE pins off during DSI initialization. Enable them before the
+first frame. Add packet diagnostics for failed transfers.
+Keep original licenses.
+
+---
+--- a/drivers/gpu/drm/pixel6a-native/drivers/gpu/drm/gs101/gs101_dsim.c
++++ b/drivers/gpu/drm/pixel6a-native/drivers/gpu/drm/gs101/gs101_dsim.c
+@@ -601,6 +601,8 @@
+ 	return 0;
+ 
+ err:
++	dev_err_ratelimited(dsim->dev, "DSI packet failed: type 0x%02x, data 0x%02x, result %d.\n",
++		pkt->header[0], pkt->payload_length ? pkt->payload[0] : pkt->header[1], ret);
+ 	gs101_dsim_dump(dsim, "DSI-Senden hängt");
+ 	gs101_dsim_request_recover(dsim, false);
+ 	return ret;
+@@ -1068,6 +1070,8 @@
+ 		 * TE-on and the first frame.
+ 		 */
+ 		dsim->hz = dsim->hz_soll;
++		/* Keep TE off until panel commands and the first frame are ready. */
++		gs101_dsim_te_pins(dsim, false);
+ 		ret = gs101_dsim_run(dsim, gs101_dsim_init_ops(dsim), dsim->n_init, "Init",
+ 				     false);
+ 	}
+@@ -1078,7 +1082,6 @@
+ 		gs101_dsim_dump(dsim, "Init fehlgeschlagen");
+ 		return;
+ 	}
+-	gs101_dsim_te_pins(dsim, true);
+ 	dsim->state = GS101_DSIM_ON;
+ 	if (dsim->inits == 1)
+ 		dev_info(dsim->dev, "erste eigene Init: PLL_STAT0 0x%08x DPHY_STATUS 0x%08x CLK_CTRL 0x%08x\n",
+@@ -1299,6 +1302,11 @@
+ 	}
+ 	if (!gs101_dsim_video(dsim))
+ 		gs101_dsim_apply_rate(dsim);
++	/* Panel enable is complete. The next operation starts a frame. */
++	scoped_guard(mutex, &dsim->cmd_lock) {
++		if (dsim->state == GS101_DSIM_ON || dsim->state == GS101_DSIM_ADOPTED)
++			gs101_dsim_te_pins(dsim, true);
++	}
+ 	dsim->last_flush = jiffies;
+ 	if (gs101_idle_wanted(READ_ONCE(gs101_panel_idle), dsim->hz_modus, dsim->hz_fest))
+ 		mod_delayed_work(system_dfl_wq, &dsim->idle_work, gs101_dsim_idle_delay());
+--- a/drivers/gpu/drm/pixel6a-native/drivers/gpu/drm/panel/bluejay_panel_data.h
++++ b/drivers/gpu/drm/pixel6a-native/drivers/gpu/drm/panel/bluejay_panel_data.h
+@@ -36,7 +36,6 @@
+ };
+ static const struct bluejay_panel_cmd bluejay_init_cmds[] = {
+     { .size = 1, .delay_ms = 120, .data = { 0x11 } },
+-    { .size = 2, .delay_ms = 0, .data = { 0x35, 0x00 } },
+     { .size = 5, .delay_ms = 0, .data = { 0x2a, 0x00, 0x00, 0x04, 0x37 } },
+     { .size = 5, .delay_ms = 0, .data = { 0x2b, 0x00, 0x00, 0x09, 0x5f } },
+     { .size = 3, .delay_ms = 0, .data = { 0xf0, 0x5a, 0x5a } },
+--- a/drivers/gpu/drm/pixel6a-native/drivers/gpu/drm/panel/panel-samsung-s6e3fc3_6a.c
++++ b/drivers/gpu/drm/pixel6a-native/drivers/gpu/drm/panel/panel-samsung-s6e3fc3_6a.c
+@@ -167,6 +167,10 @@
+     if (ret) {
+         mipi_dsi_dcs_set_display_off(ctx->dsi);
+         ctx->enabled = false;
++    }
++    if (!ret) {
++        /* Enable TE after the panel start commands and before the first frame. */
++        ret = mipi_dsi_dcs_set_tear_on(ctx->dsi, MIPI_DSI_DCS_TEAR_MODE_VBLANK);
+     }
+     return ret;
+ }

@@ -6,7 +6,7 @@
 
 Name:           pixel6a-display-native-kernel51
 Version:        7.3
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Native GS101 display modules for Pixel 6a kernel 51
 License:        GPL-2.0-only
 URL:            https://github.com/Rocho-EL-Locho/linux-gs101
@@ -19,6 +19,7 @@ Patch4:         0101-display-add-staged-dsi-probe.patch
 Patch5:         0102-display-set-iommu-module-owner.patch
 Patch6:         0103-display-use-opaque-primary-plane.patch
 Patch7:         0106-display-send-sleep-before-host-stop.patch
+Patch8:         0107-display-delay-te-until-frame.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  clang
@@ -73,6 +74,10 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-display-native/
 
 %changelog
+* Tue Dec 22 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-6
+- Keep TE off until the panel start commands finish.
+- Enable TE pins before the first frame.
+
 * Tue Dec 22 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-5
 - Send the stock sleep command before the DSI host stops.
 - Keep unprepare limited to panel reset and VCI release.
