@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Maintainer: Anatolii Vorona <vorona.tolik@gmail.com>
 %global debug_package %{nil}
 %global kver %{version}.0-pixel6a.%{release}.%{_arch}
 
@@ -145,130 +147,130 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 %{_prefix}/lib/modules/%{kver}/build
 
 %changelog
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-32
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-32
 - Correct the two Google APM clock selector fields.
 - Add normal RTS mode and BCM4389C1 UART firmware transfer.
 - Preserve only bounded bootloader radio address properties.
 - Keep Bluetooth disabled until a timed manual test starts.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-31
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-31
 - Export the exact release suffix to the Kbuild version script.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-30
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-30
 - Package the matching kernel development files for driver-only builds.
 - Compile an external module against the packaged files in COPR.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-29
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-29
 - Add a manual Bluejay NFC bus and direct NCI transport test.
 - Check the mapped Wi-Fi memory dump limit before reading.
 - Keep the NFC bus disabled until USB SSH and timed recovery are ready.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-28
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-28
 - Use BCM4389 SYSMEM RAM bank fields and check firmware RAM readback.
 - Defer the first Bluetooth baud update until HCI initialization.
 - Add the ALSA sequencer required by the Fedora module hook.
 - Enable optional radio debug messages.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-27
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-27
 - Use the original GS101 PHY isolation mask.
 - Prepare the PHY and controller resets before DesignWare setup.
 - Check PHY PLL and offset calibration with bounded waits.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-26
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-26
 - Match PCIe resources to the GS101 parent address and interrupt cells.
 - Check the compiled PCIe resource values before packaging.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-25
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-25
 - Omit the unverified SYSREG clock-control write in the PCIe test.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-24
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-24
 - Add the OpenSSL headers required by the kernel build.
 - Add a BCM4389 C1 brcmfmac test entry.
 - Add a manual Bluetooth USI1 UART test and serdev support.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-23
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-23
 - Enable the sound menu required by the ALSA modules.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-22
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-22
 - Add a manual GS101 PCIe port 1 driver test.
 - Enable upstream Wi-Fi, Bluetooth, and sound module support.
 - Keep automatic PCIe probe disabled during bring-up.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-21
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-21
 - Report MAX77759 charge voltage in microvolts.
 - Keep the hardware voltage setting unchanged.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-20
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-20
 - Add an optional ACPM CPU temperature monitor.
 - Keep firmware thermal controls unchanged.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-19
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-19
 - Add standard MAX77759 charge inhibit control.
 - Keep charging inhibited until Fedora sets a charge policy.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-18
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-18
 - Enable the upstream NVMEM reboot-mode driver for Pixel recovery.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-17
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-17
 - Restore the display trigger before restart and power off.
 - Add root SysRq recovery and watchdog status files.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-16
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-16
 - Fix ST class cleanup and errors for module reload.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-15
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-15
 - Add an optional checked bootloader frame trigger module.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-14
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-14
 - Guard ST debugfs cleanup when the interface is disabled.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-13
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-13
 - Omit firmware table parsing in the ST RAM test.
 - Report M5 nominal full capacity with the Google register choice.
 - Keep gauge and EEPROM access read-only.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-12
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-12
 - Link the fuel gauge to the USB power supply for status reads.
 - Port the ST SPI touchscreen to managed GPIO descriptors.
 - Keep gauge, EEPROM, and touchscreen firmware writes disabled.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-11
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-11
 - Read the battery cycle rollover from a read-only EEPROM cell.
 - Limit gauge properties to supported read-only measurements.
 - Save the bootloader Device Tree for display tests.
 - Return to the previous framebuffer address after the failed test.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-10
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-10
 - Convert MAX77759 cycle units and enable module removal.
 - Test the framebuffer address from the bootloader command line.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-9
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-9
 - Add a read-only MAX77759 fuel gauge module for RAM tests.
 - Enable GPIO keys, framebuffer access, and Squashfs extended attributes.
 - Keep the touchscreen module disabled until its GPIO API is ported.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-8
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-8
 - Add the Bluejay ST SPI touchscreen module for RAM tests.
 - Disable firmware writes and diagnostic interfaces in the module.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-7
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-7
 - Build the GS101 Device Tree power-off driver into the kernel.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-6
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-6
 - Add compressed RAM rootfs and input support for the Phosh test.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-5
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-5
 - Use 48-bit addresses and 4 KiB pages for the GS101 boot test.
 - Build the GS101 restart driver into the kernel.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-4
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-4
 - Use the packaged Device Tree after stock bootloader setup.
 
-* Sun Dec 20 2026 Fedora Pixel 6a contributors - 7.3-3
+* Sun Dec 20 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-3
 - Keep early kernel console logs in the stock ramoops region.
 
-* Sat Dec 19 2026 Fedora Pixel 6a contributors - 7.3-2
+* Sat Dec 19 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-2
 - Build the GS101 watchdog driver into the kernel.
 
-* Sat Dec 19 2026 Fedora Pixel 6a contributors - 7.3-1
+* Sat Dec 19 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-1
 - Add the initial Bluejay kernel.

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Maintainer: Anatolii Vorona <vorona.tolik@gmail.com>
 %global debug_package %{nil}
 %global kver 7.3.0-pixel6a.32.fc45.aarch64
 %global driver_dir drivers/net/wireless/broadcom/bcmdhd4389
@@ -78,27 +80,27 @@ modinfo -F depends %{driver_dir}/bcmdhd4389.ko | grep -q pixel6a_vendor_pcie
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi-vendor/
 
 %changelog
-* Mon Dec 21 2026 Fedora Pixel 6a contributors - 7.3-7
+* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-7
 - Keep one station interface for Phosh scan selection.
 - Omit the Android NMI dummy interface and secondary station.
 
-* Mon Dec 21 2026 Fedora Pixel 6a contributors - 7.3-6
+* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-6
 - Build for kernel 32 with preserved bootloader radio addresses.
 
-* Mon Dec 21 2026 Fedora Pixel 6a contributors - 7.3-5
+* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-5
 - Use the verified Bluejay INTx line instead of the MSI line.
 - Keep the current kernel and boot partitions for the external test.
 
-* Mon Dec 21 2026 Fedora Pixel 6a contributors - 7.3-4
+* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-4
 - Register and check the real PCI interrupt before firmware commands.
 - Preserve explicit polling mode and report the interrupt state.
 
-* Mon Dec 21 2026 Fedora Pixel 6a contributors - 7.3-3
+* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-3
 - Disable automatic PCI loading for the initial firmware test.
 
-* Mon Dec 21 2026 Fedora Pixel 6a contributors - 7.3-2
+* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-2
 - Remove the invalid HSI2 syscon clock access.
 
-* Mon Dec 21 2026 Fedora Pixel 6a contributors - 7.3-1
+* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-1
 - Build the pinned Google vendor driver and matching PCIe support.
 - Adapt the kernel APIs and keep the complete firmware protocol.

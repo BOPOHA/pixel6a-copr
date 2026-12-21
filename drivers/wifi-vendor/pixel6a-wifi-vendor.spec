@@ -1,1 +1,0 @@
-../../packaging/pixel6a-wifi-vendor.spec

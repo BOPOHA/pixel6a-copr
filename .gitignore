@@ -1,2 +1,6 @@
 /build/
 /out/
+
+# Keep private firmware and device calibration outside Git.
+/firmware/
+/device-firmware/

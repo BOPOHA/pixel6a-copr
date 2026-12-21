@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 .DEFAULT_GOAL := build
 SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
@@ -8,20 +9,17 @@ rpmbuild_flags ?=
 top := $(CURDIR)/build/rpm
 source := $(CURDIR)/build/linux-7.3.tar.xz
 package ?= kernel-pixel6a
-spec ?= packaging/$(package).spec
+spec ?= drivers/$(package)/$(package).spec
 rpm_flags := --define '_topdir $(top)' --define '_sourcedir $(top)/SOURCES' \
 	--define '_tmppath $(top)/TMP' --define 'dist $(dist)' \
 	--define '_smp_build_ncpus $(jobs)' $(rpmbuild_flags)
 
-.PHONY: build clean srpm sources native-wifi-source native-vendor-source
+.PHONY: build clean clean-cache srpm sources native-vendor-source
 .PHONY: native-trusty-source
 native-trusty-source: $(source)
 	bash scripts/export-native-trusty-source.sh "$(if $(source_archive),$(source_archive),out/native-trusty-source.tar.xz)"
 native-vendor-source: $(source)
 	bash scripts/export-native-vendor-source.sh "$(if $(source_archive),$(source_archive),out/native-vendor-source.tar.xz)"
-
-native-wifi-source: $(source)
-	bash scripts/export-native-wifi-source.sh "$(if $(source_archive),$(source_archive),out/native-wifi-source.tar.xz)"
 
 build: sources
 	rpmbuild $(rpm_flags) --target aarch64 -bb $(spec)
@@ -35,11 +33,10 @@ srpm: sources
 
 sources: $(source)
 	echo '87363c24f10e06321eb362765521094e94471f6bff8bce2d6b3e40f39f004953  $(source)' | sha256sum --check
+	rm -rf -- "$(top)/SOURCES"
 	install -d "$(top)/SOURCES" "$(top)/TMP"
 	ln -f "$(source)" "$(top)/SOURCES/linux-7.3.tar.xz"
-	install -m 0644 config/bluejay_defconfig patches/*.patch "$(top)/SOURCES/"
-	install -m 0644 scripts/export-kernel-devel.sh "$(top)/SOURCES/"
-	install -m 0644 tests/test-wifi-windows.py tests/test-wifi-msgbuf.py tests/test-wifi-join.py tests/test-wifi-dma.py "$(top)/SOURCES/"
+	bash scripts/stage-sources.sh "$(spec)" "$(top)/SOURCES" "$(top)/TMP"
 
 $(source):
 	install -d build
@@ -48,4 +45,10 @@ $(source):
 	mv "$@.tmp" "$@"
 
 clean:
-	$(RM) -r -- build/rpm out
+	@printf 'Remove all output and RPM build files.\n'
+	rm -rf -- "$(CURDIR)/out" "$(CURDIR)/build/rpm"
+	@test ! -e "$(CURDIR)/out"
+
+clean-cache: clean
+	@printf 'Remove the kernel source and build caches.\n'
+	rm -rf -- "$(CURDIR)/build"

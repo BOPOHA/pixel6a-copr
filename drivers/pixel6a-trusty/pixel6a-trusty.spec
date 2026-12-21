@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Maintainer: Anatolii Vorona <vorona.tolik@gmail.com>
 %global debug_package %{nil}
 %global kver 7.3.0-pixel6a.32.fc45.aarch64
 %global driver_dir drivers/trusty
@@ -62,6 +64,6 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-trusty/
 
 %changelog
-* Mon Dec 21 2026 Fedora Pixel 6a contributors - 7.3-1
+* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-1
 - Build the pinned Google core and IRQ transport with Fedora APIs.
 - Add a manual bounded Bluejay fast-call test.

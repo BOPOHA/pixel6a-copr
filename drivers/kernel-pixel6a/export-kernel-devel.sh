@@ -1,4 +1,5 @@
 #!/usr/bin/bash
+# SPDX-License-Identifier: MIT
 set -euo pipefail
 
 source_tree=${1:?Set the completed kernel build directory.}
