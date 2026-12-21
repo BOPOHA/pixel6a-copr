@@ -273,3 +273,11 @@ Kernel 38 signed registration, real panel power and brightness reads,
 and cold RAM recovery pass. Full DRM handover remains pending.
 Build these packages after the exact kernel development RPM passes.
 All source RPMs are built through public COPR SCM.
+
+## Native display IOMMU registration correction
+
+Staged kernel 38 tests bind DPP, DECON, and DSI. All three display
+IOMMUs fail Linux 7.3 registration because the module operations have
+no owner. Native display release 3 adds THIS_MODULE through Patch 0102.
+It keeps identity mode and does not enable hardware nodes. Full display
+output and kernel 40 hardware tests remain open.
