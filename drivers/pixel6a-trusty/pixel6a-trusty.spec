@@ -6,7 +6,7 @@
 
 Name:           pixel6a-trusty
 Version:        7.3
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Google Trusty core transport test for Pixel 6a
 License:        GPL-2.0-only
 URL:            https://android.googlesource.com/kernel/google-modules/trusty/
@@ -14,6 +14,7 @@ Source0:        https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-%{version}.ta
 Patch64:        0064-trusty-import-google-transport.patch
 Patch65:        0065-trusty-adapt-external-core-to-fedora32.patch
 Patch66:        0066-trusty-add-bluejay-fast-call-test.patch
+Patch68:        0068-trusty-add-temporary-bluejay-node.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  clang
@@ -49,7 +50,7 @@ make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 \
 find %{buildroot} -name modules.order -o -name modules.builtin | xargs -r rm -f
 
 %check
-for name in trusty-core pixel6a_trusty_test; do
+for name in trusty-core pixel6a_trusty_test pixel6a_trusty_node; do
     test "$(modinfo -F vermagic %{driver_dir}/$name.ko | cut -d ' ' -f 1)" = '%{kver}'
 done
 
@@ -64,6 +65,10 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-trusty/
 
 %changelog
+* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-2
+- Add a temporary Bluejay Trusty node with reversible IRQ mapping.
+- Verify core and IRQ binding, shared pages, removal, and reload on kernel 32.
+
 * Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-1
 - Build the pinned Google core and IRQ transport with Fedora APIs.
 - Add a manual bounded Bluejay fast-call test.

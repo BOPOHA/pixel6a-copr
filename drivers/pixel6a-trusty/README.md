@@ -9,6 +9,7 @@ It does not provide an ALSA card.
 | 64 | Google Trusty at `2494a3e105ef21fd204c44598e1a960f73400b90`. |
 | 65 | Linux 7.3 headers, platform callbacks, and CPU affinity. |
 | 66 | Manual bounded Bluejay firmware version and API test. |
+| 68 | Temporary Bluejay node with a Linux Device Tree changeset. |
 
 Sources:
 
@@ -25,12 +26,19 @@ Public COPR `11567975` and native compilation pass. The native build
 took 10.537 seconds with four Clang jobs and ccache. Source and objects
 used 1.4 MB. The firmware fast-call test returned a valid version and
 API 5. USB SSH, Wi-Fi, and Phosh stayed active. Unbound module removal
-passed. Signed RPM installation remains pending.
+passed. Signed release 1 installation, API 5, and removal pass.
 
 The probe needs `enable=1` and the Bluejay machine. It bounds the version
 string and sends no firmware load, reset, test-service, or debug command.
-Use USB SSH and timed recovery. Full Device Tree binding, shared memory,
-IRQ forwarding, Virtio, IPC, GSA, AOC, and playback remain pending.
+Use USB SSH and timed recovery. The temporary Device Tree node passes
+two core bind and removal cycles and two IRQ bind and removal cycles.
+Firmware IRQ 13 is registered. Its count is zero, so IRQ delivery remains
+untested. Eight shared-page registration and reclaim tests pass across
+two node cycles. Virtio, IPC, GSA, AOC, and playback remain pending.
+
+The node module needs `enable=1`. Set `memory=1` to test four shared pages. Set `irq=0` for a core-only test.
+The default `irq=1` adds the stock SGI range and the live GIC templates.
+It does not load firmware or create a permanent Device Tree node.
 
 ## Build
 
