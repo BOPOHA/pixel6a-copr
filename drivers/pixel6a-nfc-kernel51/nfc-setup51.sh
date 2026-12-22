@@ -4,7 +4,7 @@ set -euo pipefail
 test -f /.pixel6a-fedora-root
 kver=7.3.0-pixel6a.51.fc45.aarch64
 test "$(uname -r)" = "$kver"
-rpm -q pixel6a-nfc-kernel40 > /dev/null
+rpm -q pixel6a-nfc-kernel51 > /dev/null
 module=$(modinfo -n pixel6a_st21nfc)
 test "$(modinfo -F vermagic "$module" | cut -d' ' -f1)" = "$kver"
 case "$module" in */updates/pixel6a-nfc/pixel6a_st21nfc.ko*) ;; *) exit 2 ;; esac

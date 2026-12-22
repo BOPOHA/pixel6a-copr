@@ -5,7 +5,7 @@
 
 Name:           pixel6a-nfc-kernel51
 Version:        7.3
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        NFC mode setup for Pixel 6a kernel 51
 License:        GPL-2.0-only AND MIT
 URL:            https://www.kernel.org/
@@ -76,6 +76,9 @@ test "$(modinfo -F vermagic drivers/soc/google/nfc/pixel6a_st21nfc.ko | cut -d '
 %{_prefix}/lib/systemd/system-preset/90-pixel6a-nfc51.preset
 
 %changelog
+* Tue Dec 22 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-3
+- Check the installed kernel 51 package during automatic NFC startup.
+
 * Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-2
 - Build unchanged driver source for exact RAM kernel 51.
 
