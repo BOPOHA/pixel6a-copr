@@ -12,7 +12,7 @@ printf '%s  %s\n' 87363c24f10e06321eb362765521094e94471f6bff8bce2d6b3e40f39f0049
 mkdir -p out
 work=$(mktemp -d "$repo/out/.vendor-source.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
-rpmspec -P drivers/pixel6a-wifi-vendor/pixel6a-wifi-vendor.spec > "$work/spec.txt"
+rpmspec -P drivers/pixel6a-wifi-vendor-kernel51/pixel6a-wifi-vendor-kernel51.spec > "$work/spec.txt"
 kver=$(awk '/^BuildRequires:[[:space:]]+kernel-pixel6a-devel-uname-r = / { print $4 }' "$work/spec.txt")
 [[ $kver =~ ^7\.3\.0-pixel6a\.[0-9]+\.fc45\.aarch64$ ]]
 tar -xJf "$archive" -C "$work" linux-7.3/COPYING \
@@ -20,7 +20,7 @@ tar -xJf "$archive" -C "$work" linux-7.3/COPYING \
     linux-7.3/drivers/pci/pci.h
 while read -r patch_name; do
     [[ $patch_name == *.patch && $patch_name != */* ]]
-    patch --batch --fuzz=0 -p1 -d "$work/linux-7.3" -i "$repo/drivers/pixel6a-wifi-vendor/$patch_name" > "$work/patch.log"
+    patch --batch --fuzz=0 -p1 -d "$work/linux-7.3" -i "$repo/drivers/pixel6a-wifi-vendor-kernel51/$patch_name" > "$work/patch.log"
 done < <(awk '/^Patch[0-9]+:/ { print $2 }' "$work/spec.txt")
 mv "$work/linux-7.3" "$work/source"
 cp "$work/spec.txt" "$work/source/pixel6a-wifi-vendor.spec.txt"

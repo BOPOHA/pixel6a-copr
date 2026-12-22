@@ -41,9 +41,9 @@ expanded spec, exact kernel release, and a checksum manifest.
 The image repository builds modules through USB SSH as `pixel6a-build`.
 It uses a private copy of the exact development tree, four Clang jobs,
 and a 256 MB ccache limit. It checks module symbols and vermagic.
-Native vendor Wi-Fi and Trusty builds passed on kernel 32.
-The Trusty core build took 10.537 seconds. It used 1.4 MB for source
-and objects. A corrected vendor Wi-Fi rebuild took about 9.5 seconds.
+The current exporters select the exact kernel 51 specs. Earlier timing
+and kernel results remain in Git and the private notebook. Do not use
+an old source archive after its package version changes.
 
 Native modules are test candidates. Signed COPR RPMs remain the release
 artifacts. Verify signatures and checksums before offline DNF updates.
