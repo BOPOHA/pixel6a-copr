@@ -1,0 +1,147 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] GPU: Add read-only Bluejay temperature and clock helper
+
+Use the stock ACPM temperature read API on channel 9, sensor 3.
+Read GPU clock rates through the published ACPM clock provider.
+Keep thresholds, interrupts, calibration, voltages, and rates unchanged.
+The native exact kernel 51 read and removal test passes.
+The helper stays disabled unless enable=1 is set.
+---
+--- /dev/null
++++ b/drivers/gpu/drm/panfrost/gpu-thermal-read.c
+@@ -0,0 +1,130 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Read the stock GPU sensor and ACPM clocks. Keep hardware state unchanged. */
++#include <linux/clk.h>
++#include <linux/firmware/samsung/exynos-acpm-protocol.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <dt-bindings/clock/google,gs101-acpm.h>
++
++#define GS101_TMU_CHANNEL 9
++#define GS101_TMU_GPU_SENSOR 3
++
++static bool enable;
++module_param(enable, bool, 0400);
++static struct platform_device *probe_device;
++static struct acpm_handle *handle;
++static struct clk *g3d_clock, *l2_clock;
++
++static int read_gpu_temperature(int *temperature)
++{
++    int degrees, error;
++
++    if (!handle)
++        return -ENODEV;
++    error = handle->ops->tmu.read_temp(handle, GS101_TMU_CHANNEL,
++                                      GS101_TMU_GPU_SENSOR, &degrees);
++    if (error)
++        return error;
++    if (degrees < -40 || degrees > 125)
++        return -ERANGE;
++    *temperature = degrees * 1000;
++    return 0;
++}
++
++static int gpu_temperature_get(char *buffer, const struct kernel_param *param)
++{
++    int temperature, error = read_gpu_temperature(&temperature);
++
++    if (error)
++        return error;
++    return scnprintf(buffer, PAGE_SIZE, "%d\n", temperature);
++}
++
++static const struct kernel_param_ops temperature_ops = {
++    .get = gpu_temperature_get,
++};
++module_param_cb(temperature, &temperature_ops, NULL, 0400);
++
++static int gpu_clock_get(char *buffer, const struct kernel_param *param)
++{
++    struct clk *clock = param->arg == &g3d_clock ? g3d_clock : l2_clock;
++
++    if (IS_ERR_OR_NULL(clock))
++        return -ENODEV;
++    return scnprintf(buffer, PAGE_SIZE, "%lu\n", clk_get_rate(clock));
++}
++
++static const struct kernel_param_ops clock_ops = {
++    .get = gpu_clock_get,
++};
++module_param_cb(g3d_rate, &clock_ops, &g3d_clock, 0400);
++module_param_cb(l2_rate, &clock_ops, &l2_clock, 0400);
++
++static void release_probe(void)
++{
++    if (!IS_ERR_OR_NULL(l2_clock))
++        clk_put(l2_clock);
++    if (!IS_ERR_OR_NULL(g3d_clock))
++        clk_put(g3d_clock);
++    if (!IS_ERR_OR_NULL(probe_device))
++        platform_device_unregister(probe_device);
++    handle = NULL;
++}
++
++static int __init gpu_thermal_read_init(void)
++{
++    struct of_phandle_args args = { .args_count = 1 };
++    struct device_node *node;
++    int temperature, error;
++
++    if (!enable || !of_machine_is_compatible("google,gs101-bluejay"))
++        return -ENODEV;
++    probe_device = platform_device_register_simple("pixel6a-gpu-thermal-read",
++                                                   -1, NULL, 0);
++    if (IS_ERR(probe_device))
++        return PTR_ERR(probe_device);
++    node = of_find_compatible_node(NULL, NULL, "google,gs101-acpm-ipc");
++    if (!node) {
++        error = -ENODEV;
++        goto fail;
++    }
++    handle = devm_acpm_get_by_node(&probe_device->dev, node);
++    of_node_put(node);
++    if (IS_ERR(handle)) {
++        error = PTR_ERR(handle);
++        handle = NULL;
++        goto fail;
++    }
++    if (!handle->ops || !handle->ops->tmu.read_temp) {
++        error = -EOPNOTSUPP;
++        goto fail;
++    }
++    args.np = of_find_node_by_path("/firmware/power-management");
++    if (!args.np) {
++        error = -ENODEV;
++        goto fail;
++    }
++    args.args[0] = GS101_CLK_ACPM_DVFS_G3D;
++    g3d_clock = of_clk_get_from_provider(&args);
++    args.args[0] = GS101_CLK_ACPM_DVFS_G3DL2;
++    l2_clock = of_clk_get_from_provider(&args);
++    of_node_put(args.np);
++    if (IS_ERR(g3d_clock) || IS_ERR(l2_clock)) {
++        error = IS_ERR(g3d_clock) ? PTR_ERR(g3d_clock) : PTR_ERR(l2_clock);
++        goto fail;
++    }
++    error = read_gpu_temperature(&temperature);
++    if (error)
++        goto fail;
++    pr_info("gpu-thermal-read: GPU sensor %d milli C.\n", temperature);
++    return 0;
++fail:
++    release_probe();
++    return error;
++}
++
++module_init(gpu_thermal_read_init);
++module_exit(release_probe);
++MODULE_DESCRIPTION("Read-only Bluejay GPU temperature and ACPM clocks");
++MODULE_LICENSE("GPL");
+--- a/drivers/gpu/drm/panfrost/Makefile
++++ b/drivers/gpu/drm/panfrost/Makefile
+@@ -15,0 +16,2 @@
++
++obj-m += gpu-thermal-read.o

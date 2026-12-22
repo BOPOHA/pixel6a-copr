@@ -1,3 +1,20 @@
+# Mali-G78 on kernel 51
 
-Exact kernel 51 build metadata replaces kernel 50. Imported driver
-patches stay byte-identical. Kernel 51 hardware tests remain pending.
+Signed Panfrost and private Mesa pass shader checks and normal desktop
+startup at fixed 151 MHz. The bus rate is 302 MHz.
+The first three model and board patches stay byte-identical.
+
+Release 2 adds a separate read-only helper. It reads the stock ACPM GPU
+sensor on channel 9, sensor ID 3, and both ACPM GPU clock rates.
+The exact native kernel 51 test reports 59 to 60 C during a combined CPU,
+Wi-Fi, and GPU load. Five sensor samples, clock checks, and removal pass.
+It changes no firmware threshold, interrupt, rail, calibration, or rate.
+The module requires enable=1. The package enables no hardware node.
+
+Stock GS101 source: f87212fc996b154b017736e5cd5497a943b82166.
+The GPU table Git blob is 23a887b0bf7073ef9fef72535f9961bc6402d046.
+The thermal Device Tree Git blob is e022615ae76f281711017b465e5337dda2bd0f21.
+Git blob and SHA256 source checks pass in the private test record.
+
+Dynamic clocks, full GPU thermal control, power transitions, and suspend
+remain incomplete. Keep the tested fixed point and timed recovery.
