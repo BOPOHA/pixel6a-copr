@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Select suspend-to-idle for Pixel 6a
+ConditionKernelVersion=@KERNEL_RELEASE@
+Before=systemd-logind.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/install -D -m 0644 /usr/share/pixel6a-phosh-gdk/60-pixel6a-suspend.conf /run/systemd/sleep.conf.d/60-pixel6a-suspend.conf
+ExecStop=/usr/bin/rm -f /run/systemd/sleep.conf.d/60-pixel6a-suspend.conf

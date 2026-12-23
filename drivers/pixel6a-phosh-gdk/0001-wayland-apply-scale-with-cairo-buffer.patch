@@ -1,0 +1,26 @@
+Subject: [PATCH] wayland: Apply the Cairo buffer scale with the new buffer
+
+A custom Wayland surface can commit between a geometry update and a
+Cairo redraw. The geometry update sends the new scale, so the commit
+can apply that scale to the old buffer. Cairo already sends the scale
+when it attaches a new buffer. Keep the geometry update for EGL.
+
+Source: gtk3-3.24.52-7.fc45.src.rpm
+Copyright © 2010 Intel Corporation
+SPDX-License-Identifier: LGPL-2.0-or-later
+
+--- a/gdk/wayland/gdkwindow-wayland.c
++++ b/gdk/wayland/gdkwindow-wayland.c
+@@ -417,4 +417,9 @@
++  /* Cairo sets the scale when it attaches the new buffer. A commit
++   * before that point can still use the old buffer.
++   */
+   if (impl->display_server.egl_window)
+-    wl_egl_window_resize (impl->display_server.egl_window, width * scale, height * scale, 0, 0);
+-  if (impl->display_server.wl_surface)
+-    wl_surface_set_buffer_scale (impl->display_server.wl_surface, scale);
++    {
++      wl_egl_window_resize (impl->display_server.egl_window, width * scale, height * scale, 0, 0);
++      if (impl->display_server.wl_surface)
++        wl_surface_set_buffer_scale (impl->display_server.wl_surface, scale);
++    }

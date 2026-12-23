@@ -1,0 +1,11 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: MIT
+
+library_dir=@GDK_LIBDIR@
+# Use the patched library only with the tested kernel and GTK release.
+if [[ "$(uname -r)" == @KERNEL_RELEASE@ &&
+      "$(rpm -q --qf '%{VERSION}-%{RELEASE}' gtk3 2>/dev/null)" == @GTK_RELEASE@ &&
+      -r "$library_dir/libgdk-3.so.0" ]]; then
+    export LD_LIBRARY_PATH="$library_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+exec /usr/libexec/phosh "$@"
