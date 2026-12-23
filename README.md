@@ -28,8 +28,8 @@ userdata installation does not change installed boot images.
 | `pixel6a-mesa-g78` | `26.3.2-4.fc45` | Wayland EGL and Mali-G78 rendering pass. | `11577281` |
 | `pixel6a-trusty-kernel51` | `7.3-4.fc45` | Trusty, Virtio, and IPC startup pass. | `11572927` |
 | `pixel6a-gsa-kernel51` | `7.3-1.fc45` | Authenticated AOC load passes. | `11572940` |
-| `pixel6a-aoc-kernel51` | `7.3-1.fc45` | 69 AOC services and ALSA startup pass. Voice crackles. | `11572954` |
-| `pixel6a-amplifiers-kernel51` | `7.3-1.fc45` | Protection firmware and factory calibration pass. Voice crackles. | `11572928` |
+| `pixel6a-aoc-kernel51` | `7.3-1.fc45` | 69 AOC services and ALSA startup pass. | `11572954` |
+| `pixel6a-amplifiers-kernel51` | `7.3-2.fc45` | EP2 speaker playback, protection firmware, and both factory calibration checks pass. | `11582185` |
 | `pixel6a-wifi-vendor-kernel51` | `7.3-7.1.fc45` | Scan, association, Internet, and checksum transfers pass. | `11572929` |
 | `pixel6a-bluetooth-input-kernel51` | `7.3-1.fc45` | Controller startup and earlier physical mouse use pass. | `11572930` |
 | `pixel6a-nfc-kernel51` | `7.3-3.fc45` | The corrected kernel 51 package check and automatic setup pass. | `11577638` |
@@ -38,8 +38,7 @@ userdata installation does not change installed boot images.
 | `pixel6a-camera-gpio-kernel51` | `7.3-1.fc45` | GPIO registration passes. Camera capture is not implemented. | `11572934` |
 | `pixel6a-battery-kernel51` | `7.3-2.fc45` | Protected model setup and normal boot reporting pass. | `11573658` |
 
-These results do not qualify all driver functions. Audio voice still
-crackles. Full CPU limits, emergency thermal shutdown, dynamic GPU control,
+Full CPU limits, emergency thermal shutdown, dynamic GPU control,
 camera capture, suspend, physical battery thresholds, user credentials,
 installation approval, and enforcing SELinux remain open. GNSS work is paused. Firmware loads once per boot.
 Speaker and battery protection remain active.
