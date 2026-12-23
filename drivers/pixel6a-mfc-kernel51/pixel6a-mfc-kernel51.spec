@@ -5,7 +5,7 @@
 %global mfcdir drivers/media/platform/exynos
 Name:           pixel6a-mfc-kernel51
 Version:        7.3
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        GS101 H.264 hardware decoder for Pixel 6a kernel 51
 License:        GPL-2.0-only AND GPL-2.0-or-later AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -59,7 +59,8 @@ with (support / "mfc-dma-fdt.h").open("w") as header:
         header.write(f"\t{row},\n")
     header.write("};\n")
 PY
-make -j4 -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$support" modules
+make -j4 -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$support" \
+    KCFLAGS="-I$PWD/include" modules
 make -j4 -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$codec" \
     CONFIG_VIDEO_EXYNOS_MFC=m KBUILD_EXTRA_SYMBOLS="$support/Module.symvers" \
     KCFLAGS="-I$PWD/include -I$support/include -DCONFIG_SAMSUNG_IOMMU_MODULE=1" modules
@@ -102,6 +103,9 @@ bash -n %{SOURCE2}
 %{_libexecdir}/pixel6a-mfc-start
 
 %changelog
+* Wed Dec 23 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-2
+- Include the imported SysMMU interface during the support module build.
+
 * Wed Dec 23 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-1
 - Package the GS101 H.264 decoder and tested power topology.
 - Add a start service for a device with local firmware.
