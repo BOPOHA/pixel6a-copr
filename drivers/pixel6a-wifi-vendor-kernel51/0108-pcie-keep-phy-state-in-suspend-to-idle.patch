@@ -1,0 +1,58 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] PCI: gs101: Keep PHY state in suspend-to-idle
+
+The GS101 Wi-Fi PCIe resume callback can stop in the noirq phase.
+Skip the deep PHY sequence for suspend-to-idle. Use the normal
+link power path in this mode.
+---
+--- a/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101-drv.c
++++ b/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101-drv.c
+@@ -36,6 +36,7 @@
+ #include <linux/regulator/consumer.h>
+ #include <linux/seq_file.h>
+ #include <linux/string.h>
++#include <linux/suspend.h>
+ 
+ #include "pcie-gs101.h"
+ 
+@@ -1067,6 +1068,10 @@
+ {
+ 	struct gs101_pcie *p = dev_get_drvdata(dev);
+ 
++	/* Suspend-to-idle retains the PHY state. Use normal link power control. */
++	if (pm_suspend_target_state == PM_SUSPEND_TO_IDLE)
++		return 0;
++
+ 	if (READ_ONCE(p->state) != GS101_PCIE_AN && !p->powered)
+ 		regmap_update_bits(p->pmu, p->pmu_off, PMU_PHY_BYPASS, 0);
+ 	return 0;
+@@ -1089,6 +1094,9 @@
+ 	struct gs101_pcie *p = dev_get_drvdata(dev);
+ 	unsigned int tcxo;
+ 
++	if (pm_suspend_target_state == PM_SUSPEND_TO_IDLE)
++		return 0;
++
+ 	if (READ_ONCE(p->state) == GS101_PCIE_AN || p->powered)
+ 		return 0;
+ 	if (p->k->modem && !p->schienen)	/* modem off: PHY unpowered, nothing to switch off */
+@@ -1125,6 +1133,9 @@
+ {
+ 	struct gs101_pcie *p = dev_get_drvdata(dev);
+ 
++	if (pm_suspend_target_state == PM_SUSPEND_TO_IDLE)
++		return 0;
++
+ 	guard(mutex)(&p->lock);
+ 	if (p->k->phy_isol && READ_ONCE(p->state) != GS101_PCIE_AN && !p->powered)
+ 		regmap_update_bits(p->pmu, p->pmu_off, PMU_PHY_BYPASS, PMU_PHY_BYPASS);
+@@ -1135,6 +1146,9 @@
+ {
+ 	struct gs101_pcie *p = dev_get_drvdata(dev);
+ 
++	if (pm_suspend_target_state == PM_SUSPEND_TO_IDLE)
++		return;
++
+ 	guard(mutex)(&p->lock);
+ 	if (p->k->phy_isol && READ_ONCE(p->state) != GS101_PCIE_AN && !p->powered)
+ 		regmap_update_bits(p->pmu, p->pmu_off, PMU_PHY_BYPASS, 0);

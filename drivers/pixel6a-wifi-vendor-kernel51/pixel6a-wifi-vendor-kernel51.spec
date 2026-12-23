@@ -7,7 +7,7 @@
 
 Name:           pixel6a-wifi-vendor-kernel51
 Version:        7.3
-Release:        7.1%{?dist}
+Release:        7.2%{?dist}
 Summary:        Google BCM4389 vendor driver test for Pixel 6a
 License:        GPL-2.0-only
 URL:            https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/
@@ -20,6 +20,7 @@ Patch62:        0062-wifi-register-vendor-pci-interrupt-before-start.patch
 Patch63:        0063-pci-use-bluejay-intx-for-vendor-wifi.patch
 Patch67:        0067-wifi-use-one-station-for-fedora-phosh.patch
 Patch87:        0087-wifi-omit-android-static-secondary-station.patch
+Patch108:       0108-pcie-keep-phy-state-in-suspend-to-idle.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -82,6 +83,8 @@ modinfo -F depends %{driver_dir}/bcmdhd4389.ko | grep -q pixel6a_vendor_pcie
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi-vendor/
 
 %changelog
+* Wed Dec 23 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-7.2
+- Keep the GS101 PCIe PHY state in suspend-to-idle.
 * Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-7.1
 - Build unchanged driver source for exact RAM kernel 51.
 
