@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Maintainer: Anatolii Vorona <vorona.tolik@gmail.com>
+%global toolchain clang
 %global pixel6a_kernel 7.3.0-pixel6a.51.fc45.aarch64
 %global fedora_gtk_release 7.fc45
 %global gdk_libdir %{_libdir}/pixel6a-phosh-gdk
@@ -7,7 +8,7 @@
 
 Name:           pixel6a-phosh-gdk
 Version:        3.24.52
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        GDK suspend fix for Phosh on the Pixel 6a
 License:        LGPL-2.0-or-later AND MIT
 URL:            https://gitlab.gnome.org/GNOME/gtk
@@ -27,7 +28,7 @@ Requires:       gtk3%{?_isa}
 Requires:       phosh%{?_isa}
 Requires:       rpm
 Requires:       systemd
-BuildRequires:  clang, ccache, meson, ninja-build, gettext, desktop-file-utils
+BuildRequires:  clang, lld, llvm, ccache, meson, ninja-build, gettext, desktop-file-utils
 BuildRequires:  pkgconfig(atk), pkgconfig(atk-bridge-2.0)
 BuildRequires:  pkgconfig(cairo), pkgconfig(cairo-gobject)
 BuildRequires:  pkgconfig(epoxy), pkgconfig(fontconfig), pkgconfig(fribidi)
@@ -91,6 +92,9 @@ test -f %{buildroot}%{_prefix}/lib/systemd/system/systemd-logind.service.wants/p
 %{_datadir}/%{name}/
 
 %changelog
+* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 3.24.52-2
+- Use the Fedora Clang compiler and linker flags for the GTK math checks.
+
 * Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 3.24.52-1
 - Apply the Wayland surface scale when Cairo attaches its buffer.
 - Use the private GDK library in Phosh on the tested kernel and GTK build.
