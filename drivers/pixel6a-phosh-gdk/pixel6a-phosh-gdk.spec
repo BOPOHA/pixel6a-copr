@@ -8,7 +8,7 @@
 
 Name:           pixel6a-phosh-gdk
 Version:        3.24.52
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        GDK suspend fix for Phosh on the Pixel 6a
 License:        LGPL-2.0-or-later AND MIT
 URL:            https://gitlab.gnome.org/GNOME/gtk
@@ -58,7 +58,7 @@ meson setup _build . --buildtype=release --prefix=%{_prefix} --libdir=%{_lib} \
 meson compile -C _build -j4 gdk-3
 
 %install
-install -Dpm 0644 "$(readlink -f _build/gdk/libgdk-3.so.0)" \
+install -Dpm 0755 "$(readlink -f _build/gdk/libgdk-3.so.0)" \
     %{buildroot}%{gdk_libdir}/libgdk-3.so.0
 sed -e 's|@GDK_LIBDIR@|%{gdk_libdir}|g' \
     -e 's|@KERNEL_RELEASE@|%{pixel6a_kernel}|g' \
@@ -92,6 +92,9 @@ test -f %{buildroot}%{_prefix}/lib/systemd/system/systemd-logind.service.wants/p
 %{_datadir}/%{name}/
 
 %changelog
+* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 3.24.52-3
+- Install GDK with the permissions needed to extract RPM debug information.
+
 * Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 3.24.52-2
 - Use the Fedora Clang compiler and linker flags for the GTK math checks.
 
