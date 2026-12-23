@@ -1,0 +1,34 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] soc: google: aoc: Mask early suspend wake channels
+
+A set mask bit disables a mailbox channel. Set the bits for the
+non-waking services. On Bluejay, channel 0 also raises a wake IRQ
+as the phone enters suspend-to-idle. Mask this channel in that
+mode. Resume restores the original mask and delivers pending IRQs.
+---
+--- a/drivers/soc/google/aoc/mailbox-wc.c
++++ b/drivers/soc/google/aoc/mailbox-wc.c
+@@ -16,8 +16,10 @@
+ #include <linux/kernel.h>
+ #include <linux/mailbox_controller.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <linux/slab.h>
++#include <linux/suspend.h>
+ 
+ /* Register offsets */
+ #define MB_MCUCTLR 0x0000
+@@ -270,7 +272,11 @@
+ 	struct wc_mbox_prvdata *prvdata = platform_get_drvdata(pdev);
+ 
+ 	prvdata->sleep_mask = wc_mbox_get_interrupt_mask(prvdata->base);
+-	waking_mask = prvdata->sleep_mask & ~(prvdata->non_waking_services);
++	waking_mask = prvdata->sleep_mask | prvdata->non_waking_services;
++	/* Bluejay channel 0 wakes the system during suspend-to-idle. */
++	if (pm_suspend_target_state == PM_SUSPEND_TO_IDLE &&
++	    of_machine_is_compatible("google,gs101-bluejay"))
++		waking_mask |= BIT(0);
+ 	wc_mbox_set_interrupt_mask(prvdata->base, waking_mask);
+ 	enable_irq_wake(prvdata->interrupt);
+ 	return 0;

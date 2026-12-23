@@ -5,7 +5,7 @@
 
 Name:           pixel6a-aoc-kernel51
 Version:        7.3
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Authenticated AOC and ALSA transport for Pixel 6a
 License:        GPL-2.0-only
 URL:            https://android.googlesource.com/kernel/google-modules/aoc/
@@ -13,6 +13,7 @@ Source0:        https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-%{version}.ta
 Patch72:        0072-aoc-import-google-transport.patch
 Patch73:        0073-aoc-import-pixel6-linux73-port.patch
 Patch74:        0074-aoc-require-authenticated-bluejay-ram-tests.patch
+Patch109:       0109-aoc-mask-early-suspend-wake-channels.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  pixel6a-gsa-devel-uname-r = %{kver}
@@ -72,6 +73,9 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-aoc/
 
 %changelog
+* Wed Dec 23 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-2
+- Mask the non-waking AoC mailbox channels during suspend.
+- Mask Bluejay channel 0 in suspend-to-idle.
 * Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-1
 - Build unchanged driver source for exact RAM kernel 51.
 
