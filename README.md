@@ -37,6 +37,7 @@ userdata installation does not change installed boot images.
 | `pixel6a-gpu-kernel51` | `7.3-2.fc45` | Shader pixels and the fixed-frequency monitor pass. | `11574489` |
 | `pixel6a-camera-gpio-kernel51` | `7.3-1.fc45` | GPIO registration passes. Camera capture is not implemented. | `11572934` |
 | `pixel6a-battery-kernel51` | `7.3-2.fc45` | Protected model setup and normal boot reporting pass. | `11573658` |
+| `pixel6a-phosh-gdk` | `3.24.52-3.fc45` | Signed GDK package for the tested GTK and kernel 51. | `11585958` |
 
 Full CPU limits, emergency thermal shutdown, dynamic GPU control,
 camera capture, suspend, physical battery thresholds, user credentials,
