@@ -1,0 +1,29 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: MIT
+set -euo pipefail
+
+case "$(uname -r)" in
+    7.3.0-pixel6a.51.fc45.aarch64) ;;
+    *) printf 'The decoder requires Pixel 6a kernel 51.\n' >&2; exit 1 ;;
+esac
+grep -zaqx 'google,gs101-bluejay' /sys/firmware/devicetree/base/compatible
+test "$(wc -c < /usr/lib/firmware/pixel6a-mfc/mfc_fw.bin)" -eq 722016
+
+modprobe mfc_ram_sysmmu
+modprobe mfc_ram_domain
+for mmu in 1c870000.iommu 1c8a0000.iommu; do
+    test "$(basename "$(readlink "/sys/bus/platform/devices/$mmu/driver")")" = mfc-ram-sysmmu
+done
+modprobe exynos_mfc
+udevadm settle --timeout=8
+group=/sys/bus/platform/devices/1c8d0000.codec/iommu_group
+test "$(cat "$group/type")" = DMA
+grep -Eq '^0x0*10000000 0x0*100fffff reserved$' "$group/reserved_regions"
+for name in /sys/class/video4linux/video*/name; do
+    if test -f "$name" && grep -qx s5p-mfc-dec "$name"; then
+        printf 'The GS101 H.264 decoder is ready.\n'
+        exit 0
+    fi
+done
+printf 'The GS101 H.264 decoder node is unavailable.\n' >&2
+exit 1
