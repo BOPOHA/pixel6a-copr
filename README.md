@@ -10,6 +10,14 @@ The private notebook holds hardware tests and private binary inputs.
 
 ## Current packages
 
+Documentation checkpoint: 23 December 2026. No package source or version
+changed during this update. The fresh Fedora image and normal kernel 51
+reboot pass with UID 1000 Phosh and PipeWire through Fedora PAM and logind.
+Use the private notebook's `docs/session-start.md`, `docs/driver-status.md`,
+and `docs/roadmap.md` for current hardware work. This repository remains
+independent and owns signed kernel and driver RPM sources.
+
+
 Installed and normal boot kernel: `7.3.0-pixel6a.51.fc45.aarch64`.
 Use RAM boot and timed recovery for new hardware work. The current
 userdata installation does not change installed boot images.
@@ -25,15 +33,15 @@ userdata installation does not change installed boot images.
 | `pixel6a-wifi-vendor-kernel51` | `7.3-7.1.fc45` | Scan, association, Internet, and checksum transfers pass. | `11572929` |
 | `pixel6a-bluetooth-input-kernel51` | `7.3-1.fc45` | Controller startup and earlier physical mouse use pass. | `11572930` |
 | `pixel6a-nfc-kernel51` | `7.3-3.fc45` | The corrected kernel 51 package check and automatic setup pass. | `11577638` |
-| `pixel6a-display-native-kernel51` | `7.3-6.fc45` | Native frames, brightness, and wake tests pass. | `11574047` |
+| `pixel6a-display-native-kernel51` | `7.3-6.fc45` | Native frames and backlight checks pass. New-image physical wake remains open. | `11574047` |
 | `pixel6a-gpu-kernel51` | `7.3-2.fc45` | Shader pixels and the fixed-frequency monitor pass. | `11574489` |
 | `pixel6a-camera-gpio-kernel51` | `7.3-1.fc45` | GPIO registration passes. Camera capture is not implemented. | `11572934` |
 | `pixel6a-battery-kernel51` | `7.3-2.fc45` | Protected model setup and normal boot reporting pass. | `11573658` |
 
 These results do not qualify all driver functions. Audio voice still
 crackles. Full CPU limits, emergency thermal shutdown, dynamic GPU control,
-camera capture, suspend, physical battery thresholds, and normal user
-security remain open. GNSS work is paused. Firmware loads once per boot.
+camera capture, suspend, physical battery thresholds, user credentials,
+installation approval, and enforcing SELinux remain open. GNSS work is paused. Firmware loads once per boot.
 Speaker and battery protection remain active.
 
 ## Source layout
