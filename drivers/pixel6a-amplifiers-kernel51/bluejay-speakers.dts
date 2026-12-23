@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: GPL-2.0-only OR MIT
+/dts-v1/;
+/plugin/;
+/ {
+    fragment@0 {
+        target-path = "/";
+        __overlay__ {
+            speaker_vp: pixel6a-speaker-vp {
+                compatible = "regulator-fixed";
+                regulator-name = "V_SYS_DUMMY";
+                regulator-min-microvolt = <4200000>;
+                regulator-max-microvolt = <4200000>;
+                regulator-always-on;
+            };
+        };
+    };
+    fragment@1 {
+        target-path = "/soc@0/usi@10d600c0";
+        __overlay__ { status = "okay"; samsung,mode = <2>; };
+    };
+    fragment@4 {
+        target-path = "/soc@0/usi@10d600c0/spi@10d60000";
+        __overlay__ {
+            status = "okay";
+            #address-cells = <1>;
+            #size-cells = <0>;
+            pinctrl-names = "default";
+            pinctrl-0 = <&spi13_bus &spi13_cs_func>;
+            cs-gpios = <&gpp25 3 1>, <&gpp1 0 1>;
+            num-cs = <2>;
+            cs35l41_l: amplifier@0 {
+                compatible = "cirrus,cs35l41";
+                #sound-dai-cells = <1>;
+                reg = <0>;
+                spi-max-frequency = <25000000>;
+                interrupt-parent = <&gpa6>;
+                interrupts = <3 4>;
+                reset-gpios = <&gpp16 3 0>;
+                VA-supply = <&s2mpg11_bucka>;
+                VP-supply = <&speaker_vp>;
+                cirrus,boost-peak-milliamp = <3500>;
+                cirrus,boost-ind-nanohenry = <1000>;
+                cirrus,boost-cap-microfarad = <30>;
+                cirrus,asp-sdout-hiz = <3>;
+                cirrus,tuning-has-prefix;
+                cirrus,hw-noise-gate-select = <63>;
+                cirrus,hibernate-enable;
+                cirrus,gpio-config2 {
+                    cirrus,gpio-src-select = <5>;
+                    cirrus,gpio-output-enable;
+                };
+                controller-data {
+                    samsung,spi-feedback-delay = <1>;
+                    samsung,spi-chip-select-mode = <1>;
+                };
+            };
+            cs35l41_r: amplifier@1 {
+                compatible = "cirrus,cs35l41";
+                sound-name-prefix = "R";
+                #sound-dai-cells = <1>;
+                reg = <1>;
+                spi-max-frequency = <25000000>;
+                interrupt-parent = <&gpa9>;
+                interrupts = <6 4>;
+                reset-gpios = <&gpp23 7 0>;
+                VA-supply = <&s2mpg11_bucka>;
+                VP-supply = <&speaker_vp>;
+                cirrus,boost-peak-milliamp = <3500>;
+                cirrus,boost-ind-nanohenry = <1000>;
+                cirrus,boost-cap-microfarad = <30>;
+                cirrus,asp-sdout-hiz = <3>;
+                cirrus,tuning-has-prefix;
+                cirrus,hw-noise-gate-select = <63>;
+                cirrus,hibernate-enable;
+                cirrus,right-channel-amp;
+                cirrus,gpio-config2 {
+                    cirrus,gpio-src-select = <5>;
+                    cirrus,gpio-output-enable;
+                };
+                controller-data {
+                    samsung,spi-feedback-delay = <1>;
+                    samsung,spi-chip-select-mode = <1>;
+                };
+            };
+        };
+    };
+};
+/ {
+    fragment@0 {
+        __overlay__ {
+            aoc_pcm_ep: pixel6a-aoc-pcm {
+                compatible = "google-aoc-snd-pcm";
+            };
+            aoc_path: pixel6a-aoc-path {
+                compatible = "google-aoc-path";
+                #sound-dai-cells = <1>;
+            };
+            pixel6a-aoc-card {
+                compatible = "google-aoc-snd-card";
+                aoc-card-name = "Pixel6a-AOC";
+                clks {
+                    sys {
+                        left {
+                            comp = <&cs35l41_l>;
+                            src = "BCLK";
+                            id = <0>;
+                            srcid = <0>;
+                            in_mul = <1>;
+                            out_mul = <1>;
+                        };
+                        right {
+                            comp = <&cs35l41_r>;
+                            src = "BCLK";
+                            id = <0>;
+                            srcid = <0>;
+                            in_mul = <1>;
+                            out_mul = <1>;
+                        };
+                    };
+                };
+                dai_link {
+                    fe_ep2_rx {
+                        dai-name = "audio_playback1";
+                        stream-name = "EP2 playback";
+                        id = <1>;
+                        dynamic;
+                        playback;
+                        cpu { sound-dai = <&aoc_path 1>; };
+                        platform { rx1 { of_drv = <&aoc_pcm_ep>; }; };
+                    };
+                    fe_ep1_tx {
+                        dai-name = "audio_capture0";
+                        stream-name = "EP1 capture";
+                        id = <0x40000000>;
+                        dynamic;
+                        capture;
+                        cpu { sound-dai = <&aoc_path 0x40000000>; };
+                        platform { tx1 { of_drv = <&aoc_pcm_ep>; }; };
+                    };
+                    be_internal_mic {
+                        dai-name = "INTERNAL_MIC_TX Capture";
+                        stream-name = "INTERNAL_MIC_TX Capture";
+                        id = <0xc000000a>;
+                        capture;
+                        no-pcm;
+                        useops;
+                        usefixup;
+                        cpu { sound-dai = <&aoc_path 0xc000000a>; };
+                    };
+                    be_tdm0_rx {
+                        dai-name = "TDM_0_RX Playback";
+                        stream-name = "TDM_0_RX Playback";
+                        id = <0x80000006>;
+                        playback;
+                        no-pcm;
+                        useops;
+                        usefixup;
+                        cpu { sound-dai = <&aoc_path 0x80000006>; };
+                        codec { sound-dai = <&cs35l41_l 0>, <&cs35l41_r 0>; };
+                        daifmt { dai-format = "dsp_a"; };
+                    };
+                };
+            };
+        };
+    };
+};

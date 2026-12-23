@@ -1,11 +1,13 @@
-# Exact kernel 40 driver package
+# Protected Pixel 6a speakers
 
-Build the tested kernel 37 driver source for exact RAM kernel 40.
-Keep the documented source patches and their original licenses.
-Hardware tests on kernel 40 remain pending.
-Use signed public COPR builds. Do not build a host source RPM.
-Keep kernel 33 installed recovery and the existing Fedora root.
-Use timed recovery. Do not flash phone partitions.
+This package builds the CS35L41 drivers and the Bluejay speaker overlay
+for the exact kernel in the spec. The overlay uses AOC EP2 for PCM
+playback and EP1 for microphone capture.
 
-Exact kernel 51 build metadata replaces kernel 50. Imported driver
-patches stay byte-identical. Kernel 51 hardware tests remain pending.
+Use the protected Fedora audio setup to load the module. Check AOC
+authentication and both factory calibration readbacks before playback.
+The package contains no firmware or calibration data.
+
+Use the same overlay sources for each new exact-kernel package. Keep
+the EP2 ALSA UCM route and complete a protected RAM boot test for that
+kernel before a release.
