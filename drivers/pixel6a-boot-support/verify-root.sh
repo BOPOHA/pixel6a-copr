@@ -16,9 +16,8 @@ root_args=()
 for arg in "${cmdline[@]}"; do
     [[ $arg != root=* ]] || root_args+=("${arg#root=}")
 done
-[[ ${#root_args[@]} == 1 && ${root_args[0]} == UUID=* ]] || die 'Use one root=UUID boot parameter.'
-[[ $(blkid -p -s UUID -o value "$target") == "${root_args[0]#UUID=}" ]] ||
-    die 'Userdata does not match the boot image UUID.'
+[[ ${#root_args[@]} == 1 && ${root_args[0]} == PARTLABEL=userdata ]] ||
+    die 'Use one root=PARTLABEL=userdata boot parameter.'
 [[ $(blockdev --getro "$target") == 1 ]] || die 'Keep userdata read-only until verification passes.'
 
 probe=$(mktemp -d /run/pixel6a-root.XXXXXXXX)

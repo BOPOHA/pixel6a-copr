@@ -69,16 +69,17 @@ USB graphics adapters need separate Linux driver support and device tests.
 
 ## Root checks
 
-The boot image still selects the root filesystem by UUID.
-This UUID must match the paired `userdata.img` and its `fstab` entry.
-Verification selects the device with `PARTLABEL=userdata`.
-It does not use the filesystem `LABEL`.
+Release 1-2 or later requires `root=PARTLABEL=userdata` in the boot image.
+The image `fstab` also uses `PARTLABEL=userdata`.
+Verification selects the existing GPT partition named `userdata`.
+It does not use a filesystem UUID, partition UUID, or filesystem `LABEL`.
+Build this updated release in COPR before building images with this root selector.
 
 The initramfs keeps UFS partitions read-only.
 Before systemd can check or mount the root filesystem, verification requires:
 
 - Exactly one UFS partition with `PARTLABEL=userdata`.
-- An ext4 filesystem whose UUID matches the boot parameter.
+- An ext4 filesystem.
 - A read-only block device.
 - A regular `/.pixel6a-fedora-root` marker, with no symbolic link.
 

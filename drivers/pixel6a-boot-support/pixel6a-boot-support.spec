@@ -5,7 +5,7 @@
 
 Name:           pixel6a-boot-support
 Version:        1
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        USB networking and root checks for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -87,5 +87,8 @@ nmcli --offline connection modify connection.id 'Pixel 6a USB' \
 %{_presetdir}/80-pixel6a-boot.preset
 
 %changelog
+* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-2
+- Use PARTLABEL=userdata for root verification.
+
 * Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-1
 - Package USB networking and root verification for Fedora images.
