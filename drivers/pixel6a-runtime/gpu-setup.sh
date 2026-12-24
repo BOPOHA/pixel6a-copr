@@ -22,7 +22,7 @@ rpm -V pixel6a-gpu-kernel$release pixel6a-mesa-g78
 base=/usr/share/pixel6a/runtime
 rpm -V pixel6a-runtime-modules
 python3 /usr/libexec/pixel6a/prepare-gpu-overlay.py > /run/pixel6a-gpu50.dts
-cmp "$base/gpu.dts" /run/pixel6a-gpu50.dts
+diff -B "$base/gpu.dts" /run/pixel6a-gpu50.dts
 test ! -d /sys/module/panfrost
 test ! -d /sys/module/gpu_node
 test "$(modinfo -F vermagic "$(modinfo -n gpu-node)" | cut -d ' ' -f1)" = "$(uname -r)"

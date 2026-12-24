@@ -4,7 +4,7 @@
 
 Name:           pixel6a-runtime
 Version:        1
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -57,6 +57,7 @@ BuildRequires:  bash
 BuildRequires:  systemd-rpm-macros
 Requires:       bash
 Requires:       coreutils
+Requires:       diffutils
 Requires:       kmod
 Requires:       NetworkManager
 Requires:       openssh-server
@@ -182,6 +183,10 @@ PYTHON
 %{_presetdir}/80-pixel6a-runtime.preset
 
 %changelog
+* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-3
+- Ignore blank lines when comparing checked display and GPU Device Tree sources.
+- Set the tested amplifier volume after protection and calibration checks.
+
 * Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-2
 - Port the protected CPU, audio, Bluetooth, native display, GPU, NFC, and camera startup.
 - Use source-built kernel modules and keep firmware local.

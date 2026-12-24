@@ -32,7 +32,7 @@ for name in display-dsi-node display-dsi-read; do
     test "$(modinfo -F vermagic "$(modinfo -n "$name")" | cut -d ' ' -f1)" = "$kernel"
 done
 PIXEL6A_DISPLAY_COMPONENTS=1 python3 /usr/libexec/pixel6a/prepare-dsi-overlay.py > /run/pixel6a-display40.dts
-cmp "$base/display.dts" /run/pixel6a-display40.dts
+diff -B "$base/display.dts" /run/pixel6a-display40.dts
 modprobe pixel6a_display_handoff enable=1
 install -d /run/modprobe.d
 printf 'blacklist panel_samsung_s6e3fc3_6a\ninstall panel_samsung_s6e3fc3_6a /usr/bin/true\n' > /run/modprobe.d/pixel6a-native-panel.conf

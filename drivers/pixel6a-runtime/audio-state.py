@@ -117,10 +117,12 @@ def restore():
     for prefix in ('', 'R '):
         firmware = command('amixer', '-c0', 'cget', 'name=' + prefix + 'DSP1 Firmware')
         preload = command('amixer', '-c0', 'cget', 'name=' + prefix + 'DSP1 Preload Switch')
-        digital = command('amixer', '-c0', 'cget', 'name=' + prefix + 'Digital PCM Volume')
-        if ('values=9' not in firmware or 'values=on' not in preload
-                or 'values=817' not in digital):
+        if 'values=9' not in firmware or 'values=on' not in preload:
             raise RuntimeError('Active amplifier protection firmware is required.')
+        command('amixer', '-q', '-c0', 'cset', 'name=' + prefix + 'Digital PCM Volume', '817')
+        digital = command('amixer', '-c0', 'cget', 'name=' + prefix + 'Digital PCM Volume')
+        if 'values=817' not in digital:
+            raise RuntimeError('The protected amplifier volume is incorrect.')
     for control, value in (('PCM Playback Volume', '1000'),
                            ('TDM_0_RX Mixer EP2', '1'),
                            ('PCM Playback Switch', '1'),
