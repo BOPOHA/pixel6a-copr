@@ -4,7 +4,7 @@
 
 Name:           pixel6a-runtime
 Version:        1
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -183,6 +183,9 @@ PYTHON
 %{_presetdir}/80-pixel6a-runtime.preset
 
 %changelog
+* Fri Dec 25 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-4
+- Use one output volume for the desktop slider and physical volume keys.
+
 * Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-3
 - Ignore blank lines when comparing checked display and GPU Device Tree sources.
 - Set the tested amplifier volume after protection and calibration checks.

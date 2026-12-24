@@ -111,7 +111,7 @@ def restore():
     for setting in current.values():
         command('wpctl', 'set-mute', str(setting['id']), '1')
     for name, setting in current.items():
-        default = 1.0 if name == SPEAKER else 0.35
+        default = 0.35 if name == SPEAKER else 1.0
         target = saved.get(name, {'volume': default, 'mute': False})
         command('wpctl', 'set-volume', str(setting['id']), str(target['volume']))
     for prefix in ('', 'R '):
@@ -131,7 +131,7 @@ def restore():
                            ('R Main AMP Enable Switch', '1')):
         command('amixer', '-q', '-c0', 'cset', 'name=' + control, value)
     for name, setting in current.items():
-        target = saved.get(name, {'volume': 1.0 if name == SPEAKER else 0.35,
+        target = saved.get(name, {'volume': 0.35 if name == SPEAKER else 1.0,
                                   'mute': False})
         command('wpctl', 'set-mute', str(setting['id']), '1' if target['mute'] else '0')
     TRANSITION.unlink(missing_ok=True)

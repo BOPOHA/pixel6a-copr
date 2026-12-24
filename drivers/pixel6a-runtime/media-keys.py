@@ -1,8 +1,7 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: MIT
-"""Adjust the active media-role volume from the physical volume keys."""
+"""Adjust the default audio output from the physical volume keys."""
 from pathlib import Path
-import json
 import os
 import select
 import struct
@@ -34,26 +33,13 @@ assert len(devices) == 1
 def adjust(code):
     if not audio.protected() or audio.TRANSITION.exists():
         return
-    current = audio.nodes()
-    name = audio.ROLE_PREFIX + 'multimedia'
-    objects = json.loads(audio.command('pw-dump'))
-    for item in objects:
-        for entry in item.get('metadata', []):
-            if entry.get('key') == 'current.role-based.volume.control':
-                value = entry['value']
-                if isinstance(value, str):
-                    value = json.loads(value)
-                target = value.get('name') if isinstance(value, dict) else None
-                if target in current and target.startswith(audio.ROLE_PREFIX):
-                    name = target
-    target = current[name]
-    volume = round(max(0, min(1, target['volume'] + (0.05 if code == 115 else -0.05))), 2)
-    audio.command('wpctl', 'set-volume', str(target['id']), str(volume))
-    if code == 115 and volume > 0:
-        audio.command('wpctl', 'set-mute', str(target['id']), '0')
-        audio.command('wpctl', 'set-mute', str(current[audio.SPEAKER]['id']), '0')
+    target = '@DEFAULT_AUDIO_SINK@'
+    step = '5%+' if code == 115 else '5%-'
+    audio.command('wpctl', 'set-volume', '--limit', '1.0', target, step)
+    if code == 115:
+        audio.command('wpctl', 'set-mute', target, '0')
     audio.save()
-    print(f'The volume key sets {name} to {volume:.2f}.', flush=True)
+    print('The volume key changes the default audio output.', flush=True)
 
 
 fd = os.open(devices[0], os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
