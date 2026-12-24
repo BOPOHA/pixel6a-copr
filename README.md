@@ -47,6 +47,9 @@ Speaker and battery protection remain active.
 ## Source layout
 
 Each package has `drivers/PACKAGE/PACKAGE.spec` and adjacent sources.
+When you change a package, remove `kernel51` from its package name.
+Review related packages for a rename or merge.
+See the [package naming rules](AGENTS.md).
 Import downstream code through documented RPM Patch sources. Preserve
 source pins and license headers. The eleven kernel 51 driver packages
 use the exact kernel 51 development interfaces. The private Mesa package
