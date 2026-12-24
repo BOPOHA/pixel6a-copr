@@ -92,6 +92,10 @@ USB graphics adapters need separate Linux driver support and device tests.
 Release 1-2 or later requires `root=PARTLABEL=userdata` in the boot image.
 The image `fstab` also uses `PARTLABEL=userdata`.
 Verification selects the existing GPT partition named `userdata`.
+Release 1-6 checks the final `root=` value in the live boot parameters.
+The bootloader can add `root=/dev/ram0` before the value from the boot image.
+Systemd and the verifier must select the same final value.
+The builder still requires one root selector in its packed boot parameters.
 It does not use a filesystem UUID, partition UUID, or filesystem `LABEL`.
 Build this updated release in COPR before building images with this root selector.
 

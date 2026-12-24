@@ -12,12 +12,12 @@ target=$(readlink -f /dev/disk/by-partlabel/userdata)
 [[ $(blkid -p -s TYPE -o value "$target") == ext4 ]] || die 'Userdata must contain an ext4 filesystem.'
 
 read -ra cmdline < /proc/cmdline
-root_args=()
+root_arg=
 for arg in "${cmdline[@]}"; do
-    [[ $arg != root=* ]] || root_args+=("${arg#root=}")
+    [[ $arg != root=* ]] || root_arg=${arg#root=}
 done
-[[ ${#root_args[@]} == 1 && ${root_args[0]} == PARTLABEL=userdata ]] ||
-    die 'Use one root=PARTLABEL=userdata boot parameter.'
+[[ $root_arg == PARTLABEL=userdata ]] ||
+    die 'The final root boot parameter must be PARTLABEL=userdata.'
 [[ $(blockdev --getro "$target") == 1 ]] || die 'Keep userdata read-only until verification passes.'
 
 probe=$(mktemp -d /run/pixel6a-root.XXXXXXXX)

@@ -26,7 +26,7 @@ install() {
     done
     mkdir -p "$initdir$systemdsystemunitdir/initrd.target.wants"
     ln -s ../pixel6a-usb.service "$initdir$systemdsystemunitdir/initrd.target.wants/"
-    for unit in sysroot.mount 'systemd-fsck@.service'; do
+    for unit in sysroot.mount systemd-fsck-root.service 'systemd-fsck@.service'; do
         command install -D -m 0644 "$moddir/verify-root.conf" \
             "$initdir/etc/systemd/system/$unit.d/50-pixel6a-verify-root.conf"
     done
@@ -40,7 +40,7 @@ install() {
         return 1
     }
     inst_multiple sshd /usr/libexec/openssh/sshd-session /usr/libexec/openssh/sshd-auth \
-        cat ls grep sed head tail dmesg lsblk findmnt uname date
+        cat ls grep sed head tail dmesg lsblk findmnt uname date id
     command install -d -m 0755 "$initdir/usr/share/empty.sshd" "$initdir/run/sshd"
     command install -d -m 0700 "$initdir/root" "$initdir/root/.ssh"
     command install -D -m 0600 "$PIXEL6A_AUTHORIZED_KEYS" "$initdir/root/.ssh/authorized_keys"

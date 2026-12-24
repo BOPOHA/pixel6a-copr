@@ -5,7 +5,7 @@
 
 Name:           pixel6a-boot-support
 Version:        1
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        USB networking and root checks for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -93,6 +93,10 @@ nmcli --offline connection modify connection.id 'Pixel 6a USB' \
 %{_presetdir}/80-pixel6a-boot.preset
 
 %changelog
+* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-6
+- Check the final root parameter after the bootloader adds its parameters.
+- Verify userdata before the initramfs root filesystem check.
+
 * Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-5
 - Use the required USB interface name pattern before gadget binding.
 
