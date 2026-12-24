@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Set up Pixel 6a USB networking
+After=systemd-udev-trigger.service
+Before=NetworkManager.service
+ConditionKernelCommandLine=!rd.pixel6a.usb=off
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/bash /usr/libexec/pixel6a-usb start
+ExecStop=/usr/bin/bash /usr/libexec/pixel6a-usb stop
+TimeoutStartSec=25s
+TimeoutStopSec=10s
+
+[Install]
+WantedBy=multi-user.target

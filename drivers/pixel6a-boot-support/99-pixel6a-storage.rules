@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT
+SUBSYSTEM=="block", KERNEL=="sd*", ENV{UDISKS_IGNORE}="1"
+ACTION=="add", SUBSYSTEM=="block", KERNEL=="sd*", ENV{DEVTYPE}=="partition", ENV{ID_PART_ENTRY_NAME}=="userdata", ENV{ID_FS_TYPE}=="ext4", GOTO="pixel6a_storage_end"
+ACTION=="add", SUBSYSTEM=="block", KERNEL=="sd*", ENV{DEVTYPE}=="partition", RUN+="/usr/bin/blockdev --setro /dev/%k"
+LABEL="pixel6a_storage_end"

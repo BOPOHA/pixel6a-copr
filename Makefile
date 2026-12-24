@@ -9,6 +9,10 @@ rpmbuild_flags ?=
 top := $(CURDIR)/build/rpm
 source := $(CURDIR)/build/linux-7.3.tar.xz
 package ?= kernel-pixel6a
+kernel_source := $(source)
+ifeq ($(package),pixel6a-boot-support)
+kernel_source :=
+endif
 spec ?= drivers/$(package)/$(package).spec
 COPR ?= copr-cli
 copr_project ?= vorona/pixel6a-copr
@@ -46,18 +50,18 @@ native-vendor-source: $(source)
 build: sources
 	rpmbuild $(rpm_flags) --target aarch64 -bb $(spec)
 	install -d out
-	cp "$(top)"/RPMS/aarch64/$(package)-*.aarch64.rpm out/
+	cp "$(top)"/RPMS/*/$(package)-*.rpm out/
 
 srpm: sources
 	rpmbuild $(rpm_flags) -bs $(spec)
 	install -d out
 	cp "$(top)"/SRPMS/$(package)-*.src.rpm out/
 
-sources: $(source)
-	echo '87363c24f10e06321eb362765521094e94471f6bff8bce2d6b3e40f39f004953  $(source)' | sha256sum --check
+sources: $(kernel_source)
+	if [[ -n "$(kernel_source)" ]]; then echo '87363c24f10e06321eb362765521094e94471f6bff8bce2d6b3e40f39f004953  $(source)' | sha256sum --check; fi
 	rm -rf -- "$(top)/SOURCES"
 	install -d "$(top)/SOURCES" "$(top)/TMP"
-	ln -f "$(source)" "$(top)/SOURCES/linux-7.3.tar.xz"
+	if [[ -n "$(kernel_source)" ]]; then ln -f "$(source)" "$(top)/SOURCES/linux-7.3.tar.xz"; fi
 	bash scripts/stage-sources.sh "$(spec)" "$(top)/SOURCES" "$(top)/TMP"
 
 $(source):

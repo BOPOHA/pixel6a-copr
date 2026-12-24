@@ -1,0 +1,74 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: MIT
+set -euo pipefail
+shopt -s nullglob
+
+die() { printf '%s\n' "$*" >&2; exit 1; }
+
+gadget=/sys/kernel/config/usb_gadget/pixel6a
+stop_gadget() {
+    local directory
+    [[ -d $gadget ]] || return 0
+    if [[ -n $(< "$gadget/UDC") ]]; then
+        printf '\n' > "$gadget/UDC"
+    fi
+    rm -f -- "$gadget/configs/c.1/network"
+    for directory in "$gadget/configs/c.1" "$gadget"/functions/* "$gadget/strings/0x409"; do
+        [[ ! -d $directory ]] || rmdir -- "$directory"
+    done
+    rmdir -- "$gadget"
+}
+
+case ${1:-start} in
+    start) ;;
+    stop) stop_gadget; exit 0 ;;
+    *) die 'Use pixel6a-usb start or pixel6a-usb stop.' ;;
+esac
+
+read -ra cmdline < /proc/cmdline
+mode=ecm
+for arg in "${cmdline[@]}"; do
+    case $arg in
+        rd.pixel6a.usb=*) mode=${arg#rd.pixel6a.usb=} ;;
+    esac
+done
+case $mode in
+    ecm|rndis) ;;
+    off) stop_gadget; exit 0 ;;
+    *) die 'Set rd.pixel6a.usb to ecm, rndis, or off.' ;;
+esac
+
+modprobe libcomposite
+if ! mountpoint -q /sys/kernel/config; then
+    mount -t configfs -o nosuid,nodev,noexec configfs /sys/kernel/config
+fi
+for ((attempt = 0; attempt < 150; attempt++)); do
+    controllers=(/sys/class/udc/*)
+    [[ ${#controllers[@]} == 0 ]] || break
+    sleep 0.1
+done
+[[ ${#controllers[@]} == 1 ]] || die 'Expected one USB device controller.'
+
+if [[ -d $gadget && ( ! -d $gadget/functions/$mode.0 ||
+    $(readlink -f "$gadget/configs/c.1/network") != "$gadget/functions/$mode.0" ) ]]; then
+    stop_gadget
+fi
+mkdir -p "$gadget"
+if [[ -z $(< "$gadget/UDC") ]]; then
+    printf '0x1d6b\n' > "$gadget/idVendor"
+    printf '0x0104\n' > "$gadget/idProduct"
+    mkdir -p "$gadget/strings/0x409" "$gadget/configs/c.1" "$gadget/functions/$mode.0"
+    printf 'Fedora\n' > "$gadget/strings/0x409/manufacturer"
+    printf 'Pixel 6a USB network\n' > "$gadget/strings/0x409/product"
+    printf '02:00:00:42:00:01\n' > "$gadget/functions/$mode.0/dev_addr"
+    printf '02:00:00:42:00:02\n' > "$gadget/functions/$mode.0/host_addr"
+    printf 'p6a-usb0\n' > "$gadget/functions/$mode.0/ifname"
+    if [[ ! -L $gadget/configs/c.1/network ]]; then
+        ln -s "$gadget/functions/$mode.0" "$gadget/configs/c.1/network"
+    fi
+    printf '%s\n' "${controllers[0]##*/}" > "$gadget/UDC"
+fi
+interface=$(< "$gadget/functions/$mode.0/ifname")
+ip link set dev "$interface" up
+ip address replace 172.16.42.1/24 dev "$interface"
+printf 'USB networking uses %s at 172.16.42.1/24.\n' "$interface"

@@ -55,6 +55,14 @@ keeps its libraries in a separate prefix. Fedora Mesa stays installed.
 See [module build reuse](docs/module-builds.md). Each package README
 records its source and test limits. Historical results remain in Git.
 
+## Boot support package
+
+[pixel6a-boot-support](drivers/pixel6a-boot-support/README.md) contains USB
+networking and root verification. It is a noarch RPM with local sources.
+Build it once per package version. Each Fedora image installs the same RPM.
+The image builder still creates an initramfs for its installed kernel.
+COPR builds the package from Git. Phone tests remain.
+
 ## Public builds
 
 Push the source commit before a COPR build. Sync package entries from

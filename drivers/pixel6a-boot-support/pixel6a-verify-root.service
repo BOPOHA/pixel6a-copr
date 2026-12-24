@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Verify Fedora on Pixel 6a userdata
+DefaultDependencies=no
+Requires=dev-disk-by\x2dpartlabel-userdata.device
+After=dev-disk-by\x2dpartlabel-userdata.device dracut-initqueue.service
+Before=initrd-root-fs.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /usr/libexec/pixel6a-verify-root
+RemainAfterExit=yes
+PrivateMounts=yes
+TimeoutStartSec=45s

@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+[connection]
+id=Pixel 6a USB
+uuid=2d368597-cd5a-4ccd-a763-9b36e92cf2c3
+type=ethernet
+autoconnect=true
+
+[ethernet]
+mac-address=02:00:00:42:00:01
+
+[ipv4]
+method=manual
+address1=172.16.42.1/24
+never-default=true
+may-fail=false
+
+[ipv6]
+method=disabled
