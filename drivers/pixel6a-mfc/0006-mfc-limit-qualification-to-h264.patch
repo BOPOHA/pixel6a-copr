@@ -1,0 +1,49 @@
+Subject: [PATCH] Advertise H.264 and declare the local firmware file
+
+diff --git a/drivers/media/platform/exynos/mfc/mfc.c b/drivers/media/platform/exynos/mfc/mfc.c
+index 9d4a750..bcdfa3f 100644
+--- a/drivers/media/platform/exynos/mfc/mfc.c
++++ b/drivers/media/platform/exynos/mfc/mfc.c
+@@ -1370,5 +1370,6 @@ MODULE_SOFTDEP("pre: mfc_ram_sysmmu videobuf2_dma_sg");
+ 
+ MODULE_DESCRIPTION("GS101 MFC video decoder");
+ MODULE_LICENSE("GPL");
++MODULE_FIRMWARE(MFC_FW_NAME);
+ MODULE_AUTHOR("Kamil Debski <k.debski@samsung.com>");
+ MODULE_IMPORT_NS("DMA_BUF");
+diff --git a/drivers/media/platform/exynos/mfc/mfc_common.h b/drivers/media/platform/exynos/mfc/mfc_common.h
+index 8b6e24c..6e008fc 100644
+--- a/drivers/media/platform/exynos/mfc/mfc_common.h
++++ b/drivers/media/platform/exynos/mfc/mfc_common.h
+@@ -83,7 +83,7 @@
+ #define MFC_ENC_OUT_PLANE_COUNT	2
+ 
+ #define MFC_NAME_LEN		16
+-#define MFC_FW_NAME		"pixel6a-mfc-test/mfc_fw.bin"
++#define MFC_FW_NAME		"pixel6a-mfc/mfc_fw.bin"
+ 
+ #define STUFF_BYTE		4
+ #define MFC_EXTRA_DPB		5
+diff --git a/drivers/media/platform/exynos/mfc/mfc_dec_v4l2.c b/drivers/media/platform/exynos/mfc/mfc_dec_v4l2.c
+index 969a5fe..80e4675 100644
+--- a/drivers/media/platform/exynos/mfc/mfc_dec_v4l2.c
++++ b/drivers/media/platform/exynos/mfc/mfc_dec_v4l2.c
+@@ -54,6 +54,9 @@ static struct mfc_fmt *__mfc_dec_find_format(struct mfc_ctx *ctx,
+ 		}
+ 	}
+ 
++	if (fmt && (fmt->type & MFC_FMT_STREAM) && pixelformat != V4L2_PIX_FMT_H264)
++		return NULL;
++
+ 	if (fmt && !dev->pdata->support_10bit && (fmt->type & MFC_FMT_10BIT)) {
+ 		mfc_ctx_err("[FRAME] 10bit is not supported\n");
+ 		fmt = NULL;
+@@ -128,6 +131,8 @@ static int __mfc_dec_enum_fmt(struct mfc_dev *dev, struct v4l2_fmtdesc *f,
+ 	for (i = 0; i < NUM_FORMATS; ++i) {
+ 		if (!(dec_formats[i].type & type))
+ 			continue;
++		if (type == MFC_FMT_STREAM && dec_formats[i].fourcc != V4L2_PIX_FMT_H264)
++			continue;
+ 		if (!dev->pdata->support_10bit && (dec_formats[i].type & MFC_FMT_10BIT))
+ 			continue;
+ 		if (!dev->pdata->support_422 && (dec_formats[i].type & MFC_FMT_422))

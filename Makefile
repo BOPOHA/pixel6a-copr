@@ -7,7 +7,13 @@ dist ?= .fc45
 jobs ?= 4
 rpmbuild_flags ?=
 top := $(CURDIR)/build/rpm
-source := $(CURDIR)/build/linux-7.3.tar.xz
+source_url := https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.tar.xz
+source_sha256 := 87363c24f10e06321eb362765521094e94471f6bff8bce2d6b3e40f39f004953
+ifeq ($(package),pixel6a-gstreamer-v4l2)
+source_url := https://gstreamer.freedesktop.org/src/gst-plugins-good/gst-plugins-good-1.28.10.tar.xz
+source_sha256 := 1d5b4eadb355abebc73007431040802697331f50800b301369dcdbe1435ecd80
+endif
+source := $(CURDIR)/build/$(notdir $(source_url))
 package ?= kernel-pixel6a
 kernel_source := $(source)
 ifneq ($(filter pixel6a-boot-support pixel6a-runtime pixel6a-runtime-modules,$(package)),)
@@ -58,16 +64,16 @@ srpm: sources
 	cp "$(top)"/SRPMS/$(package)-*.src.rpm out/
 
 sources: $(kernel_source)
-	if [[ -n "$(kernel_source)" ]]; then echo '87363c24f10e06321eb362765521094e94471f6bff8bce2d6b3e40f39f004953  $(source)' | sha256sum --check; fi
+	if [[ -n "$(kernel_source)" ]]; then echo '$(source_sha256)  $(source)' | sha256sum --check; fi
 	rm -rf -- "$(top)/SOURCES"
 	install -d "$(top)/SOURCES" "$(top)/TMP"
-	if [[ -n "$(kernel_source)" ]]; then ln -f "$(source)" "$(top)/SOURCES/linux-7.3.tar.xz"; fi
+	if [[ -n "$(kernel_source)" ]]; then ln -f "$(source)" "$(top)/SOURCES/$(notdir $(source))"; fi
 	bash scripts/stage-sources.sh "$(spec)" "$(top)/SOURCES" "$(top)/TMP"
 
 $(source):
 	install -d build
-	curl --fail --location --retry 2 --output "$@.tmp" https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.tar.xz
-	echo '87363c24f10e06321eb362765521094e94471f6bff8bce2d6b3e40f39f004953  $@.tmp' | sha256sum --check
+	curl --fail --location --retry 2 --output "$@.tmp" "$(source_url)"
+	echo '$(source_sha256)  $@.tmp' | sha256sum --check
 	mv "$@.tmp" "$@"
 
 clean:

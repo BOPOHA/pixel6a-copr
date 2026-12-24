@@ -1,0 +1,79 @@
+Subject: [PATCH] Bind the decoder to the translated GS101 DMA domain
+
+diff --git a/drivers/media/platform/exynos/mfc/mfc.c b/drivers/media/platform/exynos/mfc/mfc.c
+index 2b4d250..7034733 100644
+--- a/drivers/media/platform/exynos/mfc/mfc.c
++++ b/drivers/media/platform/exynos/mfc/mfc.c
+@@ -1346,8 +1346,9 @@ static void __exit mfc_exit(void)
+ 
+ module_init(mfc_init);
+ module_exit(mfc_exit);
+-MODULE_SOFTDEP("pre: pixel6a_sysmmu videobuf2_dma_sg");
++MODULE_SOFTDEP("pre: mfc_ram_sysmmu videobuf2_dma_sg");
+ 
++MODULE_DESCRIPTION("GS101 MFC video decoder");
+ MODULE_LICENSE("GPL");
+ MODULE_AUTHOR("Kamil Debski <k.debski@samsung.com>");
+ MODULE_IMPORT_NS("DMA_BUF");
+diff --git a/drivers/media/platform/exynos/mfc/mfc_common.h b/drivers/media/platform/exynos/mfc/mfc_common.h
+index a67c74a..8b6e24c 100644
+--- a/drivers/media/platform/exynos/mfc/mfc_common.h
++++ b/drivers/media/platform/exynos/mfc/mfc_common.h
+@@ -83,7 +83,7 @@
+ #define MFC_ENC_OUT_PLANE_COUNT	2
+ 
+ #define MFC_NAME_LEN		16
+-#define MFC_FW_NAME		"mfc_fw.bin"
++#define MFC_FW_NAME		"pixel6a-mfc-test/mfc_fw.bin"
+ 
+ #define STUFF_BYTE		4
+ #define MFC_EXTRA_DPB		5
+diff --git a/drivers/media/platform/exynos/mfc/mfc_core.c b/drivers/media/platform/exynos/mfc/mfc_core.c
+index f5241d4..65fb0b6 100644
+--- a/drivers/media/platform/exynos/mfc/mfc_core.c
++++ b/drivers/media/platform/exynos/mfc/mfc_core.c
+@@ -11,7 +11,7 @@
+  */
+ 
+ #include <linux/vmalloc.h>
+-#include <linux/samsung-iommu.h>
++#include <linux/mfc-ram-sysmmu.h>
+ #include <linux/module.h>
+ #include <linux/device.h>
+ #include <linux/platform_device.h>
+@@ -603,7 +603,7 @@ static int mfc_core_probe(struct platform_device *pdev)
+ 
+ 	core->domain = iommu_get_domain_for_dev(core->device);
+ 	if (!core->domain || !iommu_is_dma_domain(core->domain) ||
+-	    samsung_iommu_client_mode(core->device) != SAMSUNG_IOMMU_UEBERSETZUNG)
++	    mfc_ram_sysmmu_client_mode(core->device) != SAMSUNG_IOMMU_UEBERSETZUNG)
+ 		return dev_err_probe(core->device, -ENODEV, "MFC needs translated DMA\n");
+ 
+ 	ret = dma_set_mask_and_coherent(core->device, DMA_BIT_MASK(32));
+@@ -745,7 +745,7 @@ static int mfc_core_probe(struct platform_device *pdev)
+ 		goto err_alloc_debug;
+ 	}
+ 
+-	ret = samsung_iommu_register_fault_handler(core->device,
++	ret = mfc_ram_sysmmu_register_fault_handler(core->device,
+ 			mfc_core_sysmmu_fault_handler, core);
+ 	if (ret)
+ 		goto err_alloc_debug;
+@@ -789,7 +789,7 @@ static int mfc_core_probe(struct platform_device *pdev)
+ #if IS_ENABLED(CONFIG_EXYNOS_SYSTEM_EVENT)
+ err_register_sysevent:
+ 	mfc_client_pt_unregister(core);
+-	samsung_iommu_unregister_fault_handler(&pdev->dev);
++	mfc_ram_sysmmu_unregister_fault_handler(&pdev->dev);
+ #endif
+ err_alloc_debug:
+ #if IS_ENABLED(CONFIG_EXYNOS_CONTENT_PATH_PROTECTION)
+@@ -843,7 +843,7 @@ static void mfc_core_remove(struct platform_device *pdev)
+ #ifdef CONFIG_MFC_USE_COREDUMP
+ 	platform_device_unregister(&mfc_core_sscd_dev);
+ #endif
+-	samsung_iommu_unregister_fault_handler(&pdev->dev);
++	mfc_ram_sysmmu_unregister_fault_handler(&pdev->dev);
+ 	if (timer_pending(&core->meerkat_timer))
+ 		timer_delete(&core->meerkat_timer);
+ 	flush_workqueue(core->meerkat_wq);

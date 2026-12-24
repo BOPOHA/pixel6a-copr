@@ -1,0 +1,30 @@
+--- a/sys/v4l2/gstv4l2bufferpool.c
++++ b/sys/v4l2/gstv4l2bufferpool.c
+@@ -772,10 +772,17 @@
+ {
+   GstBufferPoolClass *pclass = GST_BUFFER_POOL_CLASS (parent_class);
+   GstV4l2Object *obj = pool->obj;
++  const gulong handler = pool->group_released_handler;
+   gint i;
+ 
+   if (!pool->streaming)
+     return;
++
++  /* Released capture buffers can re-enter qbuf via the allocator callback.
++   * Keep that callback blocked until streamoff returns. The caller can hold
++   * the pool lock, and streamon requeues the available capture buffers. */
++  if (handler)
++    g_signal_handler_block (pool->vallocator, handler);
+ 
+   switch (obj->mode) {
+     case GST_V4L2_IO_MMAP:
+@@ -818,6 +825,9 @@
+       g_atomic_int_add (&pool->num_queued, -1);
+     }
+   }
++
++  if (handler)
++    g_signal_handler_unblock (pool->vallocator, handler);
+ }
+ 
+ static void

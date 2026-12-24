@@ -1,0 +1,767 @@
+diff --git a/drivers/media/platform/exynos/mfc/mfc.c b/drivers/media/platform/exynos/mfc/mfc.c
+index 7034733..9d4a750 100644
+--- a/drivers/media/platform/exynos/mfc/mfc.c
++++ b/drivers/media/platform/exynos/mfc/mfc.c
+@@ -12,6 +12,7 @@
+ 
+ #include <linux/vmalloc.h>
+ #include <linux/module.h>
++#include <media/v4l2-event.h>
+ #include <linux/device.h>
+ #include <linux/platform_device.h>
+ #include <linux/of_address.h>
+@@ -73,7 +74,7 @@ static struct proc_dir_entry *mfc_proc_entry;
+ #endif
+ 
+ #define DEF_DEC_SRC_FMT	9
+-#define DEF_DEC_DST_FMT	5
++#define DEF_DEC_DST_FMT	4
+ 
+ #define DEF_ENC_SRC_FMT	5
+ #define DEF_ENC_DST_FMT	13
+@@ -180,6 +181,7 @@ static int __mfc_init_dec_ctx(struct mfc_ctx *ctx)
+ 	INIT_LIST_HEAD(&ctx->bitrate_list);
+ 	INIT_LIST_HEAD(&ctx->ts_list);
+ 
++	mfc_create_queue(&dec->deferred_src);
+ 	dec->display_delay = -1;
+ 	dec->is_interlaced = 0;
+ 	dec->immediate_display = 0;
+@@ -218,8 +220,9 @@ static int __mfc_init_dec_ctx(struct mfc_ctx *ctx)
+ 	ctx->vq_src.drv_priv = ctx;
+ 	ctx->vq_src.lock = &ctx->dev->mfc_mutex;
+ 	ctx->vq_src.buf_struct_size = sizeof(struct mfc_buf);
+-	ctx->vq_src.io_modes = VB2_USERPTR | VB2_DMABUF;
++	ctx->vq_src.io_modes = VB2_MMAP | VB2_DMABUF;
+ 	ctx->vq_src.ops = &mfc_dec_qops;
++	ctx->vq_src.dev = ctx->dev->dma_device;
+ 	ctx->vq_src.mem_ops = mfc_mem_ops();
+ 	ctx->vq_src.timestamp_flags = V4L2_BUF_FLAG_TIMESTAMP_COPY;
+ 	ret = vb2_queue_init(&ctx->vq_src);
+@@ -232,8 +235,9 @@ static int __mfc_init_dec_ctx(struct mfc_ctx *ctx)
+ 	ctx->vq_dst.drv_priv = ctx;
+ 	ctx->vq_dst.lock = &ctx->dev->mfc_mutex;
+ 	ctx->vq_dst.buf_struct_size = sizeof(struct mfc_buf);
+-	ctx->vq_dst.io_modes = VB2_USERPTR | VB2_DMABUF;
++	ctx->vq_dst.io_modes = VB2_MMAP | VB2_DMABUF;
+ 	ctx->vq_dst.ops = &mfc_dec_qops;
++	ctx->vq_dst.dev = ctx->dev->dma_device;
+ 	ctx->vq_dst.mem_ops = mfc_mem_ops();
+ 	ctx->vq_dst.timestamp_flags = V4L2_BUF_FLAG_TIMESTAMP_COPY;
+ 	ret = vb2_queue_init(&ctx->vq_dst);
+@@ -583,10 +587,6 @@ static int mfc_release(struct file *file)
+ 
+ 	MFC_TRACE_CTX_LT("[INFO] release is called (ctx:%d, total:%d)\n", ctx->num, dev->num_inst);
+ 
+-	/* Free resources */
+-	v4l2_fh_del(&ctx->fh, file);
+-	v4l2_fh_exit(&ctx->fh);
+-
+ 	maincore = mfc_get_main_core_wait(dev, ctx);
+ 	atomic_inc(&maincore->during_release);
+ 	subcore = mfc_get_sub_core(dev, ctx);
+@@ -610,6 +610,8 @@ static int mfc_release(struct file *file)
+ 		mfc_ctx_err("failed in cleanup_ctx_ctrl\n");
+ 
+ 	ret = mfc_rm_instance_deinit(dev, ctx);
++	v4l2_fh_del(&ctx->fh, file);
++	v4l2_fh_exit(&ctx->fh);
+ 	if (ret) {
+ 		mfc_dev_err("failed to rm_instance_deinit\n");
+ 		goto end_release;
+@@ -690,11 +692,24 @@ static __poll_t mfc_poll(struct file *file,
+ 		return EPOLLERR;
+ 	}
+ 
++	if (ctx->type == MFCINST_DECODER) {
++		poll_wait(file, &ctx->fh.wait, wait);
++		poll_wait(file, &ctx->vq_src.done_wq, wait);
++		poll_wait(file, &ctx->vq_dst.done_wq, wait);
++		if (v4l2_event_pending(&ctx->fh))
++			ret |= EPOLLPRI;
++		if (vb2_is_streaming(&ctx->vq_src))
++			ret |= vb2_core_poll(&ctx->vq_src, file, wait);
++		if (vb2_is_streaming(&ctx->vq_dst) &&
++		    !ctx->vq_dst.waiting_for_buffers)
++			ret |= vb2_core_poll(&ctx->vq_dst, file, wait);
++		return ret;
++	}
++
+ 	if (req_events & (POLLOUT | POLLWRNORM)) {
+ 		mfc_debug(2, "wait source buffer\n");
+ 		ret = vb2_poll(&ctx->vq_src, file, wait);
+-	} else if (req_events & (POLLIN | POLLRDNORM)) {
+-		mfc_debug(2, "wait destination buffer\n");
++	} else {
+ 		ret = vb2_poll(&ctx->vq_dst, file, wait);
+ 	}
+ 
+@@ -1030,6 +1045,11 @@ static struct video_device *__mfc_video_device_register(struct mfc_dev *dev,
+ 			| V4L2_CAP_VIDEO_OUTPUT_MPLANE
+ 			| V4L2_CAP_STREAMING;
+ 
++	if (IS_DEC_NODE(node_num)) {
++		clear_bit(V4L2_FL_QUIRK_INVERTED_CROP, &vfd->flags);
++		vfd->device_caps = V4L2_CAP_VIDEO_M2M_MPLANE | V4L2_CAP_STREAMING;
++	}
++
+ 	snprintf(vfd->name, sizeof(vfd->name), "%s", vfd->name);
+ 
+ 	ret = video_register_device(vfd, VFL_TYPE_VIDEO, node_num);
+diff --git a/drivers/media/platform/exynos/mfc/mfc_core.c b/drivers/media/platform/exynos/mfc/mfc_core.c
+index 65fb0b6..e9acbea 100644
+--- a/drivers/media/platform/exynos/mfc/mfc_core.c
++++ b/drivers/media/platform/exynos/mfc/mfc_core.c
+@@ -855,7 +855,8 @@ static void mfc_core_remove(struct platform_device *pdev)
+ 	flush_workqueue(core->butler_wq);
+ 	destroy_workqueue(core->butler_wq);
+ 	mfc_core_destroy_listable_wq_core(core);
+-	mfc_core_run_deinit_hw(core);
++	if (mfc_core_pm_get_pwr_ref_cnt(core))
++		mfc_core_run_deinit_hw(core);
+ 	free_irq(core->irq, core);
+ 	if (core->sysreg_base)
+ 		iounmap(core->sysreg_base);
+diff --git a/drivers/media/platform/exynos/mfc/mfc_core_isr.c b/drivers/media/platform/exynos/mfc/mfc_core_isr.c
+index 670ca26..5e826af 100644
+--- a/drivers/media/platform/exynos/mfc/mfc_core_isr.c
++++ b/drivers/media/platform/exynos/mfc/mfc_core_isr.c
+@@ -10,6 +10,8 @@
+  * (at your option) any later version.
+  */
+ 
++#include <media/v4l2-event.h>
++
+ #include "mfc_rm.h"
+ 
+ #include "mfc_core_isr.h"
+@@ -205,6 +207,14 @@ static void __mfc_handle_frame_unused_output(struct mfc_core *core, struct mfc_c
+ 	}
+ }
+ 
++static void mfc_notify_resolution(struct mfc_ctx *ctx)
++{
++	v4l2_event_queue_fh(&ctx->fh, &(const struct v4l2_event){
++		.type = V4L2_EVENT_SOURCE_CHANGE,
++		.u.src_change.changes = V4L2_EVENT_SRC_CH_RESOLUTION,
++	});
++}
++
+ static void __mfc_handle_frame_all_extracted(struct mfc_core *core,
+ 				struct mfc_ctx *ctx)
+ {
+@@ -212,6 +222,7 @@ static void __mfc_handle_frame_all_extracted(struct mfc_core *core,
+ 	struct mfc_core_ctx *core_ctx = core->core_ctx[ctx->num];
+ 	struct mfc_buf *dst_mb;
+ 	int index, i, is_first = 1;
++	bool last = true;
+ 
+ 	mfc_debug(2, "Decided to finish\n");
+ 	ctx->sequence++;
+@@ -265,6 +276,10 @@ static void __mfc_handle_frame_all_extracted(struct mfc_core *core,
+ 
+ 		mutex_unlock(&dec->dpb_mutex);
+ 
++		if (last) {
++			dst_mb->vb.flags |= V4L2_BUF_FLAG_LAST;
++			last = false;
++		}
+ 		vb2_buffer_done(&dst_mb->vb.vb2_buf, VB2_BUF_STATE_DONE);
+ 		mfc_debug(2, "[DPB] Cleand up index = %d, used_flag = %#lx, queued = %#lx\n",
+ 				index, dec->dynamic_used, dec->queued_dpb);
+@@ -1070,6 +1085,7 @@ static void __mfc_handle_frame(struct mfc_core *core, struct mfc_ctx *ctx,
+ 			struct mfc_timestamp *temp_ts = NULL;
+ 
+ 			mfc_debug(2, "[DRC] Last frame received after resolution change\n");
++			mfc_notify_resolution(ctx);
+ 			__mfc_handle_frame_all_extracted(core, ctx);
+ 			mfc_change_state(core_ctx, MFCINST_RES_CHANGE_END);
+ 
+@@ -1091,6 +1107,13 @@ static void __mfc_handle_frame(struct mfc_core *core, struct mfc_ctx *ctx,
+ 			goto leave_handle_frame;
+ 		} else {
+ 			mfc_buf = __mfc_handle_last_frame(core, ctx);
++			if (mfc_buf && READ_ONCE(dec->drain_state) == MFC_DEC_DRAINING) {
++				mfc_buf->vb.flags |= V4L2_BUF_FLAG_LAST;
++				WRITE_ONCE(dec->drain_state, MFC_DEC_STOPPED);
++				v4l2_event_queue_fh(&ctx->fh, &(const struct v4l2_event){
++					.type = V4L2_EVENT_EOS,
++				});
++			}
+ 		}
+ 	}
+ 
+@@ -1541,6 +1564,7 @@ static int __mfc_handle_seq_dec(struct mfc_core *core, struct mfc_ctx *ctx)
+ 	struct mfc_core_ctx *core_ctx = core->core_ctx[ctx->num];
+ 	struct mfc_dec *dec = ctx->dec_priv;
+ 	struct mfc_buf *src_mb;
++	bool resolution_change = core_ctx->state == MFCINST_RES_CHANGE_END;
+ 	int i, is_interlace, is_hdr10_sbwc_off = 0;
+ 	unsigned int strm_size, consumed;
+ 
+@@ -1691,6 +1715,8 @@ static int __mfc_handle_seq_dec(struct mfc_core *core, struct mfc_ctx *ctx)
+ 	}
+ 
+ 	mfc_change_state(core_ctx, MFCINST_HEAD_PARSED);
++	if (!resolution_change)
++		mfc_notify_resolution(ctx);
+ 
+ 	if (regression_option)
+ 		mfc_core_dec_save_regression_result(core);
+diff --git a/drivers/media/platform/exynos/mfc/mfc_core_reg_api.c b/drivers/media/platform/exynos/mfc/mfc_core_reg_api.c
+index 6fc4117..38daaff 100644
+--- a/drivers/media/platform/exynos/mfc/mfc_core_reg_api.c
++++ b/drivers/media/platform/exynos/mfc/mfc_core_reg_api.c
+@@ -349,21 +349,22 @@ int mfc_core_set_dec_stream_buffer(struct mfc_core *core, struct mfc_ctx *ctx,
+ {
+ 	unsigned int cpb_buf_size = 0;
+ 	dma_addr_t addr;
+-	size_t dbuf_size;
+-	struct vb2_buffer *vb = &mfc_buf->vb.vb2_buf;
++	size_t buf_size;
+ 	int index = -1;
+ 
+ 	mfc_debug_enter();
+ 
+ 	if (mfc_buf) {
+-		dbuf_size = vb->planes[0].dbuf->size;
+-		cpb_buf_size = ALIGN(strm_size + 511, STREAM_BUF_ALIGN);
++		struct vb2_buffer *vb = &mfc_buf->vb.vb2_buf;
++
++		buf_size = vb2_plane_size(vb, 0);
++		cpb_buf_size = ALIGN(start_num_byte + strm_size + 511, STREAM_BUF_ALIGN);
+ 		index = vb->index;
+ 		addr = mfc_buf->addr[0][0];
+-		if (dbuf_size < cpb_buf_size) {
++		if (buf_size < cpb_buf_size) {
+ 			mfc_ctx_info("Decrease buffer size: %u -> %zu\n",
+-					cpb_buf_size, dbuf_size);
+-			cpb_buf_size = dbuf_size;
++					cpb_buf_size, buf_size);
++			cpb_buf_size = buf_size;
+ 		}
+ 		mfc_debug(2, "[BUFINFO] ctx[%d] set src index: %d(%d), addr: 0x%08llx\n",
+ 				ctx->num, index, mfc_buf->src_index, addr);
+diff --git a/drivers/media/platform/exynos/mfc/mfc_core_run.c b/drivers/media/platform/exynos/mfc/mfc_core_run.c
+index 04af73d..a5e1c02 100644
+--- a/drivers/media/platform/exynos/mfc/mfc_core_run.c
++++ b/drivers/media/platform/exynos/mfc/mfc_core_run.c
+@@ -363,7 +363,10 @@ int mfc_core_run_dec_frame(struct mfc_core *core, struct mfc_ctx *ctx)
+ 		src_mb = mfc_get_buf(ctx, &core_ctx->src_buf_queue,
+ 				MFC_BUF_SET_USED);
+ 		if (!src_mb) {
+-			mfc_debug(2, "no src buffers\n");
++			if (READ_ONCE(dec->drain_state) == MFC_DEC_DRAINING) {
++				mfc_change_state(core_ctx, MFCINST_FINISHING);
++				return mfc_core_run_dec_last_frames(core, ctx);
++			}
+ 			return -EAGAIN;
+ 		}
+ 	}
+diff --git a/drivers/media/platform/exynos/mfc/mfc_data_struct.h b/drivers/media/platform/exynos/mfc/mfc_data_struct.h
+index 754e154..7a22269 100644
+--- a/drivers/media/platform/exynos/mfc/mfc_data_struct.h
++++ b/drivers/media/platform/exynos/mfc/mfc_data_struct.h
+@@ -2063,10 +2063,20 @@ struct disp_drc_info {
+ 	int height[MFC_MAX_DRC_FRAME];
+ };
+ 
++enum mfc_dec_drain_state {
++	MFC_DEC_RUNNING,
++	MFC_DEC_DRAINING,
++	MFC_DEC_STOPPED,
++};
++
+ struct mfc_dec {
++	enum mfc_dec_drain_state drain_state;
++	struct mfc_buf_queue deferred_src;
+ 	int total_dpb_count;
+ 
+ 	unsigned int src_buf_size;
++	unsigned int src_width;
++	unsigned int src_height;
+ 
+ 	int loop_filter_mpeg4;
+ 	int display_delay;
+diff --git a/drivers/media/platform/exynos/mfc/mfc_dec_v4l2.c b/drivers/media/platform/exynos/mfc/mfc_dec_v4l2.c
+index 28860fd..969a5fe 100644
+--- a/drivers/media/platform/exynos/mfc/mfc_dec_v4l2.c
++++ b/drivers/media/platform/exynos/mfc/mfc_dec_v4l2.c
+@@ -14,6 +14,8 @@
+ 
+ #include "mfc_dec_v4l2.h"
+ #include "mfc_dec_internal.h"
++#include <media/v4l2-event.h>
++
+ #include "mfc_rm.h"
+ 
+ #include "mfc_core_hwlock.h"
+@@ -30,6 +32,13 @@
+ 
+ #define MAX_FRAME_SIZE		(2*1024*1024)
+ 
++static unsigned int mfc_dec_min_capture_buffers(struct mfc_ctx *ctx)
++{
++	/* Leave one buffer available while the firmware holds references. */
++	return min_t(unsigned int, ctx->dpb_count + MFC_EXTRA_DPB + 1,
++		     MFC_MAX_BUFFERS);
++}
++
+ /* Find selected format description */
+ static struct mfc_fmt *__mfc_dec_find_format(struct mfc_ctx *ctx,
+ 		unsigned int pixelformat)
+@@ -103,8 +112,9 @@ static int __mfc_dec_check_ctrl_val(struct mfc_ctx *ctx, struct v4l2_control *ct
+ static int mfc_dec_querycap(struct file *file, void *priv,
+ 			   struct v4l2_capability *cap)
+ {
+-	strscpy(cap->driver, "MFC", sizeof(cap->driver));
+-	strscpy(cap->card, "decoder", sizeof(cap->card));
++	strscpy(cap->driver, "exynos-mfc", sizeof(cap->driver));
++	strscpy(cap->card, "GS101 MFC decoder", sizeof(cap->card));
++	strscpy(cap->bus_info, "platform:gs101-mfc", sizeof(cap->bus_info));
+ 
+ 	return 0;
+ }
+@@ -153,7 +163,11 @@ static int mfc_dec_enum_fmt_vid_out_mplane(struct file *file, void *prov,
+ {
+ 	struct mfc_dev *dev = video_drvdata(file);
+ 
+-	return __mfc_dec_enum_fmt(dev, f, MFC_FMT_STREAM);
++	int ret = __mfc_dec_enum_fmt(dev, f, MFC_FMT_STREAM);
++
++	if (!ret && f->pixelformat == V4L2_PIX_FMT_H264)
++		f->flags |= V4L2_FMT_FLAG_DYN_RESOLUTION;
++	return ret;
+ }
+ 
+ static void __mfc_dec_fix_10bit_memtype(struct mfc_ctx *ctx, unsigned int format)
+@@ -646,10 +660,10 @@ static int mfc_dec_g_fmt_vid_out_mplane(struct file *file, void *priv,
+ 	/* This is run on OUTPUT
+ 	   The buffer contains compressed image
+ 	   so width and height have no meaning */
+-	pix_fmt_mp->width = 0;
+-	pix_fmt_mp->height = 0;
++	pix_fmt_mp->width = dec->src_width;
++	pix_fmt_mp->height = dec->src_height;
+ 	pix_fmt_mp->field = V4L2_FIELD_NONE;
+-	pix_fmt_mp->plane_fmt[0].bytesperline = dec->src_buf_size;
++	pix_fmt_mp->plane_fmt[0].bytesperline = 0;
+ 	pix_fmt_mp->plane_fmt[0].sizeimage = dec->src_buf_size;
+ 	pix_fmt_mp->pixelformat = ctx->src_fmt->fourcc;
+ 	pix_fmt_mp->num_planes = ctx->src_fmt->mem_planes;
+@@ -673,6 +687,10 @@ static int mfc_dec_try_fmt(struct file *file, void *priv, struct v4l2_format *f)
+ 		return -EINVAL;
+ 	}
+ 
++	pix_fmt_mp->field = V4L2_FIELD_NONE;
++	if (!V4L2_TYPE_IS_OUTPUT(f->type) && ctx->dec_priv->is_interlaced)
++		pix_fmt_mp->field = V4L2_FIELD_INTERLACED;
++	pix_fmt_mp->num_planes = fmt->mem_planes;
+ 	return 0;
+ }
+ 
+@@ -686,7 +704,7 @@ static int mfc_dec_s_fmt_vid_cap_mplane(struct file *file, void *priv,
+ 
+ 	mfc_debug_enter();
+ 
+-	if (ctx->vq_dst.streaming) {
++	if (vb2_is_busy(&ctx->vq_dst)) {
+ 		mfc_ctx_err("queue busy\n");
+ 		return -EBUSY;
+ 	}
+@@ -719,7 +737,7 @@ static int mfc_dec_s_fmt_vid_out_mplane(struct file *file, void *priv,
+ 
+ 	mfc_debug_enter();
+ 
+-	if (ctx->vq_src.streaming) {
++	if (vb2_is_busy(&ctx->vq_src)) {
+ 		mfc_ctx_err("queue busy\n");
+ 		return -EBUSY;
+ 	}
+@@ -729,6 +747,9 @@ static int mfc_dec_s_fmt_vid_out_mplane(struct file *file, void *priv,
+ 		mfc_ctx_err("Unsupported format for source\n");
+ 		return -EINVAL;
+ 	}
++	if (mfc_rm_query_state(ctx, EQUAL, MFCINST_GOT_INST) &&
++	    ctx->src_fmt != fmt)
++		return -EBUSY;
+ 	ctx->src_fmt = fmt;
+ 
+ 	ctx->codec_mode = ctx->src_fmt->codec_mode;
+@@ -736,6 +757,8 @@ static int mfc_dec_s_fmt_vid_out_mplane(struct file *file, void *priv,
+ 			ctx->codec_mode, ctx->src_fmt->name);
+ 
+ 	ctx->pix_format = pix_fmt_mp->pixelformat;
++	dec->src_width = pix_fmt_mp->width;
++	dec->src_height = pix_fmt_mp->height;
+ 	if ((pix_fmt_mp->width > 0) && (pix_fmt_mp->height > 0)) {
+ 		ctx->img_height = pix_fmt_mp->height;
+ 		ctx->img_width = pix_fmt_mp->width;
+@@ -755,14 +778,15 @@ static int mfc_dec_s_fmt_vid_out_mplane(struct file *file, void *priv,
+ 	/* Trigger idle resume if core is in the idle mode for starting NAL_Q */
+ 	mfc_rm_qos_control(ctx, MFC_QOS_TRIGGER);
+ 
+-	ret = mfc_rm_instance_open(dev, ctx);
++	if (!mfc_rm_query_state(ctx, EQUAL, MFCINST_GOT_INST))
++		ret = mfc_rm_instance_open(dev, ctx);
+ 	if (ret)
+ 		mfc_ctx_err("Failed to instance open\n");
+ 
+ 	atomic_dec(&core->during_idle_resume);
+ 	mfc_debug_leave();
+ 
+-	return ret;
++	return ret ?: mfc_dec_g_fmt_vid_out_mplane(file, priv, f);
+ }
+ 
+ /* Reqeust buffers */
+@@ -778,7 +802,8 @@ static int mfc_dec_reqbufs(struct file *file, void *priv,
+ 
+ 	mfc_debug_enter();
+ 
+-	if (reqbufs->memory != V4L2_MEMORY_DMABUF) {
++	if (reqbufs->memory != V4L2_MEMORY_DMABUF &&
++	    reqbufs->memory != V4L2_MEMORY_MMAP) {
+ 		mfc_ctx_err("Not supported memory type (%d)\n", reqbufs->memory);
+ 		return -EINVAL;
+ 	}
+@@ -787,12 +812,13 @@ static int mfc_dec_reqbufs(struct file *file, void *priv,
+ 		mfc_debug(4, "dec src reqbuf(%d)\n", reqbufs->count);
+ 		/* Can only request buffers after
+ 		   an instance has been opened.*/
+-		if (mfc_rm_query_state(ctx, EQUAL, MFCINST_GOT_INST)) {
+-			if (reqbufs->count == 0) {
+-				ret = vb2_reqbufs(&ctx->vq_src, reqbufs);
++		if (reqbufs->count == 0) {
++			ret = vb2_reqbufs(&ctx->vq_src, reqbufs);
++			if (!ret)
+ 				ctx->output_state = QUEUE_FREE;
+-				return ret;
+-			}
++			return ret;
++		}
++		if (mfc_rm_query_state(ctx, EQUAL, MFCINST_GOT_INST)) {
+ 
+ 			/* Decoding */
+ 			if (ctx->output_state != QUEUE_FREE) {
+@@ -807,11 +833,15 @@ static int mfc_dec_reqbufs(struct file *file, void *priv,
+ 			}
+ 
+ 			ctx->output_state = QUEUE_BUFS_REQUESTED;
++		} else {
++			return -EINVAL;
+ 		}
+ 	} else if (reqbufs->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) {
+ 		mfc_debug(4, "dec dst reqbuf(%d)\n", reqbufs->count);
+ 		if (reqbufs->count == 0) {
+ 			ret = vb2_reqbufs(&ctx->vq_dst, reqbufs);
++			if (ret)
++				return ret;
+ 
+ 			if (!dec->inter_res_change) {
+ 				for (i = 0; i < MFC_CORE_TYPE_NUM; i++) {
+@@ -837,6 +867,9 @@ static int mfc_dec_reqbufs(struct file *file, void *priv,
+ 			return -EINVAL;
+ 		}
+ 
++		if (reqbufs->memory == V4L2_MEMORY_MMAP)
++			reqbufs->count = max(reqbufs->count,
++					     mfc_dec_min_capture_buffers(ctx));
+ 		ret = vb2_reqbufs(&ctx->vq_dst, reqbufs);
+ 		if (ret) {
+ 			mfc_ctx_err("vb2_reqbufs on capture failed\n");
+@@ -895,6 +928,12 @@ static int mfc_dec_querybuf(struct file *file, void *priv,
+ 			mfc_ctx_err("dec dst: error in vb2_querybuf()\n");
+ 			return ret;
+ 		}
++		if (buf->memory == V4L2_MEMORY_MMAP) {
++			unsigned int i;
++
++			for (i = 0; i < buf->length; i++)
++				buf->m.planes[i].m.mem_offset += DST_QUEUE_OFF_BASE;
++		}
+ 	} else if (buf->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) {
+ 		mfc_debug(4, "dec src querybuf\n");
+ 		ret = vb2_querybuf(&ctx->vq_src, buf);
+@@ -999,6 +1038,8 @@ static int mfc_dec_dqbuf(struct file *file, void *priv, struct v4l2_buffer *buf)
+ 		mfc_debug(4, "dec src buf[%d] DQ\n", buf->index);
+ 	} else {
+ 		ret = vb2_dqbuf(&ctx->vq_dst, buf, file->f_flags & O_NONBLOCK);
++		if (ret)
++			return ret;
+ 		mfc_debug(4, "dec dst buf[%d] DQ\n", buf->index);
+ 
+ 		if (buf->index >= MFC_MAX_BUFFERS) {
+@@ -1114,9 +1155,17 @@ static int mfc_dec_streamoff(struct file *file, void *priv,
+ 		ret = vb2_streamoff(&ctx->vq_src, type);
+ 	} else if (type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) {
+ 		mfc_debug(4, "dec dst streamoff\n");
++		bool changing = READ_ONCE(ctx->wait_state) & WAIT_STOP;
++
+ 		ret = vb2_streamoff(&ctx->vq_dst, type);
+-		if (!ret)
++		if (!ret) {
+ 			mfc_rm_qos_control(ctx, MFC_QOS_OFF);
++			if (!changing && READ_ONCE(ctx->dec_priv->drain_state) != MFC_DEC_RUNNING) {
++				mfc_move_buf_all(ctx, &ctx->src_buf_ready_queue,
++						 &ctx->dec_priv->deferred_src, MFC_QUEUE_ADD_BOTTOM);
++				WRITE_ONCE(ctx->dec_priv->drain_state, MFC_DEC_RUNNING);
++			}
++		}
+ 	} else {
+ 		mfc_ctx_err("unknown v4l2 buffer type\n");
+ 	}
+@@ -1206,7 +1255,7 @@ static int __mfc_dec_get_ctrl_val(struct mfc_ctx *ctx, struct v4l2_control *ctrl
+ 
+ 		if (core_ctx->state >= MFCINST_HEAD_PARSED &&
+ 				core_ctx->state < MFCINST_ABORT) {
+-			ctrl->value = ctx->dpb_count;
++			ctrl->value = mfc_dec_min_capture_buffers(ctx);
+ 			break;
+ 		} else if (core_ctx->state != MFCINST_INIT) {
+ 			mfc_ctx_err("Decoding not initialised\n");
+@@ -1222,7 +1271,7 @@ static int __mfc_dec_get_ctrl_val(struct mfc_ctx *ctx, struct v4l2_control *ctrl
+ 
+ 		if (core_ctx->state >= MFCINST_HEAD_PARSED &&
+ 		    core_ctx->state < MFCINST_ABORT) {
+-			ctrl->value = ctx->dpb_count;
++			ctrl->value = mfc_dec_min_capture_buffers(ctx);
+ 		} else {
+ 			mfc_ctx_err("Decoding not initialised\n");
+ 			return -EINVAL;
+@@ -1525,6 +1574,15 @@ static int mfc_dec_g_selection(struct file *file, void *priv,
+ 
+ 	if (s->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
+ 		return -EINVAL;
++	if (s->target != V4L2_SEL_TGT_COMPOSE &&
++	    s->target != V4L2_SEL_TGT_COMPOSE_DEFAULT &&
++	    s->target != V4L2_SEL_TGT_COMPOSE_BOUNDS)
++		return -EINVAL;
++	if (s->target == V4L2_SEL_TGT_COMPOSE_BOUNDS) {
++		s->r = (struct v4l2_rect){ .width = ctx->img_width,
++					  .height = ctx->img_height };
++		return 0;
++	}
+ 
+ 	core = mfc_get_main_core_wait(dev, ctx);
+ 	core_ctx = core->core_ctx[ctx->num];
+@@ -1591,9 +1649,14 @@ static int mfc_dec_g_ext_ctrls(struct file *file, void *priv,
+ 	int i;
+ 	int ret = 0;
+ 
+-	if (f->which != V4L2_CTRL_CLASS_CODEC &&
+-	    f->which != V4L2_CTRL_WHICH_CUR_VAL)
++	/* V4L2 converts G_CTRL to a request in the control's class. */
++	if (f->which == V4L2_CTRL_CLASS_USER) {
++		if (f->count != 1 || f->controls[0].id != V4L2_CID_MIN_BUFFERS_FOR_CAPTURE)
++			return -EINVAL;
++	} else if (f->which != V4L2_CTRL_CLASS_CODEC &&
++		   f->which != V4L2_CTRL_WHICH_CUR_VAL) {
+ 		return -EINVAL;
++	}
+ 
+ 	for (i = 0; i < f->count; i++) {
+ 		ext_ctrl = (f->controls + i);
+@@ -1644,7 +1707,75 @@ static int mfc_dec_s_ext_ctrls(struct file *file, void *priv,
+ }
+ 
+ /* v4l2_ioctl_ops */
++static int mfc_dec_try_decoder_cmd(struct file *file, void *priv,
++				   struct v4l2_decoder_cmd *cmd)
++{
++	if (cmd->flags)
++		return -EINVAL;
++	if (cmd->cmd == V4L2_DEC_CMD_STOP)
++		return cmd->stop.pts ? -EINVAL : 0;
++	if (cmd->cmd == V4L2_DEC_CMD_START)
++		return 0;
++	return -EINVAL;
++}
++
++static int mfc_dec_decoder_cmd(struct file *file, void *priv,
++			       struct v4l2_decoder_cmd *cmd)
++{
++	struct mfc_ctx *ctx = fh_to_mfc_ctx(file->private_data);
++	struct mfc_dec *dec = ctx->dec_priv;
++	enum mfc_dec_drain_state state;
++	int ret;
++
++	ret = mfc_dec_try_decoder_cmd(file, priv, cmd);
++	if (ret)
++		return ret;
++	if (!vb2_is_streaming(&ctx->vq_src) || !vb2_is_streaming(&ctx->vq_dst))
++		return 0;
++
++	state = READ_ONCE(dec->drain_state);
++	if (state == MFC_DEC_DRAINING)
++		return -EBUSY;
++	if (cmd->cmd == V4L2_DEC_CMD_STOP && state == MFC_DEC_RUNNING)
++		WRITE_ONCE(dec->drain_state, MFC_DEC_DRAINING);
++	else if (cmd->cmd == V4L2_DEC_CMD_START && state == MFC_DEC_STOPPED) {
++		vb2_clear_last_buffer_dequeued(&ctx->vq_dst);
++		mfc_move_buf_all(ctx, &ctx->src_buf_ready_queue, &dec->deferred_src,
++				 MFC_QUEUE_ADD_BOTTOM);
++		WRITE_ONCE(dec->drain_state, MFC_DEC_RUNNING);
++	}
++	mfc_rm_request_work(ctx->dev, MFC_WORK_TRY, ctx);
++	return 0;
++}
++
++static int mfc_dec_subscribe_event(struct v4l2_fh *fh,
++				   const struct v4l2_event_subscription *sub)
++{
++	if (sub->type == V4L2_EVENT_SOURCE_CHANGE)
++		return v4l2_src_change_event_subscribe(fh, sub);
++	if (sub->type == V4L2_EVENT_EOS)
++		return v4l2_event_subscribe(fh, sub, 2, NULL);
++	return -EINVAL;
++}
++
++static int mfc_dec_expbuf(struct file *file, void *priv,
++			  struct v4l2_exportbuffer *buffer)
++{
++	struct mfc_ctx *ctx = fh_to_mfc_ctx(file->private_data);
++
++	if (buffer->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE)
++		return vb2_expbuf(&ctx->vq_dst, buffer);
++	if (buffer->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE)
++		return vb2_expbuf(&ctx->vq_src, buffer);
++	return -EINVAL;
++}
++
+ static const struct v4l2_ioctl_ops mfc_dec_ioctl_ops = {
++	.vidioc_subscribe_event         = mfc_dec_subscribe_event,
++	.vidioc_unsubscribe_event       = v4l2_event_unsubscribe,
++	.vidioc_expbuf                  = mfc_dec_expbuf,
++	.vidioc_decoder_cmd             = mfc_dec_decoder_cmd,
++	.vidioc_try_decoder_cmd         = mfc_dec_try_decoder_cmd,
+ 	.vidioc_querycap		= mfc_dec_querycap,
+ 	.vidioc_enum_fmt_vid_cap	= mfc_dec_enum_fmt_vid_cap_mplane,
+ 	.vidioc_enum_fmt_vid_out	= mfc_dec_enum_fmt_vid_out_mplane,
+diff --git a/drivers/media/platform/exynos/mfc/mfc_dec_vb2.c b/drivers/media/platform/exynos/mfc/mfc_dec_vb2.c
+index afcae66..3bda679 100644
+--- a/drivers/media/platform/exynos/mfc/mfc_dec_vb2.c
++++ b/drivers/media/platform/exynos/mfc/mfc_dec_vb2.c
+@@ -57,7 +57,8 @@ static int mfc_dec_queue_setup(struct vb2_queue *vq,
+ 			*buf_count = MFC_MAX_BUFFERS;
+ 
+ 		/* need to use minimum size to prevent qbuf fail */
+-		psize[0] = 1;
++		psize[0] = vq->memory == V4L2_MEMORY_MMAP ?
++			ctx->dec_priv->src_buf_size : 1;
+ 		alloc_devs[0] = dev->dma_device;
+ 	/* Video capture for decoding (destination)
+ 	 * this can be set after the header was parsed */
+@@ -77,7 +78,9 @@ static int mfc_dec_queue_setup(struct vb2_queue *vq,
+ 			alloc_devs[0] = dev->dma_device;
+ 		} else {
+ 			for (i = 0; i < ctx->dst_fmt->num_planes; i++) {
+-				psize[i] = ctx->min_dpb_size[i];
++				psize[i] = max(ctx->min_dpb_size[i], raw->plane_size[i]);
++				if (IS_2BIT_NEED(ctx))
++					psize[i] = max_t(unsigned int, psize[i], raw->plane_size[i] + raw->plane_size_2bits[i]);
+ 				alloc_devs[i] = dev->dma_device;
+ 			}
+ 		}
+@@ -293,6 +296,10 @@ static void mfc_dec_stop_streaming(struct vb2_queue *q)
+ 	mfc_ctx_info("dec stop_streaming is called, type : %d\n", q->type);
+ 	MFC_TRACE_CTX("** DEC streamoff(type:%d)\n", q->type);
+ 
++	if (V4L2_TYPE_IS_OUTPUT(q->type)) {
++		WRITE_ONCE(ctx->dec_priv->drain_state, MFC_DEC_RUNNING);
++		mfc_cleanup_queue(&ctx->buf_queue_lock, &ctx->dec_priv->deferred_src);
++	}
+ 	mfc_rm_instance_dec_stop(dev, ctx, q->type);
+ }
+ 
+@@ -316,13 +323,16 @@ static void mfc_dec_buf_queue(struct vb2_buffer *vb)
+ 				buf->addr[0][0]);
+ 		mutex_unlock(&ctx->cpb_mutex);
+ 
+-		if (vb->memory == V4L2_MEMORY_DMABUF && !ctx->is_drm &&
++		if (!ctx->is_drm &&
+ 			mfc_rm_query_state(ctx, SMALLER, MFCINST_HEAD_PARSED))
+ 			stream_vir = vb2_plane_vaddr(vb, 0);
+ 
+ 		buf->vir_addr = stream_vir;
+ 
+-		mfc_add_tail_buf(ctx, &ctx->src_buf_ready_queue, buf);
++		if (READ_ONCE(dec->drain_state) == MFC_DEC_RUNNING)
++			mfc_add_tail_buf(ctx, &ctx->src_buf_ready_queue, buf);
++		else
++			mfc_add_tail_buf(ctx, &dec->deferred_src, buf);
+ 
+ 		if (debug_ts == 1)
+ 			mfc_ctx_info("[TS] framerate: %ld, timestamp: %lld\n",
+@@ -338,8 +348,7 @@ static void mfc_dec_buf_queue(struct vb2_buffer *vb)
+ 					ctx->num, vb->index, i, buf->addr[0][i]);
+ 		mfc_store_dpb(ctx, vb);
+ 
+-		if ((vb->memory == V4L2_MEMORY_USERPTR || vb->memory == V4L2_MEMORY_DMABUF) &&
+-				mfc_is_queue_count_same(&ctx->buf_queue_lock,
++		if (mfc_is_queue_count_same(&ctx->buf_queue_lock,
+ 					&ctx->dst_buf_queue, dec->total_dpb_count))
+ 			ctx->capture_state = QUEUE_BUFS_MMAPED;
+ 
+diff --git a/drivers/media/platform/exynos/mfc/mfc_mem.c b/drivers/media/platform/exynos/mfc/mfc_mem.c
+index 4e5d6d8..72ede30 100644
+--- a/drivers/media/platform/exynos/mfc/mfc_mem.c
++++ b/drivers/media/platform/exynos/mfc/mfc_mem.c
+@@ -292,6 +292,15 @@ void mfc_get_iovmm(struct mfc_ctx *ctx, struct vb2_buffer *vb, struct dpb_table
+ 		call_dop(dev, dump_and_stop_debug_mode, dev);
+ 	}
+ 
++	/* The CAPTURE queue keeps MMAP buffers mapped until STREAMOFF. */
++	if (vb->memory == V4L2_MEMORY_MMAP) {
++		for (i = 0; i < ctx->dst_fmt->mem_planes; i++)
++			dpb[index].addr[i] = mfc_mem_get_daddr_vb(vb, i);
++		dpb[index].paddr = mfc_buf->paddr;
++		dpb[index].mapcnt++;
++		return;
++	}
++
+ 	for (i = 0; i < ctx->dst_fmt->mem_planes; i++) {
+ 		mem_get_count++;
+ 
+diff --git a/drivers/media/platform/exynos/mfc/mfc_mem.h b/drivers/media/platform/exynos/mfc/mfc_mem.h
+index 6161ad6..411c16f 100644
+--- a/drivers/media/platform/exynos/mfc/mfc_mem.h
++++ b/drivers/media/platform/exynos/mfc/mfc_mem.h
+@@ -29,7 +29,7 @@ extern void vb2_dma_sg_set_map_attr(void *mem_priv, unsigned long attr);
+ 
+ /* Offset base used to differentiate between CAPTURE and OUTPUT
+ *  while mmaping */
+-#define DST_QUEUE_OFF_BASE      (TASK_SIZE / 2)
++#define DST_QUEUE_OFF_BASE      (1UL << 30)
+ 
+ static inline dma_addr_t mfc_mem_get_daddr_vb(
+ 	struct vb2_buffer *vb, unsigned int n)
+diff --git a/drivers/media/platform/exynos/mfc/mfc_queue.c b/drivers/media/platform/exynos/mfc/mfc_queue.c
+index 49d1d8f..1608378 100644
+--- a/drivers/media/platform/exynos/mfc/mfc_queue.c
++++ b/drivers/media/platform/exynos/mfc/mfc_queue.c
+@@ -863,7 +863,8 @@ void mfc_store_dpb(struct mfc_ctx *ctx, struct vb2_buffer *vb)
+ 		if (dec->dpb[index].paddr == mfc_buf->paddr) {
+ 			mfc_debug(2, "[DPB] DPB[%d] is same %pap(used: %#lx)\n",
+ 					index, &dec->dpb[index].paddr, dec->dynamic_used);
+-			ret = __mfc_update_dpb_fd(ctx, vb, index);
++			if (vb->memory == V4L2_MEMORY_DMABUF)
++				ret = __mfc_update_dpb_fd(ctx, vb, index);
+ 		} else {
+ 			snprintf(dev->dev_crash_info, MFC_CRASH_INFO_LEN,
+ 					"[DPB] wrong assign dpb index\n");
+diff --git a/drivers/media/platform/exynos/mfc/mfc_sync.c b/drivers/media/platform/exynos/mfc/mfc_sync.c
+index 36e0fc0..33c41fb 100644
+--- a/drivers/media/platform/exynos/mfc/mfc_sync.c
++++ b/drivers/media/platform/exynos/mfc/mfc_sync.c
+@@ -393,7 +393,9 @@ int __mfc_dec_ctx_ready_set_bit(struct mfc_core_ctx *core_ctx,
+ 
+ 	/* Context is to decode a frame */
+ 	else if (core_ctx->state == MFCINST_RUNNING &&
+-		ctx->wait_state == WAIT_NONE && src_buf_queue_greater_than_0 &&
++		ctx->wait_state == WAIT_NONE &&
++		(src_buf_queue_greater_than_0 ||
++		 READ_ONCE(ctx->dec_priv->drain_state) == MFC_DEC_DRAINING) &&
+ 		dst_buf_queue_check_available)
+ 		is_ready = 1;
+ 

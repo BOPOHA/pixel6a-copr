@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Start the Pixel 6a H.264 hardware decoder
+Requires=pixel6a-cpu-guard.service
+After=pixel6a-cpu-guard.service
+Before=greetd.service
+ConditionKernelCommandLine=!pixel6a.nomfc
+ConditionPathExists=/usr/lib/firmware/pixel6a-mfc/mfc_fw.bin
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/pixel6a-mfc-start
+RemainAfterExit=yes
+TimeoutStartSec=30s
+
+[Install]
+WantedBy=multi-user.target
