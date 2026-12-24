@@ -66,6 +66,13 @@ Build it once per package version. Each Fedora image installs the same RPM.
 The image builder still creates an initramfs for its installed kernel.
 COPR builds the package from Git. Phone tests remain.
 
+## Hardware runtime package
+
+[pixel6a-runtime](drivers/pixel6a-runtime/README.md) supplies protected
+battery startup, the 80 percent charge policy, and Wi-Fi startup.
+It uses existing signed driver RPMs. Stock firmware stays local.
+The package contains no private network connection or calibration records.
+
 ## Public builds
 
 Push the source commit before a COPR build. Sync package entries from

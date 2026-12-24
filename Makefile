@@ -10,7 +10,7 @@ top := $(CURDIR)/build/rpm
 source := $(CURDIR)/build/linux-7.3.tar.xz
 package ?= kernel-pixel6a
 kernel_source := $(source)
-ifeq ($(package),pixel6a-boot-support)
+ifneq ($(filter pixel6a-boot-support pixel6a-runtime,$(package)),)
 kernel_source :=
 endif
 spec ?= drivers/$(package)/$(package).spec

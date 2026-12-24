@@ -1,0 +1,36 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: MIT
+set -euo pipefail
+
+action=${1:-apply}
+[[ $action == apply || $action == status || $action == inhibit ]]
+[[ -f /.pixel6a-fedora-root ]]
+grep -aq google,gs101-bluejay /sys/firmware/devicetree/base/compatible
+charger=/sys/class/power_supply/max77759-charger/charge_behaviour
+battery=/sys/class/power_supply/max170xx_battery
+[[ -w $charger ]] || { printf 'The kernel has no charge-behaviour control.\n' >&2; exit 2; }
+capacity=unknown
+temperature=unknown
+[[ ! -r $battery/capacity ]] || capacity=$(< "$battery/capacity")
+[[ ! -r $battery/temp ]] || temperature=$(< "$battery/temp")
+current=$(< "$charger")
+if [[ $action == status ]]; then
+    printf 'Capacity: %s%%. Temperature: %s tenths C. Behaviour: %s.\n' \
+        "$capacity" "$temperature" "$current"
+    exit 0
+fi
+
+behaviour=inhibit-charge
+if [[ $action == apply && $capacity =~ ^[0-9]+$ && $temperature =~ ^-?[0-9]+$ ]] &&
+    (( capacity <= 100 && temperature >= 100 && temperature < 400 )); then
+    if (( capacity < 78 )); then
+        behaviour=auto
+    elif (( capacity < 80 )) && [[ $current == *'[auto]'* ]]; then
+        behaviour=auto
+    fi
+fi
+printf '%s\n' "$behaviour" > "$charger"
+[[ $(< "$charger") == *"[$behaviour]"* ]] ||
+    { printf 'The charge behaviour readback failed.\n' >&2; exit 1; }
+printf 'Charge limit: 80%%. Resume below 78%%. Capacity: %s%%. Temperature: %s tenths C. Behaviour: %s.\n' \
+    "$capacity" "$temperature" "$behaviour"

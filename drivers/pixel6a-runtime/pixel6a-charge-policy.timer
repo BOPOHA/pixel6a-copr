@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Check the Pixel 6a charge limit
+
+[Timer]
+OnBootSec=10s
+OnUnitActiveSec=30s
+AccuracySec=1s
+Unit=pixel6a-charge-policy.service
+
+[Install]
+WantedBy=timers.target

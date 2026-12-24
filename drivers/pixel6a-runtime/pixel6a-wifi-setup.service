@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Start Pixel 6a Wi-Fi with one station interface
+ConditionKernelVersion=7.3.0-pixel6a.51.fc45.aarch64
+Requires=NetworkManager.service
+After=NetworkManager.service sshd.service
+Wants=sshd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/pixel6a/wifi-setup.sh
+RemainAfterExit=yes
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

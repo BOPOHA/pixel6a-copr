@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Initialize the Pixel 6a battery gauge with charge protection
+ConditionKernelVersion=7.3.0-pixel6a.51.fc45.aarch64
+Wants=sshd.service pixel6a-charge-policy.timer
+After=systemd-udev-trigger.service sshd.service
+Before=pixel6a-cpu-guard.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/pixel6a/battery-setup.sh
+RemainAfterExit=yes
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target

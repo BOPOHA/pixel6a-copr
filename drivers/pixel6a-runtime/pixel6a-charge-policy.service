@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Apply the Pixel 6a charge limit
+After=systemd-udev-trigger.service
+ConditionPathExists=/sys/class/power_supply/max77759-charger/charge_behaviour
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/pixel6a/charge-policy apply
+TimeoutStartSec=10
