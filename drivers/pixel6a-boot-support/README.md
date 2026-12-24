@@ -23,6 +23,11 @@ The package must be available in COPR before `pixel6a-builder` can build images.
 ## USB networking
 
 The initramfs starts an ECM USB network device by default.
+Release 1-5 sets its interface name pattern to `p6a-usb%d`.
+Linux 7.3 requires exactly one `%d` in this setting.
+The kernel creates `p6a-usb0` when the first function starts.
+A fixed `p6a-usb0` setting fails before the gadget binds to the USB controller.
+The rule is in [Linux 7.3 `gether_set_ifname`](https://github.com/torvalds/linux/blob/v7.3/drivers/usb/gadget/function/u_ether.c).
 The installed system uses the same device and address.
 The initramfs unit does not disconnect USB when systemd starts the installed system.
 The installed unit keeps an existing matching device when it starts.

@@ -62,7 +62,7 @@ if [[ -z $(< "$gadget/UDC") ]]; then
     printf 'Pixel 6a USB network\n' > "$gadget/strings/0x409/product"
     printf '02:00:00:42:00:01\n' > "$gadget/functions/$mode.0/dev_addr"
     printf '02:00:00:42:00:02\n' > "$gadget/functions/$mode.0/host_addr"
-    printf 'p6a-usb0\n' > "$gadget/functions/$mode.0/ifname"
+    printf '%s\n' 'p6a-usb%d' > "$gadget/functions/$mode.0/ifname"
     if [[ ! -L $gadget/configs/c.1/network ]]; then
         ln -s "$gadget/functions/$mode.0" "$gadget/configs/c.1/network"
     fi
