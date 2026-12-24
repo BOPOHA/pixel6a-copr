@@ -44,9 +44,24 @@ The host can need administrator permission to change its network configuration.
 The image build still runs without host root access.
 USB networking supports SSH, file transfer, and other IP services.
 It does not supply DHCP or Internet sharing by default.
-SSH starts after the installed system boots. It does not start in the initramfs.
+Release 1-3 also supplies an optional SSH server for the initramfs.
+The builder enables it when it has an authorized public key.
 Configure an SSH public key for user `pixel6a` before an SSH login.
 The builder does not supply login credentials.
+
+## Initramfs SSH
+
+Set `PIXEL6A_AUTHORIZED_KEYS` to an authorized public key file before dracut runs.
+Set `PIXEL6A_SSH_HOST_KEY` to an Ed25519 private host key file.
+The module copies both files into the initramfs. It also installs the SSH server,
+its session and authentication helpers, and boot diagnostic commands.
+The RPM contains no keys.
+
+SSH listens only on `172.16.42.1`. It accepts root public key authentication.
+Password authentication, PAM, and forwarding are disabled.
+The SSH unit starts after USB networking. It stops before the root switch.
+Use the builder's `known_hosts` file for strict host key checks.
+SSH cannot run if the kernel or initramfs fails before the USB service starts.
 
 Set one USB mode in `pixel6a-builder/config/boot.cmdline`, then build new images:
 

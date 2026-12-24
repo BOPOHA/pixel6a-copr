@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Start SSH on the Pixel 6a USB link
+DefaultDependencies=no
+Requires=pixel6a-usb.service
+After=pixel6a-usb.service
+Conflicts=initrd-switch-root.target shutdown.target
+Before=initrd-switch-root.target shutdown.target
+
+[Service]
+RuntimeDirectory=sshd
+ExecStart=/usr/bin/sshd -D -e -f /etc/ssh/pixel6a-sshd_config
+Restart=on-failure
+RestartSec=2s

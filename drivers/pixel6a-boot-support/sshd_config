@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+ListenAddress 172.16.42.1
+HostKey /etc/ssh/ssh_host_ed25519_key
+AuthorizedKeysFile /root/.ssh/authorized_keys
+AuthenticationMethods publickey
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin prohibit-password
+UsePAM no
+DisableForwarding yes
+UseDNS no

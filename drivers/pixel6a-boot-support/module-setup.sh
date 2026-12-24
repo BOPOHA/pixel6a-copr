@@ -3,6 +3,9 @@
 
 check() {
     require_binaries bash ip blkid blockdev || return 1
+    if [[ -n ${PIXEL6A_AUTHORIZED_KEYS:-} ]]; then
+        require_binaries sshd /usr/libexec/openssh/sshd-session /usr/libexec/openssh/sshd-auth || return 1
+    fi
 }
 
 depends() {
@@ -30,4 +33,27 @@ install() {
     # Keep all UFS partitions read-only until root verification passes.
     command install -D -m 0644 "$moddir/99-pixel6a-storage.rules" \
         "$initdir/etc/udev/rules.d/99-pixel6a-storage.rules"
+
+    [[ -n ${PIXEL6A_AUTHORIZED_KEYS:-} ]] || return 0
+    [[ -s $PIXEL6A_AUTHORIZED_KEYS && -s ${PIXEL6A_SSH_HOST_KEY:-} ]] || {
+        dfatal 'Initramfs SSH needs an authorized key and a host key.'
+        return 1
+    }
+    inst_multiple sshd /usr/libexec/openssh/sshd-session /usr/libexec/openssh/sshd-auth \
+        cat ls grep sed head tail dmesg lsblk findmnt uname date
+    inst_dir /usr/share/empty.sshd /run/sshd
+    command install -d -m 0700 "$initdir/root" "$initdir/root/.ssh"
+    command install -D -m 0600 "$PIXEL6A_AUTHORIZED_KEYS" "$initdir/root/.ssh/authorized_keys"
+    command install -D -m 0600 "$PIXEL6A_SSH_HOST_KEY" "$initdir/etc/ssh/ssh_host_ed25519_key"
+    command install -D -m 0644 "$moddir/sshd_config" "$initdir/etc/ssh/pixel6a-sshd_config"
+    command install -D -m 0644 "$moddir/pixel6a-sshd.service" "$initdir$systemdsystemunitdir/pixel6a-sshd.service"
+    ln -s ../pixel6a-sshd.service "$initdir$systemdsystemunitdir/initrd.target.wants/"
+    grep -q '^root:' "$initdir/etc/passwd" ||
+        printf '%s\n' 'root:x:0:0:root:/root:/bin/bash' >> "$initdir/etc/passwd"
+    grep -q '^sshd:' "$initdir/etc/passwd" ||
+        printf '%s\n' 'sshd:x:74:74:SSH server:/usr/share/empty.sshd:/usr/sbin/nologin' >> "$initdir/etc/passwd"
+    grep -q '^root:' "$initdir/etc/group" || printf '%s\n' 'root:x:0:' >> "$initdir/etc/group"
+    grep -q '^sshd:' "$initdir/etc/group" || printf '%s\n' 'sshd:x:74:' >> "$initdir/etc/group"
+    printf 'root:*:1:0:99999:7:::\nsshd:*:1:0:99999:7:::\n' > "$initdir/etc/shadow"
+    chmod 0600 "$initdir/etc/shadow"
 }
