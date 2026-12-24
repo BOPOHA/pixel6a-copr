@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Set up tested Pixel 6a CPU cooling
+ConditionPathExists=/.pixel6a-fedora-root
+ConditionKernelVersion=7.3.0-pixel6a.51.fc45.aarch64
+After=sshd.service
+Wants=sshd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/pixel6a/cpu-setup.sh
+RemainAfterExit=yes
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

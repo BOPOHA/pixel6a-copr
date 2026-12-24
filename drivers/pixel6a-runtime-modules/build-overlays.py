@@ -16,5 +16,5 @@ for source, header, array in (
     data = blob.read_bytes()
     rows = [', '.join(f'0x{byte:02x}' for byte in data[index:index + 12])
             for index in range(0, len(data), 12)]
-    Path(header).write_text(f'static const unsigned char {array}[] = {{\n'
+    Path(header).write_text(f'static const unsigned char {array}[] __aligned(8) = {{\n'
                             + ',\n'.join(rows) + '\n};\n')

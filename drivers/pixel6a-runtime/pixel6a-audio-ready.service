@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Restore protected Pixel 6a audio after driver startup
+ConditionPathExists=/.pixel6a-fedora-root
+Requires=pixel6a-audio-setup.service greetd.service
+After=greetd.service
+Requires=pixel6a-display-setup.service pixel6a-gpu-setup.service pixel6a-camera-gpio-setup.service
+After=pixel6a-audio-setup.service pixel6a-camera-gpio-setup.service
+After=pixel6a-display-setup.service pixel6a-gpu-setup.service
+After=pixel6a-wifi-setup.service pixel6a-bluetooth-setup.service pixel6a-nfc-setup.service
+
+[Service]
+Type=oneshot
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+ExecStart=/usr/libexec/pixel6a/audio-state.py restore
+ExecStop=/usr/libexec/pixel6a/audio-state.py save
+RemainAfterExit=yes
+TimeoutStartSec=45
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

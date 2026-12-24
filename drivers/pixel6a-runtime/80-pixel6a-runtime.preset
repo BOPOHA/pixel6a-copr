@@ -1,3 +1,16 @@
+enable pixel6a-audio-ready.service
+enable pixel6a-audio-setup.service
+enable pixel6a-audio-state.service
 enable pixel6a-battery-setup.service
+enable pixel6a-bluetooth-setup.service
+enable pixel6a-camera-gpio-setup.service
 enable pixel6a-charge-policy.timer
+enable pixel6a-cpu-guard.service
+enable pixel6a-cpu-setup.service
+enable pixel6a-display-setup.service
+enable pixel6a-display-wake.service
+enable pixel6a-gpu-monitor.service
+enable pixel6a-gpu-setup.service
+enable pixel6a-media-keys.service
+enable pixel6a-nfc-setup.service
 enable pixel6a-wifi-setup.service

@@ -1,0 +1,161 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: MIT
+"""Restore and save the protected speaker and media-role volume settings."""
+from pathlib import Path
+import json
+import math
+import os
+import subprocess
+import sys
+import time
+
+STATE = Path('/var/lib/pixel6a/audio-state.json')
+TRANSITION = Path('/run/pixel6a-audio-transition')
+CALIBRATION = Path('/run/pixel6a-speaker-calibration-ready')
+SPEAKER = 'alsa_output.platform-pixel6a-aoc-card.HiFi__Speaker__sink'
+ROLE_PREFIX = 'input.loopback.sink.role.'
+ROLES = ('multimedia', 'notification', 'phone', 'alarm', 'ringtone', 'alert')
+
+
+def command(*args):
+    if args[0] in ('pw-dump', 'wpctl') or (args[0] == 'systemctl' and '--user' in args):
+        args = ('runuser', '-u', 'pixel6a', '--', 'env',
+                'XDG_RUNTIME_DIR=/run/user/1000',
+                'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus', *args)
+    return subprocess.check_output(args, text=True, timeout=8)
+
+
+def protected():
+    return CALIBRATION.is_file() and CALIBRATION.read_text().strip() == 'verified'
+
+
+def nodes():
+    result = {}
+    for item in json.loads(command('pw-dump')):
+        info = item.get('info', {})
+        props = info.get('props', {})
+        name = props.get('node.name', '')
+        if props.get('media.class') != 'Audio/Sink':
+            continue
+        if name != SPEAKER and name not in {ROLE_PREFIX + role for role in ROLES}:
+            continue
+        for parameters in info.get('params', {}).get('Props', []):
+            channels = parameters.get('channelVolumes')
+            if channels:
+                volume = min(1, max(0, max(channels) ** (1 / 3)))
+                result[name] = {'id': item['id'], 'volume': round(volume, 4),
+                                'mute': bool(parameters.get('mute', False))}
+                break
+    if SPEAKER not in result or ROLE_PREFIX + 'multimedia' not in result:
+        raise RuntimeError('The speaker and multimedia nodes must be available.')
+    return result
+
+
+def valid_setting(setting):
+    volume = setting.get('volume')
+    return (type(volume) in (float, int) and math.isfinite(volume)
+            and 0 <= volume <= 1 and type(setting.get('mute')) is bool)
+
+
+def load():
+    source = STATE if STATE.exists() else Path('/usr/share/pixel6a/audio-defaults.json')
+    if not source.exists():
+        return {}
+    data = json.loads(source.read_text())
+    if (not isinstance(data, dict) or data.get('version') != 1
+            or not isinstance(data.get('nodes'), dict)):
+        raise ValueError('The saved audio state is invalid.')
+    for name, setting in data['nodes'].items():
+        if name != SPEAKER and name not in {ROLE_PREFIX + role for role in ROLES}:
+            raise ValueError('The saved audio node is unsupported.')
+        if not isinstance(setting, dict) or not valid_setting(setting):
+            raise ValueError('The saved audio volume or mute setting is invalid.')
+    return data['nodes']
+
+
+def save():
+    if TRANSITION.exists() or not protected():
+        return
+    data = {'version': 1, 'nodes': {name: {key: value for key, value in setting.items()
+                                          if key != 'id'}
+                                   for name, setting in nodes().items()}}
+    text = json.dumps(data, sort_keys=True) + '\n'
+    STATE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if STATE.exists() and STATE.read_text() == text:
+        return
+    temporary = STATE.with_suffix('.json.tmp')
+    with temporary.open('w') as stream:
+        os.chmod(temporary, 0o600)
+        stream.write(text)
+        stream.flush()
+        os.fsync(stream.fileno())
+    temporary.replace(STATE)
+
+
+def restore():
+    if not protected():
+        raise RuntimeError('Verified speaker calibration is required.')
+    saved = load()
+    for attempt in range(30):
+        try:
+            for unit in ('gnome-session-initialized.target', 'mobi.phosh.Shell.service',
+                         'org.gnome.SettingsDaemon.MediaKeys.service'):
+                command('systemctl', '--user', 'is-active', '--quiet', unit)
+            current = nodes()
+            break
+        except (RuntimeError, subprocess.SubprocessError):
+            if attempt == 29:
+                raise
+            time.sleep(0.3)
+    command('wpctl', 'set-default', str(current[SPEAKER]['id']))
+    for setting in current.values():
+        command('wpctl', 'set-mute', str(setting['id']), '1')
+    for name, setting in current.items():
+        default = 1.0 if name == SPEAKER else 0.35
+        target = saved.get(name, {'volume': default, 'mute': False})
+        command('wpctl', 'set-volume', str(setting['id']), str(target['volume']))
+    for prefix in ('', 'R '):
+        firmware = command('amixer', '-c0', 'cget', 'name=' + prefix + 'DSP1 Firmware')
+        preload = command('amixer', '-c0', 'cget', 'name=' + prefix + 'DSP1 Preload Switch')
+        digital = command('amixer', '-c0', 'cget', 'name=' + prefix + 'Digital PCM Volume')
+        if ('values=9' not in firmware or 'values=on' not in preload
+                or 'values=817' not in digital):
+            raise RuntimeError('Active amplifier protection firmware is required.')
+    for control, value in (('PCM Playback Volume', '1000'),
+                           ('TDM_0_RX Mixer EP2', '1'),
+                           ('PCM Playback Switch', '1'),
+                           ('AMP PCM Gain', '0'), ('R AMP PCM Gain', '0'),
+                           ('Main AMP Enable Switch', '1'),
+                           ('R Main AMP Enable Switch', '1')):
+        command('amixer', '-q', '-c0', 'cset', 'name=' + control, value)
+    for name, setting in current.items():
+        target = saved.get(name, {'volume': 1.0 if name == SPEAKER else 0.35,
+                                  'mute': False})
+        command('wpctl', 'set-mute', str(setting['id']), '1' if target['mute'] else '0')
+    TRANSITION.unlink(missing_ok=True)
+    save()
+    print('The protected audio settings are restored.', flush=True)
+
+
+def main():
+    if not Path('/.pixel6a-fedora-root').is_file() or os.geteuid() != 0:
+        raise SystemExit('Use the protected Fedora hardware service.')
+    os.environ['XDG_RUNTIME_DIR'] = '/run/user/1000'
+    action = sys.argv[1]
+    if action == 'restore':
+        restore()
+    elif action == 'save':
+        save()
+    elif action == 'watch':
+        while True:
+            try:
+                save()
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+                print(str(error), flush=True)
+            time.sleep(1)
+    else:
+        raise SystemExit('Use restore, save, or watch.')
+
+
+if __name__ == '__main__':
+    main()

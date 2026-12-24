@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime-modules
 Version:        1
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Checked Bluejay hardware nodes for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -34,6 +34,7 @@ BuildRequires:  lld
 BuildRequires:  make
 BuildRequires:  kmod
 BuildRequires:  dtc
+BuildRequires:  binutils
 BuildRequires:  python3
 BuildRequires:  gcc
 BuildRequires:  mesa-libEGL-devel
@@ -75,6 +76,16 @@ for module in *.ko; do
     test "$(modinfo -F vermagic "$module" | cut -d ' ' -f1)" = '%{kver}'
 done
 test "$(find . -maxdepth 1 -name '*.ko' | wc -l)" = 7
+python3 - <<'PYTHON'
+from pathlib import Path
+import subprocess
+for module in Path('.').glob('*.ko'):
+    symbols = subprocess.check_output(['readelf', '-sW', str(module)], text=True)
+    for line in symbols.splitlines():
+        fields = line.split()
+        if fields and fields[-1] in {'thermal_fdt', 'gsa_fdt', 'bluejay_bt_speed', 'display_dsi_fdt', 'gpu_fdt'}:
+            assert int(fields[1], 16) & 7 == 0, (module, line)
+PYTHON
 
 %post
 /usr/sbin/depmod -a %{kver} || :
@@ -90,6 +101,9 @@ test "$(find . -maxdepth 1 -name '*.ko' | wc -l)" = 7
 %{_datadir}/pixel6a/runtime/
 
 %changelog
+* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-2
+- Align Device Tree data to eight bytes for the kernel header check.
+
 * Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-1
 - Build the missing hardware node modules and GPU check from source.
 - Keep exact kernel requirements and explicit hardware startup.

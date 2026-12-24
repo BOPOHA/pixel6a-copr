@@ -1,13 +1,19 @@
 # Pixel 6a hardware runtime
 
-This RPM supplies protected battery and Wi-Fi startup for Fedora 45.
+This RPM supplies protected hardware startup for Fedora 45.
 It uses the existing driver RPMs for exact kernel 51.
 It contains no copied kernel modules or device firmware.
 
 The startup source comes from `pixel6a-private/device/runtime/`.
 The charge policy comes from `pixel6a-image/device/ram/charge-policy.sh`.
-The original MIT license is retained. The installed paths use
+The original MIT license is retained. Release 1-2 adds CPU protection, audio, Bluetooth, native display, GPU,
+NFC, camera GPIO, media keys, and display wake. The installed paths use
 `/usr/libexec/pixel6a/`. The Wi-Fi helper has no saved network identifier.
+The runtime module package requires release 1-2 for eight-byte Device Tree
+alignment. All firmware stays local. Audio reads factory calibration from
+the device persist partition with `ro,noload`. AOC loads once per boot.
+Native display and GPU startup retain live Device Tree checks and fixed
+GPU rates. The desktop selects GLES2 only after the GPU shader check passes.
 Normal startup uses bounded systemd services. Hardware tests must use a
 separate 180-second recovery timer.
 

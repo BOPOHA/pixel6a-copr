@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Start Pixel 6a Bluetooth with mouse input support
+ConditionPathExists=/.pixel6a-fedora-root
+ConditionKernelVersion=7.3.0-pixel6a.51.fc45.aarch64
+After=sshd.service
+Wants=sshd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/pixel6a/bluetooth-setup.sh
+RemainAfterExit=yes
+TimeoutStartSec=150
+
+[Install]
+WantedBy=multi-user.target

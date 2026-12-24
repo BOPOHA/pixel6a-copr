@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Register the tested Pixel 6a camera GPIO interface
+ConditionPathExists=/.pixel6a-fedora-root
+ConditionKernelVersion=7.3.0-pixel6a.51.fc45.aarch64
+Requires=sshd.service pixel6a-cpu-guard.service pixel6a-gpu-setup.service
+After=sshd.service pixel6a-cpu-guard.service pixel6a-gpu-setup.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/pixel6a/camera-gpio-setup.sh
+RemainAfterExit=yes
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target

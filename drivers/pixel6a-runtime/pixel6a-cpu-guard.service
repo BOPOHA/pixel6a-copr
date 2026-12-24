@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Guard adaptive Pixel 6a CPU frequency limits
+ConditionKernelVersion=7.3.0-pixel6a.51.fc45.aarch64
+Requires=pixel6a-cpu-setup.service
+Wants=pixel6a-battery-setup.service
+After=pixel6a-cpu-setup.service pixel6a-battery-setup.service
+
+[Service]
+Type=notify
+ExecStart=/usr/libexec/pixel6a/cpu-guard.py
+ExecStopPost=/usr/libexec/pixel6a/cpu-limit.sh
+WatchdogSec=5
+LimitCORE=0
+Restart=on-failure
+# Keep the display session active while the guard restores the CPU limits.
+RestartMode=direct
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

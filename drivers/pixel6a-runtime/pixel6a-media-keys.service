@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Handle Pixel 6a volume keys in the Phosh session
+After=greetd.service pixel6a-audio-ready.service
+Requires=pixel6a-audio-ready.service
+BindsTo=greetd.service
+
+[Service]
+Type=simple
+NoNewPrivileges=yes
+ExecStart=/usr/libexec/pixel6a/media-keys.sh
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Verify read-only Pixel 6a GPU temperature and clocks
+ConditionPathExists=/.pixel6a-fedora-root
+ConditionKernelVersion=7.3.0-pixel6a.51.fc45.aarch64
+Requires=pixel6a-gpu-setup.service
+After=pixel6a-gpu-setup.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/pixel6a/gpu-monitor.sh
+RemainAfterExit=yes
+TimeoutStartSec=30
+
+[Install]
+WantedBy=multi-user.target

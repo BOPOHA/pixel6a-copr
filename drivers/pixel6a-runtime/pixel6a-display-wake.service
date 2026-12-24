@@ -1,0 +1,17 @@
+[Unit]
+Description=Wake the Pixel 6a Phosh session from the power key
+After=greetd.service
+BindsTo=greetd.service
+
+[Service]
+User=pixel6a
+SupplementaryGroups=input
+Type=simple
+ExecStart=/usr/libexec/pixel6a/display-wake.sh
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=5
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Save Pixel 6a audio volume and mute settings
+After=pixel6a-audio-ready.service
+Requires=pixel6a-audio-ready.service
+
+[Service]
+Type=simple
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+ExecStart=/usr/libexec/pixel6a/audio-state.py watch
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=5
+
+[Install]
+WantedBy=multi-user.target
