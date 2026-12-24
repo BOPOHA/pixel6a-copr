@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: GPL-2.0-only OR MIT
+/dts-v1/;
+/plugin/;
+/ {
+    fragment@0 {
+        target-path = "/soc@0";
+        __overlay__ {
+            #address-cells = <1>;
+            #size-cells = <1>;
+            mmu0: sysmmu@1c100000 {
+                compatible = "samsung,sysmmu-v8";
+                reg = <0x1c100000 0x10000>;
+                interrupt-parent = <1>;
+                interrupts = <0 370 4 0>;
+                #iommu-cells = <0>;
+                qos = <15>;
+                port-name = "DPU 0";
+                clocks = <122 28>;
+                clock-names = "gate";
+            };
+            mmu1: sysmmu@1c110000 {
+                compatible = "samsung,sysmmu-v8";
+                reg = <0x1c110000 0x10000>;
+                interrupt-parent = <1>;
+                interrupts = <0 373 4 0>;
+                #iommu-cells = <0>;
+                qos = <15>;
+                port-name = "DPU 1";
+                clocks = <122 30>;
+                clock-names = "gate";
+            };
+            mmu2: sysmmu@1c120000 {
+                compatible = "samsung,sysmmu-v8";
+                reg = <0x1c120000 0x10000>;
+                interrupt-parent = <1>;
+                interrupts = <0 376 4 0>;
+                #iommu-cells = <0>;
+                qos = <15>;
+                port-name = "DPU 2";
+                clocks = <122 32>;
+                clock-names = "gate";
+            };
+            dpp@1c0b0000 {
+                compatible = "google,gs101-dpp";
+                reg = <0x1c0b0000 0x1000>, <0x1c0d0000 0x1000>;
+                reg-names = "dma", "dpp";
+                clocks = <122 3>, <122 21>, <122 20>, <122 6>, <122 7>;
+                clock-names = "pclk", "busp", "busd", "aclk_dma", "aclk_dpp";
+            };
+            display-controller@1c300000 {
+                compatible = "google,gs101-decon";
+                reg = <0x1c300000 0x6000>, <0x1c310000 0x6000>,
+                      <0x1c320000 0x10000>, <0x1c330000 0x6000>,
+                      <0x1c200000 0x4000>, <0x1c220000 0x1000>;
+                reg-names = "main", "win", "sub", "wincon", "cmu-disp", "sysreg-disp";
+                interrupt-parent = <1>;
+                interrupts = <0 338 4 0>, <0 337 4 0>, <0 336 4 0>;
+                interrupt-names = "frame_start", "frame_done", "extra";
+                clocks = <122 3>, <122 21>, <122 20>, <122 6>, <122 7>;
+                clock-names = "pclk", "busp", "busd", "aclk_dma", "aclk_dpp";
+                iommus = <&mmu0>, <&mmu1>, <&mmu2>;
+            };
+            disp_sysreg: system-controller@1c221000 {
+                compatible = "samsung,exynos9-disp_ss", "syscon";
+                reg = <0x1c221000 0x10>;
+                reg-names = "sys";
+            };
+            dsi@1c2c0000 {
+                compatible = "google,gs101-dsim";
+                reg = <0x1c2c0000 0x300>, <0x1c2e0100 0x700>, <0x1c2e0000 0x100>;
+                reg-names = "dsi", "dphy", "dphy-bias";
+                samsung,pmu-syscon = <36>;
+                samsung,disp-sysreg = <&disp_sysreg>;
+                pinctrl-names = "hw_te_on", "hw_te_off";
+                pinctrl-0 = <173>;
+                pinctrl-1 = <174>;
+                clocks = <122 3>, <122 21>, <122 20>, <122 6>, <122 7>;
+                clock-names = "pclk", "busp", "busd", "aclk_dma", "aclk_dpp";
+                #address-cells = <1>;
+                #size-cells = <0>;
+                status = "okay";
+                panel@0 {
+                    compatible = "samsung,s6e3fc3_6a";
+                    reg = <0>;
+                    reset-gpios = <59 1 0>;
+                    vci-supply = <128>;
+                    google,bootloader-initialized;
+                };
+            };
+        };
+    };
+};
+

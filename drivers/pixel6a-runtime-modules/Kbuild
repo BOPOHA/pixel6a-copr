@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-only
+obj-m += pixel6a_thermal_node.o
+obj-m += pixel6a_gsa_node.o
+obj-m += pixel6a_speaker_dsp.o
+obj-m += pixel6a-bt-baud-probe.o
+obj-m += display-dsi-node.o
+obj-m += display-dsi-read.o
+obj-m += gpu-node.o

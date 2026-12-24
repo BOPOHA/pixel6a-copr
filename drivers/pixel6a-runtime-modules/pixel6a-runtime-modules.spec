@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: MIT
+# Maintainer: Anatolii Vorona <vorona.tolik@gmail.com>
+%global debug_package %{nil}
+%global kver 7.3.0-pixel6a.51.fc45.aarch64
+
+Name:           pixel6a-runtime-modules
+Version:        1
+Release:        1%{?dist}
+Summary:        Checked Bluejay hardware nodes for Pixel 6a
+License:        GPL-2.0-only AND MIT
+URL:            https://github.com/BOPOHA/pixel6a-copr
+ExclusiveArch:  aarch64
+Source0:        pixel6a_thermal_node.c
+Source1:        pixel6a_gsa_node.c
+Source2:        pixel6a_speaker_dsp.c
+Source3:        pixel6a-bt-baud-probe.c
+Source4:        display-dsi-node.c
+Source5:        display-dsi-read.c
+Source6:        gpu-node.c
+Source7:        gpu-render-check.c
+Source8:        thermal.dts
+Source9:        gsa.dts
+Source10:       bluetooth.dtso
+Source11:       display.dts
+Source12:       gpu.dts
+Source13:       build-overlays.py
+Source14:       Kbuild
+Source15:       GPL-2.0-only.txt
+Source16:       MIT-LICENSE
+BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
+BuildRequires:  clang
+BuildRequires:  llvm
+BuildRequires:  lld
+BuildRequires:  make
+BuildRequires:  kmod
+BuildRequires:  dtc
+BuildRequires:  python3
+BuildRequires:  gcc
+BuildRequires:  mesa-libEGL-devel
+BuildRequires:  mesa-libGLES-devel
+Requires:       kernel-pixel6a-uname-r = %{kver}
+Requires:       kmod
+
+%description
+Build the checked Bluejay thermal, audio, Bluetooth, display, and GPU nodes
+from source for the exact Fedora Pixel 6a kernel. Build an offscreen GPU
+shader check. Hardware startup requires the protected runtime services.
+This package contains no prebuilt modules, firmware, or device records.
+
+%prep
+%setup -q -c -T
+cp -p %{sources} .
+python3 build-overlays.py
+
+%build
+%make_build -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$PWD" modules
+%{__cc} %{optflags} gpu-render-check.c -o gpu-render-check %{build_ldflags} -lEGL -lGLESv2
+
+%install
+make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$PWD" \
+    INSTALL_MOD_PATH=%{buildroot}%{_prefix} \
+    INSTALL_MOD_DIR=updates/pixel6a-runtime INSTALL_MOD_STRIP=1 DEPMOD=/usr/bin/true modules_install
+find %{buildroot} -name modules.order -o -name modules.builtin | xargs -r rm -f
+install -D -m 0755 gpu-render-check "%{buildroot}%{_libexecdir}/pixel6a/gpu-render-check"
+install -D -m 0644 display.dts "%{buildroot}%{_datadir}/pixel6a/runtime/display.dts"
+install -D -m 0644 gpu.dts "%{buildroot}%{_datadir}/pixel6a/runtime/gpu.dts"
+install -D -m 0644 /usr/src/kernels/%{kver}/include/dt-bindings/clock/google,gs101.h \
+    "%{buildroot}%{_datadir}/pixel6a/runtime/google,gs101.h"
+install -d "%{buildroot}%{_prefix}/lib/modprobe.d"
+printf 'blacklist pixel6a_thermal_node\nblacklist pixel6a_gsa_node\nblacklist pixel6a_bt_baud_probe\nblacklist display_dsi_node\nblacklist gpu_node\n' \
+    > "%{buildroot}%{_prefix}/lib/modprobe.d/pixel6a-runtime.conf"
+
+%check
+for module in *.ko; do
+    test "$(modinfo -F vermagic "$module" | cut -d ' ' -f1)" = '%{kver}'
+done
+test "$(find . -maxdepth 1 -name '*.ko' | wc -l)" = 7
+
+%post
+/usr/sbin/depmod -a %{kver} || :
+
+%postun
+/usr/sbin/depmod -a %{kver} || :
+
+%files
+%license GPL-2.0-only.txt MIT-LICENSE
+%{_prefix}/lib/modules/%{kver}/updates/pixel6a-runtime/
+%{_prefix}/lib/modprobe.d/pixel6a-runtime.conf
+%{_libexecdir}/pixel6a/gpu-render-check
+%{_datadir}/pixel6a/runtime/
+
+%changelog
+* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-1
+- Build the missing hardware node modules and GPU check from source.
+- Keep exact kernel requirements and explicit hardware startup.

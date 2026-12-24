@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: GPL-2.0-only OR MIT
+/dts-v1/;
+/plugin/;
+/ {
+    fragment@0 {
+        target-path = "/soc@0";
+        __overlay__ {
+            #address-cells = <1>;
+            #size-cells = <1>;
+            gpu@1c500000 {
+                compatible = "google,gs101-mali", "arm,mali-valhall-jm";
+                reg = <0x1c500000 0x5000>;
+                interrupt-parent = <1>;
+                interrupts = <0 420 4 0>, <0 421 4 0>, <0 419 4 0>;
+                interrupt-names = "job", "mmu", "gpu";
+                clocks = <10 5>, <10 6>;
+                clock-names = "core", "bus";
+                assigned-clocks = <10 5>, <10 6>;
+                assigned-clock-rates = <151000000 302000000>;
+                operating-points-v2 = <&gpu_opp>;
+                gpu_opp: opp-table {
+                    compatible = "operating-points-v2";
+                    opp-151000000 { opp-hz = /bits/ 64 <151000000>; };
+                };
+            };
+        };
+    };
+};
+

@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-2.0-only OR MIT
+/dts-v1/;
+/plugin/;
+
+/ {
+
+	fragment@0 {
+		target-path = "/";
+
+		__overlay__ {
+			#address-cells = <0x02>;
+			#size-cells = <0x01>;
+
+			gsa: pixel6a-gsa-test {
+				compatible = "google,gs101-gsa-v1";
+				reg = <0x00 0x17c90000 0x1000>;
+				interrupt-parent = <&gic>;
+				interrupts = <0x00 0x1bf 0x04 0x00>;
+				status = "okay";
+			};
+
+			aoc_mailbox: pixel6a-aoc-mailbox {
+				compatible = "google,mailbox-whitechapel";
+				reg = <0x00 0x176a0000 0x1000>;
+				interrupt-parent = <&gic>;
+				interrupts = <0x00 0x48 0x04 0x00>;
+				mbox-name = "aoc2ap";
+				#mbox-cells = <0x01>;
+				wc-mbox-non-wake-channels = <0x7000>;
+				status = "okay";
+			};
+
+			pixel6a-aoc-test {
+				compatible = "google,aoc";
+				reg = <0x00 0x19000000 0x1000000 0x00 0x175d0000 0x1000 0x00 0x1a0b0000 0x1000 0x00 0x1a060000 0x5000>;
+				reg-names = "blk_aoc", "aoc_req", "aoc_s2mpu", "ssmt_aoc";
+				interrupt-parent = <&gic>;
+				interrupts = <0x00 0x6c 0x04 0x00>;
+				interrupt-names = "watchdog";
+				gsa-enabled;
+				gsa-device = <&gsa>;
+				memory-region = <&aoc_reserve>;
+				mbox-channels = <0x10>;
+				mbox-names = "aoc2ap";
+				mboxes = <&aoc_mailbox>, <0x00>, <&aoc_mailbox>, <0x01>, <&aoc_mailbox>, <0x02>, <&aoc_mailbox>, <0x03>, <&aoc_mailbox>, <0x04>, <&aoc_mailbox>, <0x05>, <&aoc_mailbox>, <0x06>, <&aoc_mailbox>, <0x07>, <&aoc_mailbox>, <0x08>, <&aoc_mailbox>, <0x09>, <&aoc_mailbox>, <0x0a>, <&aoc_mailbox>, <0x0b>, <&aoc_mailbox>, <0x0c>, <&aoc_mailbox>, <0x0d>, <&aoc_mailbox>, <0x0e>, <&aoc_mailbox>, <0x0f>;
+				force-vnom = <0x00>;
+				pcu-base = <0xb00000>;
+				gpio-base = <0xb70000>;
+				pcu-db-set-offset = <0xd004>;
+				pcu-db-clr-offset = <0xd008>;
+				cp-aperture-start-offset = <0x5fdf80>;
+				cp-aperture-end-offset = <0x5fffff>;
+				clock-divider = <0x06>;
+				channel-max-pending-msgs = <0x80>;
+				block-channel-threshold = <0x40>;
+				aoc-board-cfg = "b3";
+				aoc-board-id = <0x20501>;
+				aoc-board-rev = <0x10000>;
+				status = "okay";
+			};
+		};
+	};
+
+};

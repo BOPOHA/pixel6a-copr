@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+
+&{/soc@0/usi@175b00c0/serial@175b0000/bluetooth} {
+	max-speed = <921600>;
+};

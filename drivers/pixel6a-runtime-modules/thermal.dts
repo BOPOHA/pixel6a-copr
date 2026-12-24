@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-2.0-only OR MIT
+/dts-v1/;
+/plugin/;
+/ {
+fragment@0 { target-path = "/"; __overlay__ {
+tmu: pixel6a-tmu { compatible = "google,gs101-acpm-tmu"; #thermal-sensor-cells = <1>; };
+thermal-zones {
+gs101-big {
+    polling-delay-passive = <500>;
+    polling-delay = <1000>;
+    thermal-sensors = <&tmu 0>;
+    trips {
+        big_passive: passive { temperature = <90000>; hysteresis = <5000>; type = "passive"; };
+        critical { temperature = <115000>; hysteresis = <3000>; type = "critical"; };
+        hot { temperature = <115000>; hysteresis = <3000>; type = "hot"; };
+    };
+    cooling-maps { cpu { trip = <&big_passive>; cooling-device = <&cpu6 0 0xffffffff>; }; };
+};
+gs101-mid {
+    polling-delay-passive = <500>;
+    polling-delay = <1000>;
+    thermal-sensors = <&tmu 1>;
+    trips {
+        mid_passive: passive { temperature = <90000>; hysteresis = <5000>; type = "passive"; };
+        critical { temperature = <115000>; hysteresis = <3000>; type = "critical"; };
+        hot { temperature = <115000>; hysteresis = <3000>; type = "hot"; };
+    };
+    cooling-maps { cpu { trip = <&mid_passive>; cooling-device = <&cpu4 0 0xffffffff>; }; };
+};
+gs101-little {
+    polling-delay-passive = <500>;
+    polling-delay = <1000>;
+    thermal-sensors = <&tmu 2>;
+    trips {
+        little_passive: passive { temperature = <95000>; hysteresis = <5000>; type = "passive"; };
+        critical { temperature = <115000>; hysteresis = <3000>; type = "critical"; };
+        hot { temperature = <115000>; hysteresis = <3000>; type = "hot"; };
+    };
+    cooling-maps { cpu { trip = <&little_passive>; cooling-device = <&cpu0 0 0xffffffff>; }; };
+};
+}; }; };
+fragment@1 { target = <&cpu0>; __overlay__ { #cooling-cells = <2>; }; };
+fragment@2 { target = <&cpu4>; __overlay__ { #cooling-cells = <2>; }; };
+fragment@3 { target = <&cpu6>; __overlay__ { #cooling-cells = <2>; }; };
+};
