@@ -5,7 +5,7 @@
 
 Name:           pixel6a-boot-support
 Version:        1
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        USB networking and root checks for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -93,6 +93,9 @@ nmcli --offline connection modify connection.id 'Pixel 6a USB' \
 %{_presetdir}/80-pixel6a-boot.preset
 
 %changelog
+* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-4
+- Create the SSH privilege separation directory in the initramfs.
+
 * Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-3
 - Add public key SSH to the initramfs for boot diagnostics.
 

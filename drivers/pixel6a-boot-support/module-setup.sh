@@ -41,7 +41,7 @@ install() {
     }
     inst_multiple sshd /usr/libexec/openssh/sshd-session /usr/libexec/openssh/sshd-auth \
         cat ls grep sed head tail dmesg lsblk findmnt uname date
-    inst_dir /usr/share/empty.sshd /run/sshd
+    command install -d -m 0755 "$initdir/usr/share/empty.sshd" "$initdir/run/sshd"
     command install -d -m 0700 "$initdir/root" "$initdir/root/.ssh"
     command install -D -m 0600 "$PIXEL6A_AUTHORIZED_KEYS" "$initdir/root/.ssh/authorized_keys"
     command install -D -m 0600 "$PIXEL6A_SSH_HOST_KEY" "$initdir/etc/ssh/ssh_host_ed25519_key"
