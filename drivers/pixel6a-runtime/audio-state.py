@@ -123,10 +123,11 @@ def restore():
         digital = command('amixer', '-c0', 'cget', 'name=' + prefix + 'Digital PCM Volume')
         if 'values=817' not in digital:
             raise RuntimeError('The protected amplifier volume is incorrect.')
+        command('amixer', '-q', '-c0', 'cset', 'name=' + prefix + 'PCM Source', 'DSP')
     for control, value in (('PCM Playback Volume', '1000'),
                            ('TDM_0_RX Mixer EP2', '1'),
                            ('PCM Playback Switch', '1'),
-                           ('AMP PCM Gain', '0'), ('R AMP PCM Gain', '0'),
+                           ('AMP PCM Gain', '17'), ('R AMP PCM Gain', '17'),
                            ('Main AMP Enable Switch', '1'),
                            ('R Main AMP Enable Switch', '1')):
         command('amixer', '-q', '-c0', 'cset', 'name=' + control, value)
