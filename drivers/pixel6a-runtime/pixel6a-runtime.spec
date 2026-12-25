@@ -4,7 +4,7 @@
 
 Name:           pixel6a-runtime
 Version:        1
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -52,12 +52,20 @@ Source39:        pixel6a-wifi-setup.service
 Source40:        prepare-dsi-overlay.py
 Source41:        prepare-gpu-overlay.py
 Source42:        wifi-setup.sh
+Source43:        read-stock-vendor.py
+Source44:        extract-firmware.py
+Source45:        pixel6a-firmware.service
+Source46:        70-pixel6a-firmware.conf
+Source47:        10-pixel6a-firmware.conf
+Source48:        test-firmware.py
 BuildRequires:  python3
 BuildRequires:  bash
 BuildRequires:  systemd-rpm-macros
+BuildRequires:  e2fsprogs
 Requires:       bash
 Requires:       coreutils
 Requires:       diffutils
+Requires:       e2fsprogs
 Requires:       kmod
 Requires:       NetworkManager
 Requires:       openssh-server
@@ -89,7 +97,8 @@ Stop charging at 80 percent. Resume below 78 percent when temperature permits.
 Start protected CPU, audio, Bluetooth, native display, GPU, NFC, and camera
 hardware through the existing signed driver RPMs.
 Start the packaged Wi-Fi driver with one station interface.
-The owner supplies stock radio firmware locally and selects a network.
+Extract retained stock firmware on the phone before hardware startup.
+The image build needs no local firmware files. The owner selects a network.
 The RPM contains no firmware, credentials, or device calibration records.
 
 %prep
@@ -140,6 +149,14 @@ install -D -m 0755 prepare-dsi-overlay.py "%{buildroot}%{_libexecdir}/pixel6a/pr
 install -D -m 0755 prepare-gpu-overlay.py "%{buildroot}%{_libexecdir}/pixel6a/prepare-gpu-overlay.py"
 install -D -m 0755 wifi-setup.sh "%{buildroot}%{_libexecdir}/pixel6a/wifi-setup.sh"
 
+install -D -m 0755 read-stock-vendor.py "%{buildroot}%{_libexecdir}/pixel6a/read-stock-vendor.py"
+install -D -m 0755 extract-firmware.py "%{buildroot}%{_libexecdir}/pixel6a/extract-firmware.py"
+install -D -m 0644 pixel6a-firmware.service "%{buildroot}%{_unitdir}/pixel6a-firmware.service"
+install -D -m 0644 70-pixel6a-firmware.conf "%{buildroot}%{_prefix}/lib/modprobe.d/70-pixel6a-firmware.conf"
+for service in pixel6a-audio-setup pixel6a-wifi-setup pixel6a-bluetooth-setup pixel6a-mfc; do
+    install -D -m 0644 10-pixel6a-firmware.conf "%{buildroot}%{_unitdir}/$service.service.d/10-pixel6a-firmware.conf"
+done
+
 %check
 for script in *.sh charge-policy; do bash -n "$script"; done
 python3 - <<'PYTHON'
@@ -148,21 +165,32 @@ from pathlib import Path
 for script in Path('.').glob('*.py'):
     ast.parse(script.read_text(), filename=str(script))
 PYTHON
+python3 test-firmware.py
 
 %post
-%systemd_post pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
+%systemd_post pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
 
 %preun
-%systemd_preun pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
+%systemd_preun pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
 
 %postun
-%systemd_postun pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
+%systemd_postun pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
 
 %files
 %license MIT-LICENSE
 %{_libexecdir}/pixel6a/*.sh
 %{_libexecdir}/pixel6a/*.py
 %{_libexecdir}/pixel6a/charge-policy
+%{_unitdir}/pixel6a-firmware.service
+%{_prefix}/lib/modprobe.d/70-pixel6a-firmware.conf
+%dir %{_unitdir}/pixel6a-audio-setup.service.d
+%{_unitdir}/pixel6a-audio-setup.service.d/10-pixel6a-firmware.conf
+%dir %{_unitdir}/pixel6a-wifi-setup.service.d
+%{_unitdir}/pixel6a-wifi-setup.service.d/10-pixel6a-firmware.conf
+%dir %{_unitdir}/pixel6a-bluetooth-setup.service.d
+%{_unitdir}/pixel6a-bluetooth-setup.service.d/10-pixel6a-firmware.conf
+%dir %{_unitdir}/pixel6a-mfc.service.d
+%{_unitdir}/pixel6a-mfc.service.d/10-pixel6a-firmware.conf
 %{_unitdir}/pixel6a-audio-ready.service
 %{_unitdir}/pixel6a-audio-setup.service
 %{_unitdir}/pixel6a-audio-state.service
@@ -183,6 +211,11 @@ PYTHON
 %{_presetdir}/80-pixel6a-runtime.preset
 
 %changelog
+* Fri Dec 25 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-6
+- Extract stock firmware from read-only super storage before udev coldplug.
+- Gate hardware startup and use symlinks for the three duplicate names.
+- Check metadata bounds, extraction failures, and repeated startup locally.
+
 * Fri Dec 25 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-5
 - Use the stock Bluejay amplifier gain with the protected DSP path.
 

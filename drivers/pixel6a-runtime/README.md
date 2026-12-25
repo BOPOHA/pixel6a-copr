@@ -23,17 +23,41 @@ the volatile gauge through the guarded driver. The timer inhibits charge
 at 80 percent and resumes below 78 percent when valid data permit charging.
 Missing or invalid battery data keep charging inhibited.
 
-Wi-Fi startup selects the exact vendor modules and checks their kernel ABI.
-It requires these stock files under `/usr/lib/firmware/updates/brcm/`:
+Release 1-6 adds `pixel6a-firmware.service`. Its COPR build is pending.
+It runs after the root remount. It runs before static module loading and
+`systemd-udev-trigger.service`.
+It does not wait for device units or `local-fs.target`. The checked reader
+uses `PARTLABEL=super` and the current boot slot. It opens super read-only
+and reads only validated linear vendor extents. The temporary vendor image
+stays under `/run` and is removed after extraction. No partition is mounted
+or changed. The stock vendor filesystem must be ext2, ext3, or ext4.
 
-- `brcmfmac4389c1-pcie.bin`
-- `brcmfmac4389c1-pcie.txt`
-- `brcmfmac4389c1-pcie.txt_ES21`
-- `brcmfmac4389c1-pcie.clm_blob`
+`debugfs` reads only the nine required stock files under `/firmware`.
+It checks each regular file and its size before publication. The speaker
+coefficient files are taken directly from stock storage. No coefficient
+file is generated. Missing files fail extraction and leave no completion
+stamp. The source image must supply all nine files. This still needs live
+inspection on the phone. Unsupported snapshots or filesystems are not
+converted by this service.
 
-Supply these files locally. Keep them out of public Git.
-Select a network through Settings or NetworkManager after startup.
-The service does not select a saved private connection.
+The service installs files under `/usr/lib/firmware/`. The ES21 Wi-Fi name
+and two Bluetooth names are relative symlinks. The completion stamp is
+`/usr/lib/firmware/.pixel6a-stock-ready`. Later boots skip the service.
+Remove the stamp on the phone to repeat extraction if firmware files are
+removed. Copy the nine required files only. Keep calibration on `persist`
+and in the battery EEPROM. No firmware is included in Git, COPR, or the
+cloud image build inputs.
+
+The RPM blocks automatic loading of firmware-dependent modules. Runtime
+services still load them explicitly after the firmware service succeeds.
+It also sets `aoc_autoload_firmware=0`. The builder omits these modules
+from the initramfs. The four hardware startup units require the firmware
+service through drop-ins. No module reload is used during extraction.
+
+Local tests use synthetic AOSP metadata and synthetic firmware files.
+They check both slots, metadata backup, checksums, extent bounds, missing
+files, MFC size, alias symlinks, and the completion stamp. Device extraction
+and boot ordering remain untested.
 
 On 24 December 2026, the phone test reports 96 percent, about 29.5 C,
 and battery health Good. Charging stays inhibited. Wi-Fi startup and
