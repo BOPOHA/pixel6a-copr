@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Confirm the healthy installed Pixel 6a boot slot
+ConditionPathExists=/.pixel6a-fedora-root
+ConditionKernelCommandLine=!rd.pixel6a.ram=1
+Requires=sshd.service greetd.service pixel6a-cpu-guard.service
+Requires=pixel6a-charge-policy.timer pixel6a-audio-ready.service
+After=sshd.service greetd.service pixel6a-cpu-guard.service
+After=pixel6a-charge-policy.timer pixel6a-audio-ready.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/pixel6a/mark-boot-success.py mark
+RemainAfterExit=yes
+TimeoutStartSec=20
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

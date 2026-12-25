@@ -61,7 +61,36 @@ Local tests use synthetic AOSP metadata and synthetic firmware files.
 They check both slots, metadata backup, checksums, extent bounds, missing
 files, MFC size, alias symlinks, and the completion stamp. They also check
 absent bootconfig and retained source selection. Device extraction passed.
-First-boot ordering remains open.
+A boot with the completion stamp removed passed on 25 December 2026.
+Extraction finished at 5.98 seconds, before static module loading and
+udev coldplug. All runtime services passed. Signed runtime release 1-7
+comes from COPR build 11593934.
+
+Release 1-8 adds `pixel6a-boot-success.service`. It runs after protected
+hardware startup and the desktop session. It requires the userdata root,
+USB SSH, CPU protection, charge policy, and protected desktop audio.
+The helper checks the selected installed boot kernel against the running
+kernel package. Its read-only command is:
+
+```sh
+/usr/libexec/pixel6a/mark-boot-success.py check
+```
+
+The Pixel DEVI layout comes from Google's
+[DevInfo.h](https://android.googlesource.com/device/google/gs-common/+/755a64eca6e84e1dbcf9bc5b79d4e5e20ec6d331/bootctrl/aidl/DevInfo.h).
+The success bit follows Google's
+[markBootSuccessful](https://android.googlesource.com/device/google/gs-common/+/755a64eca6e84e1dbcf9bc5b79d4e5e20ec6d331/bootctrl/aidl/BootControl.cpp).
+The helper is an original MIT implementation of this record format.
+It accepts the checked 8192-byte partition and DEVI version 3.3 or later
+within major version 3. It requires one active, bootable slot. A supplied
+Android boot slot must match it. It sets bit `0x02` in that slot's flag
+byte. It preserves every other byte and verifies the full partition after
+`fsync`. If the kernel exposes devinfo read-only, it permits writing for
+this update and restores the original read-only state on exit.
+An already confirmed slot causes no write or read-only state change. Invalid metadata,
+failed health checks, or a different installed boot kernel fail the service.
+Nine synthetic tests cover both slots, the write checks, and read-only
+state restoration after a failed write.
 
 On 24 December 2026, the phone test reports 96 percent, about 29.5 C,
 and battery health Good. Charging stays inhibited. Wi-Fi startup and

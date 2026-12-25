@@ -1,3 +1,4 @@
+enable pixel6a-boot-success.service
 enable pixel6a-firmware.service
 enable pixel6a-audio-ready.service
 enable pixel6a-audio-setup.service

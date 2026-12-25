@@ -4,7 +4,7 @@
 
 Name:           pixel6a-runtime
 Version:        1
-Release:        7%{?dist}
+Release:        8%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -58,6 +58,9 @@ Source45:        pixel6a-firmware.service
 Source46:        70-pixel6a-firmware.conf
 Source47:        10-pixel6a-firmware.conf
 Source48:        test-firmware.py
+Source49:        mark-boot-success.py
+Source50:        pixel6a-boot-success.service
+Source51:        test-boot-success.py
 BuildRequires:  python3
 BuildRequires:  bash
 BuildRequires:  systemd-rpm-macros
@@ -98,6 +101,7 @@ Start protected CPU, audio, Bluetooth, native display, GPU, NFC, and camera
 hardware through the existing signed driver RPMs.
 Start the packaged Wi-Fi driver with one station interface.
 Extract retained stock firmware on the phone before hardware startup.
+Confirm the healthy installed boot slot through checked Pixel metadata.
 The image build needs no local firmware files. The owner selects a network.
 The RPM contains no firmware, credentials, or device calibration records.
 
@@ -153,6 +157,8 @@ install -D -m 0755 read-stock-vendor.py "%{buildroot}%{_libexecdir}/pixel6a/read
 install -D -m 0755 extract-firmware.py "%{buildroot}%{_libexecdir}/pixel6a/extract-firmware.py"
 install -D -m 0644 pixel6a-firmware.service "%{buildroot}%{_unitdir}/pixel6a-firmware.service"
 install -D -m 0644 70-pixel6a-firmware.conf "%{buildroot}%{_prefix}/lib/modprobe.d/70-pixel6a-firmware.conf"
+install -D -m 0755 mark-boot-success.py "%{buildroot}%{_libexecdir}/pixel6a/mark-boot-success.py"
+install -D -m 0644 pixel6a-boot-success.service "%{buildroot}%{_unitdir}/pixel6a-boot-success.service"
 for service in pixel6a-audio-setup pixel6a-wifi-setup pixel6a-bluetooth-setup pixel6a-mfc; do
     install -D -m 0644 10-pixel6a-firmware.conf "%{buildroot}%{_unitdir}/$service.service.d/10-pixel6a-firmware.conf"
 done
@@ -166,15 +172,16 @@ for script in Path('.').glob('*.py'):
     ast.parse(script.read_text(), filename=str(script))
 PYTHON
 python3 test-firmware.py
+python3 test-boot-success.py
 
 %post
-%systemd_post pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
+%systemd_post pixel6a-boot-success.service pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
 
 %preun
-%systemd_preun pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
+%systemd_preun pixel6a-boot-success.service pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
 
 %postun
-%systemd_postun pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
+%systemd_postun pixel6a-boot-success.service pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
 
 %files
 %license MIT-LICENSE
@@ -182,6 +189,7 @@ python3 test-firmware.py
 %{_libexecdir}/pixel6a/*.py
 %{_libexecdir}/pixel6a/charge-policy
 %{_unitdir}/pixel6a-firmware.service
+%{_unitdir}/pixel6a-boot-success.service
 %{_prefix}/lib/modprobe.d/70-pixel6a-firmware.conf
 %dir %{_unitdir}/pixel6a-audio-setup.service.d
 %{_unitdir}/pixel6a-audio-setup.service.d/10-pixel6a-firmware.conf
@@ -211,6 +219,11 @@ python3 test-firmware.py
 %{_presetdir}/80-pixel6a-runtime.preset
 
 %changelog
+* Fri Dec 25 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-8
+- Confirm the healthy installed Pixel boot slot with one checked success bit.
+- Check root storage, desktop startup, and the installed boot kernel.
+- Test both slots, unknown metadata, repeated calls, writes, and readback.
+
 * Fri Dec 25 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-7
 - Read checked retained vendor data when Android bootconfig is absent.
 - Test absent bootconfig, explicit slots, invalid values, and fallback metadata.
