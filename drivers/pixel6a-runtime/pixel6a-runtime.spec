@@ -4,7 +4,7 @@
 
 Name:           pixel6a-runtime
 Version:        1
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -211,6 +211,10 @@ python3 test-firmware.py
 %{_presetdir}/80-pixel6a-runtime.preset
 
 %changelog
+* Fri Dec 25 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-7
+- Read checked retained vendor data when Android bootconfig is absent.
+- Test absent bootconfig, explicit slots, invalid values, and fallback metadata.
+
 * Fri Dec 25 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-6
 - Extract stock firmware from read-only super storage before udev coldplug.
 - Gate hardware startup and use symlinks for the three duplicate names.

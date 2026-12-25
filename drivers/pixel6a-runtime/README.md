@@ -23,12 +23,15 @@ the volatile gauge through the guarded driver. The timer inhibits charge
 at 80 percent and resumes below 78 percent when valid data permit charging.
 Missing or invalid battery data keep charging inhibited.
 
-Release 1-6 adds `pixel6a-firmware.service`. Its COPR build is pending.
+Release 1-6 adds `pixel6a-firmware.service`. Signed COPR build 11593641 passed.
 It runs after the root remount. It runs before static module loading and
 `systemd-udev-trigger.service`.
 It does not wait for device units or `local-fs.target`. The checked reader
-uses `PARTLABEL=super` and the current boot slot. It opens super read-only
-and reads only validated linear vendor extents. The temporary vendor image
+uses `PARTLABEL=super` and the supplied Android boot slot. Release 1-7
+handles a Fedora kernel without Android bootconfig. If no slot is supplied,
+it selects checked retained `vendor_a`, then tries `vendor_b`. An invalid
+supplied slot fails. It opens super read-only and reads only validated
+linear vendor extents. The temporary vendor image
 stays under `/run` and is removed after extraction. No partition is mounted
 or changed. The stock vendor filesystem must be ext2, ext3, or ext4.
 
@@ -36,8 +39,8 @@ or changed. The stock vendor filesystem must be ext2, ext3, or ext4.
 It checks each regular file and its size before publication. The speaker
 coefficient files are taken directly from stock storage. No coefficient
 file is generated. Missing files fail extraction and leave no completion
-stamp. The source image must supply all nine files. This still needs live
-inspection on the phone. Unsupported snapshots or filesystems are not
+stamp. The source image must supply all nine files. Extraction from retained
+`vendor_a` passed on the phone on 25 December 2026. Unsupported snapshots or filesystems are not
 converted by this service.
 
 The service installs files under `/usr/lib/firmware/`. The ES21 Wi-Fi name
@@ -56,8 +59,9 @@ service through drop-ins. No module reload is used during extraction.
 
 Local tests use synthetic AOSP metadata and synthetic firmware files.
 They check both slots, metadata backup, checksums, extent bounds, missing
-files, MFC size, alias symlinks, and the completion stamp. Device extraction
-and boot ordering remain untested.
+files, MFC size, alias symlinks, and the completion stamp. They also check
+absent bootconfig and retained source selection. Device extraction passed.
+First-boot ordering remains open.
 
 On 24 December 2026, the phone test reports 96 percent, about 29.5 C,
 and battery health Good. Charging stays inhibited. Wi-Fi startup and

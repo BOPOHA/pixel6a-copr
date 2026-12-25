@@ -121,17 +121,32 @@ def copy_vendor(fd, extents, output):
         raise
 
 
-def boot_slot():
-    values = [word.split('=', 1)[1] for word in Path('/proc/cmdline').read_text().split()
+def boot_slot(cmdline=Path('/proc/cmdline'), bootconfig=Path('/proc/bootconfig')):
+    values = [word.split('=', 1)[1] for word in cmdline.read_text().split()
               if word.startswith('androidboot.slot_suffix=')]
-    if not values and Path('/proc/bootconfig').is_file():
-        values = re.findall(r'^androidboot\.slot_suffix\s*=\s*"?(_[ab])"?\s*$',
-                            Path('/proc/bootconfig').read_text(), re.MULTILINE)
+    if not values and bootconfig.is_file():
+        values = re.findall(r'^androidboot\.slot_suffix\s*=\s*"?([^"\s]+)"?\s*$',
+                            bootconfig.read_text(), re.MULTILINE)
     if not values:
-        raise ValueError('The boot slot suffix is absent.')
+        return None
     if values[-1] not in ('_a', '_b'):
         raise ValueError('The boot slot suffix is unsupported.')
     return 0 if values[-1] == '_a' else 1
+
+
+def select_vendor(fd, size, slot):
+    # Fedora can boot without Android bootconfig. Prefer retained vendor_a.
+    slots = (0, 1) if slot is None else (slot,)
+    errors = []
+    for candidate in slots:
+        try:
+            selected = vendor_extents(fd, size, candidate)
+            if slot is None:
+                print('The boot slot is absent. Use checked retained ' + selected[0] + '.')
+            return selected
+        except ValueError as error:
+            errors.append(str(error))
+    raise ValueError('No checked retained vendor source is present: ' + '; '.join(errors))
 
 
 def super_device():
@@ -158,7 +173,7 @@ def main():
         if not stat.S_ISBLK(os.fstat(fd).st_mode):
             raise ValueError('The super source must be a block device.')
         size = struct.unpack('<Q', fcntl.ioctl(fd, 0x80081272, bytes(8)))[0]
-        name, extents, total = vendor_extents(fd, size, boot_slot())
+        name, extents, total = select_vendor(fd, size, boot_slot())
         copy_vendor(fd, extents, Path(sys.argv[1]))
         print(f'Read {name}: {total} bytes. The super partition remains unchanged.')
     finally:

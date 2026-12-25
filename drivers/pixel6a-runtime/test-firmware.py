@@ -125,6 +125,50 @@ class FirmwareTests(unittest.TestCase):
             os.close(fd)
         self.assertEqual(source.read_bytes(), before)
 
+    def test_boot_slot_inputs_and_missing_bootconfig(self):
+        cmdline, bootconfig = self.root / 'cmdline', self.root / 'bootconfig'
+        cmdline.write_text('root=PARTLABEL=userdata bootconfig\n')
+        self.assertIsNone(reader.boot_slot(cmdline, bootconfig))
+        for suffix, slot in (('_a', 0), ('_b', 1)):
+            cmdline.write_text('androidboot.slot_suffix=' + suffix)
+            self.assertEqual(reader.boot_slot(cmdline, bootconfig), slot)
+            cmdline.write_text('root=PARTLABEL=userdata')
+            bootconfig.write_text('androidboot.slot_suffix = "' + suffix + '"\n')
+            self.assertEqual(reader.boot_slot(cmdline, bootconfig), slot)
+        cmdline.write_text('androidboot.slot_suffix=_c')
+        with self.assertRaisesRegex(ValueError, 'unsupported'):
+            reader.boot_slot(cmdline, bootconfig)
+        cmdline.write_text('root=PARTLABEL=userdata')
+        bootconfig.write_text('androidboot.slot_suffix = "_c"\n')
+        with self.assertRaisesRegex(ValueError, 'unsupported'):
+            reader.boot_slot(cmdline, bootconfig)
+
+    def test_retained_vendor_without_boot_slot(self):
+        source = self.root / 'super.img'
+        metadata_image(source)
+        before = source.read_bytes()
+        fd = os.open(source, os.O_RDONLY)
+        try:
+            self.assertEqual(reader.select_vendor(fd, 65536, None)[0], 'vendor_a')
+            self.assertEqual(reader.select_vendor(fd, 65536, 1)[0], 'vendor_b')
+        finally:
+            os.close(fd)
+        self.assertEqual(before, source.read_bytes())
+        # Without a supplied slot, invalid slot-a metadata permits checked slot-b data.
+        with source.open('r+b') as stream:
+            for offset in (12288, 13312):
+                stream.seek(offset)
+                stream.write(b'bad!')
+        modified = source.read_bytes()
+        fd = os.open(source, os.O_RDONLY)
+        try:
+            self.assertEqual(reader.select_vendor(fd, 65536, None)[0], 'vendor_b')
+            with self.assertRaisesRegex(ValueError, 'No checked retained vendor'):
+                reader.select_vendor(fd, 65536, 0)
+        finally:
+            os.close(fd)
+        self.assertEqual(modified, source.read_bytes())
+
     def test_backup_metadata_and_invalid_checksums(self):
         source = self.root / 'super.img'
         metadata_image(source)
