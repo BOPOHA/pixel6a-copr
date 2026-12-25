@@ -66,11 +66,14 @@ Extraction finished at 5.98 seconds, before static module loading and
 udev coldplug. All runtime services passed. Signed runtime release 1-7
 comes from COPR build 11593934.
 
-Release 1-8 adds `pixel6a-boot-success.service`. It runs after protected
+Release 1-9 supplies `pixel6a-boot-success.service`. It runs after protected
 hardware startup and the desktop session. It requires the userdata root,
 USB SSH, CPU protection, charge policy, and protected desktop audio.
 The helper checks the selected installed boot kernel against the running
-kernel package. Its read-only command is:
+kernel package. It waits for battery setup to finish. Battery setup stops
+and starts the charge timer. The confirmation unit requires battery setup
+instead of the timer, so this timer stop does not cancel confirmation.
+The helper still checks that the charge timer is active. Its read-only command is:
 
 ```sh
 /usr/libexec/pixel6a/mark-boot-success.py check

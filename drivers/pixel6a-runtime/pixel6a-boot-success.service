@@ -4,9 +4,9 @@ Description=Confirm the healthy installed Pixel 6a boot slot
 ConditionPathExists=/.pixel6a-fedora-root
 ConditionKernelCommandLine=!rd.pixel6a.ram=1
 Requires=sshd.service greetd.service pixel6a-cpu-guard.service
-Requires=pixel6a-charge-policy.timer pixel6a-audio-ready.service
+Requires=pixel6a-battery-setup.service pixel6a-audio-ready.service
 After=sshd.service greetd.service pixel6a-cpu-guard.service
-After=pixel6a-charge-policy.timer pixel6a-audio-ready.service
+After=pixel6a-battery-setup.service pixel6a-audio-ready.service
 
 [Service]
 Type=oneshot

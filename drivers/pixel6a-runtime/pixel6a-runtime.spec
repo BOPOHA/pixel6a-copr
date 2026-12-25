@@ -4,7 +4,7 @@
 
 Name:           pixel6a-runtime
 Version:        1
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
