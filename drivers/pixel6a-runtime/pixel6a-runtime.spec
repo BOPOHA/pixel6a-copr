@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: MIT
 # Maintainer: Anatolii Vorona <vorona.tolik@gmail.com>
 %global debug_package %{nil}
+%global runtime_units pixel6a-boot-success.service pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -55,12 +56,22 @@ Source42:        wifi-setup.sh
 Source43:        read-stock-vendor.py
 Source44:        extract-firmware.py
 Source45:        pixel6a-firmware.service
-Source46:        70-pixel6a-firmware.conf
 Source47:        10-pixel6a-firmware.conf
 Source48:        test-firmware.py
 Source49:        mark-boot-success.py
 Source50:        pixel6a-boot-success.service
 Source51:        test-boot-success.py
+Source52:       audio-defaults.json
+Source53:       Pixel6a-AOC.conf
+Source54:       HiFi.conf
+Source55:       40-pixel6a-alsa.conf
+Source56:       10-pixel6a-wifi-primary.link
+Source57:       10-pixel6a-wifi-auxiliary.link
+Source58:       pixel6a-display-options.conf
+Source59:       pixel6a-display-modules.conf
+Source60:       pixel6a-touch-modules.conf
+Source61:       50-pixel6a-runtime.conf
+Source62:       test-audio-state.py
 BuildRequires:  python3
 BuildRequires:  bash
 BuildRequires:  systemd-rpm-macros
@@ -69,6 +80,10 @@ Requires:       kernel-pixel6a-uname-r = 7.3.0-pixel6a.fc45.aarch64
 Requires:       bash
 Requires:       coreutils
 Requires:       diffutils
+Requires:       findutils
+Requires:       grep
+Requires:       iproute
+Requires:       rpm
 Requires:       e2fsprogs
 Requires:       kmod
 Requires:       NetworkManager
@@ -79,10 +94,17 @@ Requires:       python3
 Requires:       systemd
 Requires:       util-linux
 Requires:       alsa-utils
+Requires:       alsa-ucm
+Requires:       greetd
+Requires:       pipewire
+Requires:       wireplumber
 Requires:       bluez
 Requires:       dbus-tools
 Requires:       pipewire-utils
 Requires:       python3-gobject
+Requires:       pixel6a-boot-support >= 1.0-2
+Requires:       pixel6a-mfc >= 7.3.0-2
+Requires:       pixel6a-phosh-gdk >= 3.24.52-4
 Requires:       pixel6a-runtime-modules >= 1.0-1
 Requires:       pixel6a-amplifiers >= 7.3.0-1
 Requires:       pixel6a-bluetooth-input >= 7.3.0-1
@@ -157,12 +179,29 @@ install -D -m 0755 wifi-setup.sh "%{buildroot}%{_libexecdir}/pixel6a/wifi-setup.
 install -D -m 0755 read-stock-vendor.py "%{buildroot}%{_libexecdir}/pixel6a/read-stock-vendor.py"
 install -D -m 0755 extract-firmware.py "%{buildroot}%{_libexecdir}/pixel6a/extract-firmware.py"
 install -D -m 0644 pixel6a-firmware.service "%{buildroot}%{_unitdir}/pixel6a-firmware.service"
-install -D -m 0644 70-pixel6a-firmware.conf "%{buildroot}%{_prefix}/lib/modprobe.d/70-pixel6a-firmware.conf"
 install -D -m 0755 mark-boot-success.py "%{buildroot}%{_libexecdir}/pixel6a/mark-boot-success.py"
 install -D -m 0644 pixel6a-boot-success.service "%{buildroot}%{_unitdir}/pixel6a-boot-success.service"
 for service in pixel6a-audio-setup pixel6a-wifi-setup pixel6a-bluetooth-setup pixel6a-mfc; do
     install -D -m 0644 10-pixel6a-firmware.conf "%{buildroot}%{_unitdir}/$service.service.d/10-pixel6a-firmware.conf"
 done
+
+install -D -m 0644 audio-defaults.json "%{buildroot}/usr/share/pixel6a/audio-defaults.json"
+install -D -m 0644 Pixel6a-AOC.conf "%{buildroot}/usr/share/alsa/ucm2/Pixel6a-AOC/Pixel6a-AOC.conf"
+install -D -m 0644 HiFi.conf "%{buildroot}/usr/share/alsa/ucm2/Pixel6a-AOC/HiFi.conf"
+install -D -m 0644 40-pixel6a-alsa.conf "%{buildroot}/usr/share/wireplumber/wireplumber.conf.d/40-pixel6a-alsa.conf"
+install -D -m 0644 10-pixel6a-wifi-primary.link "%{buildroot}/usr/lib/systemd/network/10-pixel6a-wifi-primary.link"
+install -D -m 0644 10-pixel6a-wifi-auxiliary.link "%{buildroot}/usr/lib/systemd/network/10-pixel6a-wifi-auxiliary.link"
+install -D -m 0644 pixel6a-display-options.conf "%{buildroot}/usr/lib/modprobe.d/pixel6a-display.conf"
+install -D -m 0644 pixel6a-display-modules.conf "%{buildroot}/usr/lib/modules-load.d/pixel6a-display.conf"
+install -D -m 0644 pixel6a-touch-modules.conf "%{buildroot}/usr/lib/modules-load.d/pixel6a-touch.conf"
+install -D -m 0644 50-pixel6a-runtime.conf "%{buildroot}/usr/lib/systemd/system/greetd.service.d/50-pixel6a-runtime.conf"
+install -d "%{buildroot}%{_datadir}/alsa/ucm2/conf.d/aoc-snd-card"
+ln -s ../../Pixel6a-AOC/Pixel6a-AOC.conf "%{buildroot}%{_datadir}/alsa/ucm2/conf.d/aoc-snd-card/Pixel6a-AOC.conf"
+install -d "%{buildroot}%{_sysconfdir}/systemd/system" "%{buildroot}%{_sysconfdir}/udev/rules.d"
+for unit in alsa-state.service alsa-restore.service alsa-card-wait@.service; do
+    ln -s /dev/null "%{buildroot}%{_sysconfdir}/systemd/system/$unit"
+done
+ln -s /dev/null "%{buildroot}%{_sysconfdir}/udev/rules.d/90-alsa-restore.rules"
 
 %check
 for script in *.sh charge-policy; do bash -n "$script"; done
@@ -174,15 +213,16 @@ for script in Path('.').glob('*.py'):
 PYTHON
 python3 test-firmware.py
 python3 test-boot-success.py
+python3 test-audio-state.py
 
 %post
-%systemd_post pixel6a-boot-success.service pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
+%systemd_post %{runtime_units} pixel6a-mfc.service
 
 %preun
-%systemd_preun pixel6a-boot-success.service pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
+%systemd_preun %{runtime_units}
 
 %postun
-%systemd_postun pixel6a-boot-success.service pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
+%systemd_postun %{runtime_units}
 
 %files
 %license MIT-LICENSE
@@ -191,7 +231,6 @@ python3 test-boot-success.py
 %{_libexecdir}/pixel6a/charge-policy
 %{_unitdir}/pixel6a-firmware.service
 %{_unitdir}/pixel6a-boot-success.service
-%{_prefix}/lib/modprobe.d/70-pixel6a-firmware.conf
 %dir %{_unitdir}/pixel6a-audio-setup.service.d
 %{_unitdir}/pixel6a-audio-setup.service.d/10-pixel6a-firmware.conf
 %dir %{_unitdir}/pixel6a-wifi-setup.service.d
@@ -219,6 +258,26 @@ python3 test-boot-success.py
 %{_unitdir}/pixel6a-wifi-setup.service
 %{_presetdir}/80-pixel6a-runtime.preset
 
+%{_datadir}/pixel6a/audio-defaults.json
+%{_datadir}/alsa/ucm2/Pixel6a-AOC/
+%dir %{_datadir}/alsa/ucm2/conf.d/aoc-snd-card
+%{_datadir}/alsa/ucm2/conf.d/aoc-snd-card/Pixel6a-AOC.conf
+%{_datadir}/wireplumber/wireplumber.conf.d/40-pixel6a-alsa.conf
+%{_prefix}/lib/systemd/network/10-pixel6a-wifi-primary.link
+%{_prefix}/lib/systemd/network/10-pixel6a-wifi-auxiliary.link
+%{_prefix}/lib/modprobe.d/pixel6a-display.conf
+%{_prefix}/lib/modules-load.d/pixel6a-display.conf
+%{_prefix}/lib/modules-load.d/pixel6a-touch.conf
+%dir %{_unitdir}/greetd.service.d
+%{_unitdir}/greetd.service.d/50-pixel6a-runtime.conf
+%config(noreplace) %{_sysconfdir}/systemd/system/alsa-state.service
+%config(noreplace) %{_sysconfdir}/systemd/system/alsa-restore.service
+%config(noreplace) %{_sysconfdir}/systemd/system/alsa-card-wait@.service
+%config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
+
 %changelog
+* Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-2
+- Own hardware settings and service presets in the runtime package.
+- Require the boot support, audio stack, decoder, and Phosh GDK packages.
 * Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-1
 - Use stable package names and the exact kernel ABI.

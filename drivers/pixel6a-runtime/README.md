@@ -4,6 +4,61 @@ This RPM supplies protected hardware startup for Fedora 45.
 It uses the existing driver RPMs for exact stable kernel.
 It contains no copied kernel modules or device firmware.
 
+## Package contents
+
+Release `1.0-2` owns the hardware defaults used by the image. The builder
+selects image settings and applies the RPM service presets.
+
+| Settings | Installed path |
+| --- | --- |
+| Speaker and microphone profiles | `/usr/share/alsa/ucm2/Pixel6a-AOC/` and its card alias. |
+| WirePlumber audio rules | `/usr/share/wireplumber/wireplumber.conf.d/40-pixel6a-alsa.conf`. |
+| Initial volume and mute settings | `/usr/share/pixel6a/audio-defaults.json`. |
+| Wi-Fi interface names | `/usr/lib/systemd/network/10-pixel6a-wifi-*.link`. |
+| Display handoff options | `/usr/lib/modprobe.d/pixel6a-display.conf`. |
+| Early display and touch loading | `/usr/lib/modules-load.d/pixel6a-*.conf`. |
+| Hardware startup before greetd | `/usr/lib/systemd/system/greetd.service.d/50-pixel6a-runtime.conf`. |
+| ALSA restore masks | `/etc/systemd/system/alsa-*.service` and `/etc/udev/rules.d/90-alsa-restore.rules`. |
+
+The display handoff and touch modules retain their early loading order.
+The firmware service still runs before static module loading and udev
+coldplug. Audio startup checks the packaged masks and stops any old ALSA
+restore services. Speaker calibration and protection checks remain active.
+
+WirePlumber uses one configuration file. The default output is muted.
+Saved user settings override the packaged defaults. Partial saved state
+uses the defaults for other nodes. Missing or invalid defaults stop audio
+restoration. The RPM checks this behavior without hardware access.
+
+## Dependencies
+
+| Dependency | Function |
+| --- | --- |
+| `pixel6a-boot-support >= 1.0-2` | USB networking, root checks, UFS driver selection, and firmware loading rules. |
+| `pixel6a-runtime-modules >= 1.0-1` and driver RPMs | Hardware modules for the exact kernel ABI. |
+| `pixel6a-mfc >= 7.3.0-2` | H.264 decoder and startup service. The runtime preset enables it. |
+| `pixel6a-phosh-gdk >= 3.24.52-4` | The tested Phosh GDK path. |
+| ALSA UCM, PipeWire, and WirePlumber | Speaker and microphone profiles and audio nodes. |
+| greetd, Phosh, NetworkManager, and OpenSSH | The desktop and services required by hardware startup. |
+
+The runtime expects user `pixel6a`, UID 1000, and `/.pixel6a-fedora-root`.
+The builder creates the user and marker. It also selects automatic login,
+desktop preferences, the filesystem, and SELinux first-boot settings.
+
+Boot support owns one firmware module list. Its build generates both the
+root modprobe blacklist and the initramfs exclusions. The runtime requires
+that package version before it can start firmware-dependent drivers.
+
+Publish boot support and runtime `1.0-2` in COPR before building new images.
+These releases still need COPR builds and phone tests. The kernel ABI and
+external driver sources are unchanged.
+
+For an RPM upgrade of an old builder image, check the old `/etc/` hardware
+overrides first. Remove unchanged builder copies so the RPM defaults can
+take effect. Preserve user changes and the packaged ALSA masks.
+
+## Earlier device results
+
 The startup source comes from `pixel6a-private/device/runtime/`.
 The charge policy comes from `pixel6a-image/device/ram/charge-policy.sh`.
 The original MIT license is retained. Release 1-2 adds CPU protection, audio, Bluetooth, native display, GPU,
@@ -51,9 +106,9 @@ removed. Copy the nine required files only. Keep calibration on `persist`
 and in the battery EEPROM. No firmware is included in Git, COPR, or the
 cloud image build inputs.
 
-The RPM blocks automatic loading of firmware-dependent modules. Runtime
+Boot support blocks automatic loading of firmware-dependent modules. Runtime
 services still load them explicitly after the firmware service succeeds.
-It also sets `aoc_autoload_firmware=0`. The builder omits these modules
+It also sets `aoc_autoload_firmware=0`. Boot support omits these modules
 from the initramfs. The four hardware startup units require the firmware
 service through drop-ins. No module reload is used during extraction.
 

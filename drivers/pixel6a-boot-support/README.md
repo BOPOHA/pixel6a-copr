@@ -20,6 +20,24 @@ The SCM build uses the standard package path and does not need Linux sources.
 The package must be available in COPR before `pixel6a-builder` can build images.
 
 
+## Driver policy
+
+Release `1.0-2` owns the UFS driver selection and firmware loading rules.
+`95-pixel6a.conf` selects the dracut module and UFS drivers.
+`firmware-modules.conf` lists the firmware-dependent modules once.
+The RPM build uses this list to generate two files:
+
+- `/usr/lib/dracut/dracut.conf.d/95-pixel6a.conf` excludes them from the initramfs.
+- `/usr/lib/modprobe.d/70-pixel6a-firmware.conf` blocks automatic loading in rootfs.
+
+The root config also disables AOC firmware autoload. Runtime services load
+the drivers after stock firmware extraction succeeds. Both boot stages
+retain this rule. The builder keeps generic dracut options.
+
+The runtime requires boot support `1.0-2`. Build and publish both updated
+RPMs before building images. The source checks pass locally. COPR builds
+and phone tests remain.
+
 ## USB networking
 
 The initramfs starts an ECM USB network device by default.
@@ -68,7 +86,7 @@ The SSH unit starts after USB networking. It stops before the root switch.
 Use the builder's `known_hosts` file for strict host key checks.
 SSH cannot run if the kernel or initramfs fails before the USB service starts.
 
-Set one USB mode in `pixel6a-builder/config/boot.cmdline`, then build new images:
+Set one USB mode in `pixel6a-builder/boot/boot.cmdline`, then build new images:
 
 | Boot parameter | Result |
 | --- | --- |

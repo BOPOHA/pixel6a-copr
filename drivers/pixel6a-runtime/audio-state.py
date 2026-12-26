@@ -10,6 +10,7 @@ import sys
 import time
 
 STATE = Path('/var/lib/pixel6a/audio-state.json')
+DEFAULTS = Path('/usr/share/pixel6a/audio-defaults.json')
 TRANSITION = Path('/run/pixel6a-audio-transition')
 CALIBRATION = Path('/run/pixel6a-speaker-calibration-ready')
 SPEAKER = 'alsa_output.platform-pixel6a-aoc-card.HiFi__Speaker__sink'
@@ -57,20 +58,27 @@ def valid_setting(setting):
             and 0 <= volume <= 1 and type(setting.get('mute')) is bool)
 
 
-def load():
-    source = STATE if STATE.exists() else Path('/usr/share/pixel6a/audio-defaults.json')
-    if not source.exists():
-        return {}
-    data = json.loads(source.read_text())
+def read_settings(path):
+    data = json.loads(path.read_text())
     if (not isinstance(data, dict) or data.get('version') != 1
             or not isinstance(data.get('nodes'), dict)):
-        raise ValueError('The saved audio state is invalid.')
+        raise ValueError('The audio state is invalid.')
     for name, setting in data['nodes'].items():
         if name != SPEAKER and name not in {ROLE_PREFIX + role for role in ROLES}:
-            raise ValueError('The saved audio node is unsupported.')
+            raise ValueError('The audio node is unsupported.')
         if not isinstance(setting, dict) or not valid_setting(setting):
-            raise ValueError('The saved audio volume or mute setting is invalid.')
+            raise ValueError('The audio volume or mute setting is invalid.')
     return data['nodes']
+
+
+def load():
+    settings = read_settings(DEFAULTS)
+    managed = {SPEAKER} | {ROLE_PREFIX + role for role in ROLES}
+    if settings.keys() != managed:
+        raise ValueError('The default audio state must contain all managed nodes.')
+    if STATE.exists():
+        settings.update(read_settings(STATE))
+    return settings
 
 
 def save():
@@ -111,8 +119,7 @@ def restore():
     for setting in current.values():
         command('wpctl', 'set-mute', str(setting['id']), '1')
     for name, setting in current.items():
-        default = 0.35 if name == SPEAKER else 1.0
-        target = saved.get(name, {'volume': default, 'mute': False})
+        target = saved[name]
         command('wpctl', 'set-volume', str(setting['id']), str(target['volume']))
     for prefix in ('', 'R '):
         firmware = command('amixer', '-c0', 'cget', 'name=' + prefix + 'DSP1 Firmware')
@@ -132,8 +139,7 @@ def restore():
                            ('R Main AMP Enable Switch', '1')):
         command('amixer', '-q', '-c0', 'cset', 'name=' + control, value)
     for name, setting in current.items():
-        target = saved.get(name, {'volume': 0.35 if name == SPEAKER else 1.0,
-                                  'mute': False})
+        target = saved[name]
         command('wpctl', 'set-mute', str(setting['id']), '1' if target['mute'] else '0')
     TRANSITION.unlink(missing_ok=True)
     save()

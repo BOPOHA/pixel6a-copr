@@ -55,11 +55,12 @@ cleanup() {
     exit "$result"
 }
 trap cleanup EXIT
-install -d /run/udev/rules.d
-ln -sfn /dev/null /run/udev/rules.d/90-alsa-restore.rules
-udevadm control --reload
-systemctl mask --runtime --now alsa-state.service alsa-restore.service
-systemctl mask --runtime alsa-card-wait@.service
+# The RPM installs the masks before hardware startup.
+test "$(readlink /etc/udev/rules.d/90-alsa-restore.rules)" = /dev/null
+for unit in alsa-state.service alsa-restore.service alsa-card-wait@.service; do
+    test "$(systemctl is-enabled "$unit" || :)" = masked
+done
+systemctl stop alsa-state.service alsa-restore.service
 
 load_helper() {
     test -d "/sys/module/$1" || modprobe "$1" enable=1

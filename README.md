@@ -10,7 +10,7 @@ The image builder installs signed RPMs. It needs no local firmware.
 The kernel and external drivers use version `7.3.0`.
 Their RPM release starts at `1` and increases for each package update.
 The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
-Boot support, runtime, and runtime modules use `1.0-1.fc45`.
+Boot support and runtime use `1.0-2.fc45`. Runtime modules use `1.0-1.fc45`.
 Mesa, GTK, and GStreamer keep their upstream versions.
 Package names identify the device and function. They have no kernel
 generation suffix. Compatibility metadata replaces the old RPM names.
@@ -21,20 +21,69 @@ Wi-Fi, Bluetooth mouse input, protected audio, and video decoding.
 These results apply to the earlier builds. Test the new signed RPMs
 on the phone before release. The phone is currently on stock Android.
 
+## Configuration ownership
+
+`pixel6a-runtime` owns hardware settings and startup. Its dependencies
+select boot support, driver modules, the audio stack, the H.264 decoder,
+and Phosh GDK. The builder selects image and desktop preferences and applies
+the RPM service presets. It does not copy hardware settings over the RPMs.
+See [runtime contents](drivers/pixel6a-runtime/README.md#package-contents).
+
+Boot support generates the root firmware blacklist and initramfs driver
+exclusions from one module list. It also selects the UFS drivers.
+See [boot driver policy](drivers/pixel6a-boot-support/README.md#driver-policy).
+
+The `1.0-2` configuration changes still need COPR builds and phone tests.
+Publish boot support and runtime before the builder uses these versions.
+The driver readiness table records the earlier published builds.
+
+## Driver readiness
+
+Status date: 26 December 2026. All 24 packages built successfully in COPR
+for Fedora 45 aarch64. This table covers every package under `drivers/`.
+Development RPMs are included in their parent package rows.
+
+Device results below apply to earlier builds. The normalized RPMs have
+not been tested on the phone. Repeat device tests before release.
+
+- **Device tested**: the listed functions passed earlier phone tests.
+- **Partial**: some functions passed. Other functions or tests remain open.
+- **Initial**: COPR builds and local checks passed. No phone test was run.
+
+| Package | Provides | Readiness and remaining work |
+| --- | --- | --- |
+| [kernel-pixel6a](drivers/kernel-pixel6a/README.md) | Linux kernel, Bluejay Device Tree, storage, USB, touch, thermal interfaces, and module build files. | Partial. Boot, touch, USB, and bounded CPU control passed. Full CPU limits, real thermal shutdown, and suspend remain open. |
+| [pixel6a-boot-support](drivers/pixel6a-boot-support/README.md) | Dracut module for USB networking, initramfs SSH, and userdata root checks. | Device tested. USB SSH and userdata root checks passed. |
+| [pixel6a-runtime](drivers/pixel6a-runtime/README.md) | Protected hardware startup, firmware extraction, charge policy, desktop helpers, and boot slot confirmation. | Partial. Firmware extraction, startup, and boot confirmation passed. Physical charge threshold tests remain open. |
+| [pixel6a-runtime-modules](drivers/pixel6a-runtime-modules/README.md) | Seven thermal, GSA, speaker, Bluetooth, display, and GPU helper modules. Includes a GPU shader check. | Device tested. Hardware node startup and GPU shader checks passed. |
+| [pixel6a-trusty](drivers/pixel6a-trusty/README.md) | Trusty core, IRQ, Virtio, IPC, and module build files. | Device tested. Trusty startup, Virtio, and IPC passed. |
+| [pixel6a-gsa](drivers/pixel6a-gsa/README.md) | GSA authentication, mailbox control, Trusty HWMGR access, and module build files. | Device tested. Authenticated AOC loading passed. Modem boot needs separate integration. |
+| [pixel6a-aoc](drivers/pixel6a-aoc/README.md) | AOC firmware transport, service drivers, and the Bluejay ALSA card. | Partial. All 69 AOC services and speaker playback passed. Microphone input and Bluetooth audio need tests. |
+| [pixel6a-amplifiers](drivers/pixel6a-amplifiers/README.md) | CS35L41 speaker drivers, protection DSP controls, and the Bluejay speaker node. | Device tested. Speaker playback, both factory calibration checks, and stock gain passed. |
+| [pixel6a-battery](drivers/pixel6a-battery/README.md) | MAX77759 M5 gauge model setup and EEPROM learned state restore. | Partial. Battery percentage and protected gauge startup passed. Unplugged use and charge thresholds need tests. |
+| [pixel6a-wifi-vendor](drivers/pixel6a-wifi-vendor/README.md) | BCM4389 Wi-Fi protocol driver and GS101 PCIe transport. | Device tested. Scan, connection, routing, and transfers passed. Reconnect, cold boot, and suspend need more tests. |
+| [pixel6a-bluetooth-input](drivers/pixel6a-bluetooth-input/README.md) | UHID support for Bluetooth mice and keyboards. Controller startup uses the kernel and runtime packages. | Partial. Bluetooth mouse input passed. Keyboard input needs tests. |
+| [pixel6a-nfc](drivers/pixel6a-nfc/README.md) | ST21NFC direct NCI transport, mode setup, and idle handling. | Partial. The controller registers. Tag detection is not tested. |
+| [pixel6a-display-native](drivers/pixel6a-display-native/README.md) | GS101 DRM, native DSI, Bluejay panel, and SysMMU drivers. | Partial. Screen output, brightness, and screen wake passed. Cold boot and full suspend need more tests. |
+| [pixel6a-gpu](drivers/pixel6a-gpu/README.md) | Mali-G78 Panfrost driver and a helper for GPU temperature and clock readings. | Partial. Shader checks passed at fixed 151 MHz. Dynamic clocks and suspend remain open. |
+| [pixel6a-mesa-g78](drivers/pixel6a-mesa-g78/pixel6a-mesa-g78.spec) | Private Mesa OpenGL, EGL, and GLES libraries for Mali-G78. | Device tested. Wayland EGL and GPU rendering passed. Vulkan is disabled. Full application coverage remains open. |
+| [pixel6a-phosh-gdk](drivers/pixel6a-phosh-gdk/README.md) | GDK Wayland buffer scale fix and the freeze suspend setting. | Partial. Desktop startup passed. Full suspend and resume are not qualified. |
+| [pixel6a-mfc](drivers/pixel6a-mfc/README.md) | GS101 V4L2 H.264 hardware decoder, DMA helpers, power domain, and startup service. | Partial. Generated 1080p H.264 decoding and seeks passed. Test Video Player with longer clips. |
+| [pixel6a-gstreamer-v4l2](drivers/pixel6a-gstreamer-v4l2/README.md) | Private GStreamer V4L2 plugin with a capture buffer deadlock fix during seek. | Device tested. H.264 seeks passed. The plugin supports GStreamer 1.28.10. |
+| [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Registration passed with all outputs off. Camera supply control needs device tests. |
+| [pixel6a-camera](drivers/pixel6a-camera/README.md) | Manual camera clock reads and the stock PMIC GPIO sequence. | Initial. No device test. Sensor clocks, supply mapping, CSI, ISP, and capture remain open. |
+| [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | Manual S2MPG10 RTC snapshots and a separate stock read latch test. | Initial. No device test. No RTC class device. Time setting, alarms, and backup power remain open. |
+| [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | Manual CS40L26A identification and a separate reset test. | Initial. No device test. Firmware, protected actuator output, and force feedback remain open. |
+| [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, timed MCU handshake, and one SSI receive test. | Initial. No device test. GNSS class support, firmware, userspace, and satellite fix remain open. |
+| [pixel6a-modem](drivers/pixel6a-modem/README.md) | Manual checks of an existing S5100 PCIe endpoint and a codec for one complete SIT frame. | Initial. No device test. The modem controller node, authenticated boot, mailbox, DMA, and WWAN remain open. |
+
 ## Manual driver preparation
 
-On 26 December 2026, five initial driver stages were prepared offline.
-These packages have no startup services. The image builder does not
-install them. No new driver was tested on the phone. Build signed test
-RPMs from COPR before device tests. Add startup only after those tests.
-
-| Package | Initial test | Remaining function |
-| --- | --- | --- |
-| [pixel6a-camera](drivers/pixel6a-camera/README.md) | Camera clocks and stock PMIC sequence. | Sensor clock, supplies, CSI, ISP, and capture. |
-| [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | RTC snapshots and a separate read latch test. | RTC class, time setting, alarms, and backup power. |
-| [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | CS40L26A identification and a separate reset test. | Firmware, protected actuator control, and force feedback. |
-| [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Dedicated SPI5 node, GPIOs, handshake, and one SSI frame. | GNSS class, firmware, userspace, and satellite fix. |
-| [pixel6a-modem](drivers/pixel6a-modem/README.md) | Existing PCIe state and a checked SIT frame codec. | Modem controller node, authenticated boot, mailbox, DMA, and WWAN. |
+Five packages supply manual preparation stages: camera, RTC, vibration,
+GNSS, and modem. Signed COPR RPMs are available for all five. The image
+builder does not install them. They have no startup services and no
+phone test results. Test one stage at a time. Add automatic startup only
+after the device tests pass.
 
 Bluejay uses CS40L26A. Its Device Tree deletes the common CS40L25A node.
 Do not select CS40L25A or CS40L50 from the common audio file.
@@ -44,10 +93,11 @@ Their later native interfaces require a new kernel build and qualification.
 The current DTB also has no modem PCIe controller node. A missing endpoint
 is a dependency result, not a modem function pass.
 
-All seven test modules compile and link for aarch64 with the exact
-previous kernel development files. The GNSS overlay applies to the builder's
-previous kernel DTB. SIT codec vectors, truncated frames, maximum sizes, and
-buffer limits pass with AddressSanitizer and UndefinedBehaviorSanitizer.
+All seven manual test modules compile and link for the current stable
+kernel in COPR. Earlier local checks also applied the GNSS overlay to
+the builder's previous kernel DTB. SIT codec vectors, truncated frames,
+maximum sizes, and buffer limits passed with AddressSanitizer and
+UndefinedBehaviorSanitizer.
 No proprietary blob, calibration data, or SSH key is included.
 
 ## Source layout

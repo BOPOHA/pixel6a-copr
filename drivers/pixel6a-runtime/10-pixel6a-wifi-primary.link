@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+[Match]
+OriginalName=wlan0
+
+[Link]
+NamePolicy=
+Name=wlp1s0

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "nodes": {
+    "input.loopback.sink.role.multimedia": {
+      "volume": 1.0,
+      "mute": true
+    },
+    "input.loopback.sink.role.notification": {
+      "volume": 1.0,
+      "mute": true
+    },
+    "input.loopback.sink.role.phone": {
+      "volume": 1.0,
+      "mute": true
+    },
+    "input.loopback.sink.role.alarm": {
+      "volume": 1.0,
+      "mute": true
+    },
+    "input.loopback.sink.role.ringtone": {
+      "volume": 1.0,
+      "mute": true
+    },
+    "input.loopback.sink.role.alert": {
+      "volume": 1.0,
+      "mute": true
+    },
+    "alsa_output.platform-pixel6a-aoc-card.HiFi__Speaker__sink": {
+      "volume": 0.35,
+      "mute": true
+    }
+  }
+}
