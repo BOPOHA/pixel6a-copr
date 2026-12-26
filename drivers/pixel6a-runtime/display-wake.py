@@ -10,7 +10,7 @@ import time
 
 
 assert Path('/.pixel6a-fedora-root').exists()
-assert os.uname().release == '7.3.0-pixel6a.51.fc45.aarch64'
+assert os.uname().release == '7.3.0-pixel6a.fc45.aarch64'
 assert os.environ.get('DBUS_SESSION_BUS_ADDRESS')
 event_format = struct.Struct('@llHHi')
 assert event_format.size == 24

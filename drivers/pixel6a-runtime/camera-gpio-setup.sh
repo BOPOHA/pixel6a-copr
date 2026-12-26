@@ -1,14 +1,9 @@
 #!/usr/bin/bash
 # SPDX-License-Identifier: MIT
 set -Eeuo pipefail
-case "$(uname -r)" in
-    7.3.0-pixel6a.50.fc45.aarch64) release=50 ;;
-    7.3.0-pixel6a.51.fc45.aarch64) release=51 ;;
-    *) exit 2 ;;
-esac
+test "$(uname -r)" = 7.3.0-pixel6a.fc45.aarch64
 for unit in sshd pixel6a-cpu-guard pixel6a-display-setup pixel6a-gpu-setup; do systemctl is-active --quiet "$unit"; done
-test "$(rpm -q --qf '%{VERSION}-%{RELEASE}' pixel6a-camera-gpio-kernel$release)" = 7.3-1.fc45
-rpm -V pixel6a-camera-gpio-kernel$release
+rpm -V pixel6a-camera-gpio
 test ! -d /sys/module/gpio_s2mpg11
 test ! -L /sys/bus/platform/devices/s2mpg11-gpio/driver
 file=$(modinfo -n gpio_s2mpg11)

@@ -1,19 +1,20 @@
 # SPDX-License-Identifier: MIT
 # Maintainer: Anatolii Vorona <vorona.tolik@gmail.com>
 %global debug_package %{nil}
-%global kver 7.3.0-pixel6a.51.fc45.aarch64
+%global upstream_version 7.3
+%global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 %global mfcdir drivers/media/platform/exynos
 Name:           pixel6a-mfc
-Version:        7.3
-Release:        3%{?dist}
-Summary:        GS101 H.264 hardware decoder for Pixel 6a kernel 51
+Version:        7.3.0
+Release:        1%{?dist}
+Summary:        GS101 H.264 hardware decoder for Pixel 6a stable kernel
 License:        GPL-2.0-only AND GPL-2.0-or-later AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
-Source0:        https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-%{version}.tar.xz
+Source0:        https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-%{upstream_version}.tar.xz
 Source1:        pixel6a-mfc.service
 Source2:        pixel6a-mfc-start
 Patch1:         0001-import-stock-gs101-mfc.patch
-Patch2:         0002-adapt-gs101-mfc-to-kernel51.patch
+Patch2:         0002-adapt-gs101-mfc-to-linux.patch
 Patch3:         0003-mfc-use-bluejay-dma-domain.patch
 Patch4:         0004-mfc-stateful-decoder.patch
 Patch5:         0005-mfc-add-bluejay-power-and-sysmmu.patch
@@ -37,11 +38,11 @@ Requires:       systemd-udev
 
 %description
 The V4L2 stateful H.264 decoder, DMA helpers, and power domain for
-Bluejay kernel 51. The service loads the modules when local firmware
+Bluejay stable kernel. The service loads the modules when local firmware
 is present. The package contains no firmware.
 
 %prep
-%autosetup -p1 -n linux-%{version}
+%autosetup -p1 -n linux-%{upstream_version}
 
 %build
 support="$PWD/%{mfcdir}/mfc-support"
@@ -105,13 +106,5 @@ bash -n %{SOURCE2}
 %{_libexecdir}/pixel6a-mfc-start
 
 %changelog
-* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-3
-- Restore the checked decoder source and remove the kernel number from the package name.
-- Require active CPU protection before hardware startup.
-
-* Wed Dec 23 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-2
-- Include the imported SysMMU interface during the support module build.
-
-* Wed Dec 23 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3-1
-- Package the GS101 H.264 decoder and tested power topology.
-- Add a start service for a device with local firmware.
+* Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-1
+- Use stable package names and the exact kernel ABI.

@@ -3,8 +3,8 @@
 %global debug_package %{nil}
 
 Name:           pixel6a-runtime
-Version:        1
-Release:        9%{?dist}
+Version:        1.0
+Release:        1%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -65,6 +65,7 @@ BuildRequires:  python3
 BuildRequires:  bash
 BuildRequires:  systemd-rpm-macros
 BuildRequires:  e2fsprogs
+Requires:       kernel-pixel6a-uname-r = 7.3.0-pixel6a.fc45.aarch64
 Requires:       bash
 Requires:       coreutils
 Requires:       diffutils
@@ -82,16 +83,16 @@ Requires:       bluez
 Requires:       dbus-tools
 Requires:       pipewire-utils
 Requires:       python3-gobject
-Requires:       pixel6a-runtime-modules >= 1-2
-Requires:       pixel6a-amplifiers-kernel51 >= 7.3-2
-Requires:       pixel6a-bluetooth-input-kernel51
-Requires:       pixel6a-camera-gpio-kernel51
-Requires:       pixel6a-display-native-kernel51 >= 7.3-6
-Requires:       pixel6a-gpu-kernel51 >= 7.3-2
-Requires:       pixel6a-mesa-g78 >= 26.3.2-5
-Requires:       pixel6a-nfc-kernel51
-Requires:       pixel6a-battery-kernel51 >= 7.3-2
-Requires:       pixel6a-wifi-vendor-kernel51 >= 7.3-7.2
+Requires:       pixel6a-runtime-modules >= 1.0-1
+Requires:       pixel6a-amplifiers >= 7.3.0-1
+Requires:       pixel6a-bluetooth-input >= 7.3.0-1
+Requires:       pixel6a-camera-gpio >= 7.3.0-1
+Requires:       pixel6a-display-native >= 7.3.0-1
+Requires:       pixel6a-gpu >= 7.3.0-1
+Requires:       pixel6a-mesa-g78 >= 26.3.2-6
+Requires:       pixel6a-nfc >= 7.3.0-1
+Requires:       pixel6a-battery >= 7.3.0-1
+Requires:       pixel6a-wifi-vendor >= 7.3.0-1
 
 %description
 Initialize the stock battery gauge with all model and calibration checks.
@@ -219,34 +220,5 @@ python3 test-boot-success.py
 %{_presetdir}/80-pixel6a-runtime.preset
 
 %changelog
-* Fri Dec 25 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-8
-- Confirm the healthy installed Pixel boot slot with one checked success bit.
-- Check root storage, desktop startup, and the installed boot kernel.
-- Test both slots, unknown metadata, repeated calls, writes, and readback.
-
-* Fri Dec 25 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-7
-- Read checked retained vendor data when Android bootconfig is absent.
-- Test absent bootconfig, explicit slots, invalid values, and fallback metadata.
-
-* Fri Dec 25 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-6
-- Extract stock firmware from read-only super storage before udev coldplug.
-- Gate hardware startup and use symlinks for the three duplicate names.
-- Check metadata bounds, extraction failures, and repeated startup locally.
-
-* Fri Dec 25 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-5
-- Use the stock Bluejay amplifier gain with the protected DSP path.
-
-* Fri Dec 25 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-4
-- Use one output volume for the desktop slider and physical volume keys.
-
-* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-3
-- Ignore blank lines when comparing checked display and GPU Device Tree sources.
-- Set the tested amplifier volume after protection and calibration checks.
-
-* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-2
-- Port the protected CPU, audio, Bluetooth, native display, GPU, NFC, and camera startup.
-- Use source-built kernel modules and keep firmware local.
-
-* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-1
-- Package protected battery startup and the 80 percent charge policy.
-- Start Wi-Fi without a private network profile.
+* Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-1
+- Use stable package names and the exact kernel ABI.

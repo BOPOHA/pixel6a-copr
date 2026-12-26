@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 test -f /.pixel6a-fedora-root
-test "$(uname -r)" = 7.3.0-pixel6a.51.fc45.aarch64
+test "$(uname -r)" = 7.3.0-pixel6a.fc45.aarch64
 grep -aq google,gs101-bluejay /sys/firmware/devicetree/base/compatible
 battery=/sys/class/power_supply/max170xx_battery
 charger=/sys/class/power_supply/max77759-charger
@@ -19,7 +19,7 @@ trap restore_policy EXIT
 systemctl stop pixel6a-charge-policy.timer
 /usr/libexec/pixel6a/charge-policy inhibit
 if test ! -d "$battery"; then
-    rpm -V pixel6a-battery-kernel51
+    rpm -V pixel6a-battery
     helper=$(modinfo -n pixel6a-gauge-init)
     test "$(modinfo -F vermagic "$helper" | cut -d ' ' -f1)" = "$(uname -r)"
     before=$(sha256sum /sys/bus/nvmem/devices/0-00501/nvmem)

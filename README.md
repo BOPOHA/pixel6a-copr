@@ -1,116 +1,105 @@
 # Fedora kernel and drivers for Pixel 6a
 
-Build pure Fedora 45 aarch64 RPMs for Google Pixel 6a, Bluejay, GS101.
+Build Fedora 45 aarch64 RPMs for Google Pixel 6a, Bluejay, GS101.
 Public COPR SCM builds create the source RPM and signed binary RPMs.
 Do not build an SRPM on the development host.
+The image builder installs signed RPMs. It needs no local firmware.
 
-This repository is independent. The boot repository takes a kernel RPM.
-The image repository takes signed RPMs and a checked runtime bundle.
-The private notebook holds hardware tests and private binary inputs.
+## Stable packages
 
-## Current packages
+The kernel and external drivers use version `7.3.0-1.fc45`.
+The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
+Boot support, runtime, and runtime modules use `1.0-1.fc45`.
+Mesa, GTK, and GStreamer keep their upstream versions.
+Package names identify the device and function. They have no kernel
+generation suffix. Compatibility metadata replaces the old RPM names.
 
-Documentation checkpoint: 23 December 2026. No package source or version
-changed during this update. The fresh Fedora image and normal kernel 51
-reboot pass with UID 1000 Phosh and PipeWire through Fedora PAM and logind.
-Use the private notebook's `docs/session-start.md`, `docs/driver-status.md`,
-and `docs/roadmap.md` for current hardware work. This repository remains
-independent and owns signed kernel and driver RPM sources.
+The source and hardware settings of the stable kernel remain the same.
+Earlier device tests passed boot, Phosh, touch, brightness, battery,
+Wi-Fi, Bluetooth mouse input, protected audio, and video decoding.
+These results apply to the earlier builds. Test the new signed RPMs
+on the phone before release. The phone is currently on stock Android.
 
+## Manual driver preparation
 
-Installed and normal boot kernel: `7.3.0-pixel6a.51.fc45.aarch64`.
-Use RAM boot and timed recovery for new hardware work. The current
-userdata installation does not change installed boot images.
+On 26 December 2026, five initial driver stages were prepared offline.
+These packages have no startup services. The image builder does not
+install them. No new driver was tested on the phone. Build signed test
+RPMs from COPR before device tests. Add startup only after those tests.
 
-| Package | Version | Verified function | Public build |
-| --- | --- | --- | --- |
-| `kernel-pixel6a` | `7.3-51.fc45` | Installed kernel 51 and normal boot pass. | `11572889` |
-| `pixel6a-mesa-g78` | `26.3.2-4.fc45` | Wayland EGL and Mali-G78 rendering pass. | `11577281` |
-| `pixel6a-trusty-kernel51` | `7.3-4.fc45` | Trusty, Virtio, and IPC startup pass. | `11572927` |
-| `pixel6a-gsa-kernel51` | `7.3-1.fc45` | Authenticated AOC load passes. | `11572940` |
-| `pixel6a-aoc-kernel51` | `7.3-1.fc45` | 69 AOC services and ALSA startup pass. | `11572954` |
-| `pixel6a-amplifiers-kernel51` | `7.3-2.fc45` | EP2 speaker playback, protection firmware, and both factory calibration checks pass. | `11582185` |
-| `pixel6a-wifi-vendor-kernel51` | `7.3-7.1.fc45` | Scan, association, Internet, and checksum transfers pass. | `11572929` |
-| `pixel6a-bluetooth-input-kernel51` | `7.3-1.fc45` | Controller startup and earlier physical mouse use pass. | `11572930` |
-| `pixel6a-nfc-kernel51` | `7.3-3.fc45` | The corrected kernel 51 package check and automatic setup pass. | `11577638` |
-| `pixel6a-display-native-kernel51` | `7.3-6.fc45` | Native frames and backlight checks pass. New-image physical wake remains open. | `11574047` |
-| `pixel6a-gpu-kernel51` | `7.3-2.fc45` | Shader pixels and the fixed-frequency monitor pass. | `11574489` |
-| `pixel6a-camera-gpio-kernel51` | `7.3-1.fc45` | GPIO registration passes. Camera capture is not implemented. | `11572934` |
-| `pixel6a-battery-kernel51` | `7.3-2.fc45` | Protected model setup and normal boot reporting pass. | `11573658` |
-| `pixel6a-phosh-gdk` | `3.24.52-3.fc45` | Signed GDK package for the tested GTK and kernel 51. | `11585958` |
+| Package | Initial test | Remaining function |
+| --- | --- | --- |
+| [pixel6a-camera](drivers/pixel6a-camera/README.md) | Camera clocks and stock PMIC sequence. | Sensor clock, supplies, CSI, ISP, and capture. |
+| [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | RTC snapshots and a separate read latch test. | RTC class, time setting, alarms, and backup power. |
+| [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | CS40L26A identification and a separate reset test. | Firmware, protected actuator control, and force feedback. |
+| [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Dedicated SPI5 node, GPIOs, handshake, and one SSI frame. | GNSS class, firmware, userspace, and satellite fix. |
+| [pixel6a-modem](drivers/pixel6a-modem/README.md) | Existing PCIe state and a checked SIT frame codec. | Modem controller node, authenticated boot, mailbox, DMA, and WWAN. |
 
-Full CPU limits, emergency thermal shutdown, dynamic GPU control,
-camera capture, suspend, physical battery thresholds, user credentials,
-installation approval, and enforcing SELinux remain open. GNSS work is paused. Firmware loads once per boot.
-Speaker and battery protection remain active.
+Bluejay uses CS40L26A. Its Device Tree deletes the common CS40L25A node.
+Do not select CS40L25A or CS40L50 from the common audio file.
+The stable kernel has RTC, GNSS, WWAN, and memoryless force feedback
+support disabled. The test stages keep the exact stable kernel ABI.
+Their later native interfaces require a new kernel build and qualification.
+The current DTB also has no modem PCIe controller node. A missing endpoint
+is a dependency result, not a modem function pass.
+
+All seven test modules compile and link for aarch64 with the exact
+previous kernel development files. The GNSS overlay applies to the builder's
+previous kernel DTB. SIT codec vectors, truncated frames, maximum sizes, and
+buffer limits pass with AddressSanitizer and UndefinedBehaviorSanitizer.
+No proprietary blob, calibration data, or SSH key is included.
 
 ## Source layout
 
 Each package has `drivers/PACKAGE/PACKAGE.spec` and adjacent sources.
-When you change a package, remove `kernel51` from its package name.
-Review related packages for a rename or merge.
-See the [package naming rules](AGENTS.md).
-Import downstream code through documented RPM Patch sources. Preserve
-source pins and license headers. The eleven kernel 51 driver packages
-use the exact kernel 51 development interfaces. The private Mesa package
-keeps its libraries in a separate prefix. Fedora Mesa stays installed.
+See [package naming rules](AGENTS.md) and [module builds](docs/module-builds.md).
+Import downstream code through documented RPM patches. Preserve source
+pins and license headers. Keep exact kernel ABI requirements.
+The private Mesa libraries use a separate prefix. Fedora Mesa stays installed.
 
-See [module build reuse](docs/module-builds.md). Each package README
-records its source and test limits. Historical results remain in Git.
-
-## Boot support package
-
-[pixel6a-boot-support](drivers/pixel6a-boot-support/README.md) contains USB
-networking and root verification. It is a noarch RPM with local sources.
-Build it once per package version. Each Fedora image installs the same RPM.
-The image builder still creates an initramfs for its installed kernel.
-COPR builds the package from Git. Phone tests remain.
-
-## Hardware runtime package
-
+[pixel6a-boot-support](drivers/pixel6a-boot-support/README.md) supplies
+initramfs USB networking, SSH, and root checks.
 [pixel6a-runtime](drivers/pixel6a-runtime/README.md) supplies protected
-battery startup, the 80 percent charge policy, and Wi-Fi startup.
-It uses existing signed driver RPMs. Stock firmware stays local.
-The package contains no private network connection or calibration records.
+hardware startup and retained stock firmware extraction.
+The runtime owns NFC startup. The NFC driver RPM contains the module only.
 
 ## Public builds
 
-Push the source commit before a COPR build. Sync package entries from
-the current `drivers/` layout:
+Push the source commit before a COPR build. Sync the package entries
+with the current `drivers/` layout:
 
 ```sh
 make copr-sync
 make copr-build package=kernel-pixel6a
-make copr-build package=pixel6a-trusty-kernel51
-make copr-build package=pixel6a-wifi-vendor-kernel51
+make copr-build package=pixel6a-trusty
+make copr-build package=pixel6a-wifi-vendor
 make copr-build-all
 ```
 
 `copr-build` returns a build ID. COPR creates the source RPM from Git.
-`copr-build-all` waits for the kernel before it submits driver builds.
+`copr-build-all` submits all packages in dependency batches.
+It builds the kernel before external modules, Trusty before GSA, and
+GSA before AOC. Independent packages build in the same batch.
+It waits for all builds and reports failures.
 The default project is `vorona/pixel6a-copr`. The default ref is `main`.
 Set `copr_project`, `copr_ref`, or `copr_chroot` for another target.
-Every SCM entry uses `drivers/PACKAGE`, `PACKAGE.spec`, and `main`.
+Use a commit ID in `copr_ref` for a fixed source revision.
 
-The public aarch64 repository also supplies exact development RPMs:
+The public repository supplies the exact kernel development RPM:
 `https://download.copr.fedorainfracloud.org/results/vorona/pixel6a-copr/fedora-45-aarch64/`.
-A standard Fedora development RPM cannot replace these interfaces.
+A standard Fedora kernel development RPM cannot replace its interfaces.
 
 ## Native source exports
-
-Prepare short native tests from the actual RPM Patch sources:
 
 ```sh
 make native-vendor-source source_archive=out/native-vendor-source.tar.xz
 make native-trusty-source source_archive=out/native-trusty-source.tar.xz
 ```
 
-The exporters use the current kernel 51 package specs. They check the
-Linux archive, apply patches without fuzz, and save source revision,
-expanded spec, exact kernel release, and SHA256 records. These commands
-do not build a source RPM. Native tests use exact kernel development
-files, four Clang jobs, and a private build tree copy. Signed COPR RPMs
-remain the release artifacts. Never disable RPM signature checks.
+The exporters use the current driver specs. They check the Linux archive,
+apply patches without fuzz, and record the source revision, expanded
+spec, exact kernel ABI, and SHA256 values. They do not build an SRPM.
+Signed COPR RPMs remain the release files. Keep signature checks enabled.
 
 ## Cleanup
 
@@ -118,12 +107,11 @@ remain the release artifacts. Never disable RPM signature checks.
 make clean
 ```
 
-This removes all local `out/` and `build/` files. Keep current inputs
-before a full clean. The selective kernel 51 cleanup removes obsolete
-package directories, builds, RPMs, and boot variants. The user also
-requests removal of kernel 33 and Wi-Fi release 6 fallbacks. Keep the
-thirteen current successful builds, their development files, the signing
-key, and the aarch64 build repository. Cleanup does not submit builds.
+This removes local `out/` and `build/` files. Save required inputs first.
+After a complete successful COPR rebuild, remove old package entries and
+old builds. Keep the latest successful build for each current package.
+Keep the signing key and the aarch64 build repository.
+The full source and release history remain in Git.
 
 ## Maintainer and license
 
@@ -132,16 +120,6 @@ GitHub: [@BOPOHA](https://github.com/BOPOHA).
 
 The root [LICENSE](LICENSE) is MIT. It covers original scripts,
 configuration, specs, and documentation. Kernel patches use GPL-2.0-only.
-New Device Tree files may use GPL-2.0-only OR MIT. Imported source keeps
-its original license headers. Do not relicense existing GPL-only files.
-Do not commit proprietary firmware. Use local stock extraction.
-
-## Final release cleanup
-
-The user requests removal of all previous kernel and driver versions,
-including kernel 33 and Wi-Fi release 6 fallbacks. Cleanup removes 52
-obsolete package source directories, 85 obsolete public builds, and 52
-obsolete COPR package entries. The API check finds exactly the thirteen
-successful current builds and current entries listed above. The signing
-key and exact kernel 51 development packages remain. Historical source
-remains in Git. No current driver source is changed by this cleanup.
+New Device Tree files can use GPL-2.0-only OR MIT. Imported source keeps
+its original license headers. Do not change existing GPL-only licenses.
+Do not commit proprietary firmware, calibration data, or SSH keys.

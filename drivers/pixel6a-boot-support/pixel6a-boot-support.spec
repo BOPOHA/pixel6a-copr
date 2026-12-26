@@ -4,8 +4,8 @@
 %global module_dir %{_prefix}/lib/dracut/modules.d/95pixel6a
 
 Name:           pixel6a-boot-support
-Version:        1
-Release:        6%{?dist}
+Version:        1.0
+Release:        1%{?dist}
 Summary:        USB networking and root checks for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -32,7 +32,7 @@ Requires:       bash
 Requires:       coreutils
 Requires:       dracut
 Requires:       iproute
-Requires:       kernel-pixel6a
+Requires:       kernel-pixel6a >= 7.3.0-1
 Requires:       kmod
 Requires:       NetworkManager
 Requires:       openssh-server
@@ -93,21 +93,5 @@ nmcli --offline connection modify connection.id 'Pixel 6a USB' \
 %{_presetdir}/80-pixel6a-boot.preset
 
 %changelog
-* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-6
-- Check the final root parameter after the bootloader adds its parameters.
-- Verify userdata before the initramfs root filesystem check.
-
-* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-5
-- Use the required USB interface name pattern before gadget binding.
-
-* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-4
-- Create the SSH privilege separation directory in the initramfs.
-
-* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-3
-- Add public key SSH to the initramfs for boot diagnostics.
-
-* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-2
-- Use PARTLABEL=userdata for root verification.
-
-* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-1
-- Package USB networking and root verification for Fedora images.
+* Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-1
+- Use stable package names and the exact kernel ABI.

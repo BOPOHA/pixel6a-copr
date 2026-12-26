@@ -16,7 +16,7 @@ endif
 source := $(CURDIR)/build/$(notdir $(source_url))
 package ?= kernel-pixel6a
 kernel_source := $(source)
-ifneq ($(filter pixel6a-boot-support pixel6a-runtime pixel6a-runtime-modules,$(package)),)
+ifneq ($(filter pixel6a-boot-support pixel6a-runtime pixel6a-runtime-modules pixel6a-camera pixel6a-rtc pixel6a-vibration pixel6a-gnss pixel6a-modem,$(package)),)
 kernel_source :=
 endif
 spec ?= drivers/$(package)/$(package).spec
@@ -43,10 +43,7 @@ copr-build: copr-sync
 		-r "$(copr_chroot)" --nowait
 
 copr-build-all: copr-sync
-	for name in kernel-pixel6a $(filter-out kernel-pixel6a,$(copr_packages)); do \
-		$(COPR) build-package --name "$$name" "$(copr_project)" \
-			-r "$(copr_chroot)"; \
-	done
+	python3 scripts/build-copr.py "$(copr_project)" "$(copr_chroot)" "$(COPR)"
 
 native-trusty-source: $(source)
 	bash scripts/export-native-trusty-source.sh "$(if $(source_archive),$(source_archive),out/native-trusty-source.tar.xz)"

@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* Test the Broadcom handshake and read one bounded SSI frame. */
+#include <linux/delay.h>
+#include <linux/gpio/consumer.h>
+#include <linux/module.h>
+#include <linux/of.h>
+#include <linux/slab.h>
+#include <linux/spi/spi.h>
+
+static bool enable, wake, receive, handshake, transport, restored;
+module_param(enable, bool, 0400);
+module_param(wake, bool, 0400);
+module_param(receive, bool, 0400);
+module_param(handshake, bool, 0400);
+module_param(transport, bool, 0400);
+module_param(restored, bool, 0400);
+static unsigned int gpio_state[4], status, announced, received, payload[32];
+module_param_array(gpio_state, uint, NULL, 0400);
+module_param(status, uint, 0400);
+module_param(announced, uint, 0400);
+module_param(received, uint, 0400);
+module_param_array(payload, uint, NULL, 0400);
+
+static int read_frame(struct spi_device *spi)
+{
+	struct spi_transfer transfer = { .len = 3, .bits_per_word = 8, .speed_hz = 1000000 };
+	u8 *tx, *rx;
+	unsigned int index;
+	int ret;
+
+	tx = kzalloc(35, GFP_KERNEL);
+	rx = kzalloc(35, GFP_KERNEL);
+	if (!tx || !rx) {
+		ret = -ENOMEM;
+		goto free_buffers;
+	}
+	/* Google uses full-duplex SSI READ with a two-byte length: 0x70. */
+	tx[0] = 0x70;
+	transfer.tx_buf = tx;
+	transfer.rx_buf = rx;
+	ret = spi_sync_transfer(spi, &transfer, 1);
+	if (ret)
+		goto free_buffers;
+	status = rx[0];
+	announced = rx[1] | (rx[2] << 8);
+	if ((status & BIT(6)) || announced > 8192 - 3) {
+		ret = -EPROTO;
+		goto free_buffers;
+	}
+	transport = true;
+	if (!announced)
+		goto free_buffers;
+	transfer.len = 3 + min(announced, 32U);
+	memset(rx, 0, 35);
+	ret = spi_sync_transfer(spi, &transfer, 1);
+	if (ret) {
+		transport = false;
+		goto free_buffers;
+	}
+	status = rx[0];
+	if (status & BIT(6)) {
+		transport = false;
+		ret = -EPROTO;
+		goto free_buffers;
+	}
+	received = min_t(unsigned int, rx[1] | (rx[2] << 8), transfer.len - 3);
+	for (index = 0; index < received; index++)
+		payload[index] = rx[index + 3];
+free_buffers:
+	kfree(rx);
+	kfree(tx);
+	return ret;
+}
+
+static int __init pixel6a_gnss_init(void)
+{
+	const char * const names[] = { "mcu-req", "nstandby", "mcu-resp", "host-req" };
+	struct gpio_desc *lines[4] = { };
+	struct device_node *node;
+	struct device *device;
+	struct spi_device *spi;
+	int directions[4], values[4], ret = 0, restore_ret = 0;
+	bool changed = false, output[2] = { };
+	bool controller_matches;
+	unsigned int index, attempt;
+
+	if (!enable || !of_machine_is_compatible("google,gs101-bluejay"))
+		return -ENODEV;
+	if (receive && !wake)
+		return -EINVAL;
+	node = of_find_compatible_node(NULL, NULL, "google,pixel6a-gnss-test");
+	if (!node)
+		return -ENODEV;
+	device = bus_find_device_by_of_node(&spi_bus_type, node);
+	of_node_put(node);
+	if (!device)
+		return -ENODEV;
+	device_lock(device);
+	spi = to_spi_device(device);
+	node = of_find_node_by_path("/soc@0/usi@109400c0/spi@10940000");
+	controller_matches = node && (spi->controller->dev.of_node == node ||
+		(spi->controller->dev.parent && spi->controller->dev.parent->of_node == node));
+	of_node_put(node);
+	if (device->driver || (spi->mode & (SPI_CPOL | SPI_CPHA)) != SPI_MODE_3 ||
+	    !controller_matches) {
+		ret = -EBUSY;
+		goto put_device;
+	}
+	for (index = 0; index < ARRAY_SIZE(lines); index++) {
+		lines[index] = gpiod_get(device, names[index], GPIOD_ASIS);
+		if (IS_ERR(lines[index])) {
+			ret = PTR_ERR(lines[index]);
+			lines[index] = NULL;
+			goto release_lines;
+		}
+		directions[index] = gpiod_get_direction(lines[index]);
+		values[index] = gpiod_get_value_cansleep(lines[index]);
+		if (directions[index] < 0 || values[index] < 0) {
+			ret = directions[index] < 0 ? directions[index] : values[index];
+			goto release_lines;
+		}
+		gpio_state[index] = values[index];
+	}
+	if (wake) {
+		/* Standby is active low. Its logical value must be one. */
+		if (values[0] || values[1] != 1 || !directions[2] || !directions[3]) {
+			ret = -EBUSY;
+			goto release_lines;
+		}
+		changed = true;
+		ret = gpiod_direction_output(lines[0], 0);
+		if (ret)
+			goto restore_lines;
+		output[0] = true;
+		ret = gpiod_direction_output(lines[1], 0);
+		if (ret)
+			goto restore_lines;
+		output[1] = true;
+		gpiod_set_value_cansleep(lines[0], 1);
+		for (attempt = 0; attempt < 100; attempt++) {
+			ret = gpiod_get_value_cansleep(lines[2]);
+			if (ret < 0)
+				goto restore_lines;
+			if (ret) {
+				handshake = true;
+				break;
+			}
+			usleep_range(1000, 1100);
+		}
+		ret = handshake ? 0 : -ETIMEDOUT;
+		if (!ret && receive)
+			ret = read_frame(spi);
+	}
+restore_lines:
+	if (changed) {
+		if (output[0])
+			gpiod_set_value_cansleep(lines[0], 0);
+		if (output[1])
+			gpiod_set_value_cansleep(lines[1], 1);
+		for (index = 0; index < 2; index++) {
+			int error = directions[index] ? gpiod_direction_input(lines[index]) :
+				gpiod_direction_output(lines[index], values[index]);
+			if (error && !restore_ret)
+				restore_ret = error;
+		}
+	}
+	for (index = 0; index < ARRAY_SIZE(lines); index++) {
+		if (gpiod_get_direction(lines[index]) != directions[index] ||
+		    (!directions[index] &&
+		     gpiod_get_value_cansleep(lines[index]) != values[index]))
+			restore_ret = restore_ret ? restore_ret : -EIO;
+	}
+	restored = !restore_ret;
+	if (!ret && restore_ret)
+		ret = restore_ret;
+	pr_info("pixel6a-gnss: handshake=%u transport=%u received=%u restored=%u result=%d\n",
+		handshake, transport, received, restored, ret);
+release_lines:
+	for (index = 0; index < ARRAY_SIZE(lines); index++)
+		if (lines[index])
+			gpiod_put(lines[index]);
+put_device:
+	device_unlock(device);
+	put_device(device);
+	return ret;
+}
+
+static void __exit pixel6a_gnss_exit(void) { }
+module_init(pixel6a_gnss_init);
+module_exit(pixel6a_gnss_exit);
+MODULE_DESCRIPTION("Manual BCM4775 handshake and bounded SSI receive test");
+MODULE_LICENSE("GPL");

@@ -3,16 +3,9 @@
 set -euo pipefail
 test -f /.pixel6a-fedora-root
 kernel=$(uname -r)
-case "$kernel" in
-    7.3.0-pixel6a.37.fc45.aarch64) release=37 ;;
-    7.3.0-pixel6a.38.fc45.aarch64) release=38 ;;
-    7.3.0-pixel6a.40.fc45.aarch64) release=40 ;;
-    7.3.0-pixel6a.50.fc45.aarch64) release=50 ;;
-    7.3.0-pixel6a.51.fc45.aarch64) release=51 ;;
-    *) exit 2 ;;
-esac
+test "$kernel" = 7.3.0-pixel6a.fc45.aarch64
 grep -aq google,gs101-bluejay /sys/firmware/devicetree/base/compatible
-test "$(rpm -q --qf '%{VERSION}-%{RELEASE}' pixel6a-bluetooth-input-kernel$release)" = 7.3-1.fc45
+rpm -V pixel6a-bluetooth-input
 firmware=/usr/lib/firmware/updates/brcm
 test -s "$firmware/BCM.hcd"
 for name in BCM4389C1.hcd BCM4389C1.google,gs101-bluejay.hcd; do
@@ -20,17 +13,15 @@ for name in BCM4389C1.hcd BCM4389C1.google,gs101-bluejay.hcd; do
 done
 modprobe uhid
 test -c /dev/uhid
-if [[ "$release" == 51 ]]; then
-    rpm -V pixel6a-runtime-modules
-    helper=$(modinfo -n pixel6a-bt-baud-probe)
-    test "$(modinfo -F vermagic "$helper" | cut -d ' ' -f 1)" = "$kernel"
-    # Set the operating speed before the serial driver reads the Device Tree.
-    if [[ ! -d /sys/module/pixel6a_bt_baud_probe ]]; then
-        insmod "$helper"
-    fi
-    speed=/sys/firmware/devicetree/base/soc@0/usi@175b00c0/serial@175b0000/bluetooth/max-speed
-    test "$(od -An -tu4 --endian=big "$speed" | tr -d '[:space:]')" = 921600
+rpm -V pixel6a-runtime-modules
+helper=$(modinfo -n pixel6a-bt-baud-probe)
+test "$(modinfo -F vermagic "$helper" | cut -d ' ' -f 1)" = "$kernel"
+# Set the operating speed before the serial driver reads the Device Tree.
+if [[ ! -d /sys/module/pixel6a_bt_baud_probe ]]; then
+    insmod "$helper"
 fi
+speed=/sys/firmware/devicetree/base/soc@0/usi@175b00c0/serial@175b0000/bluetooth/max-speed
+test "$(od -An -tu4 --endian=big "$speed" | tr -d '[:space:]')" = 921600
 if test ! -d /sys/module/pixel6a_bt_test; then
     modprobe pixel6a_bt_test enable=1
 fi

@@ -3,26 +3,13 @@
 set -Eeuo pipefail
 trap 'printf "GPU startup failed at line %s with status %s.\n" "$LINENO" "$?" >&2' ERR
 test -f /.pixel6a-fedora-root
-case "$(uname -r)" in
-    7.3.0-pixel6a.50.fc45.aarch64) release=50 ;;
-    7.3.0-pixel6a.51.fc45.aarch64) release=51 ;;
-    *) exit 2 ;;
-esac
+test "$(uname -r)" = 7.3.0-pixel6a.fc45.aarch64
 for unit in sshd pixel6a-cpu-guard pixel6a-display-setup pixel6a-audio-setup; do systemctl is-active --quiet "$unit"; done
-case "$(rpm -q --qf '%{VERSION}-%{RELEASE}' pixel6a-gpu-kernel$release)" in
-    7.3-1.fc45) ;;
-    7.3-2.fc45) test "$release" = 51 ;;
-    *) exit 2 ;;
-esac
-case "$(rpm -q --qf '%{VERSION}-%{RELEASE}' pixel6a-mesa-g78)" in
-    26.3.2-3.fc45|26.3.2-4.fc45|26.3.2-5.fc45) ;;
-    *) exit 2 ;;
-esac
-rpm -V pixel6a-gpu-kernel$release pixel6a-mesa-g78
+rpm -V pixel6a-gpu pixel6a-mesa-g78
 base=/usr/share/pixel6a/runtime
 rpm -V pixel6a-runtime-modules
-python3 /usr/libexec/pixel6a/prepare-gpu-overlay.py > /run/pixel6a-gpu50.dts
-diff -B "$base/gpu.dts" /run/pixel6a-gpu50.dts
+python3 /usr/libexec/pixel6a/prepare-gpu-overlay.py > /run/pixel6a-gpu.dts
+diff -B "$base/gpu.dts" /run/pixel6a-gpu.dts
 test ! -d /sys/module/panfrost
 test ! -d /sys/module/gpu_node
 test "$(modinfo -F vermagic "$(modinfo -n gpu-node)" | cut -d ' ' -f1)" = "$(uname -r)"

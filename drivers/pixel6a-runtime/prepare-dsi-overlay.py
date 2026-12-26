@@ -6,7 +6,7 @@ import os
 import re
 
 kernel = os.uname().release
-assert kernel in {'7.3.0-pixel6a.38.fc45.aarch64', '7.3.0-pixel6a.40.fc45.aarch64', '7.3.0-pixel6a.50.fc45.aarch64', '7.3.0-pixel6a.51.fc45.aarch64'}
+assert kernel == '7.3.0-pixel6a.fc45.aarch64'
 assert os.uname().release == kernel
 root = Path('/sys/firmware/devicetree/base')
 assert b'google,gs101-bluejay\0' in (root / 'compatible').read_bytes()

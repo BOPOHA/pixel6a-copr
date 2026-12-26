@@ -1,0 +1,90 @@
+# Pixel 6a camera preparation
+
+This is the first camera implementation stage. Use kernel
+`7.3.0-pixel6a.fc45.aarch64`. The package has two manual test modules.
+It has no startup service. It does not provide camera capture.
+
+Offline checks passed on 26 December 2026. Both modules compile with
+Clang and `W=1` against the exact kernel development files. Module linking,
+the aarch64 format, kernel version, empty device aliases, and the staged
+installation paths passed. The RPM spec parsed. No RPM was built locally.
+
+## Source
+
+The modules use the earlier Bluejay camera clock and PMIC read tests.
+The original files are `camera-clock-read.c` and `camera-power-read.c`
+in the private driver notes. Those files use GPL-2.0-only.
+
+The stock Bluejay camera and camera PMIC Device Trees are pinned at
+`4dfaec9d2702c67a33093e2bf8cab0c9dd9db075` in
+`https://android.googlesource.com/kernel/devices/google/bluejay/`.
+The files are `dts/gs101-bluejay-camera.dtsi` and
+`dts/gs101-bluejay-camera-pmic.dtsi`.
+
+The PMIC register addresses were checked against
+`include/linux/mfd/slg51000.h` in Google's GS source at
+`204078758737776959ecc85c527a00fd2cabb62f`.
+No firmware or calibration data is included.
+
+## Clock test
+
+`pixel6a_camera_clock` reads CIS_CLK0, CIS_CLK1, and CIS_CLK2.
+It reports the current rates, the rounded 24 MHz and 19.2 MHz rates,
+and the current parent rates. It does not prepare, enable, or change a
+clock. It does not change a PLL.
+
+The earlier CIS_CLK1 test found 24.576 MHz. The current parents could not
+provide the required IMX355 clock. Do not describe 24.576 MHz as 24 MHz.
+Do not change the shared PLL used by MIF and CORE to fix the camera.
+The Linux IMX355 driver is already in the kernel package. Keep it
+unbound until the real sensor clock and supply mapping are verified.
+
+## PMIC test
+
+`pixel6a_camera_pmic` accepts only the Bluejay board and the checked
+I2C controller. Native adapter 2 must have parent node
+`/soc@0/usi@109600c0/i2c@10960000`. The module reserves address `0x75`.
+It stops if another I2C client owns the address.
+
+The S2MPG11 GPIO driver must be registered. All six output bits must be
+zero. All six direction bits must be one. The module requests only
+boost, buck, and chip-select lines. It does not change their direction.
+It uses the stock GPIO order and delays. It reads the matrix register
+first and stops if an LDO is enabled. It then reads the pattern, status,
+and selected LDO configuration registers.
+
+The module switches PMIC power off in reverse order on success and on
+each error after GPIO acquisition. It releases the GPIO lines and I2C
+client before it returns. It verifies that the GPIO state is restored.
+It does not request sensor reset lines. It does not write an LDO, OTP,
+sensor, or calibration register. The I2C address phase selects a read
+register; it does not send a register value.
+
+## Device test order
+
+No device test was run for this package. First test the clock module.
+Then test the PMIC module. Use a signed COPR test RPM before device tests.
+Keep an independent recovery timer active during each hardware test.
+Keep SSH and the CPU, battery, and charge protection services active.
+
+After package installation, use these commands for the clock test:
+
+```sh
+insmod "$(modinfo -n pixel6a_camera_clock)" enable=1
+cat /sys/module/pixel6a_camera_clock/parameters/{rates,rounded_24m,rounded_19m2}
+journalctl -k --no-pager | tail -80
+rmmod pixel6a_camera_clock
+```
+
+Use these commands only for the separate PMIC power test:
+
+```sh
+insmod "$(modinfo -n pixel6a_camera_pmic)" enable=1
+cat /sys/module/pixel6a_camera_pmic/parameters/{matrix,restored,output_after,direction_after}
+rmmod pixel6a_camera_pmic
+```
+
+Expected PMIC values are matrix `0`, restored `Y`, output `0`, and
+direction `63`. A successful module load proves preparation only.
+Sensor identification, the sensor clock, supply mapping, CSI, ISP,
+and capture remain open. Do not add automatic startup from these tests.

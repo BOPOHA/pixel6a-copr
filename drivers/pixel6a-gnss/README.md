@@ -1,0 +1,102 @@
+# Pixel 6a GNSS preparation
+
+This package provides two manual modules for
+`7.3.0-pixel6a.fc45.aarch64`. One adds a dedicated SPI5 test node.
+The other checks GPIO state, performs a timed handshake, and can read
+one SSI frame. It has no startup service. It does not load firmware.
+
+## Source
+
+Google Broadcom GPS source is pinned at
+`f0c16ad0a6db43a0e043e8deba287fd8c59daf30`:
+
+- `bcm_gps_spi.c`
+- `bcm_gps_spi.h`
+
+Source: `https://android.googlesource.com/kernel/google-modules/gps/broadcom/bcm47765/`.
+Board wiring comes from `dts/gs101-common-gps.dtsi` and
+`dts/gs101-slider2-gps.dtsi` in Google's GS101 Device Tree,
+tag `android-16.0.0_r0.9`. Bluejay includes both files.
+Source: `https://android.googlesource.com/kernel/devices/google/gs101/`.
+
+The test uses SPI5, chip select 0, and SPI mode 3. The dedicated GPIO
+chip select is `gpp10-3`, active low. Native SPI5 uses `gpp10-0` through
+`gpp10-2` for the bus. The transfer test uses 1 MHz. The board limit
+remains 26 MHz. Google uses full-duplex SSI READ command `0x70` with a
+two-byte little-endian length. The test uses that same header.
+
+| Signal | GPIO | Active level |
+| --- | --- | --- |
+| MCU request | gpp1-1 | High |
+| MCU response | gpp0-0 | High |
+| Host request | gpa6-4 | High |
+| Standby | gpp0-2 | Low |
+
+The driver code and Device Tree are original and use GPL-2.0-only.
+The header build script uses MIT. No firmware or location data is included.
+
+## Test order
+
+Install a signed COPR test RPM before device tests. Use RAM boot and a
+separate 180-second recovery timer. Keep SSH and protection services active.
+First add the test node and read GPIO state:
+
+```sh
+insmod "$(modinfo -n pixel6a_gnss_node)" enable=1
+insmod "$(modinfo -n pixel6a_gnss)" enable=1
+cat /sys/module/pixel6a_gnss/parameters/{gpio_state,restored}
+rmmod pixel6a_gnss
+```
+
+The node module requires the USI5, I2C5, UART5, and SPI5 nodes to be
+disabled. It stops if another function is active. It enables the
+dedicated SPI controller only for the manual test. No normal driver
+matches the new test-compatible string. The GPIO test makes no GPIO
+direction or value changes. Values are logical values. Their order is
+MCU request, standby, MCU response, and host request.
+
+Then run the separate handshake test:
+
+```sh
+insmod "$(modinfo -n pixel6a_gnss)" enable=1 wake=1
+cat /sys/module/pixel6a_gnss/parameters/{handshake,restored}
+rmmod pixel6a_gnss
+```
+
+It requires MCU request low, standby asserted, and both response lines
+set as inputs. It releases standby and raises MCU request. It polls
+MCU response for at most 100 attempts, about 110 milliseconds.
+It restores GPIO directions and output values on success and on error.
+
+Only after the handshake, run the separate receive test:
+
+```sh
+insmod "$(modinfo -n pixel6a_gnss)" enable=1 wake=1 receive=1
+cat /sys/module/pixel6a_gnss/parameters/{handshake,transport,status,announced,received,restored}
+rmmod pixel6a_gnss
+rmmod pixel6a_gnss_node
+```
+
+The receive test reads a three-byte SSI header, then at most 32 payload
+bytes. It rejects the SSI protocol-error bit and a length above the
+Google frame limit. It sends no firmware or application command.
+The SSI read header and clock bytes are the only transmitted data.
+Payload bytes stay in a read-only module parameter for local checks.
+Do not put location data or raw device records in public reports.
+
+`transport=Y` reports a completed SSI transfer with checked status and
+length. It does not prove satellite reception or a position fix.
+The chip can return no payload before firmware and application startup.
+Remove the transport test module before the node module.
+
+## Status and next stage
+
+Both aarch64 modules compile and link with Clang and `W=1` against the
+exact stable kernel development files. Their kernel versions and empty
+device aliases passed. The overlay compiles and applies to the builder's
+stable kernel DTB. No device test was run. No startup setting was added.
+
+stable kernel has `CONFIG_GNSS` disabled. This package does not provide a
+GNSS class device, gpsd integration, firmware loading, or a satellite
+fix. Test the controller, GPIOs, and handshake first. Then add the native
+GNSS interface and stock firmware path. Keep proprietary data out of Git.

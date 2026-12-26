@@ -5,7 +5,7 @@
 %global __provides_exclude_from ^%{plugin_dir}/.*$
 Name:           pixel6a-gstreamer-v4l2
 Version:        1.28.10
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        GStreamer V4L2 plugin with a seek fix for Pixel 6a
 License:        LGPL-2.0-or-later AND BSD-3-Clause
 URL:            https://gstreamer.freedesktop.org/
@@ -46,5 +46,5 @@ install -Dpm 0755 build/sys/v4l2/libgstvideo4linux2.so \
 %{plugin_dir}/libgstvideo4linux2.so
 
 %changelog
-* Wed Dec 23 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.28.10-1
-- Prevent the capture buffer callback from running during streamoff.
+* Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.28.10-2
+- Use stable package names and the exact kernel ABI.

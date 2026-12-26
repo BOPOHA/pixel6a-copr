@@ -2,7 +2,7 @@
 [Unit]
 Description=Start the tested native Pixel 6a display
 ConditionPathExists=/.pixel6a-fedora-root
-ConditionKernelVersion=7.3.0-pixel6a.51.fc45.aarch64
+ConditionKernelVersion=7.3.0-pixel6a.fc45.aarch64
 Requires=pixel6a-cpu-guard.service
 After=sshd.service pixel6a-cpu-guard.service
 After=pixel6a-audio-setup.service

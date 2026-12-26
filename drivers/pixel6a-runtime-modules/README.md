@@ -1,14 +1,14 @@
 # Pixel 6a runtime modules
 
-Build the missing hardware node modules from source for exact kernel 51.
+Build the missing hardware node modules from source for exact stable kernel.
 Use public COPR SCM. Do not copy the private `.ko` files into an image.
 The module sources keep their GPL-2.0-only headers. The GPU shader check
 keeps its MIT header.
 
 Sources come from `pixel6a-private/device/native/` and `device/modules/`.
-The display and GPU Device Tree sources come from the checked kernel 51
+The display and GPU Device Tree sources come from the checked stable kernel
 integration inputs. Thermal and GSA Device Tree values were recovered
-from the checked kernel 51 overlay payloads. The new C loaders require
+from the checked stable kernel overlay payloads. The new C loaders require
 Bluejay and explicit `enable=1`. They refuse duplicate hardware nodes.
 Active hardware overlays stay loaded until restart.
 

@@ -4,7 +4,7 @@ set -euo pipefail
 
 case "$(uname -r)" in
     7.3.0-pixel6a.51.fc45.aarch64) ;;
-    *) printf 'The decoder requires Pixel 6a kernel 51.\n' >&2; exit 1 ;;
+    *) printf 'The decoder requires the stable Pixel 6a kernel.\n' >&2; exit 1 ;;
 esac
 grep -zaqx 'google,gs101-bluejay' /sys/firmware/devicetree/base/compatible
 test "$(wc -c < /usr/lib/firmware/pixel6a-mfc/mfc_fw.bin)" -eq 722016

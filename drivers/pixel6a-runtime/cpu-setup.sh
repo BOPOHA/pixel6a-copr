@@ -2,10 +2,7 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 test -f /.pixel6a-fedora-root
-case "$(uname -r)" in
-    7.3.0-pixel6a.35.fc45.aarch64|7.3.0-pixel6a.36.fc45.aarch64|7.3.0-pixel6a.37.fc45.aarch64|7.3.0-pixel6a.38.fc45.aarch64|7.3.0-pixel6a.40.fc45.aarch64|7.3.0-pixel6a.50.fc45.aarch64|7.3.0-pixel6a.51.fc45.aarch64) ;;
-    *) exit 2 ;;
-esac
+test "$(uname -r)" = 7.3.0-pixel6a.fc45.aarch64
 grep -aq google,gs101-bluejay /sys/firmware/devicetree/base/compatible
 rpm -V pixel6a-runtime-modules
 helper=$(modinfo -n pixel6a_thermal_node)
@@ -28,13 +25,10 @@ for zone in /sys/class/thermal/thermal_zone*; do
         case "$(cat "$trip")" in
             passive) test "$(cat "${trip%_type}_temp")" = "$passive"; found=$((found + 1)) ;;
             hot) test "$(cat "${trip%_type}_temp")" = 115000; found=$((found + 1)) ;;
-            critical) case "$(uname -r)" in 7.3.0-pixel6a.37.fc45.aarch64|7.3.0-pixel6a.38.fc45.aarch64|7.3.0-pixel6a.40.fc45.aarch64|7.3.0-pixel6a.50.fc45.aarch64|7.3.0-pixel6a.51.fc45.aarch64) ;; *) exit 2 ;; esac
-                test "$(cat "${trip%_type}_temp")" = 115000; found=$((found + 1)) ;;
+            critical) test "$(cat "${trip%_type}_temp")" = 115000; found=$((found + 1)) ;;
         esac
     done
-    expected=2
-    case "$(uname -r)" in 7.3.0-pixel6a.37.fc45.aarch64|7.3.0-pixel6a.38.fc45.aarch64|7.3.0-pixel6a.40.fc45.aarch64|7.3.0-pixel6a.50.fc45.aarch64|7.3.0-pixel6a.51.fc45.aarch64) expected=3 ;; esac
-    test "$found" = "$expected"
+    test "$found" = 3
 done
 test "$zones" = 3
 modprobe cpufreq_dt

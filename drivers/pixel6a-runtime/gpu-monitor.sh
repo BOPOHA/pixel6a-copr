@@ -2,11 +2,10 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 test -f /.pixel6a-fedora-root
-test "$(uname -r)" = 7.3.0-pixel6a.51.fc45.aarch64
-test "$(rpm -q --qf '%{VERSION}-%{RELEASE}' pixel6a-gpu-kernel51)" = 7.3-2.fc45
-rpm -V pixel6a-gpu-kernel51
+test "$(uname -r)" = 7.3.0-pixel6a.fc45.aarch64
+rpm -V pixel6a-gpu
 file=$(readlink -f "$(modinfo -n gpu_thermal_read)")
-case "$file" in /usr/lib/modules/7.3.0-pixel6a.51.fc45.aarch64/updates/pixel6a-gpu/gpu-thermal-read.ko*) ;; *) exit 2 ;; esac
+case "$file" in /usr/lib/modules/7.3.0-pixel6a.fc45.aarch64/updates/pixel6a-gpu/gpu-thermal-read.ko*) ;; *) exit 2 ;; esac
 test "$(modinfo -F vermagic "$file" | cut -d ' ' -f1)" = "$(uname -r)"
 modprobe gpu_thermal_read enable=1
 python3 - <<'PY'

@@ -20,11 +20,17 @@ for spec in "${specs[@]}"; do
     [[ $directory == "drivers/$name" ]]
     [[ $(awk '/^Name:/ { print $2 }' "$spec") == "$name" ]]
 done
+existing_text=$("$copr" list-package-names "$project")
+mapfile -t existing <<< "$existing_text"
 for spec in "${specs[@]}"; do
     name=${spec##*/}
     name=${name%.spec}
+    action=add-package-scm
+    for current in "${existing[@]}"; do
+        [[ $current != "$name" ]] || action=edit-package-scm
+    done
     printf 'Set COPR source for %s to %s at %s.\n' "$name" "${spec%/*}" "$ref"
-    "$copr" edit-package-scm "$project" --name "$name" \
+    "$copr" "$action" "$project" --name "$name" \
         --clone-url "$url" --commit "$ref" --subdir "${spec%/*}" \
         --spec "${spec##*/}" --method make_srpm --webhook-rebuild off
 done

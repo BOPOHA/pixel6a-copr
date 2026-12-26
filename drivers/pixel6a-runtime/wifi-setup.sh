@@ -2,15 +2,9 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 test -f /.pixel6a-fedora-root
-test "$(uname -r)" = 7.3.0-pixel6a.51.fc45.aarch64
-release=51
-version=$(rpm -q --qf '%{VERSION}-%{RELEASE}' "pixel6a-wifi-vendor-kernel$release")
-case "$release:$version" in
-    51:7.3-7.2.fc45) ;;
-    *) exit 2 ;;
-esac
+test "$(uname -r)" = 7.3.0-pixel6a.fc45.aarch64
 grep -aq google,gs101-bluejay /sys/firmware/devicetree/base/compatible
-rpm -V "pixel6a-wifi-vendor-kernel$release"
+rpm -V pixel6a-wifi-vendor
 for file in brcmfmac4389c1-pcie.bin brcmfmac4389c1-pcie.txt brcmfmac4389c1-pcie.txt_ES21 brcmfmac4389c1-pcie.clm_blob; do
     test -s /usr/lib/firmware/updates/brcm/$file
 done
@@ -56,4 +50,4 @@ for attempt in $(seq 1 30); do
 done
 test "$available" = 1
 for unit in sshd.service; do systemctl is-active --quiet "$unit"; done
-printf 'Wi-Fi version %s is ready with one station interface.\n' "$version"
+printf 'Wi-Fi is ready with one station interface.\n'

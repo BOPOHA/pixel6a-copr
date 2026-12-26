@@ -5,7 +5,7 @@ new buffer. Phoc rejects the commit if the old buffer dimensions do not
 match the new scale. The patch sends the new scale when Cairo attaches its
 buffer. EGL still receives the scale during resize.
 
-The RPM requires `kernel-pixel6a-uname-r = 7.3.0-pixel6a.51.fc45.aarch64`.
+The RPM requires `kernel-pixel6a-uname-r = 7.3.0-pixel6a.fc45.aarch64`.
 The Phosh launcher checks the running kernel and Fedora GTK release. It
 loads the private GDK library on the tested pair. On a different pair,
 Phosh uses Fedora GDK. The RPM puts the library in its own directory.

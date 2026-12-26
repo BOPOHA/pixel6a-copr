@@ -41,10 +41,28 @@ expanded spec, exact kernel release, and a checksum manifest.
 The image repository builds modules through USB SSH as `pixel6a-build`.
 It uses a private copy of the exact development tree, four Clang jobs,
 and a 256 MB ccache limit. It checks module symbols and vermagic.
-The current exporters select the exact kernel 51 specs. Earlier timing
+The exporters select the current stable driver specs. Earlier timing
 and kernel results remain in Git and the private notebook. Do not use
 an old source archive after its package version changes.
 
 Native modules are test candidates. Signed COPR RPMs remain the release
 artifacts. Verify signatures and checksums before offline DNF updates.
 Reuse the Fedora rootfs. A driver update does not need an image rewrite.
+
+## Stable versions
+
+The kernel and external driver RPMs use version `7.3.0`.
+Runtime and boot support RPMs use version `1.0`. Package release starts
+at `1` and increases for each packaging update. Upstream userspace
+packages keep their upstream versions.
+
+The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`. The RPM release number
+is separate from this ABI. A packaging change can keep the ABI.
+A change to exported symbols or configuration requires a new ABI value
+and a rebuild of all external modules. Update the exact requirements
+and runtime kernel checks in the same source change.
+
+RPM treats `7.3.0-1` as newer than `7.3-51`, and `1.0-1` as newer than
+`1-9`. Renamed RPMs provide and replace the previous package names.
+These compatibility names are the only active generation names.
+Build boot and userdata together after the ABI change.

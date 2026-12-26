@@ -33,11 +33,7 @@ def notify(message):
 
 def main():
     assert Path('/.pixel6a-fedora-root').is_file()
-    assert os.uname().release in {'7.3.0-pixel6a.37.fc45.aarch64',
-                                '7.3.0-pixel6a.38.fc45.aarch64',
-                                '7.3.0-pixel6a.40.fc45.aarch64',
-                                '7.3.0-pixel6a.50.fc45.aarch64',
-                                '7.3.0-pixel6a.51.fc45.aarch64'}
+    assert os.uname().release == '7.3.0-pixel6a.fc45.aarch64'
     policies = sorted(Path('/sys/devices/system/cpu/cpufreq').glob('policy*'))
     assert {p.name for p in policies} == {'policy0', 'policy4', 'policy6'}
     limits = {}

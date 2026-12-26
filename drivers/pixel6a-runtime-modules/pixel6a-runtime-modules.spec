@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 # Maintainer: Anatolii Vorona <vorona.tolik@gmail.com>
 %global debug_package %{nil}
-%global kver 7.3.0-pixel6a.51.fc45.aarch64
+%global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 
 Name:           pixel6a-runtime-modules
-Version:        1
-Release:        2%{?dist}
+Version:        1.0
+Release:        1%{?dist}
 Summary:        Checked Bluejay hardware nodes for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -101,9 +101,5 @@ PYTHON
 %{_datadir}/pixel6a/runtime/
 
 %changelog
-* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-2
-- Align Device Tree data to eight bytes for the kernel header check.
-
-* Thu Dec 24 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-1
-- Build the missing hardware node modules and GPU check from source.
-- Keep exact kernel requirements and explicit hardware startup.
+* Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-1
+- Use stable package names and the exact kernel ABI.

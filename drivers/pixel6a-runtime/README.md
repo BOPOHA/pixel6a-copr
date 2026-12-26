@@ -1,7 +1,7 @@
 # Pixel 6a hardware runtime
 
 This RPM supplies protected hardware startup for Fedora 45.
-It uses the existing driver RPMs for exact kernel 51.
+It uses the existing driver RPMs for exact stable kernel.
 It contains no copied kernel modules or device firmware.
 
 The startup source comes from `pixel6a-private/device/runtime/`.

@@ -1,6 +1,6 @@
-# GS101 H.264 decoder for kernel 51
+# GS101 H.264 decoder for stable kernel
 
-The package builds four modules for exact kernel 51. It provides an
+The package builds four modules for exact stable kernel. It provides an
 ordinary V4L2 H.264 decoder. The start service checks both SysMMUs and
 the reserved firmware address range. The firmware comes from the local
 stock vendor image and stays outside the RPM.
@@ -20,6 +20,6 @@ input and declares the local firmware path.
 [GS101 device tree](https://android.googlesource.com/kernel/devices/google/gs101/+/f87212fc996b154b017736e5cd5497a943b82166/dts/gs101-mfc.dtsi)
 
 Use a RAM boot to test the signed RPM and start service. The service
-requires kernel 51 and a copy of the verified device firmware at
+requires stable kernel and a copy of the verified device firmware at
 `/usr/lib/firmware/pixel6a-mfc/mfc_fw.bin`. The kernel argument
 `pixel6a.nomfc` skips the start service during recovery.

@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: GPL-2.0-only
+obj-m += pixel6a_camera_clock.o
+obj-m += pixel6a_camera_pmic.o

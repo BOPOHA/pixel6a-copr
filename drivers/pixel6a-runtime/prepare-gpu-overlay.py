@@ -4,7 +4,7 @@
 from pathlib import Path
 import os
 
-assert os.uname().release=='7.3.0-pixel6a.51.fc45.aarch64'
+assert os.uname().release=='7.3.0-pixel6a.fc45.aarch64'
 r=Path('/sys/firmware/devicetree/base')
 assert b'google,gs101-bluejay\0' in (r/'compatible').read_bytes()
 assert not (r/'soc@0/gpu@1c500000').exists()

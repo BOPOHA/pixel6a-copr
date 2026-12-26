@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: GPL-2.0-only
+obj-m += pixel6a_gnss_node.o
+obj-m += pixel6a_gnss.o

@@ -7,7 +7,7 @@
 %global __requires_exclude ^(libEGL|libGLESv1_CM|libGLESv2|libGL\\.so|libglapi|libgallium).*\\.so.*$
 Name:           pixel6a-mesa-g78
 Version:        26.3.2
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Private Mesa G78 rendering libraries for Pixel 6a
 License:        MIT AND BSD-3-Clause AND SGI-B-2.0
 URL:            https://www.mesa3d.org/
@@ -52,14 +52,14 @@ BuildRequires:  libzstd-devel
 BuildRequires:  elfutils-libelf-devel
 BuildRequires:  bison
 BuildRequires:  flex
-Requires:       (pixel6a-gpu-kernel40 or pixel6a-gpu-kernel50 or pixel6a-gpu-kernel51)
+Requires:       pixel6a-gpu >= 7.3.0-1
 
 %description
 Mesa 26.3.2 with the measured GS101 Mali-G78 product entry. Keep these
 libraries in a private directory. System Fedora graphics libraries stay
 in place. The package does not enable a GPU node or change the desktop.
 Use an explicit library path for timed rendering tests. The first native
-kernel 40 test passes three real shader pixel checks at fixed 151 MHz.
+stable kernel test passes three real shader pixel checks at fixed 151 MHz.
 Full application rendering and power management remain untested.
 
 %prep
@@ -87,19 +87,5 @@ test -s %{buildroot}%{private_prefix}/lib/libGL.so.1
 %{private_prefix}/
 
 %changelog
-* Wed Dec 23 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 26.3.2-5
-- Add direct GLX support to the private Mali-G78 libraries.
-
-* Tue Dec 22 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 26.3.2-4
-- Add the Wayland EGL platform for GTK and browser rendering.
-- Permit the exact kernel 51 GPU package on a fresh root.
-
-* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 26.3.2-3
-- Use the Fedora Clang build flags for C and C++ checks.
-
-* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 26.3.2-2
-- Add the Python version parser required by Mesa configuration.
-
-* Mon Dec 21 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 26.3.2-1
-- Add the measured G78 product model for private rendering tests.
-- Keep system Mesa libraries and desktop startup unchanged.
+* Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 26.3.2-6
+- Use stable package names and the exact kernel ABI.
