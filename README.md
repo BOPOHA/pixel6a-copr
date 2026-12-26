@@ -76,12 +76,12 @@ below come from earlier phone tests.
 | [pixel6a-runtime-modules](drivers/pixel6a-runtime-modules/README.md) | Seven thermal, GSA, speaker, Bluetooth, display, and GPU helper modules. Includes a GPU shader check. | Device tested. Hardware node startup and GPU shader checks passed. |
 | [pixel6a-trusty](drivers/pixel6a-trusty/README.md) | Trusty core, IRQ, Virtio, IPC, and module build files. | Device tested. Trusty startup, Virtio, and IPC passed. |
 | [pixel6a-gsa](drivers/pixel6a-gsa/README.md) | GSA authentication, mailbox control, Trusty HWMGR access, and module build files. | Device tested. Authenticated AOC loading passed. Modem boot needs separate integration. |
-| [pixel6a-aoc](drivers/pixel6a-aoc/README.md) | AOC firmware transport, service drivers, and the Bluejay ALSA card. | Partial. All 69 AOC services and speaker playback passed. Microphone input and Bluetooth audio need tests. |
+| [pixel6a-aoc](drivers/pixel6a-aoc/README.md) | AOC firmware transport, service drivers, and the Bluejay ALSA card. | Partial. All 69 AOC services and speaker playback passed. On 27 December 2026, the user confirmed Bluetooth headset audio and browser microphone input through YouTube voice search. Headset microphone input remains untested. |
 | [pixel6a-amplifiers](drivers/pixel6a-amplifiers/README.md) | CS35L41 speaker drivers, protection DSP controls, and the Bluejay speaker node. | Device tested. Speaker playback, both factory calibration checks, and stock gain passed. |
 | [pixel6a-battery](drivers/pixel6a-battery/README.md) | MAX77759 M5 gauge model setup and EEPROM learned state restore. | Partial. Battery percentage and protected gauge startup passed. Unplugged use and charge thresholds need tests. |
 | [pixel6a-wifi-vendor](drivers/pixel6a-wifi-vendor/README.md) | BCM4389 Wi-Fi protocol driver and GS101 PCIe transport. | Partial. Scan, connection, routing, and transfers passed. The current freeze test exposed a firmware crash after resume and a wake lock that blocked the second suspend. Suspend and resume need fixes and repeat tests. |
 | [pixel6a-bluetooth-input](drivers/pixel6a-bluetooth-input/README.md) | UHID support for Bluetooth mice and keyboards. Controller startup uses the kernel and runtime packages. | Partial. Bluetooth mouse input passed. Keyboard input needs tests. |
-| [pixel6a-nfc](drivers/pixel6a-nfc/README.md) | ST21NFC direct NCI transport, mode setup, and idle handling. | Partial. The controller registers. Tag detection is not tested. |
+| [pixel6a-nfc](drivers/pixel6a-nfc/README.md) | ST21NFC direct NCI transport, mode setup, and idle handling. | Partial. Controller registration, initialization, and native NCI polling passed. On 27 December 2026, target detection passed. A later repeat scan timed out with neard active. After recovery, six standalone scans passed. Two read-only ISO-DEP tests each read a 40-byte card directory response with status `9000`. The earlier stalled state needs a confirmed cause. NDEF reading, payments, and card emulation remain untested. PC/SC is not the driver interface. |
 | [pixel6a-display-native](drivers/pixel6a-display-native/README.md) | GS101 DRM, native DSI, Bluejay panel, and SysMMU drivers. | Partial. Screen output, brightness, and screen wake passed. Cold boot and full suspend need more tests. |
 | [pixel6a-gpu](drivers/pixel6a-gpu/README.md) | Mali-G78 Panfrost driver and a helper for GPU temperature and clock readings. | Partial. Shader checks passed at fixed 151 MHz. Dynamic clocks and suspend remain open. |
 | [pixel6a-mesa-g78](drivers/pixel6a-mesa-g78/pixel6a-mesa-g78.spec) | Private Mesa OpenGL, EGL, and GLES libraries for Mali-G78. | Device tested. Wayland EGL and GPU rendering passed. Vulkan is disabled. Full application coverage remains open. |
@@ -140,9 +140,14 @@ Deep suspend was not tested. Keep automatic suspend disabled.
 See the [test report](https://github.com/BOPOHA/pixel6a-builder/blob/main/docs/driver-support.md#suspend-tests).
 
 None of the five preparation drivers needs only human validation.
-Each still has a code or kernel gap. NFC tag detection, microphone input,
-and Bluetooth headset audio need physical tests of their existing paths.
-A failed test can still require a fix.
+Each still has a code or kernel gap. On 27 December 2026, the user
+confirmed Bluetooth headset audio and
+browser microphone input through YouTube voice search. This does not
+identify which microphone the browser selected. Headset microphone input
+remains untested. The user also confirmed NFC target detection with
+`nfctool`. One physical scan found a tag. Repeat after tag removal.
+Two later read-only tests read raw card directory data. NDEF reading and
+other NFC functions remain untested.
 
 ## Current build records
 
