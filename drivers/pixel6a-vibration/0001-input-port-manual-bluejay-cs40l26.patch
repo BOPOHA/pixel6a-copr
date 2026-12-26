@@ -1,0 +1,365 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] input: Port manual Bluejay CS40L26 tests to Linux 7.3
+
+Use the current I2C, timer, and Device Tree interfaces. Require explicit
+module loading on Bluejay. Keep the trigger low and assert reset during
+cleanup. Keep gain at ten percent and bound each effect to 100 ms.
+Convert the standard Linux rumble effect to the stock sine generator.
+
+---
+--- a/cs40l26.h
++++ b/cs40l26.h
+@@ -25,7 +25,8 @@
+ #include <linux/gpio.h>
+ #include <linux/gpio/consumer.h>
+ #include <linux/interrupt.h>
+-#include <linux/of_device.h>
++#include <linux/of.h>
++#include <linux/property.h>
+ #include <linux/platform_device.h>
+ #include <linux/uaccess.h>
+ #include <linux/regulator/consumer.h>
+@@ -44,7 +45,8 @@
+ #include <sound/initval.h>
+ #include <sound/tlv.h>
+ #include <linux/timekeeping.h>
+-#include <trace/hooks/systrace.h>
++#define ATRACE_BEGIN(name) do { } while (0)
++#define ATRACE_END() do { } while (0)
+ 
+ #include "cl_dsp.h"
+ 
+@@ -1146,11 +1148,14 @@
+ 	struct mutex lock;
+ 	struct regulator_bulk_data *reg_supplies;
+ 	struct gpio_desc *reset_gpio;
++	struct gpio_desc *trigger_gpio;
++	bool supplies_enabled;
+ 	struct input_dev *input;
+ 	struct cl_dsp *dsp;
+ 	struct list_head effect_head;
+ 	unsigned int cur_index;
+ 	struct ff_effect *trigger_effect;
++	struct ff_effect playback_effect;
+ 	struct ff_effect upload_effect;
+ 	struct ff_effect *erase_effect;
+ 	s16 *raw_custom_data;
+@@ -1297,8 +1302,8 @@
+ int cs40l26_pm_state_transition(struct cs40l26_private *cs40l26, enum cs40l26_pm_state state);
+ int cs40l26_get_ram_ext_algo_id(struct cs40l26_private *cs40l26, unsigned int *algo_id);
+ int cs40l26_mailbox_write(struct cs40l26_private *cs40l26, u32 write_val);
+-inline void cs40l26_pm_runtime_setup(struct cs40l26_private *cs40l26);
+-inline void cs40l26_pm_runtime_teardown(struct cs40l26_private *cs40l26);
++void cs40l26_pm_runtime_setup(struct cs40l26_private *cs40l26);
++void cs40l26_pm_runtime_teardown(struct cs40l26_private *cs40l26);
+ inline int cs40l26_pm_enter(struct device *dev);
+ inline void cs40l26_pm_exit(struct device *dev);
+ int cs40l26_resume(struct device *dev);
+--- a/cl_dsp.h
++++ b/cl_dsp.h
+@@ -14,7 +14,8 @@
+ #include <linux/init.h>
+ #include <linux/list.h>
+ #include <linux/regmap.h>
+-#include <linux/of_device.h>
++#include <linux/of.h>
++#include <linux/property.h>
+ #include <linux/slab.h>
+ #include <linux/mm.h>
+ #include <linux/debugfs.h>
+--- a/cs40l26.c
++++ b/cs40l26.c
+@@ -327,7 +327,7 @@
+ }
+ EXPORT_SYMBOL_GPL(cs40l26_pm_timeout_ms_get);
+ 
+-inline void cs40l26_pm_runtime_setup(struct cs40l26_private *cs40l26)
++void cs40l26_pm_runtime_setup(struct cs40l26_private *cs40l26)
+ {
+ 	pm_runtime_mark_last_busy(cs40l26->dev);
+ 	pm_runtime_use_autosuspend(cs40l26->dev);
+@@ -336,7 +336,7 @@
+ }
+ EXPORT_SYMBOL_GPL(cs40l26_pm_runtime_setup);
+ 
+-inline void cs40l26_pm_runtime_teardown(struct cs40l26_private *cs40l26)
++void cs40l26_pm_runtime_teardown(struct cs40l26_private *cs40l26)
+ {
+ 	pm_runtime_dont_use_autosuspend(cs40l26->dev);
+ 	pm_runtime_disable(cs40l26->dev);
+@@ -1969,6 +1969,7 @@
+ 	struct cs40l26_private *cs40l26 = input_get_drvdata(dev);
+ 
+ 	ATRACE_BEGIN(__func__);
++	gain = min_t(u16, ((u32)gain * 100) / 65535, 10);
+ 	if (gain >= CS40L26_NUM_PCT_MAP_VALUES) {
+ 		dev_err(cs40l26->dev, "Gain value %u %% out of bounds\n", gain);
+ 		return;
+@@ -1978,6 +1979,24 @@
+ 
+ 	queue_work(cs40l26->vibe_workqueue, &cs40l26->set_gain_work);
+ 	ATRACE_END();
++}
++
++static void cs40l26_normalize_effect(struct ff_effect *effect)
++{
++	u32 magnitude;
++
++	effect->replay.length = clamp_t(u16, effect->replay.length, 1, 100);
++	effect->replay.delay = min_t(u16, effect->replay.delay, 100);
++	effect->trigger.button = 0;
++	if (effect->type != FF_RUMBLE)
++		return;
++	magnitude = max(effect->u.rumble.strong_magnitude,
++			effect->u.rumble.weak_magnitude);
++	memset(&effect->u, 0, sizeof(effect->u));
++	effect->type = FF_PERIODIC;
++	effect->u.periodic.waveform = FF_SINE;
++	effect->u.periodic.period = 6;
++	effect->u.periodic.magnitude = magnitude * CS40L26_BUZZGEN_LEVEL_MAX / 65535;
+ }
+ 
+ static int cs40l26_playback_effect(struct input_dev *dev,
+@@ -1995,7 +2014,9 @@
+ 		return -EINVAL;
+ 	}
+ 
+-	cs40l26->trigger_effect = effect;
++	cs40l26->playback_effect = *effect;
++	cs40l26_normalize_effect(&cs40l26->playback_effect);
++	cs40l26->trigger_effect = &cs40l26->playback_effect;
+ 
+ 	if (val > 0)
+ 		queue_work(cs40l26->vibe_workqueue, &cs40l26->vibe_start_work);
+@@ -2945,9 +2966,12 @@
+ 		struct ff_effect *effect, struct ff_effect *old)
+ {
+ 	struct cs40l26_private *cs40l26 = input_get_drvdata(dev);
+-	int len = effect->u.periodic.custom_len;
+-	int error;
+-
++	struct ff_effect normalized = *effect;
++	int len, error;
++
++	cs40l26_normalize_effect(&normalized);
++	effect = &normalized;
++	len = effect->u.periodic.custom_len;
+ 	ATRACE_BEGIN(__func__);
+ 	dev_dbg(cs40l26->dev, "%s: effect ID = %d\n", __func__, effect->id);
+ 
+@@ -3169,11 +3193,8 @@
+ 		return error;
+ 	}
+ 
+-	/*
+-	 * input_ff_create() automatically sets FF_RUMBLE capabilities;
+-	 * we want to restrtict this to only FF_PERIODIC
+-	 */
+-	clear_bit(FF_RUMBLE, cs40l26->input->ffbit);
++	/* Keep rumble support for the bounded sine test. */
++	set_bit(FF_RUMBLE, cs40l26->input->ffbit);
+ 
+ 	cs40l26->input->ff->upload = cs40l26_upload_effect;
+ 	cs40l26->input->ff->playback = cs40l26_playback_effect;
+@@ -5054,7 +5075,7 @@
+ 
+ static void cs40l26_hibernate_timer_callback(struct timer_list *t)
+ {
+-	struct cs40l26_private *cs40l26 = from_timer(cs40l26, t, hibernate_timer);
++	struct cs40l26_private *cs40l26 = timer_container_of(cs40l26, t, hibernate_timer);
+ 
+ 	dev_dbg(cs40l26->dev, "Time since ALLOW_HIBERNATE exceeded HE_TIME max");
+ }
+@@ -5224,8 +5245,8 @@
+ 	if (error)
+ 		cs40l26->asp_scale_pct = CS40L26_GAIN_FULL_SCALE;
+ 
+-	cs40l26->gain_pct = CS40L26_GAIN_FULL_SCALE;
+-	cs40l26->gain_tmp = CS40L26_GAIN_FULL_SCALE;
++	cs40l26->gain_pct = 10;
++	cs40l26->gain_tmp = 10;
+ 
+ 	error = device_property_read_u32(dev, "cirrus,ng-thld", &cs40l26->ng_thld);
+ 	if (error)
+@@ -5522,13 +5543,12 @@
+ 	mutex_init(&cs40l26->cl_dsp_lock);
+ 
+ 	error = cs40l26_parse_device_id(cs40l26);
+-	if(error)
+-		goto err;
++	if (error)
++		return error;
+ 
+ 	cs40l26->vibe_workqueue = alloc_ordered_workqueue("vibe_workqueue", WQ_HIGHPRI);
+ 	if (!cs40l26->vibe_workqueue) {
+-		error = -ENOMEM;
+-		goto err;
++		return -ENOMEM;
+ 	}
+ 
+ 	INIT_WORK(&cs40l26->vibe_start_work, cs40l26_vibe_start_worker);
+@@ -5560,6 +5580,14 @@
+ 		goto err;
+ 	}
+ 
++	cs40l26->supplies_enabled = true;
++	cs40l26->trigger_gpio = devm_gpiod_get(dev, "trigger", GPIOD_OUT_LOW);
++	if (IS_ERR(cs40l26->trigger_gpio)) {
++		error = PTR_ERR(cs40l26->trigger_gpio);
++		cs40l26->trigger_gpio = NULL;
++		goto err;
++	}
++
+ 	cs40l26->reset_gpio = devm_gpiod_get_optional(dev, "reset", GPIOD_OUT_HIGH);
+ 	if (IS_ERR(cs40l26->reset_gpio)) {
+ 		dev_err(dev, "Failed to get reset GPIO\n");
+@@ -5661,53 +5689,43 @@
+ 
+ int cs40l26_remove(struct cs40l26_private *cs40l26)
+ {
+-	struct regulator *vp_consumer = cs40l26->reg_supplies[CS40L26_VP_SUPPLY].consumer;
+-	struct regulator *va_consumer = cs40l26->reg_supplies[CS40L26_VA_SUPPLY].consumer;
+-	int error;
+-
+-	disable_irq(cs40l26->irq);
+-	mutex_destroy(&cs40l26->lock);
+-	mutex_destroy(&cs40l26->cl_dsp_lock);
+-
+-	cs40l26_pm_runtime_teardown(cs40l26);
+-
++	if (cs40l26->input && cs40l26->vibe_init_success) {
++		sysfs_remove_groups(&cs40l26->dev->kobj, cs40l26_attr_groups);
++		flush_workqueue(cs40l26->vibe_workqueue);
++		input_unregister_device(cs40l26->input);
++		flush_workqueue(cs40l26->vibe_workqueue);
++		cs40l26->input = NULL;
++	}
++	if (cs40l26->irq_data)
++		disable_irq(cs40l26->irq);
+ 	if (cs40l26->vibe_workqueue) {
++		cancel_work_sync(&cs40l26->reset_work);
+ 		cancel_work_sync(&cs40l26->vibe_start_work);
+ 		cancel_work_sync(&cs40l26->vibe_stop_work);
+ 		cancel_work_sync(&cs40l26->set_gain_work);
+ 		cancel_work_sync(&cs40l26->upload_work);
+ 		cancel_work_sync(&cs40l26->erase_work);
++		timer_delete_sync(&cs40l26->hibernate_timer);
+ 		destroy_workqueue(cs40l26->vibe_workqueue);
+-	}
+-
+-	del_timer_sync(&cs40l26->hibernate_timer);
+-
+-	if (vp_consumer)
+-		regulator_disable(vp_consumer);
+-
+-	if (va_consumer)
+-		regulator_disable(va_consumer);
+-
+-	gpiod_set_value_cansleep(cs40l26->reset_gpio, 1);
+-
+-	if (cs40l26->vibe_init_success)
+-		sysfs_remove_groups(&cs40l26->dev->kobj, cs40l26_attr_groups);
+-
+-	error = cs40l26_wseq_clear(cs40l26, &pseq_params);
+-	if (error)
+-		return error;
+-
+-	error = cs40l26_wseq_clear(cs40l26, &aseq_params);
+-	if (error)
+-		return error;
+-
++		cs40l26->vibe_workqueue = NULL;
++	}
++	if (cs40l26->fw_loaded)
++		cs40l26_pm_runtime_teardown(cs40l26);
++	if (!IS_ERR_OR_NULL(cs40l26->reset_gpio))
++		gpiod_set_value_cansleep(cs40l26->reset_gpio, 1);
++	if (!IS_ERR_OR_NULL(cs40l26->trigger_gpio))
++		gpiod_set_value_cansleep(cs40l26->trigger_gpio, 0);
++	if (cs40l26->supplies_enabled) {
++		regulator_bulk_disable(CS40L26_NUM_SUPPLIES, cs40l26->reg_supplies);
++		cs40l26->supplies_enabled = false;
++	}
++	memset(&pseq_params, 0, sizeof(pseq_params));
++	memset(&aseq_params, 0, sizeof(aseq_params));
+ #ifdef CONFIG_DEBUG_FS
+ 	cs40l26_debugfs_cleanup(cs40l26);
+ #endif
+-
+-	if (cs40l26->input)
+-		input_unregister_device(cs40l26->input);
+-
++	mutex_destroy(&cs40l26->lock);
++	mutex_destroy(&cs40l26->cl_dsp_lock);
+ 	return 0;
+ }
+ EXPORT_SYMBOL_GPL(cs40l26_remove);
+--- a/cs40l26-i2c.c
++++ b/cs40l26-i2c.c
+@@ -19,7 +19,7 @@
+ 	{"cs40l27b", 3},
+ 	{}
+ };
+-MODULE_DEVICE_TABLE(i2c, cs40l26_id_i2c);
++
+ 
+ static const struct of_device_id cs40l26_of_match[CS40L26_NUM_DEVS + 1] = {
+ 	{ .compatible = "cirrus,cs40l26a" },
+@@ -28,9 +28,9 @@
+ 	{ .compatible = "cirrus,cs40l27b" },
+ 	{}
+ };
+-MODULE_DEVICE_TABLE(of, cs40l26_of_match);
+ 
+-static int cs40l26_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
++
++static int cs40l26_i2c_probe(struct i2c_client *client)
+ {
+ 	struct cs40l26_private *cs40l26;
+ 	int error;
+@@ -51,20 +51,7 @@
+ 	cs40l26->dev = &client->dev;
+ 	cs40l26->irq = client->irq;
+ 
+-	error = cs40l26_probe(cs40l26);
+-	if ((error != 0) && (error != -ENOMEM)) {
+-		if (++cs40l26_probed_retry_count[cs40l26->device_id] ==
+-				CS40L26_MAX_PROBE_RETRY) {
+-			dev_err(&client->dev, "Failed to probe.\n");
+-			cs40l26->cs40l26_not_probed = true;
+-			cs40l26_add_codec_devices(&client->dev);
+-			return 0;
+-		}
+-
+-		dev_err(&client->dev, "Failed to probe. Try to defer probe: %d\n", error);
+-		error = -EPROBE_DEFER;
+-	}
+-	return error;
++	return cs40l26_probe(cs40l26);
+ }
+ 
+ static void cs40l26_i2c_remove(struct i2c_client *client)
+@@ -85,7 +72,22 @@
+ 	.remove = cs40l26_i2c_remove,
+ };
+ 
+-module_i2c_driver(cs40l26_i2c_driver);
++static bool enable;
++module_param(enable, bool, 0400);
++
++static int __init pixel6a_cs40l26_init(void)
++{
++	if (!enable || !of_machine_is_compatible("google,gs101-bluejay"))
++		return -ENODEV;
++	return i2c_add_driver(&cs40l26_i2c_driver);
++}
++
++static void __exit pixel6a_cs40l26_exit(void)
++{
++	i2c_del_driver(&cs40l26_i2c_driver);
++}
++module_init(pixel6a_cs40l26_init);
++module_exit(pixel6a_cs40l26_exit);
+ 
+ MODULE_DESCRIPTION("CS40L26 I2C Driver");
+ MODULE_AUTHOR("Fred Treven, Cirrus Logic Inc. <fred.treven@cirrus.com>");

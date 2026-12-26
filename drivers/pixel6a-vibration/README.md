@@ -2,7 +2,9 @@
 
 This package provides a manual CS40L26A controller test for
 `7.3.0-pixel6a.fc45.aarch64`. It does not start a vibration.
-It has no startup service and does not load firmware.
+It has no startup service. Release 3 also supplies a separate native
+CS40L26 test driver. That driver loads stock firmware only after explicit
+loading and creation of its test node.
 
 ## Source
 
@@ -75,3 +77,48 @@ their drivers for Bluejay. The stock Bluejay limits are 10 V boost,
 4 A peak current, 170 Hz default resonance, and 13 ohms default load.
 These values are source references, not permission to drive the actuator.
 Keep all proprietary firmware out of Git and COPR.
+
+
+## Native force-feedback preparation
+
+Release 3 includes the stock CS40L26 driver and Cirrus DSP support from
+the same pinned source commit. The source checksums are in
+`sources.sha256`. Preserve the Cirrus copyright and GPL-2.0 license headers.
+The port uses the Linux 7.3 I2C, timer, and Device Tree interfaces.
+It removes Android trace hooks and requires explicit loading on Bluejay.
+
+The native driver provides periodic effects and standard Linux rumble.
+It converts rumble to the stock sine generator. Initial gain is limited
+to ten percent. Each effect is limited to 100 ms. The trigger stays low.
+The test node checks GPIO ownership and starting state. It restores that
+state when the node is removed. The driver asserts reset during cleanup.
+The stock protection code keeps the Bluejay boost and current limits.
+
+This is a manual test path. Compilation, firmware startup, output, and
+cleanup need device tests before automatic startup is added.
+The builder does not install this test RPM in userdata.
+
+The manual extraction tool reads retained vendor through the runtime
+`read-stock-vendor.py` tool. It installs five checked CS40L26 files under
+`/usr/lib/firmware/`. Later runs skip extraction after the completion
+stamp and file checks. The super partition stays read-only.
+No proprietary firmware is included in Git, COPR, or builder inputs.
+
+After identification passes with kernel release `7.3.0-2`, use a separate
+180-second recovery timer and keep SSH and protection services active:
+
+```sh
+/usr/libexec/pixel6a/extract-vibration-firmware.py
+insmod "$(modinfo -n pixel6a_cs40l26)" enable=1
+insmod "$(modinfo -n pixel6a_vibration_node)" enable=1
+```
+
+Check the I2C driver binding, input device, firmware state, and protection
+state before sending one short effect. Remove the node first:
+
+```sh
+rmmod pixel6a_vibration_node
+rmmod pixel6a_cs40l26
+```
+
+Check the GPIO restore result and phone health before stopping recovery.

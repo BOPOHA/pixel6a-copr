@@ -1,2 +1,4 @@
 # SPDX-License-Identifier: GPL-2.0-only
-obj-m += pixel6a_vibration.o
+obj-m += pixel6a_vibration.o pixel6a_vibration_node.o pixel6a_cs40l26.o
+pixel6a_cs40l26-y := cs40l26.o cs40l26-i2c.o cs40l26-tables.o cs40l26-sysfs.o \
+                    cs40l26-debugfs.o cl_dsp.o cl_dsp-debugfs.o
