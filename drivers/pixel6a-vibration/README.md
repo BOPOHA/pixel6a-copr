@@ -61,11 +61,13 @@ It does not write a controller register or enable amplifier output.
 
 The aarch64 module compiles and links with Clang and `W=1` against the
 exact stable kernel development files. Its kernel version and empty device
-aliases passed. No device test was run. No startup setting was added.
+aliases passed. The first device test found an adapter lock deadlock.
+Release 2 gets the adapter after the I2C scan releases its lock.
+The repeated device test is pending. No startup setting was added.
 
 This is controller preparation, not a force-feedback driver.
 Waveforms, stock firmware extraction, actuator limits, and physical
-vibration tests remain open. stable kernel has `CONFIG_INPUT_FF_MEMLESS`
+vibration tests remain open. The stable kernel has `CONFIG_INPUT_FF_MEMLESS`
 disabled. CS40L25A and CS40L50 are different controllers. Do not use
 their drivers for Bluejay. The stock Bluejay limits are 10 V boost,
 4 A peak current, 170 Hz default resonance, and 13 ohms default load.

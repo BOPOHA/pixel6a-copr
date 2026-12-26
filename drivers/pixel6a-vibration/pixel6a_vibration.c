@@ -39,8 +39,9 @@ static int find_adapter(struct device *dev, void *data)
 
 	if (!adapter || !dev->parent || dev->parent->of_node != search->node)
 		return 0;
-	search->adapter = i2c_get_adapter(adapter->nr);
-	return search->adapter ? 1 : 0;
+	/* The I2C scan holds the adapter lock. Keep a device reference only. */
+	search->adapter = to_i2c_adapter(get_device(dev));
+	return 1;
 }
 
 static int read_register(struct i2c_client *client, u32 reg, unsigned int *value)
@@ -63,6 +64,7 @@ static int __init pixel6a_vibration_init(void)
 	struct adapter_search search = { };
 	struct platform_device *device;
 	struct i2c_client *client;
+	struct i2c_adapter *matched;
 	struct gpio_desc *lines[2] = { };
 	const char * const names[] = { "reset", "trigger" };
 	int directions[2], values[2], ret, restore_ret = 0;
@@ -75,6 +77,16 @@ static int __init pixel6a_vibration_init(void)
 	if (!search.node)
 		return -ENODEV;
 	i2c_for_each_dev(&search, find_adapter);
+	matched = search.adapter;
+	if (matched) {
+		/* Get the adapter after the I2C scan releases its lock. */
+		search.adapter = i2c_get_adapter(matched->nr);
+		if (search.adapter && search.adapter != matched) {
+			i2c_put_adapter(search.adapter);
+			search.adapter = NULL;
+		}
+		put_device(&matched->dev);
+	}
 	of_node_put(search.node);
 	if (!search.adapter)
 		return -ENODEV;
