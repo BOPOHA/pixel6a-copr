@@ -12,9 +12,9 @@ printf '%s  %s\n' 87363c24f10e06321eb362765521094e94471f6bff8bce2d6b3e40f39f0049
 mkdir -p out
 work=$(mktemp -d "$repo/out/.trusty-source.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
-rpmspec -P drivers/pixel6a-trusty/pixel6a-trusty.spec > "$work/spec.txt"
+rpmspec --target aarch64 --define 'dist .fc45' -P drivers/pixel6a-trusty/pixel6a-trusty.spec > "$work/spec.txt"
 kver=$(awk '/^BuildRequires:[[:space:]]+kernel-pixel6a-devel-uname-r = / { print $4 }' "$work/spec.txt")
-[[ $kver =~ ^7\.3\.0-pixel6a\.[0-9]+\.fc45\.aarch64$ ]]
+[[ $kver =~ ^7\.3\.0-pixel6a\.fc45\.aarch64$ ]]
 tar -xJf "$archive" -C "$work" linux-7.3/COPYING
 while read -r patch_name; do
     [[ $patch_name == *.patch && $patch_name != */* ]]

@@ -6,7 +6,7 @@
 %global mfcdir drivers/media/platform/exynos
 Name:           pixel6a-mfc
 Version:        7.3.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        GS101 H.264 hardware decoder for Pixel 6a stable kernel
 License:        GPL-2.0-only AND GPL-2.0-or-later AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -106,5 +106,8 @@ bash -n %{SOURCE2}
 %{_libexecdir}/pixel6a-mfc-start
 
 %changelog
+* Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-2
+- Use the stable kernel ABI in the decoder startup check.
+
 * Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-1
 - Use stable package names and the exact kernel ABI.
