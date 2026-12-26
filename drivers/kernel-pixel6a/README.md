@@ -1,9 +1,10 @@
 # Stable Pixel 6a kernel
 
 Build Linux 7.3 for Fedora 45 aarch64 and Google Pixel 6a, Bluejay.
-The RPM version is `7.3.0-1.fc45`. The kernel ABI is
+The RPM version is `7.3.0-2.fc45`. The kernel ABI is
 `7.3.0-pixel6a.fc45.aarch64`. The RPM release is separate from the ABI.
-The stable source patches and configuration are unchanged.
+Release 2 adds the Samsung GPIO direction-read handler.
+The configuration and kernel ABI stay the same.
 
 The RPM contains the compressed kernel, modules, configuration, and
 Bluejay Device Tree. The devel RPM contains the completed configuration,
@@ -24,6 +25,18 @@ packages do not change these kernel settings. Camera capture, full CPU
 limits, dynamic GPU control, suspend, and enforcing SELinux need tests.
 Earlier device results remain in Git and the image builder documentation.
 Test the normalized RPMs on the device before release.
+
+## GPIO direction reads
+
+Release 2 reads the pin function through the native Samsung GPIO driver.
+The handler takes the bank lock and enables the peripheral clock for the
+read. It handles banks with two function registers. It reports GPIO
+input, GPIO output, and interrupt input. Other peripheral functions
+return an error. It does not change a pin function or output value.
+
+The manual vibration and GNSS tests need this handler to save and check
+GPIO state. Controller identification and physical output still need
+device tests. This change does not enable force feedback or GNSS startup.
 
 ## Build
 

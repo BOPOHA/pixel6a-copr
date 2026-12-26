@@ -6,7 +6,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -51,6 +51,7 @@ Patch85:        0085-panel-add-bluejay-build-option.patch
 Patch86:        0086-drm-select-pixel6a-native-interfaces.patch
 Patch104:       0104-gpio-select-pixel6a-native-interfaces.patch
 Patch105:       0105-media-select-native-camera-dma-interfaces.patch
+Patch106:       0106-pinctrl-samsung-read-gpio-direction.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc
@@ -156,5 +157,8 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 %{_prefix}/lib/modules/%{kver}/build
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-2
+- Read Samsung GPIO direction for manual vibration and GNSS tests.
+
 * Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-1
 - Use stable package names and the exact kernel ABI.
