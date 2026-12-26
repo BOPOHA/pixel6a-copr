@@ -35,8 +35,9 @@ the drivers after stock firmware extraction succeeds. Both boot stages
 retain this rule. The builder keeps generic dracut options.
 
 The runtime requires boot support `1.0-2`. Build and publish both updated
-RPMs before building images. The source checks pass locally. COPR builds
-and phone tests remain.
+RPMs before building images. Source checks and COPR build `11598550`
+passed. On 26 December 2026, all three images were built and flashed.
+Userdata root selection and USB SSH passed. A normal reboot passed.
 
 ## USB networking
 
@@ -140,4 +141,6 @@ These changes do not need a manual `setfiles` command.
 
 The scripts passed USB and root checks with simulated hardware.
 Dracut installation and systemd ordering checks passed.
-A complete image build and phone tests remain.
+On 26 December 2026, the complete image build and phone tests passed.
+The phone booted from `PARTLABEL=userdata`. USB SSH and slot confirmation
+passed after flashing and a normal reboot.

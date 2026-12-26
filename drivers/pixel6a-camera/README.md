@@ -62,8 +62,11 @@ register; it does not send a register value.
 
 ## Device test order
 
-No device test was run for this package. First test the clock module.
-Then test the PMIC module. Use a signed COPR test RPM before device tests.
+On 26 December 2026, both modules were tested on the phone. The PMIC
+sequence and GPIO restoration passed. CIS clocks read 24.576 MHz.
+Requests for 24 MHz and 19.2 MHz both rounded to 12.288 MHz.
+Camera capture was not tested. For repeat tests, start with the clock
+module. Then test the PMIC module. Use signed COPR test RPMs.
 Keep an independent recovery timer active during each hardware test.
 Keep SSH and the CPU, battery, and charge protection services active.
 

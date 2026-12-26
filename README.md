@@ -19,8 +19,12 @@ generation suffix. Compatibility metadata replaces the old RPM names.
 The source and hardware settings of the stable kernel remain the same.
 Earlier device tests passed boot, Phosh, touch, brightness, battery,
 Wi-Fi, Bluetooth mouse input, protected audio, and video decoding.
-These results apply to the earlier builds. Test the new signed RPMs
-on the phone before release. The phone is currently on stock Android.
+On 26 December 2026, the phone was restored to stock Android. Then all
+three Fedora images were built and flashed to slot `a`. The current
+signed RPMs passed remote desktop and protection checks. Repeat physical
+checks on this clean image. A final normal reboot passed. No system or
+user services failed. Slot `a` stayed confirmed. All manual test modules
+stayed unloaded, and no test recovery timer remained.
 
 ## Configuration ownership
 
@@ -34,10 +38,10 @@ Boot support generates the root firmware blacklist and initramfs driver
 exclusions from one module list. It also selects the UFS drivers.
 See [boot driver policy](drivers/pixel6a-boot-support/README.md#driver-policy).
 
-The configuration changes still need COPR builds and phone tests.
-Publish boot support `1.0-2`, runtime `1.0-3`, Phosh GDK `3.24.52-5`, and
-GStreamer `1.28.10-3` before the builder uses these versions.
-The external driver sources are unchanged.
+Boot support `1.0-2`, runtime `1.0-3`, Phosh GDK `3.24.52-5`, and
+GStreamer `1.28.10-3` built successfully in COPR. The builder installed
+these signed RPMs. Phone startup and RPM integrity checks passed.
+Vibration release `7.3.0-2` fixes an I2C adapter lock error found on the phone.
 
 Runtime reads the desktop account from `/etc/pixel6a/session.conf`.
 The builder uses the same file for user creation and automatic login.
@@ -45,7 +49,8 @@ Runtime generates UCM speaker controls from `audio-defaults.json` and
 reads those controls during audio restoration. GStreamer owns the Video
 Player wrapper. GTK and GStreamer requirements select the tested versions.
 Both private library launchers stop on a mismatch or a missing library.
-The driver readiness table records the earlier published builds.
+The driver readiness table separates current remote checks from earlier
+physical checks. See the [image and driver test report](https://github.com/BOPOHA/pixel6a-builder/blob/main/docs/driver-support.md).
 
 ## Driver readiness
 
@@ -53,12 +58,15 @@ Status date: 26 December 2026. All 24 packages built successfully in COPR
 for Fedora 45 aarch64. This table covers every package under `drivers/`.
 Development RPMs are included in their parent package rows.
 
-Device results below apply to earlier builds. The normalized RPMs have
-not been tested on the phone. Repeat device tests before release.
+The current images pass Fedora startup, USB SSH, slot confirmation,
+Phosh startup, private GDK selection, GPU shader checks, battery reads,
+charge protection, Wi-Fi scan, Bluetooth startup, protected audio setup,
+and private decoder selection. Physical playback and input results
+below come from earlier phone tests.
 
-- **Device tested**: the listed functions passed earlier phone tests.
+- **Device tested**: the listed functions passed phone tests. The row states the limits.
 - **Partial**: some functions passed. Other functions or tests remain open.
-- **Initial**: COPR builds and local checks passed. No phone test was run.
+- **Blocked**: a preparation test found a missing kernel or hardware interface.
 
 | Package | Provides | Readiness and remaining work |
 | --- | --- | --- |
@@ -81,22 +89,28 @@ not been tested on the phone. Repeat device tests before release.
 | [pixel6a-mfc](drivers/pixel6a-mfc/README.md) | GS101 V4L2 H.264 hardware decoder, DMA helpers, power domain, and startup service. | Partial. Generated 1080p H.264 decoding and seeks passed. Test Video Player with longer clips. |
 | [pixel6a-gstreamer-v4l2](drivers/pixel6a-gstreamer-v4l2/README.md) | Private GStreamer V4L2 plugin with a capture buffer deadlock fix during seek. | Device tested. H.264 seeks passed. The plugin supports GStreamer 1.28.10. |
 | [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Registration passed with all outputs off. Camera supply control needs device tests. |
-| [pixel6a-camera](drivers/pixel6a-camera/README.md) | Manual camera clock reads and the stock PMIC GPIO sequence. | Initial. No device test. Sensor clocks, supply mapping, CSI, ISP, and capture remain open. |
-| [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | Manual S2MPG10 RTC snapshots and a separate stock read latch test. | Initial. No device test. No RTC class device. Time setting, alarms, and backup power remain open. |
-| [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | Manual CS40L26A identification and a separate reset test. | Initial. No device test. Firmware, protected actuator output, and force feedback remain open. |
-| [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, timed MCU handshake, and one SSI receive test. | Initial. No device test. GNSS class support, firmware, userspace, and satellite fix remain open. |
-| [pixel6a-modem](drivers/pixel6a-modem/README.md) | Manual checks of an existing S5100 PCIe endpoint and a codec for one complete SIT frame. | Initial. No device test. The modem controller node, authenticated boot, mailbox, DMA, and WWAN remain open. |
+| [pixel6a-camera](drivers/pixel6a-camera/README.md) | Manual camera clock reads and the stock PMIC GPIO sequence. | Partial. PMIC power and restoration passed. CIS clocks read 24.576 MHz. Correct sensor clocks, supply mapping, CSI, ISP, and capture remain open. |
+| [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | Manual S2MPG10 RTC snapshots and a separate stock read latch test. | Partial. Valid snapshots and advancing time passed with the stock read latch. RTC class, boot time, time setting, alarms, and backup power remain open. |
+| [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | Manual CS40L26A identification and a separate reset test. | Blocked. Release 2 fixes the adapter lock error. GPIO direction reads return EOPNOTSUPP. Reset and identification did not start. Firmware, protected output, and force feedback remain open. |
+| [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, timed MCU handshake, and one SSI receive test. | Blocked. The SPI5 test node loads and unloads. GPIO direction reads return EOPNOTSUPP. Handshake and receive were skipped. GNSS class, firmware, and satellite fix remain open. |
+| [pixel6a-modem](drivers/pixel6a-modem/README.md) | Manual checks of an existing S5100 PCIe endpoint and a codec for one complete SIT frame. | Blocked. The synthetic SIT codec passes. Controller, CP interface, and endpoint are absent. Authenticated boot, mailbox, DMA, and WWAN remain open. |
 
 ## Manual driver preparation
 
 Five packages supply manual preparation stages: camera, RTC, vibration,
 GNSS, and modem. Signed COPR RPMs are available for all five. The image
-builder does not install them. They have no startup services and no
-phone test results. Test one stage at a time. Add automatic startup only
-after the device tests pass.
+builder does not install them. They have no startup services. All five
+stages were tested separately with 180-second recovery timers. The test
+modules were then unloaded. Add automatic startup only after the required
+hardware functions pass.
 
 Bluejay uses CS40L26A. Its Device Tree deletes the common CS40L25A node.
 Do not select CS40L25A or CS40L50 from the common audio file.
+The native Samsung GPIO driver has no direction-read handler. Keep the
+driver preflight checks. Add that handler before repeating vibration
+and GNSS. The RTC test reads time but does not set the system clock.
+After recovery, the clock returned to image build time. A new RPM
+signature passed after the system clock was set from the host.
 The stable kernel has RTC, GNSS, WWAN, and memoryless force feedback
 support disabled. The test stages keep the exact stable kernel ABI.
 Their later native interfaces require a new kernel build and qualification.
@@ -109,6 +123,23 @@ the builder's previous kernel DTB. SIT codec vectors, truncated frames,
 maximum sizes, and buffer limits passed with AddressSanitizer and
 UndefinedBehaviorSanitizer.
 No proprietary blob, calibration data, or SSH key is included.
+
+## Current build records
+
+| Package | Release | Successful COPR build |
+| --- | --- | --- |
+| `pixel6a-boot-support` | `1.0-2.fc45` | [11598550](https://copr.fedorainfracloud.org/coprs/build/11598550) |
+| `pixel6a-phosh-gdk` | `3.24.52-5.fc45` | [11598551](https://copr.fedorainfracloud.org/coprs/build/11598551) |
+| `pixel6a-gstreamer-v4l2` | `1.28.10-3.fc45` | [11598553](https://copr.fedorainfracloud.org/coprs/build/11598553) |
+| `pixel6a-runtime` | `1.0-3.fc45` | [11598554](https://copr.fedorainfracloud.org/coprs/build/11598554) |
+| `pixel6a-vibration` | `7.3.0-2.fc45` | [11598624](https://copr.fedorainfracloud.org/coprs/build/11598624) |
+
+The four configuration builds use source commit `dc116d9`.
+The vibration correction uses source commit `7d76eb8`.
+The unchanged stable packages retain their successful builds.
+The [GitHub image workflow](https://github.com/BOPOHA/pixel6a-builder/actions/runs/52013805906)
+built all three images and verified the uploaded artifact and image hashes.
+The phone was flashed with the local images.
 
 ## Source layout
 

@@ -94,9 +94,12 @@ Remove the transport test module before the node module.
 Both aarch64 modules compile and link with Clang and `W=1` against the
 exact stable kernel development files. Their kernel versions and empty
 device aliases passed. The overlay compiles and applies to the builder's
-stable kernel DTB. No device test was run. No startup setting was added.
+stable kernel DTB. On 26 December 2026, the test node loaded and unloaded
+on the phone. GPIO preflight returned EOPNOTSUPP. The native Samsung
+GPIO driver has no direction-read handler. Handshake and receive were
+skipped. No startup setting was added.
 
-stable kernel has `CONFIG_GNSS` disabled. This package does not provide a
+The stable kernel has `CONFIG_GNSS` disabled. This package does not provide a
 GNSS class device, gpsd integration, firmware loading, or a satellite
 fix. Test the controller, GPIOs, and handshake first. Then add the native
 GNSS interface and stock firmware path. Keep proprietary data out of Git.

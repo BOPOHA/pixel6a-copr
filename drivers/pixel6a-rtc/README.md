@@ -56,8 +56,10 @@ It does not write any calendar, alarm, WTSR, SMPL, or oscillator register.
 
 The aarch64 module compiles and links with Clang and `W=1` against the
 exact stable kernel development files. Its kernel version and empty device
-aliases passed. No device test was run. No startup setting was added.
+aliases passed. On 26 December 2026, valid snapshots passed on the phone.
+The stock read latch gave advancing seconds. Reads without the latch
+returned a stale sample. No startup setting was added.
 
-stable kernel has `CONFIG_RTC_CLASS` disabled. This package does not create
+The stable kernel has `CONFIG_RTC_CLASS` disabled. This package does not create
 `/dev/rtc0`. A native RTC class driver, time setting, alarms, backup power,
 and wake tests remain open. Add the RTC class only after the read test.

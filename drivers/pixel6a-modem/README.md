@@ -71,9 +71,11 @@ PCIe controller node. Expect that first check to report the missing node.
 The aarch64 module compiles and links with Clang and `W=1` against the
 exact stable kernel development files. Its kernel version and empty device
 aliases passed. Codec vectors and buffer limits passed with AddressSanitizer
-and UndefinedBehaviorSanitizer. No device test was run.
+and UndefinedBehaviorSanitizer. On 26 December 2026, the synthetic codec
+passed on the phone. Controller, CP interface, and endpoint checks
+returned absent. No modem was started.
 
-stable kernel has `CONFIG_WWAN` disabled. The native modem PCIe node,
+The stable kernel has `CONFIG_WWAN` disabled. The native modem PCIe node,
 protected power sequence, authenticated boot, mailbox and DMA queues,
 fragment handling, WWAN ports, ModemManager, calls, and data remain open.
 Do not enable the unused controller from this preparation test.

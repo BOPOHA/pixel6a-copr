@@ -63,7 +63,9 @@ The aarch64 module compiles and links with Clang and `W=1` against the
 exact stable kernel development files. Its kernel version and empty device
 aliases passed. The first device test found an adapter lock deadlock.
 Release 2 gets the adapter after the I2C scan releases its lock.
-The repeated device test is pending. No startup setting was added.
+The repeated device test returned EOPNOTSUPP at the GPIO direction check.
+The native Samsung GPIO driver has no direction-read handler.
+No reset or identification started. No startup setting was added.
 
 This is controller preparation, not a force-feedback driver.
 Waveforms, stock firmware extraction, actuator limits, and physical

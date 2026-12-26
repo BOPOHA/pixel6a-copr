@@ -66,7 +66,10 @@ that package version before it can start firmware-dependent drivers.
 
 Publish boot support `1.0-2`, runtime `1.0-3`, Phosh GDK `3.24.52-5`, and
 GStreamer `1.28.10-3` in COPR before building new images.
-Local package checks passed. These releases still need COPR builds and phone tests. The kernel ABI and
+Local package checks passed. All four releases then built in COPR.
+On 26 December 2026, the new images passed phone startup, RPM integrity,
+shared account setup, private library selection, and speaker control
+checks. A normal reboot passed. The kernel ABI and
 external driver sources are unchanged.
 
 For an RPM upgrade of an old builder image, check the old `/etc/` hardware

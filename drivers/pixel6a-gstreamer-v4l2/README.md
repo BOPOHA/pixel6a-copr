@@ -21,6 +21,9 @@ The RPM requires `gstreamer1-plugins-good = 1.28.10`. The build requires the
 same upstream version of the GStreamer development packages. The wrapper
 stops with a clear message if the version differs or the plugin is missing.
 Check and rebuild this package before using a new GStreamer version.
-Local launcher and install checks passed. COPR and phone tests remain.
+Local launcher and install checks passed. COPR build `11598553` passed.
+On 26 December 2026, the phone selected the private V4L2 plugin.
+The packaged Video Player launcher passed its checks and ran `--help`.
+Physical playback on the new image remains open.
 
 [Source archive](https://gstreamer.freedesktop.org/src/gst-plugins-good/gst-plugins-good-1.28.10.tar.xz) · [Fedora source record](https://src.fedoraproject.org/rpms/gstreamer1-plugins-good/blob/f45/f/sources)

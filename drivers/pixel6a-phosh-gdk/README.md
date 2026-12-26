@@ -24,7 +24,8 @@ settings use MIT.
 
 Release `3.24.52-5` adds the exact GTK requirement and strict launcher checks.
 Local launcher and install checks passed. The install checks used test
-library files. No GTK compilation or phone test was run for this release.
-COPR publication remains.
+library files. COPR build `11598551` then compiled GTK for aarch64.
+On 26 December 2026, the phone booted the new image. Phosh started and
+mapped the private GDK library. Full suspend remains open.
 
 Earlier COPR build `11585958` supplied version `3.24.52-3.fc45` for aarch64.
