@@ -7,7 +7,8 @@ The image builder installs signed RPMs. It needs no local firmware.
 
 ## Stable packages
 
-The kernel and external drivers use version `7.3.0-1.fc45`.
+The kernel and external drivers use version `7.3.0`.
+Their RPM release starts at `1` and increases for each package update.
 The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
 Boot support, runtime, and runtime modules use `1.0-1.fc45`.
 Mesa, GTK, and GStreamer keep their upstream versions.
