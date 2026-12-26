@@ -9,6 +9,9 @@ import subprocess
 import sys
 import time
 
+import session
+from audio_config import read_controls
+
 STATE = Path('/var/lib/pixel6a/audio-state.json')
 DEFAULTS = Path('/usr/share/pixel6a/audio-defaults.json')
 TRANSITION = Path('/run/pixel6a-audio-transition')
@@ -20,9 +23,7 @@ ROLES = ('multimedia', 'notification', 'phone', 'alarm', 'ringtone', 'alert')
 
 def command(*args):
     if args[0] in ('pw-dump', 'wpctl') or (args[0] == 'systemctl' and '--user' in args):
-        args = ('runuser', '-u', 'pixel6a', '--', 'env',
-                'XDG_RUNTIME_DIR=/run/user/1000',
-                'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus', *args)
+        args = session.user_command(*args)
     return subprocess.check_output(args, text=True, timeout=8)
 
 
@@ -104,6 +105,7 @@ def restore():
     if not protected():
         raise RuntimeError('Verified speaker calibration is required.')
     saved = load()
+    controls = read_controls(DEFAULTS)
     for attempt in range(30):
         try:
             for unit in ('gnome-session-initialized.target', 'mobi.phosh.Shell.service',
@@ -126,15 +128,16 @@ def restore():
         preload = command('amixer', '-c0', 'cget', 'name=' + prefix + 'DSP1 Preload Switch')
         if 'values=9' not in firmware or 'values=on' not in preload:
             raise RuntimeError('Active amplifier protection firmware is required.')
-        command('amixer', '-q', '-c0', 'cset', 'name=' + prefix + 'Digital PCM Volume', '817')
+        command('amixer', '-q', '-c0', 'cset', 'name=' + prefix + 'Digital PCM Volume', str(controls['digital_volume']))
         digital = command('amixer', '-c0', 'cget', 'name=' + prefix + 'Digital PCM Volume')
-        if 'values=817' not in digital:
+        if f"values={controls['digital_volume']}" not in digital:
             raise RuntimeError('The protected amplifier volume is incorrect.')
         command('amixer', '-q', '-c0', 'cset', 'name=' + prefix + 'PCM Source', 'DSP')
-    for control, value in (('PCM Playback Volume', '1000'),
+    for control, value in (('PCM Playback Volume', str(controls['playback_volume'])),
                            ('TDM_0_RX Mixer EP2', '1'),
                            ('PCM Playback Switch', '1'),
-                           ('AMP PCM Gain', '17'), ('R AMP PCM Gain', '17'),
+                           ('AMP PCM Gain', str(controls['amp_gain'])),
+                           ('R AMP PCM Gain', str(controls['amp_gain'])),
                            ('Main AMP Enable Switch', '1'),
                            ('R Main AMP Enable Switch', '1')):
         command('amixer', '-q', '-c0', 'cset', 'name=' + control, value)
@@ -149,7 +152,7 @@ def restore():
 def main():
     if not Path('/.pixel6a-fedora-root').is_file() or os.geteuid() != 0:
         raise SystemExit('Use the protected Fedora hardware service.')
-    os.environ['XDG_RUNTIME_DIR'] = '/run/user/1000'
+    os.environ.update(session.environment())
     action = sys.argv[1]
     if action == 'restore':
         restore()

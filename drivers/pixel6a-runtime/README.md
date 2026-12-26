@@ -6,14 +6,15 @@ It contains no copied kernel modules or device firmware.
 
 ## Package contents
 
-Release `1.0-2` owns the hardware defaults used by the image. The builder
+Release `1.0-3` owns the hardware defaults used by the image. The builder
 selects image settings and applies the RPM service presets.
 
 | Settings | Installed path |
 | --- | --- |
+| Desktop account name and UID | `/etc/pixel6a/session.conf`. |
 | Speaker and microphone profiles | `/usr/share/alsa/ucm2/Pixel6a-AOC/` and its card alias. |
 | WirePlumber audio rules | `/usr/share/wireplumber/wireplumber.conf.d/40-pixel6a-alsa.conf`. |
-| Initial volume and mute settings | `/usr/share/pixel6a/audio-defaults.json`. |
+| Initial volume, mute, and speaker controls | `/usr/share/pixel6a/audio-defaults.json`. |
 | Wi-Fi interface names | `/usr/lib/systemd/network/10-pixel6a-wifi-*.link`. |
 | Display handoff options | `/usr/lib/modprobe.d/pixel6a-display.conf`. |
 | Early display and touch loading | `/usr/lib/modules-load.d/pixel6a-*.conf`. |
@@ -30,6 +31,11 @@ Saved user settings override the packaged defaults. Partial saved state
 uses the defaults for other nodes. Missing or invalid defaults stop audio
 restoration. The RPM checks this behavior without hardware access.
 
+The speaker control values are in `audio-defaults.json`. The RPM generates
+the UCM profile from `HiFi.conf.in` with `audio_config.py`. Audio restoration
+reads the same values. Playback volume stays at 1000, amplifier gain at 17,
+and digital volume at 817. Calibration and protection checks remain active.
+
 ## Dependencies
 
 | Dependency | Function |
@@ -37,20 +43,30 @@ restoration. The RPM checks this behavior without hardware access.
 | `pixel6a-boot-support >= 1.0-2` | USB networking, root checks, UFS driver selection, and firmware loading rules. |
 | `pixel6a-runtime-modules >= 1.0-1` and driver RPMs | Hardware modules for the exact kernel ABI. |
 | `pixel6a-mfc >= 7.3.0-2` | H.264 decoder and startup service. The runtime preset enables it. |
-| `pixel6a-phosh-gdk >= 3.24.52-4` | The tested Phosh GDK path. |
+| `pixel6a-phosh-gdk >= 3.24.52-5` | The tested Phosh GDK path. |
 | ALSA UCM, PipeWire, and WirePlumber | Speaker and microphone profiles and audio nodes. |
 | greetd, Phosh, NetworkManager, and OpenSSH | The desktop and services required by hardware startup. |
 
-The runtime expects user `pixel6a`, UID 1000, and `/.pixel6a-fedora-root`.
-The builder creates the user and marker. It also selects automatic login,
-desktop preferences, the filesystem, and SELinux first-boot settings.
+The runtime reads `/etc/pixel6a/session.conf`. Its default is user `pixel6a`,
+UID 1000. The UID must be from 1000 to 65535. `session.py` supplies the same
+account and bus paths to the helpers. It checks the account UID before
+running user commands. Display wake changes to this account before its
+Python helper starts. Audio restoration and media keys keep root access
+for protected hardware and saved state.
+
+The builder reads this file before creating the user. It also creates
+`/.pixel6a-fedora-root` and selects automatic login, desktop preferences,
+the filesystem, and SELinux first-boot settings. An image can replace the
+default configuration before user creation. On an installed image, the
+account, home directory, and greetd settings must match the configuration.
 
 Boot support owns one firmware module list. Its build generates both the
 root modprobe blacklist and the initramfs exclusions. The runtime requires
 that package version before it can start firmware-dependent drivers.
 
-Publish boot support and runtime `1.0-2` in COPR before building new images.
-These releases still need COPR builds and phone tests. The kernel ABI and
+Publish boot support `1.0-2`, runtime `1.0-3`, Phosh GDK `3.24.52-5`, and
+GStreamer `1.28.10-3` in COPR before building new images.
+Local package checks passed. These releases still need COPR builds and phone tests. The kernel ABI and
 external driver sources are unchanged.
 
 For an RPM upgrade of an old builder image, check the old `/etc/` hardware

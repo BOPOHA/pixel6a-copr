@@ -61,5 +61,52 @@ class AudioStateTests(unittest.TestCase):
             audio.load()
 
 
+    def test_restore_uses_common_controls_after_protection_checks(self):
+        data = json.loads(self.defaults.read_text())
+        controls = {'playback_volume': 900, 'amp_gain': 16, 'digital_volume': 800}
+        data['speaker_controls'] = controls
+        self.defaults.write_text(json.dumps(data))
+        current = {name: dict(value, id=index) for index, (name, value) in
+                   enumerate(audio.load().items(), 1)}
+
+        def command(*args):
+            if args[0] == 'amixer' and 'cget' in args:
+                if args[-1].endswith('DSP1 Firmware'):
+                    return 'values=9'
+                if args[-1].endswith('DSP1 Preload Switch'):
+                    return 'values=on'
+                return 'values=800'
+            return ''
+
+        with patch.object(audio, 'protected', return_value=True), \
+                patch.object(audio, 'nodes', return_value=current), \
+                patch.object(audio, 'command', side_effect=command) as commands, \
+                patch.object(audio, 'TRANSITION', self.root / 'transition'), \
+                patch.object(audio, 'save'):
+            audio.restore()
+        calls = [item.args for item in commands.call_args_list]
+        for prefix in ('', 'R '):
+            for control, value in (('Digital PCM Volume', '800'), ('AMP PCM Gain', '16')):
+                self.assertIn(('amixer', '-q', '-c0', 'cset', 'name=' + prefix + control, value), calls)
+        self.assertIn(('amixer', '-q', '-c0', 'cset', 'name=PCM Playback Volume', '900'), calls)
+
+    def test_restore_requires_calibration_before_hardware_commands(self):
+        with patch.object(audio, 'protected', return_value=False), \
+                patch.object(audio, 'command') as command:
+            with self.assertRaisesRegex(RuntimeError, 'calibration'):
+                audio.restore()
+        command.assert_not_called()
+
+    def test_restore_rejects_invalid_controls_before_hardware_commands(self):
+        data = json.loads(self.defaults.read_text())
+        data['speaker_controls']['amp_gain'] = 18
+        self.defaults.write_text(json.dumps(data))
+        with patch.object(audio, 'protected', return_value=True), \
+                patch.object(audio, 'command') as command:
+            with self.assertRaises(ValueError):
+                audio.restore()
+        command.assert_not_called()
+
+
 if __name__ == '__main__':
     unittest.main()

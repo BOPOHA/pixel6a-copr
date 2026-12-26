@@ -15,7 +15,7 @@ audio = module_from_spec(spec)
 spec.loader.exec_module(audio)
 assert Path('/.pixel6a-fedora-root').is_file()
 assert os.uname().release == '7.3.0-pixel6a.fc45.aarch64'
-os.environ['XDG_RUNTIME_DIR'] = '/run/user/1000'
+os.environ.update(audio.session.environment())
 event_format = struct.Struct('@llHHi')
 assert event_format.size == 24
 devices = []

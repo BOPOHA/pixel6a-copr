@@ -29,5 +29,10 @@
       "volume": 0.35,
       "mute": true
     }
+  },
+  "speaker_controls": {
+    "playback_volume": 1000,
+    "amp_gain": 17,
+    "digital_volume": 817
   }
 }

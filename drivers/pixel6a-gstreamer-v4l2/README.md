@@ -12,4 +12,15 @@ The plugin path is `/usr/lib64/pixel6a-gstreamer-v4l2`. Use it in
 `gst-inspect-1.0 v4l2h264dec` with that path to check selection.
 Keep the Fedora plugins for the other media formats and applications.
 
+Release `1.28.10-3` owns `/usr/libexec/pixel6a/showtime-launch.sh`.
+The spec supplies the plugin path and version. The wrapper keeps a separate
+plugin registry and preserves application arguments. The builder supplies
+the desktop and D-Bus launchers that call this path.
+
+The RPM requires `gstreamer1-plugins-good = 1.28.10`. The build requires the
+same upstream version of the GStreamer development packages. The wrapper
+stops with a clear message if the version differs or the plugin is missing.
+Check and rebuild this package before using a new GStreamer version.
+Local launcher and install checks passed. COPR and phone tests remain.
+
 [Source archive](https://gstreamer.freedesktop.org/src/gst-plugins-good/gst-plugins-good-1.28.10.tar.xz) · [Fedora source record](https://src.fedoraproject.org/rpms/gstreamer1-plugins-good/blob/f45/f/sources)

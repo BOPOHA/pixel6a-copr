@@ -11,7 +11,6 @@ After=pixel6a-wifi-setup.service pixel6a-bluetooth-setup.service pixel6a-nfc-set
 
 [Service]
 Type=oneshot
-Environment=XDG_RUNTIME_DIR=/run/user/1000
 ExecStart=/usr/libexec/pixel6a/audio-state.py restore
 ExecStop=/usr/libexec/pixel6a/audio-state.py save
 RemainAfterExit=yes

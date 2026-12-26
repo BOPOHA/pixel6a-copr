@@ -10,7 +10,8 @@ The image builder installs signed RPMs. It needs no local firmware.
 The kernel and external drivers use version `7.3.0`.
 Their RPM release starts at `1` and increases for each package update.
 The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
-Boot support and runtime use `1.0-2.fc45`. Runtime modules use `1.0-1.fc45`.
+Boot support uses `1.0-2.fc45`. Runtime uses `1.0-3.fc45`.
+Runtime modules use `1.0-1.fc45`.
 Mesa, GTK, and GStreamer keep their upstream versions.
 Package names identify the device and function. They have no kernel
 generation suffix. Compatibility metadata replaces the old RPM names.
@@ -33,8 +34,17 @@ Boot support generates the root firmware blacklist and initramfs driver
 exclusions from one module list. It also selects the UFS drivers.
 See [boot driver policy](drivers/pixel6a-boot-support/README.md#driver-policy).
 
-The `1.0-2` configuration changes still need COPR builds and phone tests.
-Publish boot support and runtime before the builder uses these versions.
+The configuration changes still need COPR builds and phone tests.
+Publish boot support `1.0-2`, runtime `1.0-3`, Phosh GDK `3.24.52-5`, and
+GStreamer `1.28.10-3` before the builder uses these versions.
+The external driver sources are unchanged.
+
+Runtime reads the desktop account from `/etc/pixel6a/session.conf`.
+The builder uses the same file for user creation and automatic login.
+Runtime generates UCM speaker controls from `audio-defaults.json` and
+reads those controls during audio restoration. GStreamer owns the Video
+Player wrapper. GTK and GStreamer requirements select the tested versions.
+Both private library launchers stop on a mismatch or a missing library.
 The driver readiness table records the earlier published builds.
 
 ## Driver readiness

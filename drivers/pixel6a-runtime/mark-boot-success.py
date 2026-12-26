@@ -11,6 +11,8 @@ import struct
 import subprocess
 import sys
 
+import session
+
 SIZE = 8192
 SLOTS = 48
 SUCCESSFUL = 2
@@ -114,10 +116,8 @@ def check_system():
                  'pixel6a-charge-policy.timer', 'pixel6a-audio-ready.service'):
         subprocess.run(['systemctl', 'is-active', '--quiet', unit], check=True)
     for unit in ('gnome-session-initialized.target', 'mobi.phosh.Shell.service'):
-        subprocess.run(['runuser', '-u', 'pixel6a', '--', 'env',
-                        'XDG_RUNTIME_DIR=/run/user/1000',
-                        'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus',
-                        'systemctl', '--user', 'is-active', '--quiet', unit], check=True)
+        subprocess.run(session.user_command('systemctl', '--user', 'is-active',
+                                            '--quiet', unit), check=True)
     values = [word.split('=', 1)[1] for word in arguments
               if word.startswith('androidboot.slot_suffix=')]
     bootconfig = Path('/proc/bootconfig')

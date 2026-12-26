@@ -19,7 +19,7 @@ if test "$action" = mute; then
         "$base/audio-state.py" save || :
     fi
     touch /run/pixel6a-audio-transition
-    runuser -u pixel6a -- env XDG_RUNTIME_DIR=/run/user/1000 wpctl set-mute @DEFAULT_AUDIO_SINK@ 1 || :
+    "$base/session.py" run wpctl set-mute @DEFAULT_AUDIO_SINK@ 1 || :
     quiet
     exit 0
 fi

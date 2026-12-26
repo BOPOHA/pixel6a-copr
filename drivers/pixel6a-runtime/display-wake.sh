@@ -6,4 +6,4 @@ test "$(uname -r)" = 7.3.0-pixel6a.fc45.aarch64
 set -a
 source /usr/libexec/pixel6a/desktop-environment.sh
 set +a
-exec python3 /usr/libexec/pixel6a/display-wake.py
+exec /usr/libexec/pixel6a/session.py run python3 /usr/libexec/pixel6a/display-wake.py

@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -63,7 +63,7 @@ Source50:        pixel6a-boot-success.service
 Source51:        test-boot-success.py
 Source52:       audio-defaults.json
 Source53:       Pixel6a-AOC.conf
-Source54:       HiFi.conf
+Source54:       HiFi.conf.in
 Source55:       40-pixel6a-alsa.conf
 Source56:       10-pixel6a-wifi-primary.link
 Source57:       10-pixel6a-wifi-auxiliary.link
@@ -72,6 +72,11 @@ Source59:       pixel6a-display-modules.conf
 Source60:       pixel6a-touch-modules.conf
 Source61:       50-pixel6a-runtime.conf
 Source62:       test-audio-state.py
+Source63:       session.conf
+Source64:       session.py
+Source65:       test-session.py
+Source66:       audio_config.py
+Source67:       test-audio-config.py
 BuildRequires:  python3
 BuildRequires:  bash
 BuildRequires:  systemd-rpm-macros
@@ -104,7 +109,7 @@ Requires:       pipewire-utils
 Requires:       python3-gobject
 Requires:       pixel6a-boot-support >= 1.0-2
 Requires:       pixel6a-mfc >= 7.3.0-2
-Requires:       pixel6a-phosh-gdk >= 3.24.52-4
+Requires:       pixel6a-phosh-gdk >= 3.24.52-5
 Requires:       pixel6a-runtime-modules >= 1.0-1
 Requires:       pixel6a-amplifiers >= 7.3.0-1
 Requires:       pixel6a-bluetooth-input >= 7.3.0-1
@@ -133,6 +138,10 @@ The RPM contains no firmware, credentials, or device calibration records.
 cp -p %{sources} .
 
 %install
+install -D -m 0644 session.conf "%{buildroot}%{_sysconfdir}/pixel6a/session.conf"
+install -D -m 0755 session.py "%{buildroot}%{_libexecdir}/pixel6a/session.py"
+install -D -m 0644 audio_config.py "%{buildroot}%{_libexecdir}/pixel6a/audio_config.py"
+python3 audio_config.py HiFi.conf.in audio-defaults.json HiFi.conf
 install -D -m 0644 80-pixel6a-runtime.preset "%{buildroot}%{_presetdir}/80-pixel6a-runtime.preset"
 install -D -m 0755 apply-speaker-calibration.py "%{buildroot}%{_libexecdir}/pixel6a/apply-speaker-calibration.py"
 install -D -m 0755 audio-setup.sh "%{buildroot}%{_libexecdir}/pixel6a/audio-setup.sh"
@@ -214,6 +223,8 @@ PYTHON
 python3 test-firmware.py
 python3 test-boot-success.py
 python3 test-audio-state.py
+python3 test-session.py
+python3 test-audio-config.py
 
 %post
 %systemd_post %{runtime_units} pixel6a-mfc.service
@@ -225,6 +236,8 @@ python3 test-audio-state.py
 %systemd_postun %{runtime_units}
 
 %files
+%dir %{_sysconfdir}/pixel6a
+%config(noreplace) %{_sysconfdir}/pixel6a/session.conf
 %license MIT-LICENSE
 %{_libexecdir}/pixel6a/*.sh
 %{_libexecdir}/pixel6a/*.py
@@ -276,6 +289,9 @@ python3 test-audio-state.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-3
+- Use one session account configuration and one source for speaker values.
+- Require the checked Phosh library launcher.
 * Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-2
 - Own hardware settings and service presets in the runtime package.
 - Require the boot support, audio stack, decoder, and Phosh GDK packages.

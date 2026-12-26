@@ -7,9 +7,10 @@ buffer. EGL still receives the scale during resize.
 
 The RPM requires `kernel-pixel6a-uname-r = 7.3.0-pixel6a.fc45.aarch64`.
 The Phosh launcher checks the running kernel and Fedora GTK release. It
-loads the private GDK library on the tested pair. On a different pair,
-Phosh uses Fedora GDK. The RPM puts the library in its own directory.
-DNF can update Fedora GTK 3 independently.
+loads the private GDK library on the tested pair. It stops with a clear
+message on a mismatch or a missing library. The RPM puts the library in its
+own directory and requires `gtk3 = 3.24.52-7.fc45`. DNF keeps this tested
+GTK release. Check and rebuild the private library before changing GTK.
 
 The system service sets `SuspendState=freeze` on the tested running kernel.
 Systemd uses its default user-session freeze behavior. The Phosh launcher
@@ -21,4 +22,9 @@ patches from Fedora `gtk3-3.24.52-7.fc45` and the Wayland scale patch.
 The GTK library uses its original LGPL license. The package scripts and
 settings use MIT.
 
-COPR build `11585958` supplies version `3.24.52-3.fc45` for aarch64.
+Release `3.24.52-5` adds the exact GTK requirement and strict launcher checks.
+Local launcher and install checks passed. The install checks used test
+library files. No GTK compilation or phone test was run for this release.
+COPR publication remains.
+
+Earlier COPR build `11585958` supplied version `3.24.52-3.fc45` for aarch64.

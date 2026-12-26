@@ -4,7 +4,6 @@ After=greetd.service
 BindsTo=greetd.service
 
 [Service]
-User=pixel6a
 SupplementaryGroups=input
 Type=simple
 ExecStart=/usr/libexec/pixel6a/display-wake.sh

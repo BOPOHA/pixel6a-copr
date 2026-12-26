@@ -1,0 +1,19 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: MIT
+set -euo pipefail
+
+plugin=@PLUGIN_DIR@
+version=@GSTREAMER_VERSION@
+if [[ $(rpm -q --qf '%{VERSION}' gstreamer1-plugins-good) != "$version" ]]; then
+    printf 'Video Player requires GStreamer %s. Install matching Pixel 6a RPMs.\n' "$version" >&2
+    exit 1
+fi
+if [[ ! -r $plugin/libgstvideo4linux2.so ]]; then
+    printf 'The Pixel 6a V4L2 plugin is missing: %s/libgstvideo4linux2.so\n' "$plugin" >&2
+    exit 1
+fi
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/gstreamer-1.0
+mkdir -p -- "$cache"
+export GST_REGISTRY=$cache/pixel6a-showtime-$version.bin
+export GST_PLUGIN_PATH_1_0=$plugin${GST_PLUGIN_PATH_1_0:+:$GST_PLUGIN_PATH_1_0}
+exec @SHOWTIME_BIN@ "$@"
