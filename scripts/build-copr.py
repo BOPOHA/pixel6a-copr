@@ -10,24 +10,25 @@ import sys
 project, chroot, copr = sys.argv[1:]
 repo = Path(__file__).resolve().parent.parent
 packages = {p.stem for p in (repo / 'drivers').glob('*/*.spec')}
-order = [
-    ['kernel-pixel6a'],
-    sorted(packages - {'kernel-pixel6a', 'pixel6a-gsa', 'pixel6a-aoc'}),
-    ['pixel6a-gsa'],
-    ['pixel6a-aoc'],
+chain = {'kernel-pixel6a', 'pixel6a-trusty', 'pixel6a-gsa', 'pixel6a-aoc'}
+groups = [
+    (['kernel-pixel6a'], None),
+    (['pixel6a-trusty'], 'kernel-pixel6a'),
+    (['pixel6a-gsa'], 'pixel6a-trusty'),
+    (['pixel6a-aoc'], 'pixel6a-gsa'),
+    (sorted(packages - chain), 'kernel-pixel6a'),
 ]
-assert {name for batch in order for name in batch} == packages
+assert {name for batch, _ in groups for name in batch} == packages
 builds = {}
-previous = None
-for batch in order:
+for batch, dependency in groups:
     first = None
     for name in batch:
         command = [copr, 'build-package', project, '--name', name,
                    '-r', chroot, '--nowait']
         if first is not None:
             command += ['--with-build-id', str(first)]
-        elif previous is not None:
-            command += ['--after-build-id', str(previous)]
+        elif dependency is not None:
+            command += ['--after-build-id', str(builds[dependency])]
         result = subprocess.run(command, text=True, capture_output=True)
         print(result.stdout, end='', flush=True)
         print(result.stderr, end='', file=sys.stderr, flush=True)
@@ -39,7 +40,6 @@ for batch in order:
         builds[name] = build_id
         if first is None:
             first = build_id
-    previous = first
 out = repo / 'build'
 out.mkdir(exist_ok=True)
 (out / 'copr-builds.json').write_text(json.dumps(builds, indent=2) + '\n')
