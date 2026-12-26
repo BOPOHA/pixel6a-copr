@@ -8,3 +8,14 @@ COPR creates the source RPM from public Git. Do not build a host SRPM.
 The runtime RPM supplies hardware startup. Test new hardware changes
 with USB SSH and timed recovery before enabling automatic startup.
 No proprietary firmware or device records are included.
+
+## Suspend and resume test
+
+On 26 December 2026, the first manual `freeze` (`s2idle`) cycle completed.
+Resume reported a PCI state warning and a Wi-Fi firmware crash.
+The second attempt failed in `dhdpcie_pci_suspend` because a wake lock
+was held. Wi-Fi endpoint `0000:01:00.0` returned `-1`.
+Kernel statistics record device suspend as the failed step.
+The exact cause of the first firmware crash is not confirmed.
+Suspend and resume need fixes and repeat tests. Deep suspend was not tested.
+No power management setting was changed after these tests.

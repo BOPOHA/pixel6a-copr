@@ -79,13 +79,13 @@ below come from earlier phone tests.
 | [pixel6a-aoc](drivers/pixel6a-aoc/README.md) | AOC firmware transport, service drivers, and the Bluejay ALSA card. | Partial. All 69 AOC services and speaker playback passed. Microphone input and Bluetooth audio need tests. |
 | [pixel6a-amplifiers](drivers/pixel6a-amplifiers/README.md) | CS35L41 speaker drivers, protection DSP controls, and the Bluejay speaker node. | Device tested. Speaker playback, both factory calibration checks, and stock gain passed. |
 | [pixel6a-battery](drivers/pixel6a-battery/README.md) | MAX77759 M5 gauge model setup and EEPROM learned state restore. | Partial. Battery percentage and protected gauge startup passed. Unplugged use and charge thresholds need tests. |
-| [pixel6a-wifi-vendor](drivers/pixel6a-wifi-vendor/README.md) | BCM4389 Wi-Fi protocol driver and GS101 PCIe transport. | Device tested. Scan, connection, routing, and transfers passed. Reconnect, cold boot, and suspend need more tests. |
+| [pixel6a-wifi-vendor](drivers/pixel6a-wifi-vendor/README.md) | BCM4389 Wi-Fi protocol driver and GS101 PCIe transport. | Partial. Scan, connection, routing, and transfers passed. The current freeze test exposed a firmware crash after resume and a wake lock that blocked the second suspend. Suspend and resume need fixes and repeat tests. |
 | [pixel6a-bluetooth-input](drivers/pixel6a-bluetooth-input/README.md) | UHID support for Bluetooth mice and keyboards. Controller startup uses the kernel and runtime packages. | Partial. Bluetooth mouse input passed. Keyboard input needs tests. |
 | [pixel6a-nfc](drivers/pixel6a-nfc/README.md) | ST21NFC direct NCI transport, mode setup, and idle handling. | Partial. The controller registers. Tag detection is not tested. |
 | [pixel6a-display-native](drivers/pixel6a-display-native/README.md) | GS101 DRM, native DSI, Bluejay panel, and SysMMU drivers. | Partial. Screen output, brightness, and screen wake passed. Cold boot and full suspend need more tests. |
 | [pixel6a-gpu](drivers/pixel6a-gpu/README.md) | Mali-G78 Panfrost driver and a helper for GPU temperature and clock readings. | Partial. Shader checks passed at fixed 151 MHz. Dynamic clocks and suspend remain open. |
 | [pixel6a-mesa-g78](drivers/pixel6a-mesa-g78/pixel6a-mesa-g78.spec) | Private Mesa OpenGL, EGL, and GLES libraries for Mali-G78. | Device tested. Wayland EGL and GPU rendering passed. Vulkan is disabled. Full application coverage remains open. |
-| [pixel6a-phosh-gdk](drivers/pixel6a-phosh-gdk/README.md) | GDK Wayland buffer scale fix and the freeze suspend setting. | Partial. Desktop startup passed. Full suspend and resume are not qualified. |
+| [pixel6a-phosh-gdk](drivers/pixel6a-phosh-gdk/README.md) | GDK Wayland buffer scale fix and the freeze suspend setting. | Partial. Desktop startup passed. One manual freeze cycle completed. Wi-Fi blocked the second attempt. Full suspend and resume are not qualified. |
 | [pixel6a-mfc](drivers/pixel6a-mfc/README.md) | GS101 V4L2 H.264 hardware decoder, DMA helpers, power domain, and startup service. | Partial. Generated 1080p H.264 decoding and seeks passed. Test Video Player with longer clips. |
 | [pixel6a-gstreamer-v4l2](drivers/pixel6a-gstreamer-v4l2/README.md) | Private GStreamer V4L2 plugin with a capture buffer deadlock fix during seek. | Device tested. H.264 seeks passed. The plugin supports GStreamer 1.28.10. |
 | [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Registration passed with all outputs off. Camera supply control needs device tests. |
@@ -123,6 +123,26 @@ the builder's previous kernel DTB. SIT codec vectors, truncated frames,
 maximum sizes, and buffer limits passed with AddressSanitizer and
 UndefinedBehaviorSanitizer.
 No proprietary blob, calibration data, or SSH key is included.
+
+## Manual suspend results
+
+On 26 December 2026, one manual `freeze` (`s2idle`) cycle completed.
+The user could use SSH after resume. Wi-Fi then reported a firmware
+crash. The second suspend attempt failed because the Wi-Fi driver held
+a wake lock. Device `0000:01:00.0` returned `-1` from
+`dhdpcie_pci_suspend`. Systemd reported `Operation not permitted`.
+Kernel statistics show one successful attempt and one failed attempt.
+The exact cause of the first firmware crash is not confirmed.
+
+SSH, Phosh, and protection services stayed active. The suspend service
+remained failed after the second attempt. Keep readiness partial.
+Deep suspend was not tested. Keep automatic suspend disabled.
+See the [test report](https://github.com/BOPOHA/pixel6a-builder/blob/main/docs/driver-support.md#suspend-tests).
+
+None of the five preparation drivers needs only human validation.
+Each still has a code or kernel gap. NFC tag detection, microphone input,
+and Bluetooth headset audio need physical tests of their existing paths.
+A failed test can still require a fix.
 
 ## Current build records
 

@@ -29,3 +29,12 @@ On 26 December 2026, the phone booted the new image. Phosh started and
 mapped the private GDK library. Full suspend remains open.
 
 Earlier COPR build `11585958` supplied version `3.24.52-3.fc45` for aarch64.
+
+## Manual suspend test
+
+On 26 December 2026, one manual `freeze` (`s2idle`) cycle completed.
+The second attempt failed in the Wi-Fi PCI suspend callback because a
+wake lock was held. Phosh stayed active after both attempts.
+Wi-Fi also reported a firmware crash after the first resume.
+Full suspend and resume remain open. Deep suspend was not tested.
+Keep automatic suspend disabled until repeated tests pass.
