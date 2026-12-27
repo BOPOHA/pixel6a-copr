@@ -50,7 +50,7 @@ counters do not test firmware health. Keep Wi-Fi suspend partial.
 Release 6 uses Linux system sleep for the firmware sleep settings. The
 previous source selected Android early-suspend hooks. Fedora has no such
 hooks or Android resume command. Both firmware transitions now use the
-Linux notifier. This change needs a device test. Sleep power use is untested.
+Linux notifier. Sleep power use is untested.
 
 The phone initially used a clock value before the new RPM signature.
 This stopped RPM verification during Wi-Fi startup. Setting the correct
@@ -73,3 +73,53 @@ Release 3 adds a devel subpackage. It supplies the exact PCIe headers and
 `Module.symvers` for the CP interface build. The driver source stays at
 the release 2 test version. The modem package uses this build interface
 and requires the matching Wi-Fi vendor driver.
+
+## Release 6 device checks
+
+Signed COPR build [11602684](https://copr.fedorainfracloud.org/coprs/build/11602684)
+passed. Runtime release 22 passed signed build
+[11602688](https://copr.fedorainfracloud.org/coprs/build/11602688).
+The phone installed both RPMs and passed a normal reboot. RPM verification,
+Wi-Fi, Phosh, and ModemManager startup passed. No system units failed.
+
+Three short suspend-to-idle cycles returned after about one, one, and
+eight seconds. Firmware sleep settings were applied and restored in each
+cycle. Three small Wi-Fi gateway packets passed after each cycle. No cycle
+reported a firmware trap, command timeout, Wi-Fi saved-state warning,
+or display helper failure. The modem requested wake in all three tests.
+Stopping ModemManager for the third test did not prevent the wake request.
+ModemManager was started again. The kernel drivers stayed loaded.
+
+Runtime 22 waits for the user session to thaw before a display request.
+It retries temporary D-Bus failures. Longer sleep and physical screen wake
+still need tests. Modem power transitions and UFS resume errors remain
+open. Keep automatic suspend disabled.
+
+## Release 7 modem root-port access
+
+Linux reads PCI root-port configuration during suspend-to-idle.
+The modem can already have its link off. The previous driver rejected
+these reads and writes. Linux then reported an inaccessible power state.
+
+Release 7 prepares the modem controller clocks during probe. During
+suspend-to-idle, it enables these clocks for real DBI configuration access
+when the modem link is fully off. It disables the clocks after access.
+A lock excludes link power transitions. Failed clock enable prevents MMIO.
+Wi-Fi and deep suspend keep their previous behavior.
+
+Signed COPR build [11602763](https://copr.fedorainfracloud.org/coprs/build/11602763)
+passed. Tests compile the actual access functions. They check clock
+balance, real read data, clock failure, transition exclusion, and the
+Wi-Fi and deep-suspend guards. Device tests must confirm power recovery.
+
+Release 7 still reported modem root-port power errors on the phone.
+The CP driver had not requested the rail hold, so the guard stayed false.
+Release 8 also permits real root-port access during normal operation.
+Dynamic debug reports failed offline reads and their state. Deep suspend
+and transition guards remain active. Modem release 12 supplies the
+missing rail hold. The signed release 8 and modem release 12 passed normal
+startup and one suspend cycle with zero modem PCI power errors. Offline
+reads returned real register values with rails held. Wi-Fi gateway traffic
+passed after wake. No firmware trap or command timeout occurred. The first
+wake interrupt was modem IRQ `190`. UFS still failed at Hibern8 exit.
+Longer sleep and repeated cycles remain required.

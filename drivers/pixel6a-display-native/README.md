@@ -45,3 +45,16 @@ Native staged mode compilation and linking pass. Hardware remains open.
 
 Exact stable kernel build metadata replaces stable kernel. Imported driver
 patches stay byte-identical. stable kernel hardware tests remain pending.
+
+## SysMMU identity mode
+
+Release 2 corrects the read-only resume check. With no translation client,
+the driver leaves hardware unchanged. CTRL can remain zero from the
+bootloader. This value is accepted only when VERSION is `0x80200001`.
+Warnings remain active for translation clients and inaccessible hardware.
+The change writes no register and enables no translation.
+
+Signed build [11602906](https://copr.fedorainfracloud.org/coprs/build/11602906)
+passed. C checks use the actual function. They check identity mode,
+translation mode, missing hardware access, and disabled diagnostics.
+Device validation remains required.

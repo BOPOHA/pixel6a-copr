@@ -1,7 +1,7 @@
 # Stable Pixel 6a kernel
 
 Build Linux 7.3 for Fedora 45 aarch64 and Google Pixel 6a, Bluejay.
-The RPM version is `7.3.0-6.fc45`. Release 5 is the tested device baseline. The kernel ABI is
+The RPM version is `7.3.0-10.fc45`. The kernel ABI is
 `7.3.0-pixel6a.fc45.aarch64`. The RPM release is separate from the ABI.
 Release 3 limits GPIO direction reads to GS101 PERIC banks.
 It rebuilds the module index after a kernel RPM upgrade.
@@ -68,6 +68,37 @@ limit. Release 8 puts the modem PCIe node below the root bus, as the
 tested Wi-Fi node does. COPR build 11601428 passes the exact register and
 range checks. RAM and CP boot tests remain open. The modem controller stays disabled. No modem power,
 firmware transfer, or automatic startup is enabled by this kernel stage.
+
+## UFS suspend change
+
+Release 9 keeps UFS device state when the link enters Hibern8.
+The previous GS101 suspend callback asserted device reset for every
+link state. Resume then tried to leave Hibern8 with lost device state.
+It reported a power control error and started link recovery.
+Reset is now asserted only when the core sets the link off. That path
+uses full device initialization on resume. The PHY sequence is unchanged.
+
+Signed COPR build [11602727](https://copr.fedorainfracloud.org/coprs/build/11602727)
+passed. The patch applies to the exact Linux 7.3 source. Kernel, Device
+Tree, configuration, and external module checks passed. The kernel ABI
+stays unchanged. Rebuild boot because initramfs contains the UFS driver.
+The release 9 RAM test still reported the Hibern8 exit failure.
+The reset change alone is not sufficient. Release 10 also keeps the
+GS101 PHY state in Hibern8. Full link-off keeps its previous PHY sequence.
+Wake messages use dynamic debug. The default kernel log remains unchanged.
+Local checks compile the actual UFS callbacks. They check active, Hibern8,
+and link-off states and balanced PHY calls. Release 10 passed RAM boot and
+normal startup. One suspend cycle still reported the Hibern8 exit failure.
+
+Release 11 writes PHY Hibern8 settings before it stops the clocks. Stock
+Android uses this order. The earlier order stopped the PHY register clock
+before these writes. Release 11 also adds a missing end entry in the
+GS101 pre-power table. Package checks compile the actual UFS callbacks
+and PHY table. They check clock order, table bounds, reset state, and
+balanced PHY power calls. Device validation remains required.
+COPR build [11602861](https://copr.fedorainfracloud.org/coprs/build/11602861)
+passed all package checks and published the signed RPMs. Device checks
+remain required.
 
 ## Build
 

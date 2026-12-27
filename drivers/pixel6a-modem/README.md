@@ -254,3 +254,36 @@ and HTTPS pass through the modem interface. SMS sending and reception pass.
 The successful internet check used 9,215 interface bytes. No speed test was
 run. The first APN change can cause a new registration and need a second
 connection. Calls, IMS, 2G packet service, and long-term stability remain open.
+
+## Release 11 sleep handshake
+
+The modem now changes AP-active during normal device suspend.
+The wake worker can finish and release the PCIe link before new requests
+are deferred. A one-second wait limits this step. A busy modem keeps its
+wake request and restores AP-active. A final noirq check rejects a new
+wake request. Normal resume restores AP-active and processes deferred work.
+The early PM notifier no longer defers work before this handshake.
+
+Signed COPR build [11602759](https://copr.fedorainfracloud.org/coprs/build/11602759)
+passed. Tests compile the actual sleep functions with checked GPIO and
+worker states. They cover successful sleep, timeout restoration, a late
+wake request, and offline state. Device tests must confirm the handshake.
+
+## Release 12 PHY power hold
+
+The CP port did not call the PCIe layer's modem rail hold.
+The layer therefore released its rail references during link idle.
+Its offline root-port access guard also remained false.
+Release 12 holds the rails before CP power-on. An enable error returns
+before CP GPIO changes. Power-off and shutdown release the hold after
+CP and PCIe power-off. Runtime idle and suspend keep the hold active.
+The release 11 sleep handshake remains in use. Device tests are required.
+
+## Modem power test on 27 December 2026
+
+Signed modem release 12 and Wi-Fi release 8 passed normal startup and one
+suspend cycle on kernel release 10. Offline root-port reads returned real
+register values with PHY rails held. The cycle had zero PCI power errors.
+The modem registered again after wake. Link-down and completion-timeout
+counters stayed zero. The first wake interrupt was modem IRQ `190`.
+UFS Hibern8 exit still failed. Longer sleep and repeated cycles remain required.

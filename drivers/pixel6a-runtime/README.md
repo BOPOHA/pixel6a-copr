@@ -35,8 +35,9 @@ The firmware service still runs before static module loading and udev
 coldplug. Audio startup checks the packaged masks and stops any old ALSA
 restore services. Speaker calibration and protection checks remain active.
 
-WirePlumber uses one configuration file. The default output is muted.
-Saved user settings override the packaged defaults. Partial saved state
+WirePlumber uses one configuration file. First-use speaker and ringtone
+output start unmuted after the protection checks. Saved user settings
+override the packaged defaults. Partial saved state
 uses the defaults for other nodes. Missing or invalid defaults stop audio
 restoration. The RPM checks this behavior without hardware access.
 
@@ -103,8 +104,9 @@ mode `0700`. Private files use mode `0600`. No private data enters the RPM.
 
 SIM identity and operator reads, carrier selection, home LTE registration,
 modem-bound DNS and HTTPS, and SMS sending and reception pass on the phone.
-Calls, IMS, 2G packet service, and long-term stability remain open. The package
-creates no mobile data profile. Configure the carrier settings for your SIM.
+Native call speech, volume, ringtone, and vibration pass. IMS/VoLTE,
+2G packet service, and long-term operation remain open. The package creates
+no mobile data profile. Configure the carrier settings for your SIM.
 The tested phone profile uses manual connection and metered data.
 Restart the phone to remove the modem overlays. Do not unload attached drivers
 or restart the CP boot service during use.
@@ -354,3 +356,34 @@ vibration startup were active. All 69 AOC services were present. No system
 services failed. Native call controls restored 100 percent volume, selected
 both amplifier routes, and closed the PCM handles cleanly. Incoming feedback
 completed and the motor returned to idle. No mobile data test was run.
+
+## Display wake and upgrade clock
+
+Release `1.0-22` requires Wi-Fi driver `7.3.0-6`. The driver uses Linux
+firmware sleep transitions. The display wake helper waits for `user.slice`
+to thaw before it sends a Phosh screen request. It retries temporary
+D-Bus failures. This prevents a frozen session from stopping the helper.
+Four local helper checks passed. COPR passed all 58 existing runtime tests.
+
+Release 22 keeps the release 21 clock floor update. After a verified RPM
+upgrade, the transaction updates `/usr/lib/clock-epoch`. This prevents
+an immediate reboot from using a clock value before the new RPM signature.
+It does not replace RTC or NTP. A normal device reboot passed without a
+manual clock correction. Wi-Fi, Phosh, and ModemManager started correctly.
+Longer suspend and physical screen wake still need tests.
+
+## Power repair dependencies
+
+Release `1.0-24` requires kernel `7.3.0-10`, modem `7.3.0-12`, and
+Wi-Fi `7.3.0-8` or later. These drivers retain UFS PHY state, hold the
+modem PHY rails, and read real offline root-port configuration.
+The modem sleep handshake and display thaw wait remain active.
+Rebuild boot and userdata together. The UFS driver is also in initramfs.
+No runtime service changes a UFS suspend level. Automatic suspend stays
+an image preference. Device tests must qualify the new power transitions.
+
+Release `1.0-25` requires kernel `7.3.0-11` for the UFS PHY clock-order
+fix and table end entry. Signed COPR build
+[11602897](https://copr.fedorainfracloud.org/coprs/build/11602897) passed all
+58 package tests. Rebuild boot and userdata together. Device suspend
+validation remains required.
