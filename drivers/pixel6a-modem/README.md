@@ -1,8 +1,8 @@
-# Pixel 6a modem preparation
+# Pixel 6a modem
 
 This package provides read-only modem resource checks and an offline Exynos
 SIT frame codec for `7.3.0-pixel6a.fc45.aarch64`.
-It has no startup service. It does not power, reset, or boot the modem.
+Release 3 also adds a manual CP boot port. It has no startup service.
 
 ## Source
 
@@ -58,7 +58,8 @@ rmmod pixel6a_modem
 The module first checks a local synthetic SIT frame. It then checks
 whether the modem PCIe controller and CP interface nodes exist.
 The controller must use the channel 0 ELBI address, `0x11920000`.
-The test does not depend on an invented compatible string.
+The resource test checks the controller address. The manual PCIe driver
+uses the public community modem compatible string.
 It checks the native SPI9 node at `0x10d20000`, its parent status,
 its bound driver, and both clock handles. Clock lookup does not read
 clock rates or enable clocks.
@@ -148,3 +149,25 @@ Phosh, protected audio, CPU protection, charge policy, GNSS, RTC, and
 boot-slot confirmation checks passed. No kernel warning or fault appeared.
 No system or user services failed. No modem startup was enabled.
 These results qualify the read-only resource check, not modem operation.
+
+## Release 3 manual boot port
+
+Release 3 adds the pinned Google S5100 CP interface and SPI boot driver.
+The port uses Linux 7.3 GPIO descriptors, timers, and network devices.
+It keeps the stock physical GPIO levels and reports probe errors without
+a kernel panic. CP diagnostics use the native kernel log. The optional
+CP trace path stays disabled. Firmware and modem calibration stay on
+the phone. No firmware is included in Git or COPR.
+
+Kernel release 6 provides HSI1 clocks and the four named CP memory regions.
+The PCIe node stays disabled until the manual bus test. Wi-Fi vendor
+release 2 supplies the manual channel 0 match and MSI handler.
+
+The overlay tool reads exact native phandles. It uses the live SPI bus
+number because Linux does not retain the stock SPI9 number. The tool
+prepares separate bus and CP interface overlays. The manual modules keep
+these overlays until reboot. Keep a separate 180-second recovery timer.
+
+All 21 CP source files pass the exact kernel header check. The core module
+passes the object link check. Signed build and device results are pending.
+This is a boot port for testing. It is not a qualified modem release.

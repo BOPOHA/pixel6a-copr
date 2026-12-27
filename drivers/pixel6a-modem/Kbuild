@@ -1,2 +1,3 @@
 # SPDX-License-Identifier: GPL-2.0-only
 obj-m += pixel6a_modem.o
+obj-m += pixel6a_modem_bus.o pixel6a_modem_cpif.o

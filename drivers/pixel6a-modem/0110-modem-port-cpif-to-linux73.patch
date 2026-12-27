@@ -1,0 +1,1228 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] modem: port the S5100 CP interface to Linux 7.3
+
+Use native GPIO descriptors, timers, network devices, and kernel logging.
+Keep the stock physical GPIO levels. Use the existing GS101 PCIe API.
+Return probe errors without a kernel panic. Keep optional trace DMA off.
+Google headers are from GS module commit
+204078758737776959ecc85c527a00fd2cabb62f. PCIe headers are from community
+Linux commit 6128a6d38e88848ea4b3d9ce2ece221c9b46de50.
+
+--- a/Kbuild
++++ b/Kbuild
+@@ -1,51 +1,6 @@
+-# SPDX-License-Identifier: GPL-2.0
+-# Makefile of cpif
+-
+-ccflags-y += -Wformat
+-ccflags-y += -Wformat-zero-length
+-ccflags-y += -DCPIF_WAKEPKT_SET_MARK=0x80000000
+-ccflags-y += -DCONFIG_OPTION_REGION=\"$(PROJECT_REGION)\"
+-# This gives the drivers access to the logbuffer interface
+-subdir-ccflags-y += -I$(KERNEL_SRC)/../private/google-modules/bms
+-subdir-ccflags-y += -I$(srctree)/$(src)
+-
+-obj-$(CONFIG_MCU_IPC) += mcu_ipc.o
+-obj-$(CONFIG_SHM_IPC) += shm_ipc.o
+-obj-$(CONFIG_BOOT_DEVICE_SPI) += boot_device_spi.o
+-
+-obj-$(CONFIG_EXYNOS_DIT) += dit/
+-
+-obj-$(CONFIG_CPIF_PAGE_RECYCLING) += cpif_page.o
+-
+-obj-$(CONFIG_CPIF_DIRECT_DM) += direct_dm.o
+-
+-obj-$(CONFIG_CPIF_VENDOR_HOOK) += hook.o
+-
+-obj-$(CONFIG_EXYNOS_MODEM_IF) += cpif.o
+-cpif-y += modem_main.o modem_variation.o
+-cpif-y += modem_io_device.o net_io_device.o bootdump_io_device.o ipc_io_device.o modem_toe_device.o
+-cpif-y += modem_utils.o modem_dump.o
+-cpif-y += link_device.o link_device_memory_flow_control.o
+-cpif-y += link_device_memory_debug.o
+-cpif-y += link_device_memory_snapshot.o link_device_memory_legacy.o
+-
+-cpif-$(CONFIG_LINK_DEVICE_WITH_SBD_ARCH) += link_device_memory_sbd.o
+-
+-cpif-$(CONFIG_EXYNOS_CPIF_IOMMU) += cpif_netrx_mng.o cpif_vmapper.o
+-
+-cpif-$(CONFIG_LINK_DEVICE_PCIE) += s51xx_pcie.o
+-cpif-$(CONFIG_LINK_DEVICE_PCIE_IOMMU) += link_device_pcie_iommu.o
+-
+-cpif-$(CONFIG_SEC_MODEM_S5000AP) += modem_ctrl_s5000ap.o modem_ctrl.o
+-cpif-$(CONFIG_SEC_MODEM_S5100) += modem_ctrl_s5100.o modem_ctrl.o
+-
+-cpif-$(CONFIG_CP_PKTPROC) += link_rx_pktproc.o
+-cpif-$(CONFIG_CP_PKTPROC_UL) += link_tx_pktproc.o
+-
+-cpif-$(CONFIG_CP_BTL) += cp_btl.o
+-
+-cpif-$(CONFIG_CPIF_TP_MONITOR) += cpif_tp_monitor.o
+-
+-cpif-$(CONFIG_MODEM_IF_LEGACY_QOS) += cpif_qos_info.o
+-
+-obj-$(CONFIG_CP_THERMAL) += cp_thermal_zone.o
++# SPDX-License-Identifier: GPL-2.0-only
++ccflags-y += -I$(src)/fedora-include -I$(src) -include $(src)/fedora-profile.h
++ccflags-y += -I$(src)/vendor-pcie-include
++obj-m += pixel6a_cpif.o
++pixel6a_cpif-y := modem_main.o modem_variation.o modem_io_device.o net_io_device.o bootdump_io_device.o ipc_io_device.o modem_toe_device.o modem_utils.o modem_dump.o link_device.o link_device_memory_flow_control.o link_device_memory_debug.o link_device_memory_snapshot.o link_device_memory_legacy.o link_device_memory_sbd.o s51xx_pcie.o modem_ctrl_s5100.o modem_ctrl.o modem_notifier.o
++obj-m += shm_ipc.o boot_device_spi.o
+--- a/boot_device_spi.c
++++ b/boot_device_spi.c
+@@ -140,7 +140,7 @@
+ 	mutex_destroy(&_cpboot[_count].lock);
+ 
+ err:
+-	panic("CP SPI driver probe failed\n");
++	dev_err(&spi->dev, "CP SPI setup failed.\n");
+ 	return ret;
+ }
+ 
+--- a/bootdump_io_device.c
++++ b/bootdump_io_device.c
+@@ -391,7 +391,7 @@
+ 	case IOCTL_GET_CPIF_VERSION:
+ 		mif_info("%s: IOCTL_GET_CPIF_VERSION\n", iod->name);
+ 
+-		strncpy(version.string, get_cpif_driver_version(), sizeof(version.string) - 1);
++		strscpy(version.string, get_cpif_driver_version(), sizeof(version.string));
+ 		ret = copy_to_user((void __user *)arg, &version, sizeof(version));
+ 		if (ret) {
+ 			mif_err("copy_to_user() error:%d\n", ret);
+--- /dev/null
++++ b/fedora-include/dt-bindings/soc/google/exynos-cpif.h
+@@ -0,0 +1,330 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Copyright (c) 2019-2020 Samsung Electronics Co., Ltd.
++ *
++ * Device Tree binding constants for Exynos CP interface
++ */
++
++#ifndef _DT_BINDINGS_EXYNOS_CPIF_H
++#define _DT_BINDINGS_EXYNOS_CPIF_H
++
++/* CP model */
++#define SEC_S5000AP		0
++#define SEC_S5100		1
++#define MODEM_TYPE_DUMMY	2
++#define MAX_MODEM_TYPE		3
++
++/* CP protocol */
++#define PROTOCOL_SIPC	0
++#define PROTOCOL_SIT	1
++#define MAX_PROTOCOL	2
++
++/* SIPC version */
++#define NO_SIPC_VER	0
++#define SIPC_VER_40	40
++#define SIPC_VER_41	41
++#define SIPC_VER_42	42
++#define SIPC_VER_50	50
++#define MAX_SIPC_VER	51
++
++/* IPC device format */
++#define IPC_FMT		0
++#define IPC_RAW		1
++#define IPC_RFS		2
++#define IPC_MULTI_RAW	3
++#define IPC_BOOT	4
++#define IPC_DUMP	5
++#define IPC_CMD		6
++#define IPC_DEBUG	7
++#define MAX_DEV_FORMAT	8
++
++/* Link device type */
++#define LINKDEV_SHMEM		0
++#define LINKDEV_PCIE		1
++#define LINKDEV_UNDEFINED	2
++#define LINKDEV_MAX		3
++
++/* Interrupt type */
++#define INTERRUPT_MAILBOX	0
++#define INTERRUPT_GPIO		1
++#define INTERRUPT_MAX		2
++
++/* Control msg type */
++#define CMSG_TYPE_NONE		0
++#define MAILBOX_SR		1
++#define DRAM_V1			2
++#define DRAM_V2			3
++#define GPIO			4
++#define MAX_CMSG_TYPE		5
++
++/* Mailbox interrupt */
++#define CP_MBOX_IRQ_IDX_0	0
++#define CP_MBOX_IRQ_IDX_1	1
++#define CP_MBOX_IRQ_IDX_2	2
++#define CP_MBOX_IRQ_IDX_3	3
++#define CP_MBOX_IRQ_IDX_4	4
++#define MAX_CP_MBOX_IRQ_IDX	5
++
++/* PCIe MSI interrupt */
++#define PCIE_CP_IRQ_IDX_0	0
++#define PCIE_CP_IRQ_IDX_1	1
++#define PCIE_CP_IRQ_IDX_2	2
++#define PCIE_CP_IRQ_IDX_3	3
++#define PCIE_CP_IRQ_IDX_4	4
++#define PCIE_CP_IRQ_IDX_5	5
++#define MAX_PCIE_CP_IRQ_IDX	6
++
++/* IO device type */
++#define IODEV_BOOTDUMP	0
++#define IODEV_IPC		1
++#define IODEV_NET		2
++#define IODEV_DUMMY		3
++
++/* Shared memory index */
++#define SHMEM_CP		0
++#define SHMEM_VSS		1
++#define SHMEM_L2B		2
++#define SHMEM_IPC		3
++#define SHMEM_VPA		4
++#define SHMEM_BTL		5
++#define SHMEM_BTL_EXT		6
++#define SHMEM_PKTPROC		7
++#define SHMEM_PKTPROC_UL	8
++#define SHMEM_ZMC		9
++#define SHMEM_C2C		10
++#define SHMEM_MSI		11
++#define SHMEM_DDM		12
++#define SHMEM_GNSS_FW		13
++#define MAX_CP_SHMEM		14
++
++/* TPMON measure */
++#define TPMON_MEASURE_TP		0
++#define TPMON_MEASURE_NETDEV_Q		1
++#define TPMON_MEASURE_PKTPROC_DL_Q	2
++#define TPMON_MEASURE_DIT_SRC_Q		3
++
++/* TPMON target */
++#define TPMON_TARGET_RPS		0
++#define TPMON_TARGET_GRO		1
++#define TPMON_TARGET_MIF		2
++#define TPMON_TARGET_PCIE_LOW_POWER	3
++#define TPMON_TARGET_IRQ_MBOX		4
++#define TPMON_TARGET_IRQ_PCIE		5
++#define TPMON_TARGET_IRQ_DIT		6
++#define TPMON_TARGET_INT_FREQ		7
++#define TPMON_TARGET_BTS		8
++#define TPMON_TARGET_CPU_CL0		9
++#define TPMON_TARGET_CPU_CL1		10
++#define TPMON_TARGET_CPU_CL2		11
++#define TPMON_TARGET_MIF_MAX		12
++#define TPMON_TARGET_INT_FREQ_MAX	13
++#define TPMON_TARGET_CPU_CL0_MAX	14
++#define TPMON_TARGET_CPU_CL1_MAX	15
++#define TPMON_TARGET_CPU_CL2_MAX	16
++#define MAX_TPMON_TARGET		17
++
++/* Protocol for TPMON */
++#define TPMON_PROTO_ALL		0
++#define TPMON_PROTO_TCP		1
++#define TPMON_PROTO_UDP		2
++#define TPMON_PROTO_OTHERS	3
++
++/* Link device attr */
++#define LINK_ATTR_SBD_IPC		(0x1 << 0) /* IPC over SBD (from MIPI-LLI) */
++#define LINK_ATTR_IPC_ALIGNED		(0x1 << 1) /* IPC with 4-bytes alignment */
++#define LINK_ATTR_IOSM_MESSAGE		(0x1 << 2) /* IOSM message */
++#define LINK_ATTR_DPRAM_MAGIC		(0x1 << 3) /* DPRAM-style magic code validation */
++#define LINK_ATTR_SBD_BOOT		(0x1 << 4) /* BOOT over SBD */
++#define LINK_ATTR_SBD_DUMP		(0x1 << 5) /* DUMP over SBD */
++#define LINK_ATTR_MEM_BOOT		(0x1 << 6) /* BOOT over legacy memory-type I/F */
++#define LINK_ATTR_MEM_DUMP		(0x1 << 7) /* DUMP over legacy memory-type I/F */
++#define LINK_ATTR_BOOT_ALIGNED		(0x1 << 8) /* BOOT with 4-bytes alignment */
++#define LINK_ATTR_DUMP_ALIGNED		(0x1 << 9) /* DUMP with 4-bytes alignment */
++#define LINK_ATTR_XMIT_BTDLR		(0x1 << 10) /* Used to download CP bootloader */
++#define LINK_ATTR_XMIT_BTDLR_SPI	(0x1 << 11) /* Download CP bootloader by SPI */
++#define LINK_ATTR_XMIT_BTDLR_PCIE	(0x1 << 12) /* CP ROM booting via PCIe */
++#define LINK_ATTR_XMIT_BTDLR_GNSS	(0x1 << 13) /* GNSS FW on DRAM */
++
++/* IO device attr */
++#define IO_ATTR_SIPC4			(0x1 << 0)
++#define IO_ATTR_SIPC5			(0x1 << 1)
++#define IO_ATTR_CDC_NCM			(0x1 << 2)
++#define IO_ATTR_MULTIFMT		(0x1 << 3)
++#define IO_ATTR_HANDOVER		(0x1 << 4)
++#define IO_ATTR_LEGACY_RFS		(0x1 << 5)
++#define IO_ATTR_RX_FRAGMENT		(0x1 << 6)
++#define IO_ATTR_SBD_IPC			(0x1 << 7) /* IPC using SBD designed from MIPI-LLI */
++#define IO_ATTR_NO_LINK_HEADER		(0x1 << 8) /* Link-layer header is not needed */
++#define IO_ATTR_NO_CHECK_MAXQ		(0x1 << 9) /* no need to check rxq overflow condition */
++#define IO_ATTR_DUALSIM			(0x1 << 10) /* support Dual SIM */
++#define IO_ATTR_OPTION_REGION		(0x1 << 11) /* region & operator info */
++/* Deprecated */
++#define IO_ATTR_ZEROCOPY		(0x1 << 12) /* support SW zerocopy on SBD */
++#define IO_ATTR_MULTI_CH		(0x1 << 13) /* Multi channel IO device */
++#define IO_ATTR_STATE_RESET_NOTI	(0x1 << 14) /* Receive CP reset state noti */
++
++/* SIPC channel ID */
++#define SIPC_CH_ID_RAW_0		0
++#define SIPC_CH_ID_CS_VT_DATA		1
++#define SIPC_CH_ID_CS_VT_CONTROL	2
++#define SIPC_CH_ID_CS_VT_AUDIO		3
++#define SIPC_CH_ID_CS_VT_VIDEO		4
++#define SIPC_CH_ID_RAW_5		5
++#define SIPC_CH_ID_RAW_6		6
++#define SIPC_CH_ID_CDMA_DATA		7
++#define SIPC_CH_ID_PCM_DATA		8
++#define SIPC_CH_ID_TRANSFER_SCREEN	9
++
++#define SIPC_CH_ID_PDP_0	10
++#define SIPC_CH_ID_PDP_1	11
++#define SIPC_CH_ID_PDP_2	12
++#define SIPC_CH_ID_PDP_3	13
++#define SIPC_CH_ID_PDP_4	14
++#define SIPC_CH_ID_PDP_5	15
++#define SIPC_CH_ID_PDP_6	16
++#define SIPC_CH_ID_PDP_7	17
++#define SIPC_CH_ID_PDP_8	18
++#define SIPC_CH_ID_PDP_9	19
++#define SIPC_CH_ID_PDP_10	20
++#define SIPC_CH_ID_PDP_11	21
++#define SIPC_CH_ID_PDP_12	22
++#define SIPC_CH_ID_PDP_13	23
++#define SIPC_CH_ID_PDP_14	24
++#define SIPC_CH_ID_BT_DUN	25
++#define SIPC_CH_ID_CIQ_DATA	26
++#define SIPC_CH_ID_PDP_17	27
++#define SIPC_CH_ID_CPLOG1	28
++#define SIPC_CH_ID_CPLOG2	29
++#define SIPC_CH_ID_LOOPBACK1	30
++#define SIPC_CH_ID_LOOPBACK2	31
++
++#define SIPC_CH_ID_SMD4		33
++
++#define SIPC_CH_ID_CASS		35
++
++/* 0 ... 30 */
++#define SIPC_CH_EX_ID_PDP_0	181
++#define SIPC_CH_EX_ID_PDP_30	(SIPC_CH_EX_ID_PDP_0 + 30)
++#define SIPC_CH_EX_ID_PDP_MAX	SIPC_CH_EX_ID_PDP_30
++
++#define SIPC5_CH_ID_BOOT_0	215
++#define SIPC5_CH_ID_BOOT_1	216
++#define SIPC5_CH_ID_BOOT_2	217
++#define SIPC5_CH_ID_BOOT_3	218
++#define SIPC5_CH_ID_BOOT_4	219
++#define SIPC5_CH_ID_BOOT_5	220
++#define SIPC5_CH_ID_BOOT_6	221
++#define SIPC5_CH_ID_BOOT_7	222
++#define SIPC5_CH_ID_BOOT_8	223
++#define SIPC5_CH_ID_BOOT_9	224
++
++#define SIPC5_CH_ID_DUMP_0	225
++#define SIPC5_CH_ID_DUMP_1	226
++#define SIPC5_CH_ID_DUMP_2	227
++#define SIPC5_CH_ID_DUMP_3	228
++#define SIPC5_CH_ID_DUMP_4	229
++#define SIPC5_CH_ID_DUMP_5	230
++#define SIPC5_CH_ID_DUMP_6	231
++#define SIPC5_CH_ID_DUMP_7	232
++#define SIPC5_CH_ID_DUMP_8	233
++#define SIPC5_CH_ID_DUMP_9	234
++
++#define SIPC5_CH_ID_FMT_0	235
++#define SIPC5_CH_ID_FMT_1	236
++#define SIPC5_CH_ID_FMT_2	237
++#define SIPC5_CH_ID_FMT_3	238
++#define SIPC5_CH_ID_FMT_4	239
++#define SIPC5_CH_ID_FMT_5	240
++#define SIPC5_CH_ID_FMT_6	241
++#define SIPC5_CH_ID_FMT_7	242
++#define SIPC5_CH_ID_FMT_8	243
++#define SIPC5_CH_ID_FMT_9	244
++
++#define SIPC5_CH_ID_RFS_0	245
++#define SIPC5_CH_ID_RFS_1	246
++#define SIPC5_CH_ID_RFS_2	247
++#define SIPC5_CH_ID_RFS_3	248
++#define SIPC5_CH_ID_RFS_4	249
++#define SIPC5_CH_ID_RFS_5	250
++#define SIPC5_CH_ID_RFS_6	251
++#define SIPC5_CH_ID_RFS_7	252
++#define SIPC5_CH_ID_RFS_8	253
++#define SIPC5_CH_ID_RFS_9	254
++
++#define SIPC5_CH_ID_MAX		255
++
++/* SIT channel ID */
++#define EXYNOS_CH_ID_MULTIPDP	0
++#define EXYNOS_CH_ID_PDP_0	1
++#define EXYNOS_CH_ID_PDP_1	2
++#define EXYNOS_CH_ID_PDP_2	3
++#define EXYNOS_CH_ID_PDP_3	4
++#define EXYNOS_CH_ID_PDP_4	5
++#define EXYNOS_CH_ID_PDP_5	6
++#define EXYNOS_CH_ID_PDP_6	7
++#define EXYNOS_CH_ID_PDP_7	8
++#define EXYNOS_CH_ID_PDP_8	9
++#define EXYNOS_CH_ID_PDP_9	10
++#define EXYNOS_CH_ID_PDP_10	11
++#define EXYNOS_CH_ID_PDP_11	12
++#define EXYNOS_CH_ID_PDP_12	13
++#define EXYNOS_CH_ID_PDP_13	14
++#define EXYNOS_CH_ID_PDP_14	15
++#define EXYNOS_CH_ID_PDP_15	16
++
++#define EXYNOS_CH_ID_BT_DUN	21 /* umts_router */
++
++#define EXYNOS_CH_ID_UTS	23 /* umts_atc0 */
++
++#define EXYNOS_CH_ID_EMBMS_0	30
++#define EXYNOS_CH_ID_EMBMS_1	31
++
++#define EXYNOS_CH_ID_RFS_0	41 /*umts_rfs0 */
++#define EXYNOS_CH_ID_RFS_1	42
++#define EXYNOS_CH_ID_RFS_2	43
++#define EXYNOS_CH_ID_RFS_3	44
++#define EXYNOS_CH_ID_RFS_4	45
++#define EXYNOS_CH_ID_RFS_5	46
++#define EXYNOS_CH_ID_RFS_6	47
++#define EXYNOS_CH_ID_RFS_7	48
++#define EXYNOS_CH_ID_RFS_8	49
++#define EXYNOS_CH_ID_RFS_9	50
++
++#define EXYNOS_CH_ID_CPLOG	81 /* umts_dm0 */
++#define EXYNOS_CH_ID_LOOPBACK	82 /* umts_loopback */
++
++#define EXYNOS_CH_ID_RCS_0	91
++#define EXYNOS_CH_ID_RCS_1	92
++
++#define EXYNOS_CH_ID_WFS_0	93 /* umts_wfc0 */
++#define EXYNOS_CH_ID_WFS_1	94 /* umts_wfc1 */
++
++#define EXYNOS_CH_ID_OEM_0	129 /* oem_ipc0 */
++#define EXYNOS_CH_ID_OEM_1	130 /* oem_ipc1 */
++#define EXYNOS_CH_ID_OEM_2	131 /* oem_ipc2 */
++#define EXYNOS_CH_ID_OEM_3	132 /* oem_ipc3 */
++#define EXYNOS_CH_ID_OEM_4	133 /* oem_ipc4 */
++#define EXYNOS_CH_ID_OEM_5	134 /* oem_ipc5 */
++#define EXYNOS_CH_ID_OEM_6	135 /* oem_ipc6 */
++#define EXYNOS_CH_ID_OEM_7	136 /* oem_ipc7 */
++
++/* 0 ... 30 */
++#define EXYNOS_CH_EX_ID_PDP_0	181
++#define EXYNOS_CH_EX_ID_PDP_30	(EXYNOS_CH_EX_ID_PDP_0 + 30)
++#define EXYNOS_CH_EX_ID_PDP_MAX	EXYNOS_CH_EX_ID_PDP_30
++
++#define EXYNOS_CH_ID_GNSS_DUMP	239
++#define EXYNOS_CH_ID_GNSS_BOOT	240
++
++#define EXYNOS_CH_ID_BOOT	241
++#define EXYNOS_CH_ID_DUMP	242
++
++#define EXYNOS_CH_ID_FMT_0	245 /* umts_ipc0 */
++#define EXYNOS_CH_ID_FMT_1	246 /* umts_ipc1 */
++
++#define EXYNOS_CH_ID_MAX	255
++
++/* SIPC/SIT common */
++#define IOD_CH_ID_MAX		256
++
++#endif /* _DT_BINDINGS_EXYNOS_CPIF_H */
+--- /dev/null
++++ b/fedora-include/linux/shm_ipc.h
+@@ -0,0 +1,48 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Copyright (C) 2014-2019, Samsung Electronics.
++ *
++ */
++
++#ifndef __SHMEM_IPC_H__
++#define __SHMEM_IPC_H__
++
++#define MAX_CP_NUM	2
++
++#if IS_ENABLED(CONFIG_SHM_IPC)
++int cp_shmem_get_mem_map_on_cp_flag(u32 cp_num);
++void __iomem *cp_shmem_get_region(u32 cp, u32 idx);
++void __iomem *cp_shmem_get_nc_region(unsigned long base, u32 size);
++void cp_shmem_release_region(u32 cp, u32 idx);
++void cp_shmem_release_rmem(u32 cp, u32 idx, u32 headroom);
++unsigned long cp_shmem_get_base(u32 cp, u32 idx);
++u32 cp_shmem_get_size(u32 cp, u32 idx);
++
++/* Legacy functions */
++unsigned long shm_get_msi_base(void);
++void __iomem *shm_get_vss_region(void);
++unsigned long shm_get_vss_base(void);
++u32 shm_get_vss_size(void);
++void __iomem *shm_get_vparam_region(void);
++unsigned long shm_get_vparam_base(void);
++u32 shm_get_vparam_size(void);
++#else /* CONFIG_SHM_IPC */
++static inline int cp_shmem_get_mem_map_on_cp_flag(u32 cp_num) { return 0; }
++static inline void __iomem *cp_shmem_get_region(u32 cp, u32 idx) { return NULL; }
++static inline void __iomem *cp_shmem_get_nc_region(unsigned long base, u32 size) { return NULL; }
++static inline void cp_shmem_release_region(u32 cp, u32 idx) { return; }
++static inline void cp_shmem_release_rmem(u32 cp, u32 idx, u32 headroom) { return; }
++static inline unsigned long cp_shmem_get_base(u32 cp, u32 idx) { return 0; }
++static inline u32 cp_shmem_get_size(u32 cp, u32 idx) { return 0; }
++
++/* Legacy functions */
++static inline unsigned long shm_get_msi_base(void) { return 0; }
++static inline void __iomem *shm_get_vss_region(void) { return NULL; }
++static inline unsigned long shm_get_vss_base(void) { return 0; }
++static inline u32 shm_get_vss_size(void) { return 0; }
++static inline void __iomem *shm_get_vparam_region(void) { return NULL; }
++static inline unsigned long shm_get_vparam_base(void) { return 0; }
++static inline u32 shm_get_vparam_size(void) { return 0; }
++#endif /* CONFIG_SHM_IPC */
++
++#endif /* __SHMEM_IPC_H__ */
+--- /dev/null
++++ b/fedora-include/misc/logbuffer.h
+@@ -0,0 +1,25 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Send CP interface diagnostics to the native kernel log. */
++#ifndef PIXEL6A_CPIF_LOGBUFFER_H
++#define PIXEL6A_CPIF_LOGBUFFER_H
++#include <linux/err.h>
++#include <linux/printk.h>
++struct logbuffer { const char *name; };
++static inline struct logbuffer *logbuffer_register(const char *name)
++{
++	static struct logbuffer cpif_log;
++	cpif_log.name = name;
++	return &cpif_log;
++}
++static inline __printf(2, 3) void logbuffer_log(struct logbuffer *log,
++					      const char *fmt, ...)
++{
++	struct va_format vaf;
++	va_list args;
++	va_start(args, fmt);
++	vaf.fmt = fmt;
++	vaf.va = &args;
++	pr_debug("pixel6a-cpif %s: %pV\n", log->name, &vaf);
++	va_end(args);
++}
++#endif
+--- /dev/null
++++ b/fedora-include/soc/google/exynos-modem-ctrl.h
+@@ -0,0 +1,26 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Copyright (C) 2015-2019, Samsung Electronics.
++ *
++ */
++
++#ifndef __EXYNOS_MODEM_CTRL_H__
++#define __EXYNOS_MODEM_CTRL_H__
++
++#include <linux/skbuff.h>
++
++#define MODEM_CTRL_UART_AP 0
++#define MODEM_CTRL_UART_CP 1
++
++struct vnet {
++	void *iod;
++	bool hiprio_ack_only;
++};
++
++#if IS_ENABLED(CONFIG_CP_UART_NOTI)
++extern void send_uart_noti_to_modem(int val);
++#else
++static inline void send_uart_noti_to_modem(int val) { return; }
++#endif
++
++#endif /* __EXYNOS_MODEM_CTRL_H__ */
+--- /dev/null
++++ b/fedora-include/soc/google/modem_notifier.h
+@@ -0,0 +1,65 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Copyright (C) 2015-2019, Samsung Electronics.
++ * Copyright 2024 Google LLC
++ */
++
++#ifndef __GOOGLE_MODEM_NOTIFIER_H__
++#define __GOOGLE_MODEM_NOTIFIER_H__
++
++struct notifier_block;
++
++/*
++ * Note: these values align with 'enum modem_state' in some Samsung modem
++ * drivers.
++ */
++enum modem_event {
++	MODEM_EVENT_RESET	= 1,
++	MODEM_EVENT_EXIT,
++	MODEM_EVENT_ONLINE	= 4,
++	MODEM_EVENT_OFFLINE	= 5,
++	MODEM_EVENT_WATCHDOG	= 9,
++};
++
++enum modem_voice_call_event {
++	MODEM_VOICE_CALL_OFF	= 0,
++	MODEM_VOICE_CALL_ON	= 1,
++};
++
++#if IS_ENABLED(CONFIG_GOOGLE_MODEMCTL)
++
++extern int modem_force_crash_exit_ext(const char *buf);
++extern int register_modem_force_crash_handler(struct notifier_block *nb);
++extern void unregister_modem_force_crash_handler(struct notifier_block *nb);
++
++extern int register_modem_event_notifier(struct notifier_block *nb);
++extern void modem_notify_event(enum modem_event evt, void *mc);
++
++extern int register_modem_voice_call_event_notifier(struct notifier_block *nb);
++extern void unregister_modem_voice_call_event_notifier(struct notifier_block *nb);
++extern void modem_voice_call_notify_event(enum modem_voice_call_event evt, void *data);
++
++#else
++
++static inline int modem_force_crash_exit_ext(const char *buf) { return 0; }
++static inline int void register_modem_force_crash_handler(struct notifier_block *nb) {}
++static inline void unregister_modem_force_crash_handler(struct notifier_block *nb) {}
++
++static inline int register_modem_event_notifier(struct notifier_block *nb)
++{
++	return 0;
++}
++static inline void modem_notify_event(enum modem_event evt, void *mc) {}
++
++static inline int register_modem_voice_call_event_notifier(struct notifier_block *nb)
++{
++	return 0;
++}
++
++static inline void unregister_modem_voice_call_event_notifier(struct notifier_block *nb)
++{
++}
++static inline void modem_voice_call_notify_event(enum modem_voice_call_event evt, void *data) {}
++#endif
++
++#endif /* __GOOGLE_MODEM_NOTIFIER_H__ */
+--- /dev/null
++++ b/fedora-profile.h
+@@ -0,0 +1,16 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef PIXEL6A_CPIF_PROFILE_H
++#define PIXEL6A_CPIF_PROFILE_H
++#define CONFIG_GOOGLE_MODEMCTL 1
++#define CONFIG_PCIE_GS101 1
++#define CONFIG_EXYNOS_MODEM_IF 1
++#define CONFIG_SEC_MODEM_S5100 1
++#define CONFIG_LINK_DEVICE_PCIE 1
++#define CONFIG_LINK_DEVICE_WITH_SBD_ARCH 1
++#define CONFIG_SHM_IPC 1
++#define CONFIG_BOOT_DEVICE_SPI 1
++#define CONFIG_LINK_DEVICE_PCIE_IOCC 1
++#define CONFIG_CP_WRESET_WA 1
++#define CONFIG_OPTION_REGION "GLOBAL"
++#define CPIF_WAKEPKT_SET_MARK 0x80000000
++#endif
+--- a/link_device.c
++++ b/link_device.c
+@@ -23,9 +23,13 @@
+ #endif
+ #include <linux/shm_ipc.h>
+ #include "mcu_ipc.h"
++#if IS_ENABLED(CONFIG_MODEM_IF_LEGACY_QOS)
+ #include <soc/google/cal-if.h>
++#endif
+ #include <soc/google/modem_notifier.h>
++#if IS_ENABLED(CONFIG_CP_SECURE_BOOT)
+ #include <linux/soc/samsung/exynos-smc.h>
++#endif
+ #include <trace/events/napi.h>
+ #include "modem_prj.h"
+ #include "modem_utils.h"
+@@ -153,7 +157,7 @@
+ 
+ static void handle_no_cp_crash_ack(struct timer_list *t)
+ {
+-	struct mem_link_device *mld = from_timer(mld, t, crash_ack_timer);
++	struct mem_link_device *mld = timer_container_of(mld, t, crash_ack_timer);
+ 	struct link_device *ld = &mld->link_dev;
+ 	struct modem_ctl *mc = ld->mc;
+ 
+@@ -230,7 +234,7 @@
+ 	}
+ 
+ 	if (!reason_done && reason && reason[0] != '\0') {
+-		strlcpy(ld->crash_reason.string, reason, CP_CRASH_INFO_SIZE);
++		strscpy(ld->crash_reason.string, reason, CP_CRASH_INFO_SIZE);
+ 		reason_done = true;
+ 	}
+ 
+@@ -678,7 +682,7 @@
+ 	spin_unlock_irqrestore(&mld->state_lock, flags);
+ 
+ 	if (timer_pending(&mld->crash_ack_timer))
+-		del_timer(&mld->crash_ack_timer);
++		timer_delete(&mld->crash_ack_timer);
+ 
+ 	if (atomic_read(&mld->forced_cp_crash))
+ 		mif_err("%s<-%s: CP_CRASH_ACK\n", ld->name, mc->name);
+@@ -2546,7 +2550,7 @@
+ 	struct mem_link_device *mld = to_mem_link_device(ld);
+ 
+ 	napi_synchronize(&mld->mld_napi);
+-	mif_info("%s\n", netdev_name(&mld->dummy_net));
++	mif_info("%s\n", netdev_name(mld->dummy_net));
+ }
+ 
+ static int link_start_normal_boot(struct link_device *ld, struct io_device *iod)
+@@ -2625,7 +2629,7 @@
+ 	spin_unlock_irqrestore(&mld->state_lock, flags);
+ 
+ 	if (timer_pending(&mld->crash_ack_timer))
+-		del_timer(&mld->crash_ack_timer);
++		timer_delete(&mld->crash_ack_timer);
+ 
+ 	stop_net_ifaces(ld, 0);
+ 	purge_txq(mld);
+@@ -2787,7 +2791,7 @@
+ 			return -EINVAL;
+ 		}
+ 
+-		strncpy(str, base + SHMEM_BOOTLOG_OFFSET, size);
++		memcpy_fromio(str, base + SHMEM_BOOTLOG_OFFSET, size);
+ 		mif_info("CP boot log[%d] : %s\n", size, str);
+ 		break;
+ 	}
+@@ -3282,7 +3286,7 @@
+ 	ssize_t count = 0;
+ 
+ 	modem = (struct modem_data *)dev->platform_data;
+-	netdev = &modem->mld->dummy_net;
++	netdev = modem->mld->dummy_net;
+ 
+ 	count += scnprintf(&buf[count], PAGE_SIZE - count, "[%s's napi_list]\n",
+ 		netdev_name(netdev));
+@@ -3342,7 +3346,7 @@
+ 	mld = modem->mld;
+ 
+ 	return sysfs_emit(buf, "%s: %d\n",
+-			netdev_name(&mld->dummy_net), mld->rx_poll_count);
++			netdev_name(mld->dummy_net), mld->rx_poll_count);
+ }
+ 
+ static ssize_t rx_poll_count_store(struct device *dev,
+@@ -3868,13 +3872,9 @@
+ 	}
+ 
+ 	if (ld->sbd_ipc) {
+-		hrtimer_init(&mld->sbd_tx_timer,
+-				CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+-		mld->sbd_tx_timer.function = sbd_tx_timer_func;
+-
+-		hrtimer_init(&mld->sbd_print_timer,
+-				CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+-		mld->sbd_print_timer.function = sbd_print;
++		hrtimer_setup(&mld->sbd_tx_timer, sbd_tx_timer_func, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
++
++		hrtimer_setup(&mld->sbd_print_timer, sbd_print, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+ 
+ 		err = create_sbd_link_device(ld,
+ 				&mld->sbd_link_dev, mld->base, mld->size);
+@@ -4165,8 +4165,10 @@
+ 	if (err)
+ 		goto error;
+ 
+-	init_dummy_netdev(&mld->dummy_net);
+-	netif_napi_add(&mld->dummy_net, &mld->mld_napi, mld_rx_int_poll);
++	mld->dummy_net = alloc_netdev_dummy(0);
++	if (!mld->dummy_net)
++		goto error;
++	netif_napi_add(mld->dummy_net, &mld->mld_napi, mld_rx_int_poll);
+ 	napi_enable(&mld->mld_napi);
+ 
+ 	INIT_LIST_HEAD(&ld->list);
+@@ -4200,8 +4202,7 @@
+ 	msb_queue_head_init(&mld->msb_rxq);
+ 	msb_queue_head_init(&mld->msb_log);
+ 
+-	hrtimer_init(&mld->tx_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+-	mld->tx_timer.function = tx_timer_func;
++	hrtimer_setup(&mld->tx_timer, tx_timer_func, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+ 
+ 	INIT_WORK(&mld->page_reclaim_work, bootdump_oom_handler_work);
+ 
+@@ -4327,8 +4328,7 @@
+ 		mif_err("pktproc_create_ul() error %d\n", err);
+ 		goto error;
+ 	}
+-	hrtimer_init(&mld->pktproc_tx_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+-	mld->pktproc_tx_timer.function = pktproc_tx_timer_func;
++	hrtimer_setup(&mld->pktproc_tx_timer, pktproc_tx_timer_func, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+ #endif
+ 
+ #if IS_ENABLED(CONFIG_CPIF_TP_MONITOR)
+--- a/link_device_memory.h
++++ b/link_device_memory.h
+@@ -312,7 +312,7 @@
+ 	struct mutex vmap_lock;
+ 	enum link_state state;
+ 
+-	struct net_device dummy_net;
++	struct net_device *dummy_net;
+ 	struct napi_struct mld_napi;
+ 	unsigned int rx_int_enable;
+ 	unsigned int rx_int_count;
+--- a/modem_ctrl_s5100.c
++++ b/modem_ctrl_s5100.c
+@@ -14,11 +14,10 @@
+ #include <linux/fs.h>
+ #include <linux/file.h>
+ #include <linux/of.h>
+-#include <linux/of_gpio.h>
++#include <linux/gpio/consumer.h>
+ #include <linux/clk.h>
+ #include <linux/pci.h>
+ #include <linux/regulator/consumer.h>
+-#include <soc/google/acpm_mfd.h>
+ #include <soc/google/modem_notifier.h>
+ #include <linux/reboot.h>
+ #include <linux/suspend.h>
+@@ -394,7 +393,7 @@
+ 				cp_state_str(mc->phone_state), cp_active);
+ 
+ 	if (timer_pending(&mld->crash_ack_timer))
+-		del_timer(&mld->crash_ack_timer);
++		timer_delete(&mld->crash_ack_timer);
+ 
+ 	mif_stop_logging();
+ 
+@@ -1202,7 +1201,7 @@
+ 
+ 	/* 2cp dump WA */
+ 	if (timer_pending(&mld->crash_ack_timer))
+-		del_timer(&mld->crash_ack_timer);
++		timer_delete(&mld->crash_ack_timer);
+ 	atomic_set(&mld->forced_cp_crash, 0);
+ 
+ 	mif_info("Set link mode to LINK_MODE_BOOT.\n");
+@@ -1345,7 +1344,7 @@
+ 
+ 	/* 2cp dump WA */
+ 	if (timer_pending(&mld->crash_ack_timer))
+-		del_timer(&mld->crash_ack_timer);
++		timer_delete(&mld->crash_ack_timer);
+ 	atomic_set(&mld->forced_cp_crash, 0);
+ 
+ 	mif_info("Set link mode to LINK_MODE_BOOT.\n");
+@@ -1505,7 +1504,7 @@
+ 	}
+ 
+ 	print_mc_state(mc);
+-	exynos_pcie_rc_print_msi_register(mc->pcie_ch_num);
++	exynos_pcie_rc_register_dump(mc->pcie_ch_num);
+ 
+ 	if (mif_gpio_get_value(&mc->cp_gpio[CP_GPIO_CP2AP_CP_ACTIVE], true) == 1) {
+ #if IS_ENABLED(CONFIG_LINK_DEVICE_PCIE_GPIO_WA)
+@@ -1563,7 +1562,7 @@
+ 	struct link_device *ld = get_current_link(g_mc->bootd);
+ 
+ 	if (strlen(buf) > 0)
+-		strncpy(ld->crash_reason.string, buf, CP_CRASH_INFO_SIZE);
++		strscpy(ld->crash_reason.string, buf, CP_CRASH_INFO_SIZE);
+ 
+ 	return s5100_force_crash_exit_ext(CRASH_REASON_MIF_FORCED);
+ }
+@@ -1821,7 +1820,7 @@
+ 		exynos_pcie_set_ready_cto_recovery(mc->pcie_ch_num);
+ 
+ 	exynos_pcie_set_msi_ctrl_addr(mc->pcie_ch_num, shm_get_msi_base());
+-	if (exynos_pcie_poweron(mc->pcie_ch_num, (boot_on ? 1 : 3), (boot_on ? 1 : 2)) != 0)
++	if (exynos_pcie_poweron(mc->pcie_ch_num, (boot_on ? 1 : 3)) != 0)
+ 		goto exit;
+ 
+ 	mc->pcie_powered_on = true;
+@@ -1904,6 +1903,7 @@
+ 		irq_set_affinity_hint(mld->msi_irq_base, cpumask_of(mld->msi_irq_base_cpu));
+ }
+ 
++#if IS_ENABLED(CONFIG_CP_BTL)
+ int s5100_set_outbound_atu(struct modem_ctl *mc, struct cp_btl *btl, loff_t *pos, u32 map_size)
+ {
+ 	int ret = 0;
+@@ -1917,6 +1917,8 @@
+ 
+ 	return ret;
+ }
++
++#endif
+ 
+ static int suspend_cp(struct modem_ctl *mc)
+ {
+@@ -2098,23 +2100,27 @@
+ 
+ 	/* gpio */
+ 	for (i = 0; i < CP_GPIO_MAX; i++) {
+-		mc->cp_gpio[i].num =
+-			of_get_named_gpio(np, mc->cp_gpio[i].node_name, 0);
+-
+-		if (!gpio_is_valid(mc->cp_gpio[i].num))
+-			continue;
+-
++		int gpio_ret;
++
++		mc->cp_gpio[i].desc = devm_fwnode_gpiod_get_index(mc->dev,
++			of_fwnode_handle(np), mc->cp_gpio[i].node_name, 0, GPIOD_ASIS,
++			mc->cp_gpio[i].label);
++		if (IS_ERR(mc->cp_gpio[i].desc))
++			return dev_err_probe(mc->dev, PTR_ERR(mc->cp_gpio[i].desc),
++					     "Cannot get modem GPIO %s.\n",
++					     mc->cp_gpio[i].node_name);
++		/* Keep the stock physical GPIO levels. */
++		gpio_ret = str_has_prefix(mc->cp_gpio[i].label, "AP2CP") ?
++			gpiod_direction_output_raw(mc->cp_gpio[i].desc, 0) :
++			gpiod_direction_input(mc->cp_gpio[i].desc);
++		if (gpio_ret)
++			return gpio_ret;
++		mc->cp_gpio[i].num = desc_to_gpio(mc->cp_gpio[i].desc);
+ 		mc->cp_gpio[i].valid = true;
+-
+-		gpio_request(mc->cp_gpio[i].num, mc->cp_gpio[i].label);
+-		if (!strncmp(mc->cp_gpio[i].label, "AP2CP", 5))
+-			gpio_direction_output(mc->cp_gpio[i].num, 0);
+-		else
+-			gpio_direction_input(mc->cp_gpio[i].num);
+ 
+ 		if (mc->cp_gpio[i].irq_type != CP_GPIO_IRQ_NONE) {
+ 			mc->cp_gpio_irq[mc->cp_gpio[i].irq_type].num =
+-				gpio_to_irq(mc->cp_gpio[i].num);
++				gpiod_to_irq(mc->cp_gpio[i].desc);
+ 
+ 			if (i == CP_GPIO_CP2AP_CP_ACTIVE) {
+ 				mc->cp_gpio_irq[mc->cp_gpio[i].irq_type].not_alive =
+--- a/modem_main.c
++++ b/modem_main.c
+@@ -25,7 +25,7 @@
+ #include <linux/irq.h>
+ #include <linux/gpio.h>
+ #include <linux/proc_fs.h>
+-#include <linux/of_gpio.h>
++#include <linux/gpio/consumer.h>
+ #include <linux/delay.h>
+ #include <linux/mfd/syscon.h>
+ #include <linux/of_reserved_mem.h>
+@@ -724,7 +724,7 @@
+ 		return ret;
+ 	}
+ 
+-	msd->cdev_class = class_create(THIS_MODULE, "cpif");
++	msd->cdev_class = class_create("cpif");
+ 	if (IS_ERR(msd->cdev_class)) {
+ 		mif_err("class_create() failed:%ld\n", PTR_ERR(msd->cdev_class));
+ 		ret = -ENOMEM;
+@@ -922,7 +922,7 @@
+ fail:
+ 	mif_err("%s: xxx\n", pdev->name);
+ 
+-	panic("CP interface driver probe failed\n");
++	dev_err(dev, "CP interface setup failed.\n");
+ 	return err;
+ }
+ 
+--- /dev/null
++++ b/modem_notifier.c
+@@ -0,0 +1,72 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Copyright (C) 2015 Samsung Electronics.
++ * Copyright 2024 Google LLC
++ */
++
++#include <linux/module.h>
++#include <linux/notifier.h>
++#include <soc/google/modem_notifier.h>
++
++static RAW_NOTIFIER_HEAD(modem_event_notifier);
++static RAW_NOTIFIER_HEAD(modem_voice_call_event_notifier);
++static RAW_NOTIFIER_HEAD(modem_force_crash_notifier);
++
++int register_modem_event_notifier(struct notifier_block *nb)
++{
++	if (!nb)
++		return -ENOENT;
++
++	return raw_notifier_chain_register(&modem_event_notifier, nb);
++}
++EXPORT_SYMBOL(register_modem_event_notifier);
++
++void modem_notify_event(enum modem_event evt, void *mc)
++{
++	/* ToDo */
++}
++EXPORT_SYMBOL(modem_notify_event);
++
++int register_modem_voice_call_event_notifier(struct notifier_block *nb)
++{
++	if (!nb)
++		return -ENOENT;
++	return raw_notifier_chain_register(&modem_voice_call_event_notifier, nb);
++}
++EXPORT_SYMBOL(register_modem_voice_call_event_notifier);
++
++void unregister_modem_voice_call_event_notifier(struct notifier_block *nb)
++{
++	if (nb)
++		raw_notifier_chain_unregister(&modem_voice_call_event_notifier, nb);
++}
++EXPORT_SYMBOL(unregister_modem_voice_call_event_notifier);
++
++void modem_voice_call_notify_event(enum modem_voice_call_event evt, void *data)
++{
++	raw_notifier_call_chain(&modem_voice_call_event_notifier, evt, data);
++}
++EXPORT_SYMBOL(modem_voice_call_notify_event);
++
++int register_modem_force_crash_handler(struct notifier_block *nb)
++{
++	if (!nb)
++		return -ENOENT;
++	return raw_notifier_chain_register(&modem_force_crash_notifier, nb);
++}
++EXPORT_SYMBOL(register_modem_force_crash_handler);
++
++void unregister_modem_force_crash_handler(struct notifier_block *nb)
++{
++	if (nb)
++		raw_notifier_chain_unregister(&modem_force_crash_notifier, nb);
++}
++EXPORT_SYMBOL(unregister_modem_force_crash_handler);
++
++int modem_force_crash_exit_ext(const char *buf)
++{
++	return raw_notifier_call_chain(&modem_force_crash_notifier, 0, (void *)buf);
++}
++EXPORT_SYMBOL(modem_force_crash_exit_ext);
++
++MODULE_LICENSE("GPL");
+--- a/modem_utils.c
++++ b/modem_utils.c
+@@ -32,7 +32,6 @@
+ #include <linux/bitops.h>
+ #include "exynos-modem-ctrl.h"
+ 
+-#include <soc/google/acpm_ipc_ctrl.h>
+ #include "modem_prj.h"
+ #include "modem_utils.h"
+ #include "cpif_version.h"
+@@ -264,7 +263,7 @@
+ 	char *next = ipstr;
+ 	int i;
+ 
+-	strlcpy(ipstr, ipv4str, ARRAY_SIZE(ipstr));
++	strscpy(ipstr, ipv4str, ARRAY_SIZE(ipstr));
+ 
+ 	for (i = 0; i < 4; i++) {
+ 		char *p;
+@@ -513,7 +512,7 @@
+ {
+ 	spin_lock_init(&irq->lock);
+ 	irq->num = num;
+-	strncpy(irq->name, name, (MAX_NAME_LEN - 1));
++	strscpy(irq->name, name, MAX_NAME_LEN);
+ 	irq->flags = flags;
+ 	mif_info("name:%s num:%d flags:%#08lX\n", name, num, flags);
+ }
+@@ -618,11 +617,11 @@
+ 		return false;
+ 	}
+ 
+-	if (gpio_get_value(gpio->num) == value)
++	if (gpiod_get_raw_value(gpio->desc) == value)
+ 		dup = 1;
+ 
+ 	/* set gpio even if it is set already */
+-	gpio_set_value(gpio->num, value);
++	gpiod_set_raw_value(gpio->desc, value);
+ 
+ 	if (!strcmp(gpio->label, "AP2CP_PM_WRST_N") || !strcmp(gpio->label, "AP2CP_CP_WRST_N"))
+ 		mif_info("SET GPIO %s = %d (wait %dms, dup %d)\n", gpio->label, value, delay_ms, dup);
+@@ -643,7 +642,7 @@
+ 		return -EINVAL;
+ 	}
+ 
+-	value = gpio_get_value(gpio->num);
++	value = gpiod_get_raw_value(gpio->desc);
+ 
+ 	if (log_print)
+ 		mif_debug("GET GPIO %s = %d\n", gpio->label, value);
+--- a/modem_v1.h
++++ b/modem_v1.h
+@@ -12,6 +12,7 @@
+ #include <linux/miscdevice.h>
+ #include <linux/types.h>
+ #include <dt-bindings/soc/google/exynos-cpif.h>
++#include <linux/gpio/consumer.h>
+ #include <linux/shm_ipc.h>
+ 
+ #include "cp_btl.h"
+@@ -301,6 +302,7 @@
+ };
+ 
+ struct cpif_gpio {
++	struct gpio_desc *desc;
+ 	bool valid;
+ 	int num;
+ 	enum cp_gpio_irq_type irq_type;
+--- a/s51xx_pcie.c
++++ b/s51xx_pcie.c
+@@ -345,7 +345,7 @@
+ 			queue_work_on(2, mc->wakeup_wq, &mc->wakeup_work);
+ 		} else {
+ 			mif_err("[%d] force crash !!!\n", mc->pcie_linkdown_retry_cnt);
+-			exynos_pcie_rc_dump_all_status(mc->pcie_ch_num);
++			exynos_pcie_rc_register_dump(mc->pcie_ch_num);
+ 			s5100_force_crash_exit_ext(CRASH_REASON_PCIE_LINKDOWN_ERROR);
+ 		}
+ 	} else if (event & EXYNOS_PCIE_EVENT_CPL_TIMEOUT) {
+@@ -357,7 +357,7 @@
+ 			queue_work_on(2, mc->wakeup_wq, &mc->wakeup_work);
+ 		} else {
+ 			mif_err("[%d] force crash !!!\n", mc->pcie_cto_retry_cnt);
+-			exynos_pcie_rc_dump_all_status(mc->pcie_ch_num);
++			exynos_pcie_rc_register_dump(mc->pcie_ch_num);
+ 			s5100_force_crash_exit_ext(CRASH_REASON_PCIE_CPL_TIMEOUT_ERROR);
+ 		}
+ 
+--- a/s51xx_pcie.h
++++ b/s51xx_pcie.h
+@@ -50,8 +50,8 @@
+ extern int exynos_pcie_rc_chk_link_status(int ch_num);
+ extern int exynos_pcie_rc_l1ss_ctrl(int enable, int id, int ch_num);
+ 
+-extern int exynos_pcie_poweron(int ch_num, int spd, int width);
+-extern int exynos_pcie_poweroff(int ch_num);
++extern int exynos_pcie_poweron(int ch_num, int spd);
++extern void exynos_pcie_poweroff(int ch_num);
+ extern void exynos_pcie_set_perst_gpio(int ch_num, bool on);
+ extern void exynos_pcie_set_ready_cto_recovery(int ch_num);
+ /* not used: extern int exynos_pcie_gpio_onoff(int ch_num, int val); */
+--- a/shm_ipc.c
++++ b/shm_ipc.c
+@@ -492,13 +492,12 @@
+ 	return 0;
+ 
+ fail:
+-	panic("CP shmem probe failed\n");
++	dev_err(&pdev->dev, "CP shared memory setup failed.\n");
+ 	return ret;
+ }
+ 
+-static int cp_shmem_remove(struct platform_device *pdev)
+-{
+-	return 0;
++static void cp_shmem_remove(struct platform_device *pdev)
++{
+ }
+ 
+ static const struct of_device_id cp_shmem_dt_match[] = {
+--- /dev/null
++++ b/vendor-pcie-include/linux/exynos-pci-ctrl.h
+@@ -0,0 +1,53 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * PCIe driver header file for gs101 SoC
++ *
++ * Copyright (C) 2020 Samsung Electronics Co., Ltd.
++ *              http://www.samsung.com
++ *
++ * Pixel 6 / postmarketOS (phase C.2): condition CONFIG_PCI_EXYNOS_GS replaced
++ * by CONFIG_PCIE_GS101; plus the functions bcmdhd uses from Samsung's
++ * pcie-exynos-rc.c - provided here by pcie-gs101-exynos.c.
++ * Local, not for upstream.
++ */
++#ifndef __EXYNOS_PCIE_CTRL_H
++#define __EXYNOS_PCIE_CTRL_H
++
++/* PCIe L1SS Control ID */
++#define PCIE_L1SS_CTRL_ARGOS	(0x1 << 0)
++#define PCIE_L1SS_CTRL_BOOT	(0x1 << 1)
++#define PCIE_L1SS_CTRL_CAMERA	(0x1 << 2)
++#define PCIE_L1SS_CTRL_MODEM_IF	(0x1 << 3)
++#define PCIE_L1SS_CTRL_WIFI	(0x1 << 4)
++#define PCIE_L1SS_CTRL_SPEED	(0x1 << 30)
++#define PCIE_L1SS_CTRL_TEST	(0x1 << 31)
++
++struct exynos_pcie_register_event;
++
++#if IS_ENABLED(CONFIG_PCIE_GS101)
++extern int exynos_pcie_rc_l1ss_ctrl(int enable, int id, int ch_num);
++extern int exynos_pcie_pm_resume(int ch_num);
++extern void exynos_pcie_pm_suspend(int ch_num);
++extern int exynos_pcie_l1_exit(int ch_num);
++extern int exynos_pcie_register_event(struct exynos_pcie_register_event *reg);
++extern int exynos_pcie_deregister_event(struct exynos_pcie_register_event *reg);
++/* Pixel 6 (C.2): WL_REG_ON for bcmdhd's dhd_wlan_power (owned by pcie-gs101) */
++extern int gs101_pcie_wlan_power(int ch_num, int on);
++extern int gs101_pcie_link_an(int ch_num);
++/* Pixel 6 (telephony M.1): for Google's modem driver cpif, channel 0 only */
++extern int gs101_pcie_modem_schienen(int ch_num, bool an);
++extern int exynos_pcie_poweron(int ch_num, int spd);
++extern void exynos_pcie_poweroff(int ch_num);
++extern int exynos_pcie_rc_chk_link_status(int ch_num);
++extern bool exynos_pcie_rc_get_sudden_linkdown_state(int ch_num);
++extern void exynos_pcie_rc_set_sudden_linkdown_state(int ch_num, bool recovery);
++extern bool exynos_pcie_rc_get_cpl_timeout_state(int ch_num);
++extern void exynos_pcie_rc_set_cpl_timeout_state(int ch_num, bool recovery);
++extern void exynos_pcie_rc_force_linkdown_work(int ch_num);
++extern void exynos_pcie_set_perst_gpio(int ch_num, bool on);
++extern void exynos_pcie_set_ready_cto_recovery(int ch_num);
++extern int exynos_pcie_set_msi_ctrl_addr(int ch_num, u64 msi_ctrl_addr);
++extern void exynos_pcie_rc_register_dump(int ch_num);
++#endif
++
++#endif
+--- /dev/null
++++ b/vendor-pcie-include/linux/exynos-pci-noti.h
+@@ -0,0 +1,48 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * PCIe driver header file for gs101 SoC
++ *
++ * Copyright (C) 2020 Samsung Electronics Co., Ltd.
++ *              http://www.samsung.com
++ */
++
++#ifndef __PCI_NOTI_H
++#define __PCI_NOTI_H
++
++#include <linux/types.h>
++
++struct completion;
++
++enum exynos_pcie_event {
++	EXYNOS_PCIE_EVENT_INVALID = 0,
++	EXYNOS_PCIE_EVENT_LINKDOWN = 0x1,
++	EXYNOS_PCIE_EVENT_LINKUP = 0x2,
++	EXYNOS_PCIE_EVENT_WAKEUP = 0x4,
++	EXYNOS_PCIE_EVENT_WAKE_RECOVERY = 0x8,
++	EXYNOS_PCIE_EVENT_NO_ACCESS = 0x10,
++	EXYNOS_PCIE_EVENT_CPL_TIMEOUT = 0x20,
++	EXYNOS_PCIE_EVENT_LINKDOWN_RECOVERY_FAIL = 0x40,
++};
++
++enum exynos_pcie_trigger {
++	EXYNOS_PCIE_TRIGGER_CALLBACK,
++	EXYNOS_PCIE_TRIGGER_COMPLETION,
++};
++
++struct exynos_pcie_notify {
++	enum exynos_pcie_event event;
++	void *user;
++	void *data;
++	u32 options;
++};
++
++struct exynos_pcie_register_event {
++	u32 events;
++	void *user;
++	enum exynos_pcie_trigger mode;
++	void (*callback)(struct exynos_pcie_notify *notify);
++	struct exynos_pcie_notify notify;
++	struct completion *completion;
++	u32 options;
++};
++#endif

@@ -3,8 +3,8 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-modem
 Version:        7.3.0
-Release:        2%{?dist}
-Summary:        Manual Pixel 6a modem preparation tests
+Release:        3%{?dist}
+Summary:        Manual Pixel 6a modem boot and CP interface tests
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
 Source0:        pixel6a_modem.c
@@ -14,6 +14,13 @@ Source3:        Kbuild
 Source4:        README.md
 Source5:        GPL-2.0-only.txt
 Source6:        MIT-LICENSE
+Source7:        https://android.googlesource.com/kernel/google-modules/radio/samsung/s5300/+archive/a8976934fe7f396627f9900958eb1457a74ebcca.tar.gz
+Source8:        0110-modem-port-cpif-to-linux73.patch
+Source9:        pixel6a_modem_node.h
+Source10:       pixel6a_modem_bus.c
+Source11:       pixel6a_modem_cpif.c
+Source12:       cpif.dts.in
+Source13:       prepare-modem-nodes.py
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  clang
@@ -23,31 +30,52 @@ BuildRequires:  make
 BuildRequires:  kmod
 Requires:       kernel-pixel6a-uname-r = %{kver}
 Requires:       kmod
+Requires:       pixel6a-wifi-vendor >= 7.3.0-2
+Requires:       python3
+Requires:       dtc
 
 %description
 Read-only SPI9 clock, PCIe channel 0, HSI1, and reserved-memory checks.
-Includes a checked single-frame SIT codec. Modem power, firmware, DMA, and automatic startup stay unchanged.
+Includes the pinned Google S5100 CP interface port for Linux 7.3.
+Manual overlays enable the modem PCIe bus and CP interface in separate tests.
+The package includes no firmware and no startup service. Use signed RPMs,
+RAM boot, and timed recovery for the first hardware tests.
 
 %prep
 %setup -q -c -T
 cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} .
+cp %{SOURCE9} %{SOURCE10} %{SOURCE11} .
+mkdir cpif
+printf '3ed13533a0fe7ddd8adf0c45f6d1c2b8da8cafe4387428edeef6946b76e05ac7  %%s\n' '%{SOURCE7}' | sha256sum --check
+tar -xf %{SOURCE7} -C cpif
+patch --batch -d cpif -p1 -i %{SOURCE8}
 
 %build
 %make_build -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 W=1 M="$PWD" modules
+%make_build -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 W=1 M="$PWD/cpif" modules
 
 %install
 make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$PWD" \
     INSTALL_MOD_PATH=%{buildroot}%{_prefix} \
     INSTALL_MOD_DIR=updates/pixel6a-modem INSTALL_MOD_STRIP=1 \
     DEPMOD=/usr/bin/true modules_install
+make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$PWD/cpif" \
+    INSTALL_MOD_PATH=%{buildroot}%{_prefix} \
+    INSTALL_MOD_DIR=updates/pixel6a-modem INSTALL_MOD_STRIP=1 \
+    DEPMOD=/usr/bin/true modules_install
+install -D -m 0644 %{SOURCE12} %{buildroot}%{_datadir}/pixel6a/modem/cpif.dts.in
+install -D -m 0755 %{SOURCE13} %{buildroot}%{_libexecdir}/pixel6a/prepare-modem-nodes.py
 find %{buildroot} \( -name modules.order -o -name modules.builtin \) -delete
 install -d %{buildroot}%{_prefix}/lib/modprobe.d
-printf 'blacklist pixel6a_modem\n' > %{buildroot}%{_prefix}/lib/modprobe.d/pixel6a-modem.conf
+printf 'blacklist pixel6a_modem\nblacklist pixel6a_modem_bus\nblacklist pixel6a_modem_cpif\nblacklist pixel6a_cpif\nblacklist shm_ipc\nblacklist boot_device_spi\n' > %{buildroot}%{_prefix}/lib/modprobe.d/pixel6a-modem.conf
 
 %check
-for module in pixel6a_modem; do
+for module in pixel6a_modem pixel6a_modem_bus pixel6a_modem_cpif; do
     test "$(modinfo -F vermagic "$module.ko" | cut -d ' ' -f1)" = '%{kver}'
     test -z "$(modinfo -F alias "$module.ko")"
+done
+for module in pixel6a_cpif shm_ipc boot_device_spi; do
+    test "$(modinfo -F vermagic "cpif/$module.ko" | cut -d ' ' -f1)" = '%{kver}'
 done
 clang -std=c11 -O2 -UNDEBUG -Wall -Wextra -Werror sit-frame-test.c -o sit-frame-test
 ./sit-frame-test
@@ -63,8 +91,16 @@ clang -std=c11 -O2 -UNDEBUG -Wall -Wextra -Werror sit-frame-test.c -o sit-frame-
 %doc README.md
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-modem/
 %{_prefix}/lib/modprobe.d/pixel6a-modem.conf
+%{_libexecdir}/pixel6a/prepare-modem-nodes.py
+%{_datadir}/pixel6a/modem/
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-3
+- Port the public S5100 CP interface to Linux 7.3.
+- Use native GPIO descriptors and preserve stock physical levels.
+- Add separate manual bus and CP interface overlays.
+- Keep firmware and automatic startup out of the package.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-2
 - Check native SPI9 clocks and the modem PCIe address.
 - Check HSI1 and the four stock reserved-memory regions.
