@@ -38,6 +38,8 @@ It contains no modem firmware or subscriber data.
 
 %build
 %meson --auto-features=disabled --prefix=%{test_prefix} --libdir=lib64 --libexecdir=libexec \
+    --bindir=bin --sbindir=sbin --includedir=include --datadir=share \
+    --mandir=share/man --infodir=share/info --localedir=share/locale \
     --sysconfdir=%{test_prefix}/etc --localstatedir=%{_localstatedir}/lib/pixel6a-modem-tools \
     -Dplugin_samsung_sit=enabled -Dmbim=false -Dqmi=false -Dqrtr=false \
     -Dintrospection=false -Dvapi=false -Dman=false -Dgtk_doc=false \
