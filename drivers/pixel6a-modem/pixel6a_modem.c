@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /* Read existing modem PCIe state. Do not power or reset the modem. */
+#include <linux/clk.h>
 #include <linux/module.h>
 #include <linux/of.h>
+#include <linux/of_address.h>
+#include <linux/of_clk.h>
+#include <linux/of_platform.h>
+#include <linux/of_reserved_mem.h>
 #include <linux/pci.h>
 #include "sit-frame.h"
 
@@ -21,6 +26,137 @@ module_param(command, uint, 0400);
 module_param(msi_capability, uint, 0400);
 module_param(msix_capability, uint, 0400);
 module_param_array(bar_lengths, ulong, NULL, 0400);
+
+/* Read Device Tree resources. Do not access hardware registers. */
+static bool spi_controller_present, spi_controller_active, spi_driver_bound;
+static bool hsi1_present, hsi1_active;
+static unsigned int spi_clock_mask, memory_region_mask, reserved_memory_mask;
+static int spi_clock_error[2];
+module_param(spi_controller_present, bool, 0400);
+module_param(spi_controller_active, bool, 0400);
+module_param(spi_driver_bound, bool, 0400);
+module_param(hsi1_present, bool, 0400);
+module_param(hsi1_active, bool, 0400);
+module_param(spi_clock_mask, uint, 0400);
+module_param_array(spi_clock_error, int, NULL, 0400);
+module_param(memory_region_mask, uint, 0400);
+module_param(reserved_memory_mask, uint, 0400);
+
+static struct device_node *find_modem_controller(void)
+{
+	const char * const paths[] = {
+		"/pcie@11920000", "/soc@0/pcie@11920000"
+	};
+	struct device_node *node;
+	struct resource resource;
+	unsigned int index;
+	int ret;
+
+	for (index = 0; index < ARRAY_SIZE(paths); index++) {
+		node = of_find_node_by_path(paths[index]);
+		if (!node)
+			continue;
+		ret = of_property_match_string(node, "reg-names", "elbi");
+		if (ret < 0)
+			ret = 0;
+		if (!of_address_to_resource(node, ret, &resource) &&
+		    resource.start == 0x11920000 && resource_size(&resource) >= 0x2000)
+			return node;
+		of_node_put(node);
+	}
+	return NULL;
+}
+
+static void check_spi_controller(void)
+{
+	const char * const names[] = { "spi", "spi_busclk0" };
+	struct device_node *node, *parent;
+	struct platform_device *device;
+	struct resource resource;
+	struct clk *clock;
+	unsigned int index;
+
+	node = of_find_node_by_path("/soc@0/usi@10d200c0/spi@10d20000");
+	if (!node)
+		return;
+	spi_controller_present = of_device_is_compatible(node, "google,gs101-spi") &&
+		!of_address_to_resource(node, 0, &resource) &&
+		resource.start == 0x10d20000 && resource_size(&resource) == 0x30;
+	if (!spi_controller_present)
+		goto put_node;
+	parent = of_get_parent(node);
+	spi_controller_active = parent && of_device_is_available(parent) &&
+		of_device_is_available(node);
+	of_node_put(parent);
+	device = of_find_device_by_node(node);
+	if (device) {
+		spi_driver_bound = device_is_bound(&device->dev);
+		put_device(&device->dev);
+	}
+	for (index = 0; index < ARRAY_SIZE(names); index++) {
+		/* Resolve clock handles only. Do not read rates or enable clocks. */
+		clock = of_clk_get_by_name(node, names[index]);
+		if (IS_ERR(clock)) {
+			spi_clock_error[index] = PTR_ERR(clock);
+			continue;
+		}
+		spi_clock_mask |= BIT(index);
+		clk_put(clock);
+	}
+put_node:
+	of_node_put(node);
+}
+
+static void check_shared_memory(void)
+{
+	const resource_size_t bases[] = {
+		0xf0000000, 0xf6200000, 0xe8000000, 0xee000000
+	};
+	const resource_size_t sizes[] = {
+		0x00800000, 0x00001000, 0x01c00000, 0x00400000
+	};
+	struct device_node *parent, *node;
+	struct reserved_mem *reserved;
+	struct resource resource;
+	unsigned int index;
+
+	parent = of_find_node_by_path("/reserved-memory");
+	if (!parent)
+		return;
+	for_each_available_child_of_node(parent, node) {
+		if (!of_device_is_compatible(node, "exynos,modem_if") ||
+		    of_address_to_resource(node, 0, &resource))
+			continue;
+		for (index = 0; index < ARRAY_SIZE(bases); index++) {
+			if (resource.start != bases[index] ||
+			    resource_size(&resource) != sizes[index])
+				continue;
+			memory_region_mask |= BIT(index);
+			reserved = of_reserved_mem_lookup(node);
+			if (reserved && reserved->base == bases[index] &&
+			    reserved->size == sizes[index])
+				reserved_memory_mask |= BIT(index);
+		}
+	}
+	of_node_put(parent);
+}
+
+static void check_resources(void)
+{
+	struct device_node *node;
+
+	check_spi_controller();
+	node = of_find_compatible_node(NULL, NULL, "google,gs101-cmu-hsi1");
+	hsi1_present = node != NULL;
+	hsi1_active = node && of_device_is_available(node);
+	of_node_put(node);
+	check_shared_memory();
+	pr_info("pixel6a-modem: SPI9 present=%u active=%u bound=%u clock_mask=%#x errors=%d,%d\n",
+		spi_controller_present, spi_controller_active, spi_driver_bound,
+		spi_clock_mask, spi_clock_error[0], spi_clock_error[1]);
+	pr_info("pixel6a-modem: HSI1 present=%u active=%u memory_mask=%#x reserved_mask=%#x\n",
+		hsi1_present, hsi1_active, memory_region_mask, reserved_memory_mask);
+}
 
 static bool on_modem_controller(struct pci_dev *pci, struct device_node *node)
 {
@@ -84,7 +220,8 @@ static int __init pixel6a_modem_init(void)
 		      frame.channel_sequence == 2 && frame.payload_length == 3;
 	if (!codec_valid)
 		return -EINVAL;
-	controller = of_find_compatible_node(NULL, NULL, "google,gs101-pcie-modem");
+	check_resources();
+	controller = find_modem_controller();
 	controller_present = controller != NULL;
 	controller_active = controller && of_device_is_available(controller);
 	node = of_find_compatible_node(NULL, NULL, "samsung,exynos-cp");
@@ -109,5 +246,5 @@ static int __init pixel6a_modem_init(void)
 static void __exit pixel6a_modem_exit(void) { }
 module_init(pixel6a_modem_init);
 module_exit(pixel6a_modem_exit);
-MODULE_DESCRIPTION("Manual S5100 PCIe check and single-frame SIT codec");
+MODULE_DESCRIPTION("Read-only Bluejay modem resources and single-frame SIT codec");
 MODULE_LICENSE("GPL");

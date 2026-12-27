@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-modem
 Version:        7.3.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Manual Pixel 6a modem preparation tests
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -25,8 +25,8 @@ Requires:       kernel-pixel6a-uname-r = %{kver}
 Requires:       kmod
 
 %description
-Manual checks of existing S5100 PCIe state and a checked single-frame
-SIT codec. Modem power, firmware, DMA, and automatic startup stay unchanged.
+Read-only SPI9 clock, PCIe channel 0, HSI1, and reserved-memory checks.
+Includes a checked single-frame SIT codec. Modem power, firmware, DMA, and automatic startup stay unchanged.
 
 %prep
 %setup -q -c -T
@@ -65,5 +65,10 @@ clang -std=c11 -O2 -UNDEBUG -Wall -Wextra -Werror sit-frame-test.c -o sit-frame-
 %{_prefix}/lib/modprobe.d/pixel6a-modem.conf
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-2
+- Check native SPI9 clocks and the modem PCIe address.
+- Check HSI1 and the four stock reserved-memory regions.
+- Keep hardware state and automatic startup unchanged.
+
 * Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-1
 - Use stable package names and the exact kernel ABI.

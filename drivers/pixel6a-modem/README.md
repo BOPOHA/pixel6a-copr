@@ -1,6 +1,6 @@
 # Pixel 6a modem preparation
 
-This package provides a manual S5100 PCIe check and an offline Exynos
+This package provides read-only modem resource checks and an offline Exynos
 SIT frame codec for `7.3.0-pixel6a.fc45.aarch64`.
 It has no startup service. It does not power, reset, or boot the modem.
 
@@ -49,12 +49,25 @@ separate 180-second recovery timer. Keep SSH and protection services active.
 ```sh
 insmod "$(modinfo -n pixel6a_modem)" enable=1
 cat /sys/module/pixel6a_modem/parameters/{controller_present,controller_active,cpif_present,found,codec_valid}
+cat /sys/module/pixel6a_modem/parameters/{spi_controller_present,spi_controller_active,spi_driver_bound,spi_clock_mask,spi_clock_error}
+cat /sys/module/pixel6a_modem/parameters/{hsi1_present,hsi1_active,memory_region_mask,reserved_memory_mask}
 cat /sys/module/pixel6a_modem/parameters/{device_id,revision,command,bar_lengths,msi_capability,msix_capability}
 rmmod pixel6a_modem
 ```
 
 The module first checks a local synthetic SIT frame. It then checks
 whether the modem PCIe controller and CP interface nodes exist.
+The controller must use the channel 0 ELBI address, `0x11920000`.
+The test does not depend on an invented compatible string.
+It checks the native SPI9 node at `0x10d20000`, its parent status,
+its bound driver, and both clock handles. Clock lookup does not read
+clock rates or enable clocks.
+It checks the native HSI1 clock provider. It compares the four stock
+shared-memory regions with early reserved-memory records.
+`spi_clock_mask=3` means both clock handles resolved.
+`memory_region_mask=15` means all four exact regions are in the Device Tree.
+`reserved_memory_mask=15` means all four also have reserved-memory records.
+These masks do not prove modem boot or CP interface attachment.
 It reads configuration only from an existing Samsung endpoint below
 the modem controller. It does not scan or enable a PCIe link.
 It does not write PCI configuration, map a BAR, set bus mastering,
@@ -63,8 +76,10 @@ It does not touch the Wi-Fi controller.
 
 `codec_valid=Y` means the local codec check passed. `found=N` means no
 modem endpoint was found. This is a missing hardware dependency result,
-not a modem function pass. The builder's stable kernel DTB has no modem
-PCIe controller node. Expect that first check to report the missing node.
+not a modem function pass. The stable kernel DTB has no modem
+PCIe controller node, HSI1 clock provider, or CP shared-memory regions.
+SPI9 exists with disabled status. Expect those results until the
+native kernel dependencies are added.
 
 ## Status and next stage
 
@@ -81,3 +96,15 @@ fragment handling, WWAN ports, ModemManager, calls, and data remain open.
 Do not enable the unused controller from this preparation test.
 Add each dependency as a separate hardware test. Keep firmware and all
 modem calibration partitions unchanged until the boot path is verified.
+
+## Dependency order
+
+1. Add and test the native HSI1 clock provider and PCIe channel 0 resources.
+2. Reserve the four stock CP memory regions during early boot. A runtime
+   overlay cannot reserve memory that the kernel can already allocate.
+3. Enable SPI9 in a separate test. Check USI mode, pin state, and cleanup.
+4. Add protected CP power and reset control. Keep Wi-Fi channel 1 unchanged.
+5. Integrate authenticated firmware boot, mailbox control, and DMA queues.
+6. Add WWAN ports and test calls and data.
+
+Do not enable the modem controller or send boot data from this resource test.
