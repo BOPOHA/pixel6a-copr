@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        21%{?dist}
+Release:        22%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -168,7 +168,7 @@ Requires:       ModemManager
 Requires:       pixel6a-vibration >= 7.3.0-9
 Requires:       pixel6a-rtc >= 7.3.0-2
 Requires:       pixel6a-battery >= 7.3.0-1
-Requires:       pixel6a-wifi-vendor >= 7.3.0-5
+Requires:       pixel6a-wifi-vendor >= 7.3.0-6
 
 %description
 Start the tested S5123 modem after private stock file preparation.
@@ -398,6 +398,11 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-22
+- Wait for the user session to thaw before a display wake request.
+- Retry screen requests after a temporary D-Bus failure.
+- Require native Linux Wi-Fi firmware sleep transitions.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-21
 - Require the Wi-Fi suspend-to-idle correction.
 - Update the existing clock floor after a verified runtime upgrade.

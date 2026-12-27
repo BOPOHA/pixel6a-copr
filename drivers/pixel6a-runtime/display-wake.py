@@ -27,18 +27,32 @@ assert len(devices) == 1
 
 
 def screen(method, *args):
-    result = subprocess.run(
-        ['gdbus', 'call', '--session', '--dest', 'org.gnome.ScreenSaver',
-         '--object-path', '/org/gnome/ScreenSaver', '--method',
-         'org.gnome.ScreenSaver.' + method, *args],
-        capture_output=True, text=True, timeout=3, check=True)
+    try:
+        state = subprocess.run(
+            ['systemctl', 'show', 'user.slice', '--property=FreezerState', '--value'],
+            capture_output=True, text=True, timeout=1, check=True)
+        # Wait for the session to thaw before sending a screen request.
+        if state.stdout.strip() != 'running':
+            return None
+        result = subprocess.run(
+            ['gdbus', 'call', '--session', '--dest', 'org.gnome.ScreenSaver',
+             '--object-path', '/org/gnome/ScreenSaver', '--method',
+             'org.gnome.ScreenSaver.' + method, *args],
+            capture_output=True, text=True, timeout=1, check=True)
+    except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
+        return None
     return result.stdout.strip()
 
 
 def wake():
-    if screen('GetActive') == '(true,)':
-        screen('SetActive', 'false')
+    active = screen('GetActive')
+    if active is None:
+        return False
+    if active == '(true,)':
+        if screen('SetActive', 'false') is None:
+            return False
         print('The power key requested screen wake.', flush=True)
+    return True
 
 
 fd = os.open(devices[0], os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
@@ -56,15 +70,18 @@ try:
                 if event_type != 1 or code != 116:
                     continue
                 if value == 1:
-                    pending_wake = screen('GetActive') == '(true,)'
-                    if pending_wake:
-                        wake()
+                    deadline = None
+                    pending_wake = screen('GetActive') in ('(true,)', None)
+                    if pending_wake and not wake():
+                        deadline = time.monotonic() + 0.25
                 elif value == 0 and pending_wake:
                     # Phosh also handles release. Check after its state update.
                     deadline = time.monotonic() + 0.25
         if deadline is not None and time.monotonic() >= deadline:
-            wake()
-            deadline = None
-            pending_wake = False
+            if wake():
+                deadline = None
+                pending_wake = False
+            else:
+                deadline = time.monotonic() + 0.25
 finally:
     os.close(fd)
