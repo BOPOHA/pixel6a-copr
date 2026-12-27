@@ -119,5 +119,22 @@ No RTC class device, test module, or recovery timer remained.
 Runtime release 5 now supplies the read-only startup policy. It requires
 this release and kernel release 5. The manual class tests above qualify
 only time reads. RTC time setting, alarms, backup power, and system clock
-policy remain open. The runtime service requires its own normal reboot
-test before persistence is qualified.
+policy remain open. The runtime service passed its normal reboot test as recorded below.
+
+## Persistent read-only RTC startup
+
+Runtime `1.0-5.fc45` passed signed COPR build
+[11600898](https://copr.fedorainfracloud.org/coprs/build/11600898).
+All 47 local runtime tests passed. Signatures passed on the host and phone.
+The tested kernel release 5 was flashed to `boot_a`. Userdata and vendor
+boot were unchanged. The installed signed kernel and RTC RPMs matched the
+running kernel build ID. Runtime release 5 owns RTC startup and its preset.
+
+RTC startup passed with an independent recovery timer. A normal reboot
+then started the read-only class automatically. `/dev/rtc0` remained
+available. Ioctl time reads agreed with sysfs and advanced. GNSS startup
+and boot-slot confirmation passed. Phosh and protection services were
+active. No system services failed. No recovery timer remained. The RTC
+module stays loaded at idle. The service does not set the system clock,
+hardware time, or alarms. Boot time policy, time setting, alarms, and
+backup power remain open.

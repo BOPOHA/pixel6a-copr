@@ -1,11 +1,12 @@
 # Stable Pixel 6a kernel
 
 Build Linux 7.3 for Fedora 45 aarch64 and Google Pixel 6a, Bluejay.
-The RPM version is `7.3.0-3.fc45`. The kernel ABI is
+The RPM version is `7.3.0-5.fc45`. The kernel ABI is
 `7.3.0-pixel6a.fc45.aarch64`. The RPM release is separate from the ABI.
 Release 3 limits GPIO direction reads to GS101 PERIC banks.
 It rebuilds the module index after a kernel RPM upgrade.
-The configuration and kernel ABI stay the same.
+Release 4 adds checked GPA6 direction reads. Release 5 enables the RTC
+class for read-only time access. The kernel ABI stays the same.
 
 The RPM contains the compressed kernel, modules, configuration, and
 Bluejay Device Tree. The devel RPM contains the completed configuration,
@@ -20,7 +21,9 @@ separate display, GPU, audio, Wi-Fi, Bluetooth, NFC, and video RPMs.
 Runtime services check hardware values before they load external modules.
 Keep the tested thermal, charge, speaker, and fixed GPU limits.
 
-RTC class, GNSS class, WWAN, and memoryless force feedback are disabled.
+Release 5 enables RTC class, sysfs, and device access. Automatic clock
+reads and writes and update IRQ emulation remain disabled. GNSS class,
+WWAN, and memoryless force feedback remain disabled.
 The Device Tree has no modem PCIe controller node. The new manual test
 packages do not change these kernel settings. Camera capture, full CPU
 limits, dynamic GPU control, suspend, and enforcing SELinux need tests.

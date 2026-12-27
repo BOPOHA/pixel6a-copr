@@ -90,7 +90,7 @@ below come from earlier phone tests.
 | [pixel6a-gstreamer-v4l2](drivers/pixel6a-gstreamer-v4l2/README.md) | Private GStreamer V4L2 plugin with a capture buffer deadlock fix during seek. | Device tested. H.264 seeks passed. The plugin supports GStreamer 1.28.10. |
 | [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Registration passed with all outputs off. Camera supply control needs device tests. |
 | [pixel6a-camera](drivers/pixel6a-camera/README.md) | Manual camera clock reads and the stock PMIC GPIO sequence. | Partial. PMIC power and restoration passed. CIS clocks read 24.576 MHz. Correct sensor clocks, supply mapping, CSI, ISP, and capture remain open. |
-| [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | Manual S2MPG10 snapshots, stock read latch, and a read-only RTC class interface. | Manual read-only RTC class tests passed twice on RAM kernel release 5 with RTC release 2. Sysfs and RTC_RD_TIME ioctls agree. Module removal and phone health checks pass. Time setting, alarms, backup power, boot time policy, and automatic startup remain open. |
+| [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | Manual S2MPG10 snapshots, stock read latch, and a read-only RTC class interface. | Read-only class tests passed twice on kernel release 5 with RTC release 2. Runtime release 5 starts the interface after normal reboot. Sysfs and ioctls agree. Phone health checks pass. Time setting, alarms, backup power, and boot time policy remain open. |
 | [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | Manual CS40L26A identification, native force feedback, and retained firmware extraction. | Manual tests passed with release 8. The user felt the 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. Automatic startup, desktop feedback, full output gain, and suspend remain open. |
 | [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, supply control, timed MCU handshake, and one SSI receive test. | Release 5 passes GPIO checks and MCU wake on kernel release 4. SSI returns status zero and an empty header. GPIO and supply restoration and phone health pass. Missing GNSS power control blocked the earlier wake test. Firmware startup, payload receive, GNSS class, gpsd, and satellite fix remain open. Runtime release 4 runs a bounded startup check. |
 | [pixel6a-modem](drivers/pixel6a-modem/README.md) | Manual checks of an existing S5100 PCIe endpoint and a codec for one complete SIT frame. | Blocked. The synthetic SIT codec passes. Controller, CP interface, and endpoint are absent. Authenticated boot, mailbox, DMA, and WWAN remain open. |
@@ -99,8 +99,8 @@ below come from earlier phone tests.
 
 Five packages supply manual preparation stages: camera, RTC, vibration,
 GNSS, and modem. Signed COPR RPMs are available for all five. Runtime
-release 4 now requires GNSS for its bounded startup check. The other four
-packages remain manual. All five stages were tested separately with
+release 5 requires GNSS for its bounded startup check and RTC for its
+read-only class interface. The other three packages remain manual. All five stages were tested separately with
 180-second recovery timers. The test
 modules were then unloaded. Add automatic startup only after the required
 hardware functions pass.
@@ -368,3 +368,21 @@ The return to normal boot passed. The kernel build ID matched the installed
 image. GNSS startup ran automatically and passed. Phosh, protected audio,
 CPU protection, and charge policy were active. No system services failed.
 No RTC class device, test module, or recovery timer remained.
+
+## Persistent read-only RTC startup
+
+Runtime `1.0-5.fc45` passed signed COPR build
+[11600898](https://copr.fedorainfracloud.org/coprs/build/11600898).
+All 47 local runtime tests passed. Signatures passed on the host and phone.
+The tested kernel release 5 was flashed to `boot_a`. Userdata and vendor
+boot were unchanged. The installed signed kernel and RTC RPMs matched the
+running kernel build ID. Runtime release 5 owns RTC startup and its preset.
+
+RTC startup passed with an independent recovery timer. A normal reboot
+then started the read-only class automatically. `/dev/rtc0` remained
+available. Ioctl time reads agreed with sysfs and advanced. GNSS startup
+and boot-slot confirmation passed. Phosh and protection services were
+active. No system services failed. No recovery timer remained. The RTC
+module stays loaded at idle. The service does not set the system clock,
+hardware time, or alarms. Boot time policy, time setting, alarms, and
+backup power remain open.

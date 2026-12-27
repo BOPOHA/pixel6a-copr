@@ -210,4 +210,22 @@ The service does not set the system clock, hardware time, or alarms.
 Kernel hardware-to-system reads, system-to-hardware writes, and update IRQ
 emulation remain disabled. Runtime release 5 also checks each GNSS
 protection service separately. All 47 local runtime tests passed.
-COPR build and normal reboot tests remain for this runtime release.
+COPR build and normal reboot tests passed as recorded below.
+
+## Persistent read-only RTC startup
+
+Runtime `1.0-5.fc45` passed signed COPR build
+[11600898](https://copr.fedorainfracloud.org/coprs/build/11600898).
+All 47 local runtime tests passed. Signatures passed on the host and phone.
+The tested kernel release 5 was flashed to `boot_a`. Userdata and vendor
+boot were unchanged. The installed signed kernel and RTC RPMs matched the
+running kernel build ID. Runtime release 5 owns RTC startup and its preset.
+
+RTC startup passed with an independent recovery timer. A normal reboot
+then started the read-only class automatically. `/dev/rtc0` remained
+available. Ioctl time reads agreed with sysfs and advanced. GNSS startup
+and boot-slot confirmation passed. Phosh and protection services were
+active. No system services failed. No recovery timer remained. The RTC
+module stays loaded at idle. The service does not set the system clock,
+hardware time, or alarms. Boot time policy, time setting, alarms, and
+backup power remain open.
