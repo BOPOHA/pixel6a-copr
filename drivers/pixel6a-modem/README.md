@@ -222,3 +222,12 @@ is not used for the S5123 SPI transfer.
 Release 6 closes the SIT port after its two response checks. The boot
 port stays open. ModemManager or mm-sit-tool can then own the SIT port.
 Keep one reader for each control port.
+
+Release 7 uses `/dev/umts_ipc0` for SIM 0. The kernel 8 RAM test passed
+SPI startup, the PCIe root bus, CP interface creation, CP power, and the
+SPI boot transfer. PCIe found endpoint `144d:a5a5` on domain 1.
+The first CP endpoint probe instead matched a Samsung root port. It
+changed BAR resources and then used a missing upstream port. The kernel
+reported a fault. Release 7 rejects bridges and other domains. It keeps
+the BAR address and size assigned by Linux. Hardware retesting is open.
+No complete CP firmware boot or mobile data test has passed.

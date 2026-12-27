@@ -26,6 +26,7 @@ Source15:       pixel6a_modem_spi.c
 Source16:       prepare-modem-inputs.py
 Source17:       boot-modem.py
 Source18:       modem-test.py
+Source19:       0111-modem-match-native-pci-endpoint.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  pixel6a-wifi-vendor-devel >= 7.3.0-3
@@ -56,6 +57,7 @@ mkdir cpif
 tar -xf %{SOURCE7} -C cpif
 (cd cpif && sha256sum --check %{SOURCE14})
 patch --batch -d cpif -p1 -i %{SOURCE8}
+patch --batch -d cpif -p1 -i %{SOURCE19}
 
 %build
 %make_build -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 W=1 M="$PWD" modules
@@ -114,6 +116,8 @@ clang -std=c11 -O2 -UNDEBUG -Wall -Wextra -Werror sit-frame-test.c -o sit-frame-
 %changelog
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-7
 - Use the native SIM 0 IPC port.
+- Match only the modem endpoint and keep the native PCI BAR.
+- Use the explicit per-CPU receive workqueue flag.
 
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-6
 - Release the SIT port after boot checks for the modem control tool.
