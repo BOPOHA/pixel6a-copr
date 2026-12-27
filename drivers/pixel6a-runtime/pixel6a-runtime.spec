@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        20%{?dist}
+Release:        21%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -126,6 +126,7 @@ Requires:       phosh
 Requires:       phoc
 Requires:       dconf
 Requires(posttrans): dconf
+Requires(posttrans): coreutils
 Requires(postun): dconf
 Requires:       procps-ng
 Requires:       python3
@@ -167,7 +168,7 @@ Requires:       ModemManager
 Requires:       pixel6a-vibration >= 7.3.0-9
 Requires:       pixel6a-rtc >= 7.3.0-2
 Requires:       pixel6a-battery >= 7.3.0-1
-Requires:       pixel6a-wifi-vendor >= 7.3.0-1
+Requires:       pixel6a-wifi-vendor >= 7.3.0-5
 
 %description
 Start the tested S5123 modem after private stock file preparation.
@@ -324,6 +325,8 @@ python3 test-call-audio.py
 
 %posttrans
 /usr/bin/dconf update
+# Keep the current clock floor after a verified runtime upgrade.
+/usr/bin/touch -c /usr/lib/clock-epoch
 
 %files
 %dir %{_sysconfdir}/phoc
@@ -395,6 +398,10 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-21
+- Require the Wi-Fi suspend-to-idle correction.
+- Update the existing clock floor after a verified runtime upgrade.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-20
 - Own the Pixel display size and scale settings.
 - Supply the tested Phosh Suspend button setting.
