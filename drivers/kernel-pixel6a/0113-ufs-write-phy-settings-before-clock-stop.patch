@@ -1,0 +1,23 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] ufs: Write Hibern8 PHY settings before clock stop
+
+The PHY register clock must run during Hibern8 entry settings.
+Stock Android applies these settings before it stops the clocks.
+Use the same order. Keep the existing exit sequence.
+
+--- a/drivers/ufs/host/ufs-exynos.c
++++ b/drivers/ufs/host/ufs-exynos.c
+@@ -1690,11 +1690,11 @@
+ 
+ 	if (cmd == UIC_CMD_DME_HIBER_ENTER) {
+ 		ufs->entry_hibern8_t = ktime_get();
++		/* Write PHY settings before stopping its register clock. */
++		phy_notify_state(ufs->phy, phystate);
+ 		exynos_ufs_gate_clks(ufs);
+ 		if (ufs->opts & EXYNOS_UFS_OPT_BROKEN_AUTO_CLK_CTRL)
+ 			exynos_ufs_enable_auto_ctrl_hcc(ufs);
+-
+-		phy_notify_state(ufs->phy, phystate);
+ 	}
+ }
+ 

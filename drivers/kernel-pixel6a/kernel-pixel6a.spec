@@ -6,13 +6,14 @@
 
 Name:           kernel-pixel6a
 Version:        7.3.0
-Release:        10%{?dist}
+Release:        11%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
 Source0:        https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-%{upstream_version}.tar.xz
 Source1:        bluejay_defconfig
 Source2:        export-kernel-devel.sh
+Source3:        test-ufs-pm.py
 Patch1:         0001-dt-bindings-add-bluejay.patch
 Patch2:         0002-dts-add-bluejay.patch
 Patch3:         0003-dts-add-bluejay-ramoops.patch
@@ -57,6 +58,8 @@ Patch109:       0109-pcie-place-modem-controller-on-root-bus.patch
 Patch110:       0110-ufs-keep-gs101-device-state-in-hibern8.patch
 Patch111:       0111-ufs-retain-gs101-phy-in-hibern8.patch
 Patch112:       0112-pm-enable-dynamic-wake-diagnostics.patch
+Patch113:       0113-ufs-write-phy-settings-before-clock-stop.patch
+Patch114:       0114-phy-end-gs101-pre-power-table.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc
@@ -73,6 +76,7 @@ BuildRequires:  m4
 BuildRequires:  perl-interpreter
 BuildRequires:  lz4
 BuildRequires:  kmod
+BuildRequires:  python3
 Requires:       kmod
 Provides:       kernel-pixel6a-uname-r = %{kver}
 
@@ -141,6 +145,7 @@ bash %{SOURCE2} "$PWD" "%{buildroot}%{_usrsrc}/kernels/%{kver}" "%{kver}"
 ln -s "%{_usrsrc}/kernels/%{kver}" "$dir/build"
 
 %check
+python3 %{SOURCE3} "$PWD"
 # Build against the packaged files to detect a missing header or tool.
 devel="%{buildroot}%{_usrsrc}/kernels/%{kver}"
 test "$(make -s -C "$devel" ARCH=arm64 LLVM=1 kernelrelease)" = "%{kver}"
@@ -174,6 +179,15 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 %{_prefix}/lib/modules/%{kver}/build
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-11
+- Write Hibern8 PHY settings before stopping clocks.
+- End the GS101 pre-power PHY table.
+- Check UFS state, PHY clock order, and table bounds.
+
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-10
+- Keep GS101 PHY state in Hibern8.
+- Enable wake messages through dynamic debug.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-9
 - Keep UFS device state during Hibern8 suspend.
 - Assert device reset only when the link is off.

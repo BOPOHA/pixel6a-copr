@@ -1,0 +1,16 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] phy: End the GS101 pre-power calibration table
+
+The table iterator stops at an entry with id zero.
+Add the missing end entry to prevent reads beyond this table.
+
+--- a/drivers/phy/samsung/phy-gs101-ufs.c
++++ b/drivers/phy/samsung/phy-gs101-ufs.c
+@@ -98,6 +98,7 @@
+ static const struct samsung_ufs_phy_cfg tensor_gs101_pre_pwr_hs_config[] = {
+ 	PHY_TRSV_REG_CFG_GS101(0x369, 0x11, PWR_MODE_ANY),
+ 	PHY_TRSV_REG_CFG_GS101(0x246, 0x03, PWR_MODE_ANY),
++	END_UFS_PHY_CFG,
+ };
+ 
+ /* Calibration for HS mode series A/B */
