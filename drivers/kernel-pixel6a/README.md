@@ -108,7 +108,17 @@ other SoC clock masks and the PHY register-clock bit unchanged. Dynamic
 debug can record the device reset and internal clock state at Hibern8
 entry and exit. The C tests cover both clock masks and retained bits.
 COPR build [11602955](https://copr.fedorainfracloud.org/coprs/build/11602955)
-passed and published signed RPMs. Hardware validation remains required.
+passed and published signed RPMs. RAM startup passed. Both a USB-connected
+cycle and a USB-free cycle still reported the Hibern8 exit failure.
+Dynamic debug showed normal clock-gating exits working before system sleep.
+The failure occurred during storage resume after VCC was restored.
+
+Release 13 enables the UFS core VCC supply delay for GS101. The fixed
+regulator has no startup delay in the Device Tree. The core now waits
+one millisecond before reference-clock and link restoration. Local checks
+compile the actual core function. They test power and link states, absent
+and always-on supplies, and regulator errors. This change needs a signed
+build and a phone test. It does not yet qualify UFS resume.
 
 ## Build
 

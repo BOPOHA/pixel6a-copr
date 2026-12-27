@@ -30,7 +30,7 @@ struct work_struct { int busy; };
 static int mutex_trylock(int *lock) { if (*lock) return 0; *lock=1; return 1; }
 static void mutex_unlock(int *lock) { assert(*lock==1); *lock=0; }
 static int work_busy(struct work_struct *work) { return work->busy; }
-enum { CP_GPIO_CP2AP_WAKEUP, CP_GPIO_AP2CP_AP_ACTIVE };
+enum { CP_GPIO_CP2AP_WAKEUP, CP_GPIO_AP2CP_AP_ACTIVE, CP_GPIO_AP2CP_WAKEUP };
 struct gpio { int value; };
 struct modem_ctl {
     bool online;
@@ -39,7 +39,8 @@ struct modem_ctl {
     int pcie_pm_lock;
     int pcie_onoff_lock;
     struct work_struct wakeup_work, suspend_work;
-    struct gpio cp_gpio[2];
+    bool reserve_doorbell_int;
+    struct gpio cp_gpio[3];
 };
 static unsigned long jiffies;
 static struct modem_ctl *worker;
@@ -81,6 +82,14 @@ int main(void)
     assert(suspend_noirq_cp(&mc) == 0);
     mc.cp_gpio[CP_GPIO_CP2AP_WAKEUP].value = 1;
     assert(suspend_noirq_cp(&mc) == -EBUSY);
+    mc.cp_gpio[CP_GPIO_CP2AP_WAKEUP].value = 0;
+    mc.cp_gpio[CP_GPIO_AP2CP_WAKEUP].value = 1;
+    assert(suspend_noirq_cp(&mc) == -EBUSY);
+    mc.cp_gpio[CP_GPIO_AP2CP_WAKEUP].value = 0;
+    mc.reserve_doorbell_int = true;
+    assert(suspend_noirq_cp(&mc) == -EBUSY);
+    mc.reserve_doorbell_int = false;
+    assert(suspend_noirq_cp(&mc) == 0);
     assert(resume_cp(&mc) == 0);
     assert(mc.cp_gpio[CP_GPIO_AP2CP_AP_ACTIVE].value == 1);
     assert(affinity_updates == 1 && clock_updates == 2);
@@ -110,6 +119,18 @@ int main(void)
     assert(suspend_cp(&mc)==-EBUSY);
     assert(waits==5 && !mc.pcie_pm_suspended && mc.pcie_onoff_lock==1);
     assert(mc.cp_gpio[CP_GPIO_AP2CP_AP_ACTIVE].value==1);
+
+    for (int pending = 0; pending < 2; pending++) {
+        mc = (struct modem_ctl){ .online=true, .cp_gpio={{0},{1},{0}} };
+        mc.cp_gpio[CP_GPIO_AP2CP_WAKEUP].value = pending == 0;
+        mc.reserve_doorbell_int = pending == 1;
+        waits=0; jiffies=0; busy=false;
+        assert(suspend_cp(&mc)==-EBUSY);
+        assert(waits==5 && !mc.pcie_pm_suspended);
+        assert(mc.cp_gpio[CP_GPIO_AP2CP_AP_ACTIVE].value==1);
+        assert(mc.cp_gpio[CP_GPIO_AP2CP_WAKEUP].value==(pending==0));
+        assert(mc.reserve_doorbell_int==(pending==1));
+    }
 
     mc = (struct modem_ctl){ .cp_gpio = {{1}, {1}} };
     waits = 0;

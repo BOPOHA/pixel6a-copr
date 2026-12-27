@@ -1,0 +1,31 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] modem: Check pending host requests before sleep
+
+PCI power-off can leave a reserved message and a host wake request.
+Wait for both GPIO requests and the reserved message to clear.
+Check them again in noirq. Preserve pending requests and the time limit.
+
+--- a/modem_ctrl_s5100.c
++++ b/modem_ctrl_s5100.c
+@@ -1918,8 +1918,10 @@
+ 		return 0;
+ #endif
+ 
+-	if (mif_gpio_get_value(&mc->cp_gpio[CP_GPIO_CP2AP_WAKEUP], false)) {
+-		mif_info("The modem requested wake before system sleep.\n");
++	if (mif_gpio_get_value(&mc->cp_gpio[CP_GPIO_CP2AP_WAKEUP], false) ||
++	    mif_gpio_get_value(&mc->cp_gpio[CP_GPIO_AP2CP_WAKEUP], false) ||
++	    READ_ONCE(mc->reserve_doorbell_int)) {
++		mif_info("The modem has a pending wake request before system sleep.\n");
+ 		return -EBUSY;
+ 	}
+ 	return 0;
+@@ -1944,6 +1946,8 @@
+ 		if (mutex_trylock(&mc->pcie_onoff_lock)) {
+ 			spin_lock_irqsave(&mc->pcie_pm_lock, flags);
+ 			if (!mif_gpio_get_value(&mc->cp_gpio[CP_GPIO_CP2AP_WAKEUP], false) &&
++			    !mif_gpio_get_value(&mc->cp_gpio[CP_GPIO_AP2CP_WAKEUP], false) &&
++			    !READ_ONCE(mc->reserve_doorbell_int) &&
+ 			    !READ_ONCE(mc->pcie_powered_on) &&
+ 			    !work_busy(&mc->wakeup_work) &&
+ 			    !work_busy(&mc->suspend_work)) {

@@ -107,8 +107,16 @@ power workers and the PCI transition lock before completing sleep. Runtime
 [11602956](https://copr.fedorainfracloud.org/coprs/build/11602956), and
 [11602958](https://copr.fedorainfracloud.org/coprs/build/11602958) passed.
 The kernel and modem C tests passed. Runtime passed all 58 tests.
-Hardware validation remains required. Keep automatic suspend disabled.
-These source fixes do not yet qualify system suspend.
+Kernel 12 and modem 13 passed RAM startup. The phone woke early both with
+USB connected and disconnected. Modem IRQ `190` caused wake. UFS Hibern8
+exit still failed. Modem PCI error counts stayed zero. Registration and
+small Wi-Fi gateway tests passed after wake. USB is not the cause of this
+fault. Keep automatic suspend disabled.
+
+Kernel 13 adds the GS101 VCC supply delay. Modem 14 checks pending host
+wake requests and reserved messages before sleep. Local C tests pass.
+These changes still need signed builds and phone tests. They do not yet
+qualify system suspend.
 
 ## Driver readiness
 

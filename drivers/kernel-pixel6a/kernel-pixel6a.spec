@@ -6,7 +6,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3.0
-Release:        12%{?dist}
+Release:        13%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -14,6 +14,7 @@ Source0:        https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-%{upstream_ve
 Source1:        bluejay_defconfig
 Source2:        export-kernel-devel.sh
 Source3:        test-ufs-pm.py
+Source4:        test-ufs-vcc.py
 Patch1:         0001-dt-bindings-add-bluejay.patch
 Patch2:         0002-dts-add-bluejay.patch
 Patch3:         0003-dts-add-bluejay-ramoops.patch
@@ -61,6 +62,7 @@ Patch112:       0112-pm-enable-dynamic-wake-diagnostics.patch
 Patch113:       0113-ufs-write-phy-settings-before-clock-stop.patch
 Patch114:       0114-phy-end-gs101-pre-power-table.patch
 Patch115:       0115-ufs-enable-gs101-reference-clock-stop.patch
+Patch116:       0116-ufs-wait-for-gs101-vcc-supply.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc
@@ -147,6 +149,7 @@ ln -s "%{_usrsrc}/kernels/%{kver}" "$dir/build"
 
 %check
 python3 %{SOURCE3} "$PWD"
+python3 %{SOURCE4} "$PWD"
 # Build against the packaged files to detect a missing header or tool.
 devel="%{buildroot}%{_usrsrc}/kernels/%{kver}"
 test "$(make -s -C "$devel" ARCH=arm64 LLVM=1 kernelrelease)" = "%{kver}"

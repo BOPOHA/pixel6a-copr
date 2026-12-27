@@ -298,4 +298,14 @@ preserves new wake requests. Tests compile the actual C callbacks. They
 cover incomplete workers, a busy transition, timeout, and late wake.
 COPR build [11602956](https://copr.fedorainfracloud.org/coprs/build/11602956)
 passed and published the signed RPM. Signature checks passed on the host
-and phone. The RPM is installed. Hardware validation remains required.
+and phone. The RPM is installed. RAM startup passed. The USB-connected
+test caught a late modem wake request and refused sleep. The USB-free test
+entered sleep, then woke early from modem IRQ `190`. Both tests still had
+the UFS resume fault. Modem registration returned after wake.
+
+Release 14 also checks the host wake GPIO and reserved message flag.
+The power-off worker can leave these pending after physical PCI power-off.
+Normal suspend waits for them to clear. The noirq check rejects a new
+request. Pending messages and GPIO requests remain intact on timeout.
+The C tests cover both new checks. The signed build and phone test remain
+required. Automatic suspend stays disabled.
