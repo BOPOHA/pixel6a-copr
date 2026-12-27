@@ -6,7 +6,7 @@
 
 Name:           pixel6a-aoc
 Version:        7.3.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Authenticated AOC and ALSA transport for Pixel 6a
 License:        GPL-2.0-only
 URL:            https://android.googlesource.com/kernel/google-modules/aoc/
@@ -79,6 +79,9 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-aoc/
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-3
+- Use native telephony receive gain and preserve it through mute changes.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-2
 - Add call receive volume controls for the direct telephony mixer.
 

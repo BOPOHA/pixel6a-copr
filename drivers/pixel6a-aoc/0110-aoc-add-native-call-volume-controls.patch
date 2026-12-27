@@ -1,16 +1,63 @@
 --- a/drivers/soc/google/aoc-alsa/aoc_alsa.h
 +++ b/drivers/soc/google/aoc-alsa/aoc_alsa.h
-@@ -267,6 +267,7 @@
+@@ -267,6 +267,8 @@
  
  	int volume;
  	int old_volume; /* Store the volume value while muted */
 +	int call_rx_volume;
++	bool call_rx_muted;
  	int mute;
  	int audio_capture_mic_source;
  	int voice_call_mic_source;
 --- a/drivers/soc/google/aoc-alsa/aoc_alsa_ctl.c
 +++ b/drivers/soc/google/aoc-alsa/aoc_alsa_ctl.c
-@@ -1112,6 +1112,40 @@
+@@ -463,6 +463,24 @@
+ 	return 0;
+ }
+ 
++/* Native telephony gain uses dB. Zero percent mutes the call. */
++static int call_rx_gain_db(unsigned int volume)
++{
++    static const short gain[] = {
++    -300, -40, -34, -30, -28, -26, -24, -23, -22, -21, -20, -19,
++    -18, -18, -17, -16, -16, -15, -15, -14, -14, -14, -13, -13,
++    -12, -12, -12, -11, -11, -11, -10, -10, -10, -10, -9, -9,
++    -9, -9, -8, -8, -8, -8, -8, -7, -7, -7, -7, -7,
++    -6, -6, -6, -6, -6, -6, -5, -5, -5, -5, -5, -5,
++    -4, -4, -4, -4, -4, -4, -4, -3, -3, -3, -3, -3,
++    -3, -3, -3, -2, -2, -2, -2, -2, -2, -2, -2, -2,
++    -2, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0,
++    0, 0, 0, 0, 0,
++    };
++
++    return gain[volume];
++}
++
+ static int incall_mic_sink_mute_ctl_set(struct snd_kcontrol *kcontrol,
+ 					struct snd_ctl_elem_value *ucontrol)
+ {
+@@ -481,7 +499,8 @@
+ 	if (val == INCALL_MUTE) /* Mute incall mic or sink */
+ 		new_gain = MUTE_DB;
+ 	else /* Unmute sets mic's gain to the last set target or UNMUTE_DB for sink */
+-		new_gain = is_mic ? chip->incall_mic_gain_target : UNMUTE_DB;
++		new_gain = is_mic ? chip->incall_mic_gain_target :
++            call_rx_gain_db(chip->call_rx_volume);
+ 
+ 	/* For incall mic: update gain to either MUTE_DB or the previously set target
+ 	 * For incall sink: always update gain to either UNMUTE_DB or MUTE_DB */
+@@ -496,7 +515,9 @@
+ 	if (is_mic) {
+ 		chip->incall_mic_muted = val;
+ 		chip->incall_mic_gain_current = new_gain;
+-	}
++	} else {
++        chip->call_rx_muted = val;
++    }
+ 
+ 	mutex_unlock(&chip->audio_mutex);
+ 	return err;
+@@ -1112,6 +1133,41 @@
  
  	mutex_unlock(&chip->audio_mutex);
  	return 0;
@@ -33,15 +80,16 @@
 +{
 +    struct aoc_chip *chip = snd_kcontrol_chip(kcontrol);
 +    long volume = ucontrol->value.integer.value[0];
-+    int ret, changed;
++    int ret, changed, gain;
 +
 +    if (volume < 0 || volume > 100)
 +        return -EINVAL;
 +    if (mutex_lock_interruptible(&chip->audio_mutex))
 +        return -EINTR;
 +    changed = volume != chip->call_rx_volume;
-+    /* Source 8 is the direct telephony path. The mixer range is 0..1000. */
-+    ret = aoc_audio_volume_set(chip, volume * 10, 8, ASNK_SPEAKER);
++    gain = chip->call_rx_muted ? MUTE_DB : call_rx_gain_db(volume);
++    /* Use the native telephony receive gain, not a PCM mixer source. */
++    ret = aoc_incall_mic_gain_set(chip, INCALL_SINK_ID, gain);
 +    if (ret >= 0) {
 +        chip->call_rx_volume = volume;
 +        ret = changed;
@@ -51,7 +99,7 @@
  }
  
  static int compr_offload_volume_get(struct snd_kcontrol *kcontrol,
-@@ -2816,9 +2850,10 @@
+@@ -2816,9 +2872,10 @@
  					  aoc_compr_offload_gain_ctl_get,
  					  aoc_compr_offload_gain_ctl_set, NULL),
  

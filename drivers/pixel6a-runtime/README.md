@@ -38,8 +38,8 @@ and digital volume at 817. Calibration and protection checks remain active.
 
 ## Call audio
 
-Release `1.0-13` adds the `Voice Call` UCM profile. It requires amplifier
-release 2 and AOC release 2. The amplifier RPM adds native AOC EP5 playback
+Release `1.0-14` adds the `Voice Call` UCM profile. It requires amplifier
+release 2 and AOC release 3. The amplifier RPM adds native AOC EP5 playback
 and EP4 capture.
 Calls selects this profile through callaudiod. The profile supplies
 separate Earpiece and Speaker routes. Both retain protection firmware
@@ -54,8 +54,8 @@ it when the call ends. The service is not enabled at desktop startup.
 The media PCM nodes remain available for desktop controls. The modem
 carries call audio through the AOC direct path. Media playback keeps the
 HiFi profile. The media state service preserves its saved settings during
-a call. It restores these settings after HiFi returns. AOC release 2 implements the
-call receive-volume control on the direct telephony mixer. The user confirmed speech in both directions on 27 December 2026.
+a call. It restores these settings after HiFi returns. AOC release 3 implements the
+call receive-volume control through the native telephony receive gain. The user confirmed speech in both directions on 27 December 2026.
 Call volume was low. The new receive-volume control still needs a phone test.
 Speaker selection, mute, and call-end restoration also need phone tests.
 
