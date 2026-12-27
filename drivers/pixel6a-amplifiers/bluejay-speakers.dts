@@ -91,6 +91,9 @@
             aoc_pcm_ep: pixel6a-aoc-pcm {
                 compatible = "google-aoc-snd-pcm";
             };
+            aoc_voice: pixel6a-aoc-voice {
+                compatible = "google-aoc-snd-voice";
+            };
             aoc_path: pixel6a-aoc-path {
                 compatible = "google-aoc-path";
                 #sound-dai-cells = <1>;
@@ -119,6 +122,26 @@
                     };
                 };
                 dai_link {
+                    // Keep call playback at PCM 4 and capture at PCM 5.
+                    // The live overlay adds the child nodes in reverse order.
+                    fe_ep4_tx {
+                        dai-name = "audio_voice_capture";
+                        stream-name = "EP4 call capture";
+                        id = <0x40000003>;
+                        dynamic;
+                        capture;
+                        cpu { sound-dai = <&aoc_path 0x40000003>; };
+                        platform { voice { of_drv = <&aoc_voice>; }; };
+                    };
+                    fe_ep5_rx {
+                        dai-name = "audio_voice_playback";
+                        stream-name = "EP5 call playback";
+                        id = <4>;
+                        dynamic;
+                        playback;
+                        cpu { sound-dai = <&aoc_path 4>; };
+                        platform { voice { of_drv = <&aoc_voice>; }; };
+                    };
                     fe_ep2_rx {
                         dai-name = "audio_playback1";
                         stream-name = "EP2 playback";

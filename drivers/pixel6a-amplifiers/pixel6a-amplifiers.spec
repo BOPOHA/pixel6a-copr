@@ -6,7 +6,7 @@
 
 Name:           pixel6a-amplifiers
 Version:        7.3.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Protected CS35L41 speaker drivers for Pixel 6a
 License:        GPL-2.0-only
 URL:            https://android.googlesource.com/kernel/google-modules/amplifiers/
@@ -39,7 +39,8 @@ Obsoletes:      pixel6a-amplifiers-kernel51 < %{version}-%{release}
 Pinned Google CS35L41 SPI amplifiers and DSP firmware controls.
 Keep protection firmware and verified factory calibration before speaker
 output. The Bluejay overlay uses AOC EP2 for speaker playback and EP1
-for microphone capture. The package contains no firmware or calibration data.
+for microphone capture. Add EP5 playback and EP4 capture for direct modem
+audio. The package contains no firmware or calibration data.
 
 %prep
 %autosetup -n linux-%{upstream_version} -p1
@@ -74,6 +75,10 @@ test "$(fdtget "$overlay" "$links/fe_ep2_rx" dai-name)" = audio_playback1
 test "$(fdtget -t u "$overlay" "$links/fe_ep2_rx" id)" = 1
 test "$(fdtget "$overlay" "$links/fe_ep1_tx" dai-name)" = audio_capture0
 
+test "$(fdtget "$overlay" "$links/fe_ep5_rx" id)" = 4
+test "$(fdtget -t x "$overlay" "$links/fe_ep4_tx" id)" = 40000003
+test "$(fdtget "$overlay" /fragment@0/__overlay__/pixel6a-aoc-voice compatible)" = google-aoc-snd-voice
+
 %post
 /usr/sbin/depmod -a %{kver} || :
 
@@ -85,5 +90,8 @@ test "$(fdtget "$overlay" "$links/fe_ep1_tx" dai-name)" = audio_capture0
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-amplifiers/
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-2
+- Add the native modem call endpoints to the AOC card.
+
 * Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-1
 - Use stable package names and the exact kernel ABI.
