@@ -57,11 +57,11 @@ uses the full checked stock input. Stock partitions remain read-only.
 Fresh boot inputs stay under `/run/pixel6a-modem`. Private directories use
 mode `0700`. Private files use mode `0600`. No private data enters the RPM.
 
-SIM identity reads, carrier selection, and roaming network registration
-passed on the phone. The SIM operator identifier remains empty. Mobile data,
-calls, and IMS remain open. LTE DNS and HTTPS, SMS sending, and SMS
-reception pass. The package creates no mobile data profile.
-Keep mobile data disabled until the owner selects a SIM and starts a test.
+SIM identity and operator reads, carrier selection, home LTE registration,
+modem-bound DNS and HTTPS, and SMS sending and reception pass on the phone.
+Calls, IMS, 2G packet service, and long-term stability remain open. The package
+creates no mobile data profile. Configure the carrier settings for your SIM.
+The tested phone profile uses manual connection and metered data.
 Restart the phone to remove the modem overlays. Do not unload attached drivers
 or restart the CP boot service during use.
 
