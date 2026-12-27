@@ -8,7 +8,7 @@
 
 Name:           pixel6a-wifi-vendor
 Version:        7.3.0
-Release:        7%{?dist}
+Release:        8%{?dist}
 Summary:        Google BCM4389 vendor driver test for Pixel 6a
 License:        GPL-2.0-only
 URL:            https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/
@@ -27,6 +27,7 @@ Patch109:       0109-pcie-enable-manual-modem-msi.patch
 Patch110:       0110-wifi-keep-pcie-link-in-suspend-to-idle.patch
 Patch111:       0111-wifi-use-linux-firmware-sleep-transitions.patch
 Patch112:       0112-pcie-read-modem-root-port-in-s2idle.patch
+Patch113:       0113-pcie-read-offline-modem-root-in-runtime.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -45,7 +46,7 @@ Provides:       pixel6a-wifi-vendor-kernel51 = %{version}-%{release}
 Obsoletes:      pixel6a-wifi-vendor-kernel51 < %{version}-%{release}
 
 %description
-The release 7 primary-station source for the stable kernel RAM test.
+The release 8 primary-station source for the stable kernel RAM test.
 The complete Google BCM4389 vendor Wi-Fi protocol with a separate GS101
 PCIe module. Both modules use exact stable kernel ABI development files. Google
 source, community changes, and Fedora changes are separate Patch sources.

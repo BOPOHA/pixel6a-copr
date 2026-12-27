@@ -6,7 +6,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3.0
-Release:        9%{?dist}
+Release:        10%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -55,6 +55,8 @@ Patch106:       0106-pinctrl-samsung-read-gpio-direction.patch
 Patch107:       0107-clk-add-gs101-hsi1-modem-resources.patch
 Patch109:       0109-pcie-place-modem-controller-on-root-bus.patch
 Patch110:       0110-ufs-keep-gs101-device-state-in-hibern8.patch
+Patch111:       0111-ufs-retain-gs101-phy-in-hibern8.patch
+Patch112:       0112-pm-enable-dynamic-wake-diagnostics.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc

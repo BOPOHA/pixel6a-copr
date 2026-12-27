@@ -1,0 +1,48 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] ufs: Keep the GS101 PHY state in Hibern8
+
+--- a/drivers/ufs/host/ufs-exynos.c
++++ b/drivers/ufs/host/ufs-exynos.c
+@@ -1821,7 +1821,9 @@
+ 	if (ufs->drv_data->suspend)
+ 		ufs->drv_data->suspend(ufs);
+ 
+-	if (!ufshcd_is_link_active(hba))
++	if (!ufshcd_is_link_active(hba) &&
++	    !((ufs->opts & EXYNOS_UFS_OPT_RETAIN_PHY_HIBERN8) &&
++	      ufshcd_is_link_hibern8(hba)))
+ 		phy_power_off(ufs->phy);
+ 
+ 	return 0;
+@@ -1831,7 +1833,9 @@
+ {
+ 	struct exynos_ufs *ufs = ufshcd_get_variant(hba);
+ 
+-	if (!ufshcd_is_link_active(hba))
++	if (!ufshcd_is_link_active(hba) &&
++	    !((ufs->opts & EXYNOS_UFS_OPT_RETAIN_PHY_HIBERN8) &&
++	      ufshcd_is_link_hibern8(hba)))
+ 		phy_power_on(ufs->phy);
+ 
+ 	exynos_ufs_config_smu(ufs);
+@@ -2286,7 +2290,8 @@
+ 				  UFSHCD_QUIRK_SKIP_DEF_UNIPRO_TIMEOUT_SETTING,
+ 	.opts			= EXYNOS_UFS_OPT_SKIP_CONFIG_PHY_ATTR |
+ 				  EXYNOS_UFS_OPT_UFSPR_SECURE |
+-				  EXYNOS_UFS_OPT_TIMER_TICK_SELECT,
++				  EXYNOS_UFS_OPT_TIMER_TICK_SELECT |
++				  EXYNOS_UFS_OPT_RETAIN_PHY_HIBERN8,
+ 	.iocc_mask		= UFS_GS101_SHARABLE,
+ 	.drv_init		= gs101_ufs_drv_init,
+ 	.pre_link		= gs101_ufs_pre_link,
+--- a/drivers/ufs/host/ufs-exynos.h
++++ b/drivers/ufs/host/ufs-exynos.h
+@@ -245,6 +245,8 @@
+ #define EXYNOS_UFS_OPT_SKIP_CONFIG_PHY_ATTR	BIT(5)
+ #define EXYNOS_UFS_OPT_UFSPR_SECURE		BIT(6)
+ #define EXYNOS_UFS_OPT_TIMER_TICK_SELECT	BIT(7)
++/* Keep the GS101 PHY state while the link is in Hibern8. */
++#define EXYNOS_UFS_OPT_RETAIN_PHY_HIBERN8	BIT(8)
+ };
+ 
+ #define for_each_ufs_rx_lane(ufs, i) \

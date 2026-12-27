@@ -21,8 +21,9 @@ program = r'''
 #include <stdbool.h>
 #include <stdint.h>
 typedef uint32_t u32;
-enum { GS101_PCIE_AUS, GS101_PCIE_AN, PM_SUSPEND_TO_IDLE = 2,
+enum { GS101_PCIE_AUS, GS101_PCIE_AN, PM_SUSPEND_ON = 0, PM_SUSPEND_TO_IDLE = 2,
        PCIBIOS_DEVICE_NOT_FOUND = 0x86 };
+#define dev_dbg(...) ((void)0)
 #define to_dw_pcie_from_pp(data) (data)
 #define to_gs101_pcie(data) (data)
 #define PCI_SET_ERROR_RESPONSE(value) (*(value) = UINT32_MAX)
@@ -79,6 +80,9 @@ int main(void)
     assert(gs101_pcie_own_read(&bus, 0, 0, 4, &value) == PCIBIOS_DEVICE_NOT_FOUND);
     assert(value == UINT32_MAX && reads == 1 && !clock_refs);
     fail_clock = false;
+    pm_suspend_target_state = PM_SUSPEND_ON;
+    assert(gs101_pcie_own_read(&bus, 0, 0, 4, &value) == 0);
+    assert(value == hardware_value && !clock_refs);
     unsigned int previous_enables = enables;
     p.powered = true;
     assert(gs101_pcie_own_read(&bus, 0, 0, 4, &value) == PCIBIOS_DEVICE_NOT_FOUND);
@@ -94,7 +98,7 @@ int main(void)
     p.state = GS101_PCIE_AN;
     clock_refs = 1;
     assert(gs101_pcie_own_read(&bus, 0, 0, 4, &value) == 0);
-    assert(clock_refs == 1 && enables == previous_enables && reads == 2);
+    assert(clock_refs == 1 && enables == previous_enables && reads == 3);
     assert(!locked);
     return 0;
 }

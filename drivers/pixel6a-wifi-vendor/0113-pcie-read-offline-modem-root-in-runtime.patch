@@ -1,0 +1,26 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] PCI: Read the offline modem root during normal operation
+
+--- a/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101-exynos.c
++++ b/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101-exynos.c
+@@ -68,7 +68,8 @@
+ {
+ 	return p->k->modem && p->schienen && !p->powered &&
+ 		p->state == GS101_PCIE_AUS &&
+-		pm_suspend_target_state == PM_SUSPEND_TO_IDLE;
++		(pm_suspend_target_state == PM_SUSPEND_ON ||
++		 pm_suspend_target_state == PM_SUSPEND_TO_IDLE);
+ }
+ 
+ static int gs101_pcie_own_read(struct pci_bus *bus, unsigned int devfn, int where,
+@@ -88,6 +89,10 @@
+ 	} else {
+ 		PCI_SET_ERROR_RESPONSE(val);
+ 	}
++	if (p->k->modem && p->state != GS101_PCIE_AN)
++		dev_dbg(p->dev, "Modem root read: offset %#x, value %#x, result %d, state %d, powered %d, rails %d, PM %d.\n",
++			where, *val, ret, p->state, p->powered, p->schienen,
++			pm_suspend_target_state);
+ 	raw_spin_unlock_irqrestore(&p->cfg_lock, flags);
+ 	return ret;
+ }
