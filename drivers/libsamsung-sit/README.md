@@ -17,3 +17,9 @@ subscriber records, or startup service. Hardware tests remain separate.
 The crates.io binrw archives omit the license file. `BINRW-LICENSE`
 comes from the public `jam1garner/binrw` tag `v0.15.1`, source commit
 `27e35354f1c85d6aa47fb3ff1a1d3a493bd92e89`. The text stays unchanged.
+
+Release 2 accepts the S5123 SIM card block without final padding. Its live
+SIM status test passed. Release 3 also accepts the standard 15-byte flat
+SIM file record. The phone returned valid metadata for EF_IMSI with
+status `9000`. File identity reads and carrier selection still need tests.
+The tests use synthetic fields. No subscriber data is included.

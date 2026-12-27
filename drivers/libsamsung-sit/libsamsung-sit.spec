@@ -3,7 +3,7 @@
 %global commit 7a9e22bac7500766e0b74aa0e18bba03fd4413e8
 Name:           libsamsung-sit
 Version:        0.1.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Samsung SIT and AIMS protocol library
 License:        GPL-2.0-or-later AND MIT
 URL:            https://github.com/akita-hwe/exynos-modem
@@ -13,6 +13,7 @@ Source2:        https://crates.io/api/v1/crates/binrw_derive/0.15.1/download#/bi
 Source3:        COPYING
 Source5:        BINRW-LICENSE
 Patch0:         0001-sit-accept-s5123-card-block.patch
+Patch1:         0002-uicc-accept-flat-sim-file-metadata.patch
 Source4:        https://crates.io/api/v1/crates/array-init/2.1.0/download#/array-init-2.1.0.crate
 BuildRequires:  cargo-rpm-macros
 BuildRequires:  rust
@@ -101,6 +102,10 @@ sed -e 's|@prefix@|%{_prefix}|g' -e 's|@version@|%{version}|g' \
 %{_libdir}/pkgconfig/samsung-sit-ffi.pc
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 0.1.0-3
+- Read standard flat SIM file metadata from S5123.
+- Check transparent files, record files, and invalid sizes.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 0.1.0-2
 - Accept the S5123 SIM card block without final padding.
 - Test both padding formats and incomplete card fields.

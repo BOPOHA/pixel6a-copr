@@ -1,0 +1,105 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] uicc: accept standard flat SIM file metadata
+
+S5123 returns a 15-byte file record without an FCP template.
+Check the EF type, structure, file size, and record size.
+Keep support for the USIM BER-TLV format. Test both forms.
+
+--- a/crates/samsung-sit/src/uicc.rs
++++ b/crates/samsung-sit/src/uicc.rs
+@@ -63,9 +63,37 @@
+ /// record count -- e.g. `42 21 00 1e 03` is a linear-fixed file of three 30-byte
+ /// records, and the file size (tag `0x80`) is then their product.
+ ///
+-/// Only the USIM form is handled. A 2G SIM answers `GET_RESPONSE` with a flat
+-/// 15-byte structure instead, which this CP has never been seen to return.
++/// S5123 can return the standard 15-byte flat SIM file record.
++/// Its first two reserved bytes have no defined value.
+ pub fn parse_file_control_parameters(data: &[u8]) -> Result<FileControlParameters, SitError> {
++    if data.len() == 15 && data[6] == 4 {
++        let size = u16::from_be_bytes([data[2], data[3]]);
++        let structure = match data[13] {
++            0 => EfStructure::Transparent,
++            1 => EfStructure::LinearFixed,
++            3 => EfStructure::Cyclic,
++            other => return Err(SitError::Unsupported {
++                what: "flat EF structure",
++                value: other as usize,
++            }),
++        };
++        let (record_len, record_count) = if structure == EfStructure::Transparent {
++            (0, 0)
++        } else {
++            let len = data[14];
++            if len == 0 || size % u16::from(len) != 0 || size / u16::from(len) > 255 {
++                return Err(SitError::Malformed("flat EF record size"));
++            }
++            (len, (size / u16::from(len)) as u8)
++        };
++        return Ok(FileControlParameters {
++            structure,
++            file_id: Some(u16::from_be_bytes([data[4], data[5]])),
++            size,
++            record_len,
++            record_count,
++        });
++    }
+     let (tag, mut body, _) = take_tlv(data)?;
+     if tag != TAG_FCP {
+         return Err(SitError::Unsupported {
+@@ -160,6 +188,55 @@
+         );
+     }
+ 
++    fn flat_record(size: u16, structure: u8, record_len: u8) -> [u8; 15] {
++        let mut data = [0u8; 15];
++        // Use synthetic reserved bytes. Do not copy device records.
++        data[..2].copy_from_slice(&[0xa5, 0x5a]);
++        data[2..4].copy_from_slice(&size.to_be_bytes());
++        data[4..6].copy_from_slice(&0x6f07u16.to_be_bytes());
++        data[6] = 4;
++        data[12] = 2;
++        data[13] = structure;
++        data[14] = record_len;
++        data
++    }
++
++    #[test]
++    fn flat_transparent_file() {
++        let data = flat_record(9, 0, 0);
++        let info = parse_file_control_parameters(&data).unwrap();
++        assert_eq!(info.structure, EfStructure::Transparent);
++        assert_eq!(info.file_id, Some(0x6f07));
++        assert_eq!(info.size, 9);
++        assert_eq!(info.record_len, 0);
++        assert_eq!(info.record_count, 0);
++    }
++
++    #[test]
++    fn flat_record_files() {
++        for (code, expected) in [(1, EfStructure::LinearFixed), (3, EfStructure::Cyclic)] {
++            let info = parse_file_control_parameters(&flat_record(90, code, 30)).unwrap();
++            assert_eq!(info.structure, expected);
++            assert_eq!(info.record_len, 30);
++            assert_eq!(info.record_count, 3);
++        }
++    }
++
++    #[test]
++    fn flat_record_limits() {
++        for data in [flat_record(90, 1, 0), flat_record(91, 1, 30), flat_record(256, 1, 1)] {
++            assert!(matches!(parse_file_control_parameters(&data), Err(SitError::Malformed(_))));
++        }
++        assert!(matches!(
++            parse_file_control_parameters(&flat_record(9, 2, 0)),
++            Err(SitError::Unsupported { .. })
++        ));
++        let mut data = flat_record(9, 0, 0);
++        data[6] = 2;
++        assert!(parse_file_control_parameters(&data).is_err());
++        assert!(parse_file_control_parameters(&data[..14]).is_err());
++    }
++
+     #[test]
+     fn rejects_a_foreign_template_and_a_truncated_one() {
+         // A 2G SIM's flat GET_RESPONSE, which this CP does not return.
