@@ -287,3 +287,15 @@ register values with PHY rails held. The cycle had zero PCI power errors.
 The modem registered again after wake. Link-down and completion-timeout
 counters stayed zero. The first wake interrupt was modem IRQ `190`.
 UFS Hibern8 exit still failed. Longer sleep and repeated cycles remain required.
+
+## Power work completion
+
+Release 13 checks the PCI power transition lock and both modem workers
+before it completes system sleep. The earlier code checked the power flag
+while physical power-off could still run. The wait remains limited to one
+second. A busy modem restores AP-active and refuses sleep. The noirq check
+preserves new wake requests. Tests compile the actual C callbacks. They
+cover incomplete workers, a busy transition, timeout, and late wake.
+COPR build [11602956](https://copr.fedorainfracloud.org/coprs/build/11602956)
+passed and published the signed RPM. Signature checks passed on the host
+and phone. The RPM is installed. Hardware validation remains required.

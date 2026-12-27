@@ -387,3 +387,13 @@ fix and table end entry. Signed COPR build
 [11602897](https://copr.fedorainfracloud.org/coprs/build/11602897) passed all
 58 package tests. Rebuild boot and userdata together. Device suspend
 validation remains required.
+
+## Power work dependencies
+
+Runtime `1.0-26` requires kernel `7.3.0-12` and modem `7.3.0-13`. These
+versions add the GS101 reference-clock control and wait for modem power
+work before sleep. COPR build
+[11602958](https://copr.fedorainfracloud.org/coprs/build/11602958) passed all
+58 package tests and published the signed RPM. The signature passed on
+the host and phone. The RPM is installed. The new kernel RAM test remains
+required. No protection limit or hardware helper changed in this release.

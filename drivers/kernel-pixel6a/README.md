@@ -95,10 +95,20 @@ Android uses this order. The earlier order stopped the PHY register clock
 before these writes. Release 11 also adds a missing end entry in the
 GS101 pre-power table. Package checks compile the actual UFS callbacks
 and PHY table. They check clock order, table bounds, reset state, and
-balanced PHY power calls. Device validation remains required.
+balanced PHY power calls. Release 11 passed RAM startup. One suspend
+cycle still reported the Hibern8 exit failure. Modem IRQ `190` caused
+early wake. Phosh, Wi-Fi gateway traffic, modem registration, and protection
+services passed after wake. No modem PCI error or kernel fault appeared
+in that cycle.
 COPR build [11602861](https://copr.fedorainfracloud.org/coprs/build/11602861)
-passed all package checks and published the signed RPMs. Device checks
-remain required.
+passed all package checks and published the signed RPMs.
+
+Release 12 adds the GS101 device reference-clock stop control. It keeps
+other SoC clock masks and the PHY register-clock bit unchanged. Dynamic
+debug can record the device reset and internal clock state at Hibern8
+entry and exit. The C tests cover both clock masks and retained bits.
+COPR build [11602955](https://copr.fedorainfracloud.org/coprs/build/11602955)
+passed and published signed RPMs. Hardware validation remains required.
 
 ## Build
 

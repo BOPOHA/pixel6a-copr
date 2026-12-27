@@ -10,13 +10,13 @@ The image builder installs signed RPMs. It needs no local firmware.
 The kernel and external drivers use version `7.3.0`.
 Their RPM release starts at `1` and increases for each package update.
 The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
-Boot support uses `1.0-2.fc45`. Runtime uses `1.0-24.fc45`.
+Boot support uses `1.0-2.fc45`. Runtime uses `1.0-26.fc45`.
 Runtime modules use `1.0-2.fc45`.
 Mesa, GTK, and GStreamer keep their upstream versions.
 Package names identify the device and function. They have no kernel
 generation suffix. Compatibility metadata replaces the old RPM names.
 
-The source and hardware settings of the stable kernel remain the same.
+The kernel ABI and tested protection limits remain unchanged.
 Earlier device tests passed boot, Phosh, touch, brightness, battery,
 Wi-Fi, Bluetooth mouse input, protected audio, and video decoding.
 On 26 December 2026, the phone was restored to stock Android. Then all
@@ -94,7 +94,20 @@ passed and published signed RPMs. Runtime `1.0-25` requires kernel release
 Display release 2 accepts disabled SysMMU identity mode only when hardware
 version reads pass. Its C checks and signed build
 [11602906](https://copr.fedorainfracloud.org/coprs/build/11602906) passed.
-Device checks remain required. Keep automatic suspend disabled.
+The kernel 11 RAM test still reported a Hibern8 exit failure and modem
+IRQ `190` early wake. The user confirmed that the screen woke before Power.
+Phosh, modem registration, gateway traffic, and protection services passed
+after wake. There was no modem PCI error or kernel fault in that cycle.
+No SysMMU control error appeared at startup or wake.
+
+Kernel 12 adds GS101 reference-clock stop control. Modem 13 checks both
+power workers and the PCI transition lock before completing sleep. Runtime
+26 requires both versions. Signed builds
+[11602955](https://copr.fedorainfracloud.org/coprs/build/11602955),
+[11602956](https://copr.fedorainfracloud.org/coprs/build/11602956), and
+[11602958](https://copr.fedorainfracloud.org/coprs/build/11602958) passed.
+The kernel and modem C tests passed. Runtime passed all 58 tests.
+Hardware validation remains required. Keep automatic suspend disabled.
 These source fixes do not yet qualify system suspend.
 
 ## Driver readiness
