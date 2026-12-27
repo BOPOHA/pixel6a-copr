@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        7%{?dist}
+Release:        8%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -350,6 +350,9 @@ python3 test-modem-files.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-8
+- Keep compact RFS state separate from stock boot inputs.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-7
 - Start the tested modem with private retained stock inputs.
 - Order file services before CP boot and SIT ModemManager.

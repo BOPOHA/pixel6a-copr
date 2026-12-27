@@ -10,7 +10,7 @@ The image builder installs signed RPMs. It needs no local firmware.
 The kernel and external drivers use version `7.3.0`.
 Their RPM release starts at `1` and increases for each package update.
 The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
-Boot support uses `1.0-2.fc45`. Runtime uses `1.0-7.fc45`.
+Boot support uses `1.0-2.fc45`. Runtime uses `1.0-8.fc45`.
 Runtime modules use `1.0-2.fc45`.
 Mesa, GTK, and GStreamer keep their upstream versions.
 Package names identify the device and function. They have no kernel
@@ -96,7 +96,7 @@ below come from earlier phone tests.
 | [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, supply control, timed MCU handshake, and one SSI receive test. | Release 5 passes GPIO checks and MCU wake on kernel release 4. SSI returns status zero and an empty header. GPIO and supply restoration and phone health pass. Missing GNSS power control blocked the earlier wake test. Firmware startup, payload receive, GNSS class, gpsd, and satellite fix remain open. Runtime release 4 runs a bounded startup check. |
 | [pixel6a-modem](drivers/pixel6a-modem/README.md) | SPI9, PCIe, CP memory, S5123 firmware boot, and SIT communication. | Partial. Kernel 8 and modem release 7 pass CP power, all seven firmware stages, PCIe endpoint binding, and real SIT replies. Release 8 adds service readiness. SIM identity, carrier selection, and roaming registration pass. Mobile data, calls, and SMS remain unqualified. |
 | [libsamsung-sit](drivers/libsamsung-sit/README.md) | Public SIT and AIMS codecs with a C interface. | Release 3 passes COPR codec and C interface tests. S5123 SIM padding and flat file metadata fixes pass live identity reads. |
-| [pixel6a-modem-tools](drivers/pixel6a-modem-tools/README.md) | Private SIT ModemManager and mm-sit-tool. | All 21 COPR tests pass. Modem detection, enable, carrier selection, and roaming registration pass. Runtime release 7 selects it through the standard service. Data, calls, and SMS remain unqualified. |
+| [pixel6a-modem-tools](drivers/pixel6a-modem-tools/README.md) | Private SIT ModemManager and mm-sit-tool. | All 21 COPR tests pass. Modem detection, enable, carrier selection, and roaming registration pass. Runtime release 8 selects it through the standard service. Data, calls, and SMS remain unqualified. |
 | [pixel6a-modem-daemon](drivers/pixel6a-modem-daemon/README.md) | Public RFS, GEMS, radio extension, and GIPC channel handlers. | COPR tests and live port startup pass. File services stay active during CP boot and network registration. Runtime starts it before the separate S5123 boot client. Data-load tests remain open. |
 
 ## Manual driver preparation

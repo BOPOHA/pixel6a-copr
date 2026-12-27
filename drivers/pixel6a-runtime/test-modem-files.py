@@ -29,11 +29,12 @@ class ModemFileTests(unittest.TestCase):
             saved.mkdir(parents=True)
             for name in ("nv_normal.bin", "nv_protected.bin"):
                 (root / name).write_bytes(b"a" * 524288)
-                (saved / name).write_bytes(b"b" * 524288)
+                (saved / name).write_bytes(b"b" * 120000)
             with patch.object(files, "ROOT", root), patch.object(files, "BASE", base):
                 files.prepare_state()
-                self.assertEqual((root / "nv_normal.bin").read_bytes(), b"b" * 524288)
-                (saved / "nv_normal.bin").write_bytes(b"x")
+                self.assertEqual((root / "nv_normal.bin").read_bytes(), b"a" * 524288)
+                self.assertEqual((saved / "nv_normal.bin").read_bytes(), b"b" * 120000)
+                (saved / "nv_normal.bin").write_bytes(b"")
                 with self.assertRaises(ValueError):
                     files.prepare_state()
 

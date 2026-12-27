@@ -92,12 +92,10 @@ def prepare_state():
                 with (ROOT / name).open("rb") as source:
                     shutil.copyfileobj(source, temporary)
             pending.replace(saved)
-        if saved.is_symlink() or not saved.is_file() or saved.stat().st_size != 524288:
+        if saved.is_symlink() or not saved.is_file() or not 0 < saved.stat().st_size <= 524288:
             raise ValueError("The private modem NV state has an invalid size or type.")
         saved.chmod(0o600)
-        # Use saved private NV changes for the next firmware boot.
-        shutil.copyfile(saved, ROOT / name)
-        (ROOT / name).chmod(0o600)
+        # RFS serves the saved state. Firmware boot uses the full stock input.
 
 
 def main():

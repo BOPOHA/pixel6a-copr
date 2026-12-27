@@ -38,7 +38,7 @@ and digital volume at 817. Calibration and protection checks remain active.
 
 ## Modem startup
 
-Release `1.0-7` starts the tested S5123 modem on kernel release 8.
+Release `1.0-8` starts the tested S5123 modem on kernel release 8.
 It requires modem release 8, the public file daemon, the SIT ModemManager,
 and SIT library release 3. The service order is:
 
@@ -52,7 +52,8 @@ and SIT library release 3. The service order is:
 
 Carrier files are cached under `/var/lib/pixel6a/modem/stock`.
 A modem image hash identifies the cache. Private NV changes stay under
-`/var/lib/pixel6a/modem/state`. Stock partitions remain read-only.
+`/var/lib/pixel6a/modem/state`. RFS serves this saved state. Firmware boot
+uses the full checked stock input. Stock partitions remain read-only.
 Fresh boot inputs stay under `/run/pixel6a-modem`. Private directories use
 mode `0700`. Private files use mode `0600`. No private data enters the RPM.
 
