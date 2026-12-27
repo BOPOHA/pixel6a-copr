@@ -10,13 +10,15 @@ static bool enable;
 module_param(enable, bool, 0400);
 MODULE_PARM_DESC(enable, "Allow the manual clock read test");
 
-static unsigned long rates[3], rounded_24m[3], rounded_19m2[3];
-static unsigned long parents_24m[3], parents_19m2[3];
+static unsigned long rates[4], rounded_24m[4], rounded_19m2[4], rounded_26m[4];
+static unsigned long parents_24m[4], parents_19m2[4], parents_26m[4];
 module_param_array(rates, ulong, NULL, 0400);
 module_param_array(rounded_24m, ulong, NULL, 0400);
 module_param_array(rounded_19m2, ulong, NULL, 0400);
+module_param_array(rounded_26m, ulong, NULL, 0400);
 module_param_array(parents_24m, ulong, NULL, 0400);
 module_param_array(parents_19m2, ulong, NULL, 0400);
+module_param_array(parents_26m, ulong, NULL, 0400);
 
 static int read_clock(struct device_node *node, unsigned int index)
 {
@@ -48,8 +50,14 @@ static int read_clock(struct device_node *node, unsigned int index)
 		goto put_output;
 	}
 	rounded_19m2[index] = rounded;
-	pr_info("pixel6a-camera-clock: CIS%u rate=%lu round24M=%lu round19M2=%lu\n",
-		index, rates[index], rounded_24m[index], rounded_19m2[index]);
+	rounded = clk_round_rate(output, 26000000);
+	if (rounded < 0) {
+		ret = rounded;
+		goto put_output;
+	}
+	rounded_26m[index] = rounded;
+	pr_info("pixel6a-camera-clock: CIS%u rate=%lu round24M=%lu round19M2=%lu round26M=%lu\n",
+		index, rates[index], rounded_24m[index], rounded_19m2[index], rounded_26m[index]);
 
 	args.args[0] = CLK_MOUT_CMU_CIS_CLK0 + index;
 	mux = of_clk_get_from_provider(&args);
@@ -72,7 +80,7 @@ static int read_clock(struct device_node *node, unsigned int index)
 		pr_info("pixel6a-camera-clock: CIS%u selected=%s rate=%lu\n",
 			index, clk_hw_get_name(parent), clk_hw_get_rate(parent));
 	for (n = 0; n < 8; n++) {
-		unsigned long rate, div24 = 0, div19 = 0;
+		unsigned long rate, div24 = 0, div19 = 0, div26 = 0;
 
 		parent = clk_hw_get_parent_by_index(hardware, n);
 		if (!parent)
@@ -86,11 +94,15 @@ static int read_clock(struct device_node *node, unsigned int index)
 			div19 = rate / 19200000;
 			parents_19m2[index] |= BIT(n);
 		}
-		pr_info("pixel6a-camera-clock: CIS%u parent%u=%s rate=%lu div24=%lu div19=%lu\n",
-			index, n, clk_hw_get_name(parent), rate, div24, div19);
+		if (rate && !(rate % 26000000) && rate / 26000000 <= 32) {
+			div26 = rate / 26000000;
+			parents_26m[index] |= BIT(n);
+		}
+		pr_info("pixel6a-camera-clock: CIS%u parent%u=%s rate=%lu div24=%lu div19=%lu div26=%lu\n",
+			index, n, clk_hw_get_name(parent), rate, div24, div19, div26);
 	}
-	pr_info("pixel6a-camera-clock: CIS%u exact24_mask=0x%lx exact19_mask=0x%lx\n",
-		index, parents_24m[index], parents_19m2[index]);
+	pr_info("pixel6a-camera-clock: CIS%u exact24_mask=0x%lx exact19_mask=0x%lx exact26_mask=0x%lx\n",
+		index, parents_24m[index], parents_19m2[index], parents_26m[index]);
 put_mux:
 	clk_put(mux);
 put_output:

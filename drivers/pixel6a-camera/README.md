@@ -28,8 +28,8 @@ No firmware or calibration data is included.
 
 ## Clock test
 
-`pixel6a_camera_clock` reads CIS_CLK0, CIS_CLK1, and CIS_CLK2.
-It reports the current rates, the rounded 24 MHz and 19.2 MHz rates,
+`pixel6a_camera_clock` reads CIS_CLK0 through CIS_CLK3.
+It reports the current rates, the rounded 24 MHz, 19.2 MHz, and 26 MHz rates,
 and the current parent rates. It does not prepare, enable, or change a
 clock. It does not change a PLL.
 
@@ -94,15 +94,20 @@ and capture remain open. Do not add automatic startup from these tests.
 
 ## Exact clock parent checks
 
-Release 2 reports the selected parent and all eight parent rates for each
+Release 3 reports the selected parent and all eight parent rates for each
 CIS output. The checked divider has values 1 through 32. `parents_24m`
-and `parents_19m2` are parent bit masks. A set bit means that the current
+`parents_19m2`, and `parents_26m` are parent bit masks. A set bit means that the current
 parent rate divided by an integer in that range gives the exact requested
 frequency. Zero means that none of the current parent rates can provide it.
 These are arithmetic choices. They do not prove physical clock output.
 
 The test does not change a clock parent, rate, divider, gate, or PLL.
 It does not power a sensor. Shared PLL changes remain blocked until their
-memory, CORE, and firmware users are checked. Use the signed release 2 RPM
+memory, CORE, and firmware users are checked. Use the signed release 3 RPM
 with matching kernel release 5 and an independent recovery timer.
 COPR build and phone tests remain for this release.
+
+The pinned stock Device Tree selects CIS_CLK3 at 26 MHz for rear IMX363,
+CIS_CLK0 at 24 MHz for rear IMX386, and CIS_CLK1 at 24 MHz for front IMX355.
+The audit includes CIS_CLK2 to keep the earlier baseline. It makes no
+sensor or clock change. Sensor power and capture remain separate stages.

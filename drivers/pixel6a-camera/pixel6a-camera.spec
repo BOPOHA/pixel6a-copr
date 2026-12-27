@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-camera
 Version:        7.3.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Manual camera clock and PMIC tests for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -27,7 +27,7 @@ Requires:       pixel6a-camera-gpio = 7.3.0-1%{?dist}
 Requires:       kmod
 
 %description
-Manual Bluejay camera preparation modules. The clock module reads three
+Manual Bluejay camera preparation modules. The clock module reads four
 camera clocks and their parents. The PMIC module uses the stock GPIO
 sequence, reads PMIC registers, and switches PMIC power off before it
 returns. It does not write sensor, LDO, or OTP registers. Neither module
@@ -69,6 +69,9 @@ done
 %{_prefix}/lib/modprobe.d/pixel6a-camera.conf
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-3
+- Include CIS_CLK3 and the rear IMX363 26 MHz requirement.
+- Keep the audit read-only and sensor power off.
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-2
 - Report exact camera clock choices from the existing parent rates.
 - Keep shared PLLs, clock parents, and rates unchanged.
