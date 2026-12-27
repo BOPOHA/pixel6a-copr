@@ -11,6 +11,7 @@ Source0:        https://github.com/akita-hwe/exynos-modem/archive/%{commit}.tar.
 Source1:        https://crates.io/api/v1/crates/binrw/0.15.1/download#/binrw-0.15.1.crate
 Source2:        https://crates.io/api/v1/crates/binrw_derive/0.15.1/download#/binrw_derive-0.15.1.crate
 Source3:        COPYING
+Source5:        BINRW-LICENSE
 Source4:        https://crates.io/api/v1/crates/array-init/2.1.0/download#/array-init-2.1.0.crate
 BuildRequires:  cargo-rpm-macros
 BuildRequires:  rust
@@ -51,6 +52,7 @@ tar -xf %{SOURCE1}
 tar -xf %{SOURCE2}
 tar -xf %{SOURCE4}
 cp %{SOURCE3} COPYING
+cp %{SOURCE5} BINRW-LICENSE
 python3 - <<'PYTHON'
 from pathlib import Path
 import re
@@ -89,7 +91,7 @@ sed -e 's|@prefix@|%{_prefix}|g' -e 's|@version@|%{version}|g' \
 %cargo_test
 
 %files
-%license COPYING binrw-0.15.1/LICENSE binrw_derive-0.15.1/LICENSE array-init-2.1.0/LICENSE-MIT
+%license COPYING BINRW-LICENSE array-init-2.1.0/LICENSE-MIT
 %{_libdir}/libsamsung_sit_ffi.so.0
 
 %files devel
