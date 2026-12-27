@@ -10,7 +10,7 @@ The image builder installs signed RPMs. It needs no local firmware.
 The kernel and external drivers use version `7.3.0`.
 Their RPM release starts at `1` and increases for each package update.
 The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
-Boot support uses `1.0-2.fc45`. Runtime uses `1.0-9.fc45`.
+Boot support uses `1.0-2.fc45`. Runtime uses `1.0-11.fc45`.
 Runtime modules use `1.0-2.fc45`.
 Mesa, GTK, and GStreamer keep their upstream versions.
 Package names identify the device and function. They have no kernel
@@ -94,9 +94,9 @@ below come from earlier phone tests.
 | [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | Manual S2MPG10 snapshots, stock read latch, and a read-only RTC class interface. | Read-only class tests passed twice on kernel release 5 with RTC release 2. Runtime release 5 starts the interface after normal reboot. Sysfs and ioctls agree. Phone health checks pass. Time setting, alarms, backup power, and boot time policy remain open. |
 | [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | Manual CS40L26A identification, native force feedback, and retained firmware extraction. | Manual tests passed with release 8. The user felt the 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. Automatic startup, desktop feedback, full output gain, and suspend remain open. |
 | [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, supply control, timed MCU handshake, and one SSI receive test. | Release 5 passes GPIO checks and MCU wake on kernel release 4. SSI returns status zero and an empty header. GPIO and supply restoration and phone health pass. Missing GNSS power control blocked the earlier wake test. Firmware startup, payload receive, GNSS class, gpsd, and satellite fix remain open. Runtime release 4 runs a bounded startup check. |
-| [pixel6a-modem](drivers/pixel6a-modem/README.md) | SPI9, PCIe, CP memory, S5123 firmware boot, and SIT communication. | Partial. Kernel 8 and modem release 7 pass CP power, all seven firmware stages, PCIe endpoint binding, and real SIT replies. Release 8 adds service readiness. SIM identity, carrier selection, and roaming registration pass. Mobile data, calls, and SMS remain unqualified. |
+| [pixel6a-modem](drivers/pixel6a-modem/README.md) | SPI9, PCIe, CP memory, S5123 firmware boot, SIT communication, and packet queues. | Partial. Kernel 8 passes CP boot. SIM identity and operator reads, carrier selection, home LTE registration, and SMS sending and reception pass. Release 10 passes modem-bound LTE DNS and HTTPS with native packet queues. Calls, IMS, 2G packet service, and long-term stability remain open. |
 | [libsamsung-sit](drivers/libsamsung-sit/README.md) | Public SIT and AIMS codecs with a C interface. | Release 3 passes COPR codec and C interface tests. S5123 SIM padding and flat file metadata fixes pass live identity reads. |
-| [pixel6a-modem-tools](drivers/pixel6a-modem-tools/README.md) | Private SIT ModemManager and mm-sit-tool. | All 21 COPR tests pass. Modem detection, enable, carrier selection, and roaming registration pass. Runtime release 9 selects it through the standard service. Data, calls, and SMS remain unqualified. |
+| [pixel6a-modem-tools](drivers/pixel6a-modem-tools/README.md) | Private SIT ModemManager and mm-sit-tool. | All 21 COPR tests pass. Modem detection, enable, carrier selection, home LTE registration, and SMS sending and reception pass. Runtime release 11 selects it through the standard service. LTE DNS and HTTPS pass. Calls and IMS remain open. |
 | [pixel6a-modem-daemon](drivers/pixel6a-modem-daemon/README.md) | Public RFS, GEMS, radio extension, and GIPC channel handlers. | COPR tests and live port startup pass. File services stay active during CP boot and network registration. Runtime starts it before the separate S5123 boot client. Data-load tests remain open. |
 
 ## Manual driver preparation
@@ -470,3 +470,23 @@ PCIe channel 0 resources, and CP memory nodes. SPI9 activation and cleanup
 need a separate test. Protected CP control, authenticated boot, mailbox,
 DMA queues, WWAN ports, calls, and mobile data remain open. No automatic
 modem startup or image dependency was added.
+
+## LTE and SMS checks
+
+Modem `7.3.0-10` passes signed COPR build
+[11602049](https://copr.fedorainfracloud.org/coprs/build/11602049/). Runtime
+`1.0-11` passes all 50 tests in build
+[11602035](https://copr.fedorainfracloud.org/coprs/build/11602035/). Both RPMs
+are installed on the phone. Normal reboot passes modem startup, Phosh, SSH,
+CPU protection, protected audio, charge policy, and slot confirmation.
+
+The home LTE connection passes a carrier DNS query and HTTPS status 204
+through the modem interface. The successful test uses 9,215 interface bytes.
+No speed test was run. SMS sending passes and the recipient confirmed
+delivery. Three replies arrived from the same recipient. One contains the
+original test text. Private phone numbers and message records stay on the phone.
+
+The first APN change can cause the CP to register again. A second connection
+passed. The private phone profile uses manual connection and metered data.
+The image has no carrier-specific profile. Calls, IMS, 2G packet service,
+and long-term stability remain open.

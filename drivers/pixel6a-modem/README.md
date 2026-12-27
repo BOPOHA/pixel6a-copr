@@ -247,4 +247,10 @@ Bluejay uses separate shared memory queues for packet upload and download.
 The build enables `CONFIG_CP_PKTPROC` and `CONFIG_CP_PKTPROC_UL`.
 Control messages use separate queues. CP boot, SMS, and data bearer setup
 can pass without these packet paths. The driver keeps the stock packet
-memory layout. It does not use DIT, a new IOMMU path, or throughput tests.
+memory layout. DIT and the optional IOMMU path stay disabled.
+
+Release 10 passes the signed COPR build and a normal phone reboot. LTE DNS
+and HTTPS pass through the modem interface. SMS sending and reception pass.
+The successful internet check used 9,215 interface bytes. No speed test was
+run. The first APN change can cause a new registration and need a second
+connection. Calls, IMS, 2G packet service, and long-term stability remain open.
