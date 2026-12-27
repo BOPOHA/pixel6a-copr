@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-gnss
 Version:        7.3.0
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Manual Pixel 6a gnss preparation tests
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -68,6 +68,10 @@ done
 %{_prefix}/lib/modprobe.d/pixel6a-gnss.conf
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-5
+- Enable the three checked GNSS supplies only for manual wake tests.
+- Check supply voltages and restore supply state after each test.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-4
 - Wait 250 ms after standby release, as stock GPS settings require.
 - Check the driven GPIO values before the MCU handshake.

@@ -64,12 +64,16 @@ rmmod pixel6a_gnss
 ```
 
 It requires MCU request low, standby asserted, and both response lines
-set as inputs. It first drives standby asserted, then releases it and raises MCU request.
+set as inputs. It first drives standby asserted and enables the three
+checked GNSS supplies. It then releases standby and raises MCU request.
 Stock GPS settings require a 250 ms delay after standby release. The test
 waits for that delay and checks both driven GPIO values. It polls MCU
 response at most 100 times, with a 500 ms deadline. It retries
 MCU request after each 20 failed polls, as the Google driver does.
-It restores GPIO directions and output values on success and on error.
+It restores GPIO directions, output values, and supply state on success
+and on error. The supply checks reject missing or dummy regulators and
+voltages other than the checked 1.2 V core and 1.8 V RF and auxiliary
+settings. No voltage setting is changed.
 
 Only after the handshake, run the separate receive test:
 
@@ -129,3 +133,13 @@ driven GPIO directions and values. Stock LHD names the retained
 `/vendor/firmware/SensorHub.patch` file. It is 336212 bytes. No firmware
 was loaded or included in this package. Native firmware startup and a
 satellite fix remain separate work.
+
+Release 4 passed GPIO reads and output readback. MCU wake still returned
+ETIMEDOUT after 100 polls and four retries. All three native GNSS supplies
+were disabled. Google keeps S2MPG11 LDO9S, LDO10S, and LDO11S always on.
+They supply GNSS core, RF, and auxiliary power. Release 5 obtains the
+corresponding native regulators by their checked Bluejay names and adds
+one enable reference for each manual wake test. It removes only those
+references after GPIO restoration and checks the saved enable states.
+The read-only GPIO test does not change supply state. No startup service
+or firmware loader was added.

@@ -6,6 +6,7 @@
 #include <linux/ktime.h>
 #include <linux/module.h>
 #include <linux/of.h>
+#include <linux/regulator/consumer.h>
 #include <linux/slab.h>
 #include <linux/spi/spi.h>
 
@@ -26,6 +27,69 @@ module_param(status, uint, 0400);
 module_param(announced, uint, 0400);
 module_param(received, uint, 0400);
 module_param_array(payload, uint, NULL, 0400);
+
+struct gnss_supplies {
+	struct regulator *lines[3];
+	int state[3];
+	bool enabled[3];
+};
+
+static int enable_supplies(struct device *device, struct gnss_supplies *supplies)
+{
+	const char * const names[] = { "vdd_gnss", "vdd_gnss_rf", "vdd_gnss_aux" };
+	const int voltage[] = { 1200000, 1800000, 1800000 };
+	unsigned int index;
+	int ret;
+
+	/* Use the checked Bluejay regulator names. Never use a dummy supply. */
+	for (index = 0; index < ARRAY_SIZE(names); index++) {
+		supplies->lines[index] = regulator_get_optional(device, names[index]);
+		if (IS_ERR(supplies->lines[index])) {
+			ret = PTR_ERR(supplies->lines[index]);
+			supplies->lines[index] = NULL;
+			return ret;
+		}
+		supplies->state[index] = regulator_is_enabled(supplies->lines[index]);
+		ret = regulator_get_voltage(supplies->lines[index]);
+		pr_info("pixel6a-gnss: supply %s enabled=%d voltage=%d\n",
+			names[index], supplies->state[index], ret);
+		if (supplies->state[index] < 0 || ret != voltage[index])
+			return supplies->state[index] < 0 ? supplies->state[index] :
+				ret < 0 ? ret : -EINVAL;
+	}
+	for (index = 0; index < ARRAY_SIZE(names); index++) {
+		ret = regulator_enable(supplies->lines[index]);
+		if (ret)
+			return ret;
+		supplies->enabled[index] = true;
+		ret = regulator_is_enabled(supplies->lines[index]);
+		pr_info("pixel6a-gnss: armed supply %s enabled=%d\n", names[index], ret);
+		if (ret != 1)
+			return ret < 0 ? ret : -EIO;
+	}
+	return 0;
+}
+
+static int restore_supplies(struct gnss_supplies *supplies)
+{
+	int index, ret = 0, error;
+
+	for (index = ARRAY_SIZE(supplies->lines) - 1; index >= 0; index--) {
+		if (!supplies->lines[index])
+			continue;
+		if (supplies->enabled[index]) {
+			error = regulator_disable(supplies->lines[index]);
+			if (error && !ret)
+				ret = error;
+			if (regulator_is_enabled(supplies->lines[index]) != supplies->state[index] && !ret)
+				ret = -EIO;
+		}
+		regulator_put(supplies->lines[index]);
+		supplies->lines[index] = NULL;
+	}
+	pr_info("pixel6a-gnss: supply restoration result=%d\n", ret);
+	return ret;
+}
 
 static int read_frame(struct spi_device *spi)
 {
@@ -82,6 +146,7 @@ static int __init pixel6a_gnss_init(void)
 {
 	const char * const names[] = { "mcu-req", "nstandby", "mcu-resp", "host-req" };
 	struct gpio_desc *lines[4] = { };
+	struct gnss_supplies supplies = { };
 	struct device_node *node;
 	struct device *device;
 	struct spi_device *spi;
@@ -146,6 +211,9 @@ static int __init pixel6a_gnss_init(void)
 		if (ret)
 			goto restore_lines;
 		output[1] = true;
+		ret = enable_supplies(device, &supplies);
+		if (ret)
+			goto restore_lines;
 		/* Use the stock asserted standby state before release. */
 		usleep_range(1000, 2000);
 		gpiod_set_value_cansleep(lines[1], 0);
@@ -207,6 +275,12 @@ restore_lines:
 		    (!directions[index] &&
 		     gpiod_get_value_cansleep(lines[index]) != values[index]))
 			restore_ret = restore_ret ? restore_ret : -EIO;
+	}
+	if (wake) {
+		int error = restore_supplies(&supplies);
+
+		if (error && !restore_ret)
+			restore_ret = error;
 	}
 	restored = !restore_ret;
 	if (!ret && restore_ret)
