@@ -1,9 +1,9 @@
 # Pixel 6a vibration preparation
 
-This package provides a manual CS40L26A controller test for
-`7.3.0-pixel6a.fc45.aarch64`. It does not start a vibration.
-It has no startup service. Release 3 also supplies a separate native
-CS40L26 test driver. That driver loads stock firmware only after explicit
+This package provides manual CS40L26A controller and force-feedback tests
+for `7.3.0-pixel6a.fc45.aarch64`. It has no startup service.
+The identification module does not start a vibration. A separate native
+CS40L26 test driver can send a bounded effect after explicit loading. That driver loads stock firmware only after explicit
 loading and creation of its test node.
 
 ## Source
@@ -66,16 +66,17 @@ exact stable kernel development files. Its kernel version and empty device
 aliases passed. The first device test found an adapter lock deadlock.
 Release 2 gets the adapter after the I2C scan releases its lock.
 The repeated device test returned EOPNOTSUPP at the GPIO direction check.
-The native Samsung GPIO driver has no direction-read handler.
+The original Samsung GPIO driver has no direction-read handler.
+Kernel release 3 adds direction reads for GS101 PERIC banks.
+Kernel release 2 failed during a GSA register read. Do not use it.
 No reset or identification started. No startup setting was added.
 
 This is controller preparation, not a force-feedback driver.
-Waveforms, stock firmware extraction, actuator limits, and physical
-vibration tests remain open. The stable kernel has `CONFIG_INPUT_FF_MEMLESS`
+Native firmware startup, cleanup, and physical vibration tests remain open. The stable kernel has `CONFIG_INPUT_FF_MEMLESS`
 disabled. CS40L25A and CS40L50 are different controllers. Do not use
 their drivers for Bluejay. The stock Bluejay limits are 10 V boost,
 4 A peak current, 170 Hz default resonance, and 13 ohms default load.
-These values are source references, not permission to drive the actuator.
+The native manual driver uses these limits. Keep the bounded test gain.
 Keep all proprietary firmware out of Git and COPR.
 
 
@@ -94,8 +95,10 @@ The test node checks GPIO ownership and starting state. It restores that
 state when the node is removed. The driver asserts reset during cleanup.
 The stock protection code keeps the Bluejay boost and current limits.
 
-This is a manual test path. Compilation, firmware startup, output, and
-cleanup need device tests before automatic startup is added.
+This is a manual test path. COPR build 11598867 compiled and linked all
+three modules. The kernel version and empty device aliases passed.
+Firmware startup, output, and cleanup need device tests before automatic
+startup is added. Stock firmware extraction passed on the phone.
 The builder does not install this test RPM in userdata.
 
 The manual extraction tool reads retained vendor through the runtime
@@ -104,7 +107,8 @@ The manual extraction tool reads retained vendor through the runtime
 stamp and file checks. The super partition stays read-only.
 No proprietary firmware is included in Git, COPR, or builder inputs.
 
-After identification passes with kernel release `7.3.0-2`, use a separate
+Release 4 requires corrected kernel release `7.3.0-3` or later.
+After identification passes with that kernel, use a separate
 180-second recovery timer and keep SSH and protection services active:
 
 ```sh

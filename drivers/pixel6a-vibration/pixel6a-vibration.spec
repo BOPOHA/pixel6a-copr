@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-vibration
 Version:        7.3.0
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Manual Pixel 6a CS40L26 vibration tests
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -38,7 +38,7 @@ BuildRequires:  python3
 BuildRequires:  dtc
 Requires:       kernel-pixel6a-uname-r = %{kver}
 Requires:       kmod
-Requires:       kernel-pixel6a >= 7.3.0-2
+Requires:       kernel-pixel6a >= 7.3.0-3
 Requires:       pixel6a-runtime >= 1.0-3
 Requires:       python3
 Requires:       e2fsprogs
@@ -91,6 +91,9 @@ done
 %{_libexecdir}/pixel6a/extract-vibration-firmware.py
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-4
+- Require the corrected PERIC GPIO direction handler.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-3
 - Add manual stock CS40L26 driver and retained firmware extraction.
 - Limit initial force-feedback output to ten percent and 100 ms.
