@@ -134,7 +134,7 @@ def boot():
         command(fd, 0xa400, 0xc400)
         ioctl(fd, 0x23)
         print('CP normal boot passed.', flush=True)
-    sit = os.open('/dev/umts_ipc', os.O_RDWR | os.O_NONBLOCK)
+    sit = os.open('/dev/umts_ipc0', os.O_RDWR | os.O_NONBLOCK)
     query(sit, 0x0901, 1)
     query(sit, 0x0200, 2)
     print('The modem passed real firmware and SIM-status communication.', flush=True)
