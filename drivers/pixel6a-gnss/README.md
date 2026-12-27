@@ -143,3 +143,22 @@ one enable reference for each manual wake test. It removes only those
 references after GPIO restoration and checks the saved enable states.
 The read-only GPIO test does not change supply state. No startup service
 or firmware loader was added.
+
+## Release 5 device tests
+
+COPR build 11600623 passed. RPM signatures passed on the host and phone.
+The manual tests used kernel release 4 in RAM. GPIO reads passed. MCU wake
+passed on the first poll with the three supplies enabled. This confirms
+that missing GNSS power control blocked the earlier wake tests.
+
+The separate SSI test passed its handshake and read a header with status
+zero and length zero. No payload was received. No firmware or application
+command was sent. This checks the manual transport path. It does not prove
+firmware startup or satellite reception.
+
+GPIO directions, output values, and supply enable states were restored.
+The three supplies returned to disabled. Both modules were removed. USI5,
+I2C5, UART5, and SPI5 returned to disabled. SSH, Phosh, CPU protection,
+charge policy, and protected audio stayed active. The recovery timer was
+stopped after those checks. Manual overlay removal still logs property
+memory leak warnings. No automatic startup was added.

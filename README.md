@@ -91,8 +91,8 @@ below come from earlier phone tests.
 | [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Registration passed with all outputs off. Camera supply control needs device tests. |
 | [pixel6a-camera](drivers/pixel6a-camera/README.md) | Manual camera clock reads and the stock PMIC GPIO sequence. | Partial. PMIC power and restoration passed. CIS clocks read 24.576 MHz. Correct sensor clocks, supply mapping, CSI, ISP, and capture remain open. |
 | [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | Manual S2MPG10 RTC snapshots and a separate stock read latch test. | Partial. Valid snapshots and advancing time passed with the stock read latch. RTC class, boot time, time setting, alarms, and backup power remain open. |
-| [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | Manual CS40L26A identification and a separate reset test. | Blocked. Release 2 fixes the adapter lock error. GPIO direction reads return EOPNOTSUPP. Reset and identification did not start. Firmware, protected output, and force feedback remain open. |
-| [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, timed MCU handshake, and one SSI receive test. | Blocked. The SPI5 test node loads and unloads. GPIO direction reads return EOPNOTSUPP. Handshake and receive were skipped. GNSS class, firmware, and satellite fix remain open. |
+| [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | Manual CS40L26A identification, native force feedback, and retained firmware extraction. | Manual tests passed with release 8. The user felt the 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. Automatic startup, desktop feedback, full output gain, and suspend remain open. |
+| [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, supply control, timed MCU handshake, and one SSI receive test. | Release 5 passes GPIO checks and MCU wake on kernel release 4. SSI returns status zero and an empty header. GPIO and supply restoration and phone health pass. Missing GNSS power control blocked the earlier wake test. Firmware startup, payload receive, GNSS class, gpsd, and satellite fix remain open. No automatic startup is enabled. |
 | [pixel6a-modem](drivers/pixel6a-modem/README.md) | Manual checks of an existing S5100 PCIe endpoint and a codec for one complete SIT frame. | Blocked. The synthetic SIT codec passes. Controller, CP interface, and endpoint are absent. Authenticated boot, mailbox, DMA, and WWAN remain open. |
 
 ## Manual driver preparation
@@ -240,3 +240,87 @@ configuration, specs, and documentation. Kernel patches use GPL-2.0-only.
 New Device Tree files can use GPL-2.0-only OR MIT. Imported source keeps
 its original license headers. Do not change existing GPL-only licenses.
 Do not commit proprietary firmware, calibration data, or SSH keys.
+
+## Vibration kernel and firmware tests
+
+On 27 December 2026, [kernel build 11598885](https://copr.fedorainfracloud.org/coprs/build/11598885)
+produced `kernel-pixel6a-7.3.0-3.fc45`.
+[Vibration build 11600495](https://copr.fedorainfracloud.org/coprs/build/11600495)
+produced `pixel6a-vibration-7.3.0-8.fc45`. Both signed RPMs are installed
+on the test phone. Their signatures and module lookup passed.
+
+Kernel release 2 caused an early SError when the GPIO direction callback
+read a GSA register during GPIO registration. Release 3 enables direction
+reads only for GS101 PERIC banks. The failed release 2 build was removed.
+Release 3 also rebuilds the module index after a kernel RPM upgrade.
+The kernel ABI and configuration remain unchanged.
+The corrected kernel reached Fedora and Phosh in the Fastboot RAM test.
+The installed boot partition remains unchanged. Its boot-slot confirmation
+check rejects the different installed kernel during this RAM test.
+
+The manual reset test read CS40L26A revision A1 and global output disabled.
+Reset was already released at the start. Release 5 asserts it first and
+restores the saved GPIO state after identification.
+
+Native firmware startup first timed out during a 4096-byte I2C write.
+The controller uses its 100 kHz default and a 100 ms timeout.
+Release 7 sets firmware write chunks to 128 bytes in `CL_DSP_MAX_WLEN`.
+Stock firmware 7.2.81, the input device, and 14 RAM waveforms then started.
+One 50 ms standard rumble upload, play, stop, and erase sequence completed
+at no more than ten percent gain. Heartbeat advanced and vibration state
+returned to idle. No output error was logged.
+
+Driver removal restored the GPIO state. Managed IRQ release logged power
+management error -13. Release 8 removes requested IRQ handlers and the
+regmap IRQ chip before power management teardown. The repeated release 8
+test passed without IRQ cleanup errors. A second startup and removal test
+also passed without another output pulse. The user felt the 100 ms pulse.
+Upload, play, stop, erase, and GPIO restoration passed. SSH, Phosh, CPU
+protection, charge policy, and protected audio remained active. The independent recovery timer
+was stopped after the health checks. Stock extraction kept `super` read-only.
+No proprietary firmware entered Git or COPR. No automatic vibration startup
+was added. Normal startup, desktop feedback, full output gain, and suspend
+remain untested.
+
+## GNSS preflight and stock interface
+
+The repeated GPIO check on 27 December 2026 reached GPA6 host request.
+Kernel release 3 has no direction-read handler there. It stopped before
+wake and receive. The test modules were removed. All four controller
+nodes returned to disabled. Phone protection and Phosh checks passed.
+Kernel release 4 adds only GPA6 to the existing PERIC direction-read scope.
+GSA stays excluded. GNSS release 2 requires the corrected kernel and logs
+each GPIO direction and logical value. Its signed COPR build passed.
+Both signed builds passed: kernel [11600512](https://copr.fedorainfracloud.org/coprs/build/11600512)
+and GNSS [11600513](https://copr.fedorainfracloud.org/coprs/build/11600513).
+Both RPM signatures passed on the phone. The rootless boot image and
+Fastboot RAM test passed. The running kernel build ID matches the installed
+image. All four GPIO direction reads passed. MCU wake returned ETIMEDOUT.
+The test removed its modules and restored all four controller nodes.
+Phone protection and Phosh remained active. The installed boot partition
+remains unchanged.
+
+GNSS release 4 also passed its signed COPR build
+[11600598](https://copr.fedorainfracloud.org/coprs/build/11600598). It passed
+GPIO reads and output readback, but wake timed out after 100 polls and
+four retries. Stock wiring, SPI feedback delay, and the 250 ms startup
+delay are confirmed. The three native GNSS supplies are disabled. Google
+keeps the corresponding S2MPG11 LDO9S, LDO10S, and LDO11S supplies on.
+Release 5 adds checked manual supply control and saved-state checks. Its signed
+COPR build [11600623](https://copr.fedorainfracloud.org/coprs/build/11600623)
+passed. Its signatures passed on the host and phone. It is installed.
+MCU wake passed on the first poll after the supplies were enabled. This
+confirms that missing GNSS power control blocked wake. The separate SSI
+test passed its handshake and read a header with status zero and length
+zero. No payload was received. No firmware or application command was sent.
+
+GPIO state and all three supply enable states were restored. The supplies
+returned to disabled. Both modules were removed, and all four controller
+nodes returned to disabled. Phone protection and Phosh stayed active.
+The recovery timer was stopped. Manual overlay removal still logs property
+memory leak warnings. No automatic GNSS startup was added.
+
+A read-only stock inventory found Android LHD, gpsd, and GNSS HAL files.
+Google uses the BBD transport with those Android services. The native Linux
+GNSS class, firmware startup, and satellite fix need separate work.
+No firmware or location data was copied into Git or COPR.
