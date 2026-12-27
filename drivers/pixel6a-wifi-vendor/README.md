@@ -35,8 +35,20 @@ The DHD firmware suspend request and endpoint D3hot state remain active.
 Deep suspend and the modem channel keep their previous behavior.
 The kernel ABI and exported module interface are unchanged.
 The release 4 test build was stopped before device testing.
-Release 5 needs repeat suspend tests on the phone. Do not mark it ready
-from a successful RPM build alone. Power use during sleep needs a test.
+Signed COPR build [11602587](https://copr.fedorainfracloud.org/coprs/build/11602587)
+passed. The exact kernel ABI check and project signature check passed.
+The first device cycle passed with the modem enabled. Wi-Fi reconnected,
+and three small gateway packets passed. The Wi-Fi saved-state warning
+and root-port power error were absent. The modem root-port and UFS
+resume errors remained. The second cycle is waiting for the Power button.
+Do not mark repeat suspend ready from one cycle. Sleep power use needs a test.
+
+The phone initially used a clock value before the new RPM signature.
+This stopped RPM verification during Wi-Fi startup. Setting the correct
+clock and updating `/usr/lib/clock-epoch` restored verified startup.
+Runtime release 21 requires this Wi-Fi release and updates the existing
+clock floor after a verified runtime upgrade. Fresh image builds set the
+clock floor after package installation.
 
 ## Manual modem controller test
 
