@@ -1,7 +1,8 @@
 # Pixel 6a RTC preparation
 
 This package provides a manual S2MPG10 RTC test for
-`7.3.0-pixel6a.fc45.aarch64`. It has no startup service.
+`7.3.0-pixel6a.fc45.aarch64`. The driver RPM has no startup service. Runtime release 5 owns the optional
+read-only startup policy.
 It does not set the system clock, hardware time, alarms, or reset controls.
 
 ## Source
@@ -114,3 +115,9 @@ The return to normal boot passed. The kernel build ID matched the installed
 image. GNSS startup ran automatically and passed. Phosh, protected audio,
 CPU protection, and charge policy were active. No system services failed.
 No RTC class device, test module, or recovery timer remained.
+
+Runtime release 5 now supplies the read-only startup policy. It requires
+this release and kernel release 5. The manual class tests above qualify
+only time reads. RTC time setting, alarms, backup power, and system clock
+policy remain open. The runtime service requires its own normal reboot
+test before persistence is qualified.

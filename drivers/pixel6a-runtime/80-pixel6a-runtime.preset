@@ -18,3 +18,4 @@ enable pixel6a-media-keys.service
 enable pixel6a-nfc-setup.service
 enable pixel6a-wifi-setup.service
 enable pixel6a-mfc.service
+enable pixel6a-rtc-setup.service

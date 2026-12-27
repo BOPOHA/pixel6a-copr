@@ -195,3 +195,19 @@ on the host and phone. The startup check passed when enabled and ran
 automatically after a normal reboot with kernel release 4 installed in
 `boot_a`. Phosh and protection services started. No system services failed.
 No test modules or recovery timer remained.
+
+## Persistent read-only RTC interface
+
+Runtime release 5 requires kernel release 5 and RTC release 2.
+The RPM owns `pixel6a-rtc-setup.service`, its helper, and its preset.
+The service checks the running kernel build ID before loading the module.
+It requires valid advancing RTC samples and compares read-only ioctls with
+sysfs time. It then keeps the module loaded and `/dev/rtc0` available.
+The helper accepts a repeated start only if the same checked interface is
+already present. A failed first start removes its module when possible.
+
+The service does not set the system clock, hardware time, or alarms.
+Kernel hardware-to-system reads, system-to-hardware writes, and update IRQ
+emulation remain disabled. Runtime release 5 also checks each GNSS
+protection service separately. All 47 local runtime tests passed.
+COPR build and normal reboot tests remain for this runtime release.

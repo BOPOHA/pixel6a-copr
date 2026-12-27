@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 # Maintainer: Anatolii Vorona <vorona.tolik@gmail.com>
 %global debug_package %{nil}
-%global runtime_units pixel6a-boot-success.service pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-gnss-check.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
+%global runtime_units pixel6a-boot-success.service pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-gnss-check.service pixel6a-rtc-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -81,6 +81,10 @@ Source68:       gnss-check.sh
 Source69:       pixel6a-gnss-check.service
 Source70:       running-kernel.py
 Source71:       test-running-kernel.py
+Source72:       rtc-setup.sh
+Source73:       pixel6a-rtc-setup.service
+Source74:       rtc-check.py
+Source75:       test-rtc-check.py
 BuildRequires:  python3
 BuildRequires:  bash
 BuildRequires:  systemd-rpm-macros
@@ -123,11 +127,13 @@ Requires:       pixel6a-gpu >= 7.3.0-1
 Requires:       pixel6a-mesa-g78 >= 26.3.2-6
 Requires:       pixel6a-nfc >= 7.3.0-1
 Requires:       pixel6a-gnss >= 7.3.0-5
-Requires:       kernel-pixel6a >= 7.3.0-4
+Requires:       kernel-pixel6a >= 7.3.0-5
+Requires:       pixel6a-rtc >= 7.3.0-2
 Requires:       pixel6a-battery >= 7.3.0-1
 Requires:       pixel6a-wifi-vendor >= 7.3.0-1
 
 %description
+Start the read-only RTC interface. Do not set the system clock or alarms.
 Check GNSS wake and one SSI header at boot, then restore power and GPIOs.
 Initialize the stock battery gauge with all model and calibration checks.
 Keep charging inhibited when battery data are missing or invalid.
@@ -194,6 +200,9 @@ install -D -m 0755 wifi-setup.sh "%{buildroot}%{_libexecdir}/pixel6a/wifi-setup.
 install -D -m 0755 gnss-check.sh "%{buildroot}%{_libexecdir}/pixel6a/gnss-check.sh"
 install -D -m 0755 running-kernel.py "%{buildroot}%{_libexecdir}/pixel6a/running-kernel.py"
 install -D -m 0644 pixel6a-gnss-check.service "%{buildroot}%{_unitdir}/pixel6a-gnss-check.service"
+install -D -m 0755 rtc-setup.sh "%{buildroot}%{_libexecdir}/pixel6a/rtc-setup.sh"
+install -D -m 0755 rtc-check.py "%{buildroot}%{_libexecdir}/pixel6a/rtc-check.py"
+install -D -m 0644 pixel6a-rtc-setup.service "%{buildroot}%{_unitdir}/pixel6a-rtc-setup.service"
 
 install -D -m 0755 read-stock-vendor.py "%{buildroot}%{_libexecdir}/pixel6a/read-stock-vendor.py"
 install -D -m 0755 extract-firmware.py "%{buildroot}%{_libexecdir}/pixel6a/extract-firmware.py"
@@ -236,6 +245,7 @@ python3 test-audio-state.py
 python3 test-session.py
 python3 test-audio-config.py
 python3 test-running-kernel.py
+python3 test-rtc-check.py
 
 %post
 %systemd_post %{runtime_units} pixel6a-mfc.service
@@ -281,6 +291,7 @@ python3 test-running-kernel.py
 %{_unitdir}/pixel6a-nfc-setup.service
 %{_unitdir}/pixel6a-wifi-setup.service
 %{_unitdir}/pixel6a-gnss-check.service
+%{_unitdir}/pixel6a-rtc-setup.service
 %{_presetdir}/80-pixel6a-runtime.preset
 
 %{_datadir}/pixel6a/audio-defaults.json
@@ -301,6 +312,10 @@ python3 test-running-kernel.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-5
+- Start the tested read-only RTC interface at boot.
+- Require kernel release 5 and RTC release 2.
+- Check each GNSS protection service separately.
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-4
 - Check GNSS wake and SSI transport at boot with state restoration.
 - Require the tested GNSS RPM and kernel release.

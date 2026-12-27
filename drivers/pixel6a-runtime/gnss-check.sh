@@ -54,7 +54,9 @@ cleanup() {
         fi
     done
     if [[ $rc == 0 ]]; then
-        systemctl is-active --quiet sshd.service pixel6a-cpu-guard.service || rc=1
+        for unit in sshd.service pixel6a-cpu-guard.service; do
+            systemctl is-active --quiet "$unit" || rc=1
+        done
     fi
     if [[ $rc == 0 ]]; then
         printf 'GNSS wake and SSI header checks passed. GPIO and supply state were restored.\n'
