@@ -29,3 +29,8 @@ comes from its Device Tree node. The Wi-Fi INTx path stays unchanged.
 The modem parameter defaults to false. The kernel 6 modem controller node
 stays disabled. This release does not power or boot the modem at startup.
 Test the controller with timed recovery before enabling the CP interface.
+
+Release 3 adds a devel subpackage. It supplies the exact PCIe headers and
+`Module.symvers` for the CP interface build. The driver source stays at
+the release 2 test version. The modem package uses this build interface
+and requires the matching Wi-Fi vendor driver.

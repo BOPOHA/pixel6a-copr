@@ -8,7 +8,7 @@
 
 Name:           pixel6a-wifi-vendor
 Version:        7.3.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Google BCM4389 vendor driver test for Pixel 6a
 License:        GPL-2.0-only
 URL:            https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/
@@ -50,6 +50,15 @@ traffic with USB SSH and timed recovery before testing suspend. The
 package does not change the kernel, Device Tree, or phone partitions.
 The source keeps Broadcom's additional linking exception text.
 
+%package devel
+Summary:        GS101 vendor PCIe module build interface
+Requires:       %{name} = %{version}-%{release}
+Requires:       kernel-pixel6a-devel-uname-r = %{kver}
+
+%description devel
+Headers and exported symbol records for the GS101 vendor PCIe module.
+Use these files to build the modem CP interface for the exact kernel ABI.
+
 %prep
 %autosetup -n linux-%{upstream_version} -p1
 
@@ -71,6 +80,10 @@ for module_dir in %{pcie_dir} %{driver_dir}; do
         INSTALL_MOD_STRIP=1 DEPMOD=/usr/bin/true modules_install
 done
 
+install -d %{buildroot}%{_usrsrc}/pixel6a-vendor-pcie/%{kver}
+cp -a %{pcie_dir}/include %{buildroot}%{_usrsrc}/pixel6a-vendor-pcie/%{kver}/
+install -m 0644 %{pcie_dir}/Module.symvers %{buildroot}%{_usrsrc}/pixel6a-vendor-pcie/%{kver}/Module.symvers
+
 %check
 for module in %{pcie_dir}/pixel6a_vendor_pcie.ko %{driver_dir}/bcmdhd4389.ko; do
     test -s "$module"
@@ -88,7 +101,14 @@ modinfo -F depends %{driver_dir}/bcmdhd4389.ko | grep -q pixel6a_vendor_pcie
 %license COPYING
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi-vendor/
 
+%files devel
+%license COPYING
+%{_usrsrc}/pixel6a-vendor-pcie/%{kver}/
+
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-3
+- Provide exact PCIe headers and module symbol records for the CP interface.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-2
 - Restore manual modem controller binding.
 - Use the native channel 0 IRQ and Linux 7.3 MSI dispatch.
