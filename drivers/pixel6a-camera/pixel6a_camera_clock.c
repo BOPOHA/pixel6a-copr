@@ -11,9 +11,12 @@ module_param(enable, bool, 0400);
 MODULE_PARM_DESC(enable, "Allow the manual clock read test");
 
 static unsigned long rates[3], rounded_24m[3], rounded_19m2[3];
+static unsigned long parents_24m[3], parents_19m2[3];
 module_param_array(rates, ulong, NULL, 0400);
 module_param_array(rounded_24m, ulong, NULL, 0400);
 module_param_array(rounded_19m2, ulong, NULL, 0400);
+module_param_array(parents_24m, ulong, NULL, 0400);
+module_param_array(parents_19m2, ulong, NULL, 0400);
 
 static int read_clock(struct device_node *node, unsigned int index)
 {
@@ -59,12 +62,35 @@ static int read_clock(struct device_node *node, unsigned int index)
 		ret = -ENODEV;
 		goto put_mux;
 	}
-	for (n = 0; n < clk_hw_get_num_parents(hardware); n++) {
-		parent = clk_hw_get_parent_by_index(hardware, n);
-		if (parent)
-			pr_info("pixel6a-camera-clock: CIS%u parent=%s rate=%lu\n",
-				index, clk_hw_get_name(parent), clk_hw_get_rate(parent));
+	/* The checked GS101 CIS mux has eight parents and a 5-bit divider. */
+	if (clk_hw_get_num_parents(hardware) != 8) {
+		ret = -EINVAL;
+		goto put_mux;
 	}
+	parent = clk_hw_get_parent(hardware);
+	if (parent)
+		pr_info("pixel6a-camera-clock: CIS%u selected=%s rate=%lu\n",
+			index, clk_hw_get_name(parent), clk_hw_get_rate(parent));
+	for (n = 0; n < 8; n++) {
+		unsigned long rate, div24 = 0, div19 = 0;
+
+		parent = clk_hw_get_parent_by_index(hardware, n);
+		if (!parent)
+			continue;
+		rate = clk_hw_get_rate(parent);
+		if (rate && !(rate % 24000000) && rate / 24000000 <= 32) {
+			div24 = rate / 24000000;
+			parents_24m[index] |= BIT(n);
+		}
+		if (rate && !(rate % 19200000) && rate / 19200000 <= 32) {
+			div19 = rate / 19200000;
+			parents_19m2[index] |= BIT(n);
+		}
+		pr_info("pixel6a-camera-clock: CIS%u parent%u=%s rate=%lu div24=%lu div19=%lu\n",
+			index, n, clk_hw_get_name(parent), rate, div24, div19);
+	}
+	pr_info("pixel6a-camera-clock: CIS%u exact24_mask=0x%lx exact19_mask=0x%lx\n",
+		index, parents_24m[index], parents_19m2[index]);
 put_mux:
 	clk_put(mux);
 put_output:

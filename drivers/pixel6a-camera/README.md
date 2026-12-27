@@ -75,7 +75,7 @@ After package installation, use these commands for the clock test:
 ```sh
 insmod "$(modinfo -n pixel6a_camera_clock)" enable=1
 cat /sys/module/pixel6a_camera_clock/parameters/{rates,rounded_24m,rounded_19m2}
-journalctl -k --no-pager | tail -80
+dmesg | tail -80
 rmmod pixel6a_camera_clock
 ```
 
@@ -91,3 +91,18 @@ Expected PMIC values are matrix `0`, restored `Y`, output `0`, and
 direction `63`. A successful module load proves preparation only.
 Sensor identification, the sensor clock, supply mapping, CSI, ISP,
 and capture remain open. Do not add automatic startup from these tests.
+
+## Exact clock parent checks
+
+Release 2 reports the selected parent and all eight parent rates for each
+CIS output. The checked divider has values 1 through 32. `parents_24m`
+and `parents_19m2` are parent bit masks. A set bit means that the current
+parent rate divided by an integer in that range gives the exact requested
+frequency. Zero means that none of the current parent rates can provide it.
+These are arithmetic choices. They do not prove physical clock output.
+
+The test does not change a clock parent, rate, divider, gate, or PLL.
+It does not power a sensor. Shared PLL changes remain blocked until their
+memory, CORE, and firmware users are checked. Use the signed release 2 RPM
+with matching kernel release 5 and an independent recovery timer.
+COPR build and phone tests remain for this release.
