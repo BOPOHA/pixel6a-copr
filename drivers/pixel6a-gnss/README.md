@@ -64,8 +64,9 @@ rmmod pixel6a_gnss
 ```
 
 It requires MCU request low, standby asserted, and both response lines
-set as inputs. It releases standby and raises MCU request. It polls
-MCU response for at most 100 attempts, about 110 milliseconds.
+set as inputs. It first drives standby asserted, then releases it and raises MCU request.
+It polls MCU response at most 100 times, with a 500 ms deadline. It retries
+MCU request after each 20 failed polls, as the Google driver does.
 It restores GPIO directions and output values on success and on error.
 
 Only after the handshake, run the separate receive test:
@@ -113,3 +114,9 @@ SSH, Phosh, CPU protection, charge policy, and protected audio stayed active.
 Kernel release 4 also enables direction reads for GPA6. GSA stays excluded.
 GNSS release 2 requires that kernel and reports each GPIO direction and
 logical value. Repeat the read-only check before handshake and receive.
+
+Kernel release 4 passed the RAM boot and all four GPIO direction reads.
+The first wake test returned ETIMEDOUT. GPIO restoration and phone health
+checks passed. The saved stock Device Tree confirms the GPIO wiring and
+SPI feedback delay one. Release 3 adds that delay and the stock MCU request
+retry sequence. Repeat the handshake before any SSI receive test.

@@ -24,5 +24,10 @@
 		mcu-req-gpios = <&gpp1 1 0>;
 		mcu-resp-gpios = <&gpp0 0 0>;
 		nstandby-gpios = <&gpp0 2 1>;
+
+		controller-data {
+			samsung,spi-feedback-delay = <1>;
+			samsung,spi-chip-select-mode = <0>;
+		};
 	};
 };

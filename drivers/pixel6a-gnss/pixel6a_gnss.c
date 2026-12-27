@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /* Test the Broadcom handshake and read one bounded SSI frame. */
+/* Wake retry sequence: Copyright 2015 Broadcom Corporation. */
 #include <linux/delay.h>
 #include <linux/gpio/consumer.h>
+#include <linux/ktime.h>
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/slab.h>
@@ -15,8 +17,11 @@ module_param(handshake, bool, 0400);
 module_param(transport, bool, 0400);
 module_param(restored, bool, 0400);
 static unsigned int gpio_state[4], gpio_direction[4], status, announced, received, payload[32];
+static unsigned int wake_polls, wake_pulses;
 module_param_array(gpio_state, uint, NULL, 0400);
 module_param_array(gpio_direction, uint, NULL, 0400);
+module_param(wake_polls, uint, 0400);
+module_param(wake_pulses, uint, 0400);
 module_param(status, uint, 0400);
 module_param(announced, uint, 0400);
 module_param(received, uint, 0400);
@@ -81,6 +86,7 @@ static int __init pixel6a_gnss_init(void)
 	struct device *device;
 	struct spi_device *spi;
 	int directions[4], values[4], ret = 0, restore_ret = 0;
+	ktime_t deadline;
 	bool changed = false, output[2] = { };
 	bool controller_matches;
 	unsigned int index, attempt;
@@ -136,12 +142,19 @@ static int __init pixel6a_gnss_init(void)
 		if (ret)
 			goto restore_lines;
 		output[0] = true;
-		ret = gpiod_direction_output(lines[1], 0);
+		ret = gpiod_direction_output(lines[1], 1);
 		if (ret)
 			goto restore_lines;
 		output[1] = true;
+		/* Use the stock asserted standby state before release. */
+		usleep_range(1000, 2000);
+		gpiod_set_value_cansleep(lines[1], 0);
 		gpiod_set_value_cansleep(lines[0], 1);
+		deadline = ktime_add_ms(ktime_get(), 500);
 		for (attempt = 0; attempt < 100; attempt++) {
+			if (ktime_compare(ktime_get(), deadline) >= 0)
+				break;
+			wake_polls++;
 			ret = gpiod_get_value_cansleep(lines[2]);
 			if (ret < 0)
 				goto restore_lines;
@@ -149,7 +162,15 @@ static int __init pixel6a_gnss_init(void)
 				handshake = true;
 				break;
 			}
-			usleep_range(1000, 1100);
+			usleep_range(1000, 2000);
+			/* Google retries MCU request after each 20 failed polls. */
+			if ((attempt + 1) % 20 == 0 && attempt + 1 < 100) {
+				gpiod_set_value_cansleep(lines[0], 0);
+				usleep_range(1000, 2000);
+				gpiod_set_value_cansleep(lines[0], 1);
+				wake_pulses++;
+				usleep_range(1000, 2000);
+			}
 		}
 		ret = handshake ? 0 : -ETIMEDOUT;
 		if (!ret && receive)
@@ -177,8 +198,8 @@ restore_lines:
 	restored = !restore_ret;
 	if (!ret && restore_ret)
 		ret = restore_ret;
-	pr_info("pixel6a-gnss: handshake=%u transport=%u received=%u restored=%u result=%d\n",
-		handshake, transport, received, restored, ret);
+	pr_info("pixel6a-gnss: handshake=%u polls=%u pulses=%u transport=%u received=%u restored=%u result=%d\n",
+		handshake, wake_polls, wake_pulses, transport, received, restored, ret);
 release_lines:
 	for (index = 0; index < ARRAY_SIZE(lines); index++)
 		if (lines[index])
