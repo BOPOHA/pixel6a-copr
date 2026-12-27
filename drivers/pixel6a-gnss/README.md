@@ -65,7 +65,9 @@ rmmod pixel6a_gnss
 
 It requires MCU request low, standby asserted, and both response lines
 set as inputs. It first drives standby asserted, then releases it and raises MCU request.
-It polls MCU response at most 100 times, with a 500 ms deadline. It retries
+Stock GPS settings require a 250 ms delay after standby release. The test
+waits for that delay and checks both driven GPIO values. It polls MCU
+response at most 100 times, with a 500 ms deadline. It retries
 MCU request after each 20 failed polls, as the Google driver does.
 It restores GPIO directions and output values on success and on error.
 
@@ -120,3 +122,10 @@ The first wake test returned ETIMEDOUT. GPIO restoration and phone health
 checks passed. The saved stock Device Tree confirms the GPIO wiring and
 SPI feedback delay one. Release 3 adds that delay and the stock MCU request
 retry sequence. Repeat the handshake before any SSI receive test.
+
+The stock GPS settings set `CustGpioDelayMs` to 250. Release 4 waits
+250 ms after standby release before MCU request. It reads back both
+driven GPIO directions and values. Stock LHD names the retained
+`/vendor/firmware/SensorHub.patch` file. It is 336212 bytes. No firmware
+was loaded or included in this package. Native firmware startup and a
+satellite fix remain separate work.

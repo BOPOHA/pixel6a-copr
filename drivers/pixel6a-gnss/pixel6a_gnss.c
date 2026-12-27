@@ -149,7 +149,20 @@ static int __init pixel6a_gnss_init(void)
 		/* Use the stock asserted standby state before release. */
 		usleep_range(1000, 2000);
 		gpiod_set_value_cansleep(lines[1], 0);
+		/* Stock gps.xml sets CustGpioDelayMs to 250. */
+		msleep(250);
 		gpiod_set_value_cansleep(lines[0], 1);
+		for (index = 0; index < 2; index++) {
+			int direction = gpiod_get_direction(lines[index]);
+			int value = gpiod_get_value_cansleep(lines[index]);
+
+			pr_info("pixel6a-gnss: armed %s direction=%d value=%d\n",
+				names[index], direction, value);
+			if (direction != 0 || value != (index == 0)) {
+				ret = direction < 0 ? direction : value < 0 ? value : -EIO;
+				goto restore_lines;
+			}
+		}
 		deadline = ktime_add_ms(ktime_get(), 500);
 		for (attempt = 0; attempt < 100; attempt++) {
 			if (ktime_compare(ktime_get(), deadline) >= 0)
