@@ -6,11 +6,13 @@ It contains no copied kernel modules or device firmware.
 
 ## Package contents
 
-Release `1.0-3` owns the hardware defaults used by the image. The builder
+Release `1.0-20` owns the hardware defaults used by the image. The builder
 selects image settings and applies the RPM service presets.
 
 | Settings | Installed path |
 | --- | --- |
+| Display size and scale | `/etc/phoc/phoc.ini`. |
+| Phosh Suspend button | `/etc/dconf/db/local.d/50-pixel6a-hardware`. |
 | Desktop account name and UID | `/etc/pixel6a/session.conf`. |
 | Speaker and microphone profiles | `/usr/share/alsa/ucm2/Pixel6a-AOC/` and its card alias. |
 | WirePlumber audio rules | `/usr/share/wireplumber/wireplumber.conf.d/40-pixel6a-alsa.conf`. |
@@ -20,6 +22,13 @@ selects image settings and applies the RPM service presets.
 | Early display and touch loading | `/usr/lib/modules-load.d/pixel6a-*.conf`. |
 | Hardware startup before greetd | `/usr/lib/systemd/system/greetd.service.d/50-pixel6a-runtime.conf`. |
 | ALSA restore masks | `/etc/systemd/system/alsa-*.service` and `/etc/udev/rules.d/90-alsa-restore.rules`. |
+
+Release `1.0-20` moves the display settings and the manual Suspend button
+setting from the builder into this RPM. Display values are unchanged.
+Both configuration files preserve user changes during RPM upgrades.
+RPM installation and removal update the dconf databases. Fedora owns
+`/etc/dconf/profile/user`; this RPM does not replace it. The builder keeps
+automatic login, screen lock, idle suspend, and application preferences.
 
 The display handoff and touch modules retain their early loading order.
 The firmware service still runs before static module loading and udev

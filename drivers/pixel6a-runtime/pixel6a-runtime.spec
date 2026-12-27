@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        19%{?dist}
+Release:        20%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -104,6 +104,8 @@ Source91:       vibration-setup.sh
 Source92:       pixel6a-vibration-setup.service
 Source93:       71-pixel6a-vibration.rules
 Source94:       google,gs101-bluejay.json
+Source95:       phoc.ini
+Source96:       50-pixel6a-hardware
 BuildRequires:  python3
 BuildRequires:  bash
 BuildRequires:  systemd-rpm-macros
@@ -121,6 +123,10 @@ Requires:       kmod
 Requires:       NetworkManager
 Requires:       openssh-server
 Requires:       phosh
+Requires:       phoc
+Requires:       dconf
+Requires(posttrans): dconf
+Requires(postun): dconf
 Requires:       procps-ng
 Requires:       python3
 Requires:       systemd
@@ -186,6 +192,8 @@ The RPM contains no firmware, credentials, or device calibration records.
 cp -p %{sources} .
 
 %install
+install -D -m 0644 phoc.ini "%{buildroot}%{_sysconfdir}/phoc/phoc.ini"
+install -D -m 0644 50-pixel6a-hardware "%{buildroot}%{_sysconfdir}/dconf/db/local.d/50-pixel6a-hardware"
 install -D -m 0755 extract-vibration-firmware.py "%{buildroot}%{_libexecdir}/pixel6a/extract-vibration-firmware.py"
 install -D -m 0755 vibration-setup.sh "%{buildroot}%{_libexecdir}/pixel6a/vibration-setup.sh"
 install -D -m 0644 pixel6a-vibration-setup.service "%{buildroot}%{_unitdir}/pixel6a-vibration-setup.service"
@@ -312,8 +320,15 @@ python3 test-call-audio.py
 
 %postun
 %systemd_postun %{runtime_units}
+/usr/bin/dconf update
+
+%posttrans
+/usr/bin/dconf update
 
 %files
+%dir %{_sysconfdir}/phoc
+%config(noreplace) %{_sysconfdir}/phoc/phoc.ini
+%config(noreplace) %{_sysconfdir}/dconf/db/local.d/50-pixel6a-hardware
 %{_unitdir}/pixel6a-vibration-setup.service
 %{_udevrulesdir}/71-pixel6a-vibration.rules
 %{_datadir}/feedbackd/themes/google,gs101-bluejay.json
@@ -380,6 +395,11 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-20
+- Own the Pixel display size and scale settings.
+- Supply the tested Phosh Suspend button setting.
+- Update dconf after package installation and removal.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-19
 - Save the selected call volume and restore it on later calls.
 - Use 35 percent only when no call volume has been saved.

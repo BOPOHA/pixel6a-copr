@@ -34,6 +34,13 @@ and Phosh GDK. The builder selects image and desktop preferences and applies
 the RPM service presets. It does not copy hardware settings over the RPMs.
 See [runtime contents](drivers/pixel6a-runtime/README.md#package-contents).
 
+Runtime `1.0-20` owns `/etc/phoc/phoc.ini` and the manual Suspend button
+setting in `/etc/dconf/db/local.d/50-pixel6a-hardware`. The builder keeps
+login, screen lock, idle suspend, and application preferences. RPM
+installation and removal update dconf. Fedora retains ownership of
+`/etc/dconf/profile/user`. Publish this runtime version before using
+the updated builder.
+
 Boot support generates the root firmware blacklist and initramfs driver
 exclusions from one module list. It also selects the UFS drivers.
 See [boot driver policy](drivers/pixel6a-boot-support/README.md#driver-policy).
