@@ -51,8 +51,9 @@ cat /sys/module/pixel6a_vibration/parameters/{device_id,revision,power_control,r
 rmmod pixel6a_vibration
 ```
 
-This option requires reset and trigger to be low at the start.
-It holds the trigger low. It applies the stock reset pulse and waits
+This option requires the trigger to be low at the start.
+It accepts either saved reset level. It asserts reset first and keeps
+the trigger low. It applies the stock reset pulse and waits
 for the control port. It reads ID, revision, and power control only.
 It stops if the global output enable bit is set. It asserts reset again,
 restores GPIO directions and output values, and checks those states.
@@ -107,7 +108,11 @@ The manual extraction tool reads retained vendor through the runtime
 stamp and file checks. The super partition stays read-only.
 No proprietary firmware is included in Git, COPR, or builder inputs.
 
-Release 4 requires corrected kernel release `7.3.0-3` or later.
+Release 5 requires corrected kernel release `7.3.0-3` or later.
+The corrected kernel reached Fedora in the RAM boot test. GPIO direction
+checks passed. The first identification read returned no I2C acknowledgement.
+The earlier reset guard stopped because reset was already released.
+Release 5 asserts reset first and restores either saved reset level.
 After identification passes with that kernel, use a separate
 180-second recovery timer and keep SSH and protection services active:
 

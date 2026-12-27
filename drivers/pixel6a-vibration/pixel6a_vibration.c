@@ -115,16 +115,14 @@ static int __init pixel6a_vibration_init(void)
 			goto release_lines;
 		}
 	}
+	pr_info("pixel6a-vibration: directions=%d,%d values=%d,%d reset_test=%u\n",
+		directions[0], directions[1], values[0], values[1], power);
 	if (values[1]) {
 		ret = -EBUSY;
 		goto release_lines;
 	}
 	if (power) {
-		/* Do not reset a controller that is already out of reset. */
-		if (values[0] != 1) {
-			ret = -EBUSY;
-			goto release_lines;
-		}
+		/* Assert reset first. Keep the trigger low. Restore the saved state. */
 		changed = true;
 		ret = gpiod_direction_output(lines[1], 0);
 		if (ret)

@@ -38,7 +38,8 @@ static int snapshot(void)
 		if (directions[index] < 0 || values[index] < 0)
 			return directions[index] < 0 ? directions[index] : values[index];
 	}
-	ret = values[0] == 1 && values[1] == 0 ? 0 : -EBUSY;
+	/* The native probe asserts reset before it loads firmware. */
+	ret = values[1] == 0 ? 0 : -EBUSY;
 	pr_info("pixel6a-vibration-node: directions=%d,%d values=%d,%d result=%d\n",
 		directions[0], directions[1], values[0], values[1], ret);
 	return ret;
