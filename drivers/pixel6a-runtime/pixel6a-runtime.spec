@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        16%{?dist}
+Release:        17%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -123,6 +123,9 @@ Requires:       util-linux
 Requires:       alsa-utils
 Requires:       alsa-lib
 Requires:       callaudiod
+Requires:       feedbackd
+Requires:       libcanberra-backend-pulse
+Requires:       sound-theme-freedesktop
 Requires:       alsa-ucm
 Requires:       greetd
 Requires:       pipewire
@@ -363,6 +366,10 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-17
+- Install the PulseAudio sound backend for incoming call feedback.
+- Start protected speaker and ringtone output unmuted on first use.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-16
 - Select protected earpiece and speaker routes from the Calls speaker state.
 - Keep native call handles open during route changes and stop them cleanly.

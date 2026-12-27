@@ -26,10 +26,13 @@ class AudioStateTests(unittest.TestCase):
             context.start()
             self.addCleanup(context.stop)
 
-    def test_packaged_defaults_keep_all_outputs_muted(self):
+    def test_packaged_defaults_enable_protected_ringtone_output(self):
         settings = audio.load()
         self.assertEqual(set(settings), {audio.SPEAKER} | {audio.ROLE_PREFIX + role for role in audio.ROLES})
-        self.assertTrue(all(item['mute'] for item in settings.values()))
+        self.assertFalse(settings[audio.SPEAKER]['mute'])
+        self.assertFalse(settings[audio.ROLE_PREFIX + 'ringtone']['mute'])
+        self.assertTrue(all(settings[audio.ROLE_PREFIX + role]['mute']
+                            for role in audio.ROLES if role != 'ringtone'))
         self.assertEqual(settings[audio.SPEAKER]['volume'], 0.35)
         self.assertTrue(all(settings[audio.ROLE_PREFIX + role]['volume'] == 1 for role in audio.ROLES))
 
@@ -38,7 +41,9 @@ class AudioStateTests(unittest.TestCase):
         self.state.write_text(json.dumps({'version': 1, 'nodes': {audio.SPEAKER: speaker}}))
         settings = audio.load()
         self.assertEqual(settings[audio.SPEAKER], speaker)
-        self.assertTrue(all(settings[audio.ROLE_PREFIX + role]['mute'] for role in audio.ROLES))
+        self.assertFalse(settings[audio.ROLE_PREFIX + 'ringtone']['mute'])
+        self.assertTrue(all(settings[audio.ROLE_PREFIX + role]['mute']
+                            for role in audio.ROLES if role != 'ringtone'))
 
     def test_missing_and_incomplete_defaults_fail(self):
         self.defaults.unlink()

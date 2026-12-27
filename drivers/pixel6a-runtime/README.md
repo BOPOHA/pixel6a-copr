@@ -63,8 +63,8 @@ carries call audio through the AOC direct path. Media playback keeps the
 HiFi profile. The media state service preserves its saved settings during
 a call. It restores these settings after HiFi returns. AOC release 3 implements the
 call receive-volume control through the native telephony receive gain. The user confirmed speech in both directions on 27 December 2026.
-Call volume was low. The new receive-volume control still needs a phone test.
-Speaker selection, mute, and call-end restoration also need phone tests.
+Speaker selection, mute, and call-end restoration passed the control tests.
+The user confirmed speech in both directions. Call volume remains too low.
 
 ## Modem startup
 
@@ -290,3 +290,16 @@ hardware time, or alarms. Boot time policy, time setting, alarms, and
 backup power remain open.
 
 A repeated RTC service start also passed with the existing module loaded.
+
+## Incoming call sound
+
+Release `1.0-17` requires `feedbackd`, `sound-theme-freedesktop`, and
+`libcanberra-backend-pulse`. The image disables weak dependencies. Without
+the PulseAudio backend, libcanberra reports `No such driver` and the phone
+does not ring. The user heard the standard ringtone after backend installation
+on 27 December 2026. A real incoming call still needs confirmation.
+
+The first-use defaults enable the protected speaker at 35 percent and the
+ringtone role at 100 percent. Audio startup checks the protection firmware
+and calibration before it enables output. Saved user volume and mute settings
+remain in effect. Other media roles keep their existing mute defaults.
