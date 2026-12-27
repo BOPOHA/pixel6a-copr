@@ -92,7 +92,7 @@ assert(registers[HCI_MISC]==1024 && registers[HCI_CLKSTOP_CTRL]==4096);
 }
 return 0;
 }
-''' 
+'''
 phy = (root / 'drivers/phy/samsung/phy-gs101-ufs.c').read_text()
 table = re.search(r'static const struct samsung_ufs_phy_cfg tensor_gs101_pre_pwr_hs_config\[\] = \{.*?\n\};', phy, re.S)
 assert table, 'The GS101 PHY table is absent.'
