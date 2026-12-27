@@ -10,8 +10,8 @@ The image builder installs signed RPMs. It needs no local firmware.
 The kernel and external drivers use version `7.3.0`.
 Their RPM release starts at `1` and increases for each package update.
 The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
-Boot support uses `1.0-2.fc45`. Runtime uses `1.0-3.fc45`.
-Runtime modules use `1.0-1.fc45`.
+Boot support uses `1.0-2.fc45`. Runtime uses `1.0-6.fc45`.
+Runtime modules use `1.0-2.fc45`.
 Mesa, GTK, and GStreamer keep their upstream versions.
 Package names identify the device and function. They have no kernel
 generation suffix. Compatibility metadata replaces the old RPM names.
@@ -54,8 +54,9 @@ physical checks. See the [image and driver test report](https://github.com/BOPOH
 
 ## Driver readiness
 
-Status date: 26 December 2026. All 24 packages built successfully in COPR
-for Fedora 45 aarch64. This table covers every package under `drivers/`.
+Status date: 27 December 2026. The original 24 packages built in COPR
+for Fedora 45 aarch64. Three new modem userspace packages are in testing.
+This table covers every package under `drivers/`.
 Development RPMs are included in their parent package rows.
 
 The current images pass Fedora startup, USB SSH, slot confirmation,
@@ -93,7 +94,10 @@ below come from earlier phone tests.
 | [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | Manual S2MPG10 snapshots, stock read latch, and a read-only RTC class interface. | Read-only class tests passed twice on kernel release 5 with RTC release 2. Runtime release 5 starts the interface after normal reboot. Sysfs and ioctls agree. Phone health checks pass. Time setting, alarms, backup power, and boot time policy remain open. |
 | [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | Manual CS40L26A identification, native force feedback, and retained firmware extraction. | Manual tests passed with release 8. The user felt the 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. Automatic startup, desktop feedback, full output gain, and suspend remain open. |
 | [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, supply control, timed MCU handshake, and one SSI receive test. | Release 5 passes GPIO checks and MCU wake on kernel release 4. SSI returns status zero and an empty header. GPIO and supply restoration and phone health pass. Missing GNSS power control blocked the earlier wake test. Firmware startup, payload receive, GNSS class, gpsd, and satellite fix remain open. Runtime release 4 runs a bounded startup check. |
-| [pixel6a-modem](drivers/pixel6a-modem/README.md) | Read-only SPI9, PCIe channel 0, HSI1, and CP memory checks. Includes a codec for one complete SIT frame. | Blocked. Release 2 resource tests pass twice. SPI9 clocks resolve and all four CP physical reservations are retained. Native PCIe channel 0, HSI1, and CP interface nodes are absent. Authenticated boot, mailbox, DMA, and WWAN remain open. |
+| [pixel6a-modem](drivers/pixel6a-modem/README.md) | Manual SPI9, PCIe, CP memory, GPIO, S5123 firmware boot, and SIT response tests. | Partial. Signed release 4 SPI startup passed on kernel 5. Kernel 7 passes HSI1 and all four named memory checks. The first PCIe probe found an address translation error. Kernel 8 fixes the parent bus and is in testing. CP boot, SIM, calls, and data remain open. |
+| [libsamsung-sit](drivers/libsamsung-sit/README.md) | Public SIT and AIMS codecs with a C interface. | Test build. Codec and C interface tests pass. Corrected license packaging is building. No hardware startup service. |
+| [pixel6a-modem-tools](drivers/pixel6a-modem-tools/README.md) | Separate Samsung SIT ModemManager port and mm-sit-tool. | Preparation. Requires the SIT library. All files stay in a separate test directory. No service is enabled. |
+| [pixel6a-modem-daemon](drivers/pixel6a-modem-daemon/README.md) | Public RFS, GEMS, radio extension, and GIPC channel handlers. | Test build. Use the separate S5123 boot client and stock read-only inputs. Device tests remain open. No service is enabled. |
 
 ## Manual driver preparation
 
