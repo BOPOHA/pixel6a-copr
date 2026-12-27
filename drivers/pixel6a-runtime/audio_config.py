@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import sys
 
+EARPIECE_GAIN = 6
 DEFAULTS = Path('/usr/share/pixel6a/audio-defaults.json')
 LIMITS = {'playback_volume': 1000, 'amp_gain': 17, 'digital_volume': 817}
 
@@ -28,6 +29,7 @@ def generate_profile(template, defaults, output):
         if token not in text:
             raise ValueError(f'The audio profile has no {token} setting.')
         text = text.replace(token, str(value))
+    text = text.replace('@EARPIECE_GAIN@', str(EARPIECE_GAIN))
     if re.search(r'@[A-Z_]+@', text):
         raise ValueError('The audio profile contains an unknown setting.')
     Path(output).write_text(text)

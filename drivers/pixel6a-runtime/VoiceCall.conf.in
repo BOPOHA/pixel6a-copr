@@ -49,8 +49,8 @@ SectionDevice."Earpiece" {
     EnableSequence [
         exec "/usr/bin/test -f /run/pixel6a-speaker-calibration-ready"
         cset "name='PCM Playback Volume' @PLAYBACK_VOLUME@"
-        cset "name='AMP PCM Gain' 6"
-        cset "name='R AMP PCM Gain' 6"
+        cset "name='AMP PCM Gain' @EARPIECE_GAIN@"
+        cset "name='R AMP PCM Gain' @EARPIECE_GAIN@"
         cset "name='Digital PCM Volume' @DIGITAL_VOLUME@"
         cset "name='R Digital PCM Volume' @DIGITAL_VOLUME@"
         cset "name='DRE DRE Switch' 1"

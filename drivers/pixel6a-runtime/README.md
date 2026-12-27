@@ -38,7 +38,7 @@ and digital volume at 817. Calibration and protection checks remain active.
 
 ## Call audio
 
-Release `1.0-15` adds the `Voice Call` UCM profile. It requires amplifier
+Release `1.0-16` adds the `Voice Call` UCM profile. It requires amplifier
 release 2 and AOC release 3. The amplifier RPM adds native AOC EP5 playback
 and EP4 capture.
 Calls selects this profile through callaudiod. The profile supplies
@@ -51,6 +51,12 @@ flow. No audio is recorded or copied through the service. The service starts eac
 It preserves the saved media mute state. It waits for the call
 audio nodes before it prepares the PCM handles. It maps desktop volume and mute to the modem controls. The UCM profile stops
 it when the call ends. The service is not enabled at desktop startup.
+
+The service reads the Calls speaker state from the desktop bus. It changes
+the protected amplifier gain and output enables. It keeps the desktop
+profile and native PCM handles active during this change. Speaker gain
+comes from the common audio defaults. The UCM generator and service use
+the same earpiece gain constant.
 
 The media PCM nodes remain available for desktop controls. The modem
 carries call audio through the AOC direct path. Media playback keeps the

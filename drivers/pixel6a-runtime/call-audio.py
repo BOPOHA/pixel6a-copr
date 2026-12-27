@@ -9,6 +9,8 @@ import signal
 import subprocess
 import time
 
+from audio_config import EARPIECE_GAIN, read_controls
+
 
 def command(*args):
     return subprocess.check_output(args, text=True, timeout=5).strip()
@@ -98,6 +100,8 @@ def main():
     signal.signal(signal.SIGINT, stop)
     handles = []
     previous = None
+    previous_speaker = None
+    controls = read_controls()
     try:
         for attempt in range(30):
             try:
@@ -114,6 +118,19 @@ def main():
         handles.append(PCM(alsa, b"hw:Pixel6aAOC,5", 1))
         print("The native modem audio handles are prepared.", flush=True)
         while running:
+            speaker = command("busctl", "--user", "get-property",
+                              "org.mobian_project.CallAudio", "/org/mobian_project/CallAudio",
+                              "org.mobian_project.CallAudio", "SpeakerState") == "u 1"
+            if speaker != previous_speaker:
+                gain = controls["amp_gain"] if speaker else EARPIECE_GAIN
+                for name, value in (("Main AMP Enable Switch", 0),
+                                    ("R Main AMP Enable Switch", 0),
+                                    ("AMP PCM Gain", gain),
+                                    ("R AMP PCM Gain", gain),
+                                    ("Main AMP Enable Switch", 1),
+                                    ("R Main AMP Enable Switch", int(speaker))):
+                    command("amixer", "-q", "-c0", "cset", "name=" + name, str(value))
+                previous_speaker = speaker
             output = volume(command("wpctl", "get-volume", sink))
             microphone = volume(command("wpctl", "get-volume", source))
             state = output + (microphone[1],)
@@ -124,6 +141,9 @@ def main():
                     command("amixer", "-q", "-c0", "cset", "name=" + name, str(value))
                 previous = state
             time.sleep(0.5)
+    except subprocess.SubprocessError:
+        if running:
+            raise
     finally:
         for handle in reversed(handles):
             handle.close()
