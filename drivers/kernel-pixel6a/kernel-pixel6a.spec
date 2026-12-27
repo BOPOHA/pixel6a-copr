@@ -6,7 +6,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3.0
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -52,6 +52,8 @@ Patch86:        0086-drm-select-pixel6a-native-interfaces.patch
 Patch104:       0104-gpio-select-pixel6a-native-interfaces.patch
 Patch105:       0105-media-select-native-camera-dma-interfaces.patch
 Patch106:       0106-pinctrl-samsung-read-gpio-direction.patch
+Patch107:       0107-clk-add-gs101-hsi1-modem-resources.patch
+Patch108:       0108-pinctrl-read-bluejay-modem-gpio-direction.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc
@@ -104,7 +106,7 @@ grep -qx 'CONFIG_USB_ETH=m' .config
 for setting in RTC_HCTOSYS RTC_SYSTOHC RTC_INTF_DEV_UIE_EMUL; do
     grep -qx "# CONFIG_${setting} is not set" .config
 done
-for setting in VIDEO_PIXEL6A_NATIVE_INTERFACES VIDEOBUF2_CORE VIDEOBUF2_V4L2 VIDEOBUF2_MEMOPS VIDEOBUF2_DMA_CONTIG VIDEOBUF2_VMALLOC MEDIA_SUPPORT VIDEO_DEV VIDEO_IMX355 V4L2_FWNODE DMABUF_HEAPS_SYSTEM DMABUF_HEAPS_CMA REGULATOR_SLG51000 DRM_PANEL_SAMSUNG_S6E3FC3_6A DRM_SCHED DRM_PANFROST CPUFREQ_DT PIXEL6A_ACPM_THERMAL VIRTIO VIRTIO_MMIO NFC NFC_NCI NFC_PIXEL6A_ST21NFC PIXEL6A_NFC_TEST SND_SEQUENCER PIXEL6A_BT_TEST PCIE_GS101_TEST CFG80211 BT BT_HCIUART SND SND_SOC PIXEL6A_TMU_MONITOR SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24 TOUCHSCREEN_ST_FTS_V521_SPI DRM_PIXEL6A_DISPLAY_HANDOFF; do
+for setting in WWAN VIDEO_PIXEL6A_NATIVE_INTERFACES VIDEOBUF2_CORE VIDEOBUF2_V4L2 VIDEOBUF2_MEMOPS VIDEOBUF2_DMA_CONTIG VIDEOBUF2_VMALLOC MEDIA_SUPPORT VIDEO_DEV VIDEO_IMX355 V4L2_FWNODE DMABUF_HEAPS_SYSTEM DMABUF_HEAPS_CMA REGULATOR_SLG51000 DRM_PANEL_SAMSUNG_S6E3FC3_6A DRM_SCHED DRM_PANFROST CPUFREQ_DT PIXEL6A_ACPM_THERMAL VIRTIO VIRTIO_MMIO NFC NFC_NCI NFC_PIXEL6A_ST21NFC PIXEL6A_NFC_TEST SND_SEQUENCER PIXEL6A_BT_TEST PCIE_GS101_TEST CFG80211 BT BT_HCIUART SND SND_SOC PIXEL6A_TMU_MONITOR SQUASHFS OVERLAY_FS BLK_DEV_LOOP INPUT_UINPUT BATTERY_MAX17042 KEYBOARD_GPIO EEPROM_AT24 TOUCHSCREEN_ST_FTS_V521_SPI DRM_PIXEL6A_DISPLAY_HANDOFF; do
     grep -qx "CONFIG_${setting}=m" .config || { echo "Set CONFIG_${setting}=m."; exit 1; }
 done
 test "$(make -s ARCH=arm64 LLVM=1 LOCALVERSION="%{?dist}.%{_arch}" kernelrelease)" = "%{kver}"
@@ -113,6 +115,9 @@ dtb=arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb
 # Check resource lengths before a hardware probe.
 test "$(fdtget -t x "$dtb" /pcie@14520000 reg)" = "0 14520000 2000 0 14550000 2000 0 14540000 1000 0 14800000 301000 0 60ffe000 2000"
 test "$(fdtget -t x "$dtb" /pcie@14520000 interrupts)" = "0 1fe 4 0"
+test "$(fdtget "$dtb" /soc@0/clock-controller@11800000 compatible)" = "google,gs101-cmu-hsi1"
+test "$(fdtget "$dtb" /soc@0/pcie@11920000 status)" = "disabled"
+test "$(fdtget -t x "$dtb" /reserved-memory/modem-memory@f0000000 reg)" = "0 f0000000 800000"
 test "$(fdtget "$dtb" /soc@0/usi@109600c0 status)" = "disabled"
 test "$(fdtget "$dtb" /soc@0/usi@109600c0/i2c@10960000/nfc@8 compatible)" = "pixel6a,st21nfc-test"
 test "$(fdtget -t x "$dtb" /soc@0/usi@109600c0/i2c@10960000/nfc@8 interrupts)" = "0 4"
@@ -164,6 +169,12 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 %{_prefix}/lib/modules/%{kver}/build
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-6
+- Add the HSI1 clock provider and disabled modem PCIe channel 0.
+- Add named CP memory nodes and retain inherited physical reservations.
+- Enable the WWAN framework for the next manual modem tests.
+- Read the checked modem GPIO directions with HSI1 clock support.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-5
 - Enable the RTC class for manual read-only device tests.
 - Keep automatic clock reads, time writes, and update IRQ emulation disabled.

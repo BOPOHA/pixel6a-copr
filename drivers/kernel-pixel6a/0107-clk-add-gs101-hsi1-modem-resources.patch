@@ -1,0 +1,642 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] clk: Add GS101 HSI1 and native Bluejay modem resources
+
+Import the HSI1 clock table and channel 0 resources from public source
+Rocho-EL-Locho/linux-gs101, commit
+6128a6d38e88848ea4b3d9ce2ece221c9b46de50. Keep the original GPL license.
+Keep the controller disabled. Add named CP memory nodes for the four
+physical ranges already reserved by the stock Device Tree handoff.
+Keep Wi-Fi channel 1 resources unchanged.
+
+---
+--- a/drivers/clk/samsung/clk-gs101.c
++++ b/drivers/clk/samsung/clk-gs101.c
+@@ -21,6 +21,7 @@
+ #define CLKS_NR_APM	(CLK_APM_PLL_DIV16_APM + 1)
+ #define CLKS_NR_DPU	(CLK_GOUT_DPU_SYSREG_DPU_PCLK + 1)
+ #define CLKS_NR_HSI0	(CLK_GOUT_HSI0_XIU_P_HSI0_ACLK + 1)
++#define CLKS_NR_HSI1	(CLK_GOUT_HSI1_XIU_P_HSI1_ACLK + 1)
+ #define CLKS_NR_HSI2	(CLK_GOUT_HSI2_XIU_P_HSI2_ACLK + 1)
+ #define CLKS_NR_MISC	(CLK_GOUT_MISC_XIU_D_MISC_ACLK + 1)
+ #define CLKS_NR_PERIC0	(CLK_GOUT_PERIC0_SYSREG_PERIC0_PCLK + 1)
+@@ -2682,6 +2683,412 @@
+ 	.memclk_offset		= GS101_MEMCLK_OFFSET,
+ };
+ 
++/* ---- CMU_HSI1 ------------------------------------------------------------ */
++
++/*
++ * HSI1 supplies modem PCIe channel 0 and the GPH0/GPH1 GPIO banks.
++ * Keep the public GS101 register table and clock IDs unchanged.
++ */
++
++/* Register Offset definitions for CMU_HSI1 (0x11800000) */
++#define PLL_CON0_MUX_CLKCMU_HSI1_BUS_USER												0x0600
++#define PLL_CON1_MUX_CLKCMU_HSI1_BUS_USER												0x0604
++#define PLL_CON0_MUX_CLKCMU_HSI1_PCIE_USER												0x0610
++#define PLL_CON1_MUX_CLKCMU_HSI1_PCIE_USER												0x0614
++#define HSI1_CMU_HSI1_CONTROLLER_OPTION													0x0800
++#define CLK_CON_GAT_CLK_BLK_HSI1_UID_HSI1_CMU_HSI1_IPCLKPORT_PCLK									0x2000
++#define CLK_CON_GAT_CLK_BLK_HSI1_UID_SSMT_PCIE_IA_GEN4A_0_IPCLKPORT_ACLK								0x2004
++#define CLK_CON_GAT_CLK_BLK_HSI1_UID_SSMT_PCIE_IA_GEN4A_0_IPCLKPORT_PCLK								0x2008
++#define CLK_CON_GAT_CLK_BLK_HSI1_UID_SSMT_PCIE_IA_GEN4B_0_IPCLKPORT_ACLK								0x200c
++#define CLK_CON_GAT_CLK_BLK_HSI1_UID_SSMT_PCIE_IA_GEN4B_0_IPCLKPORT_PCLK								0x2010
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_D_TZPC_HSI1_IPCLKPORT_PCLK									0x2014
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_GPC_HSI1_IPCLKPORT_PCLK										0x2018
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_GPIO_HSI1_IPCLKPORT_PCLK										0x201c
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_LHM_AXI_P_HSI1_IPCLKPORT_I_CLK									0x2020
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_LHS_ACEL_D_HSI1_IPCLKPORT_I_CLK									0x2024
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_003_G4X2_DWC_PCIE_CTL_INST_0_DBI_ACLK_UG				0x2028
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_003_G4X2_DWC_PCIE_CTL_INST_0_MSTR_ACLK_UG				0x202c
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_003_G4X2_DWC_PCIE_CTL_INST_0_SLV_ACLK_UG				0x2030
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_003_PCIE_SUB_CTRL_INST_0_I_DRIVER_APB_CLK				0x2034
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_003_PCIE_SUB_CTRL_INST_0_PHY_REFCLK_IN					0x2038
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_004_G4X1_DWC_PCIE_CTL_INST_0_DBI_ACLK_UG				0x203c
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_004_G4X1_DWC_PCIE_CTL_INST_0_MSTR_ACLK_UG				0x2040
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_004_G4X1_DWC_PCIE_CTL_INST_0_SLV_ACLK_UG				0x2044
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_004_PCIE_SUB_CTRL_INST_0_I_DRIVER_APB_CLK				0x2048
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_004_PCIE_SUB_CTRL_INST_0_PHY_REFCLK_IN					0x204c
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCS_PMA_INST_0_PHY_UDBG_I_APB_PCLK						0x2050
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCS_PMA_INST_0_PIPE_PAL_PCIE_INST_0_I_APB_PCLK				0x2054
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCS_PMA_INST_0_SF_PCIEPHY210X2_LN05LPE_QCH_TM_WRAPPER_INST_0_I_APB_PCLK	0x2058
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_IA_GEN4A_0_IPCLKPORT_I_CLK									0x205c
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_IA_GEN4B_0_IPCLKPORT_I_CLK									0x2060
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_PPMU_HSI1_IPCLKPORT_ACLK										0x2064
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_PPMU_HSI1_IPCLKPORT_PCLK										0x2068
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_QE_PCIE_GEN4A_HSI1_IPCLKPORT_ACLK									0x206c
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_QE_PCIE_GEN4A_HSI1_IPCLKPORT_PCLK									0x2070
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_QE_PCIE_GEN4B_HSI1_IPCLKPORT_ACLK									0x2074
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_QE_PCIE_GEN4B_HSI1_IPCLKPORT_PCLK									0x2078
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_RSTNSYNC_CLK_HSI1_BUS_IPCLKPORT_CLK								0x207c
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_RSTNSYNC_CLK_HSI1_OSCCLK_IPCLKPORT_CLK								0x2080
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_SSMT_HSI1_IPCLKPORT_ACLK										0x2084
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_SSMT_HSI1_IPCLKPORT_PCLK										0x2088
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_SYSMMU_HSI1_IPCLKPORT_CLK_S2									0x208c
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_SYSREG_HSI1_IPCLKPORT_PCLK									0x2090
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4A_DBI_0_IPCLKPORT_ACLK								0x2094
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4A_DBI_0_IPCLKPORT_PCLK								0x2098
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4A_SLV_0_IPCLKPORT_ACLK								0x209c
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4A_SLV_0_IPCLKPORT_PCLK								0x20a0
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4B_DBI_0_IPCLKPORT_ACLK								0x20a4
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4B_DBI_0_IPCLKPORT_PCLK								0x20a8
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4B_SLV_0_IPCLKPORT_ACLK								0x20ac
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4B_SLV_0_IPCLKPORT_PCLK								0x20b0
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_XIU_D_HSI1_IPCLKPORT_ACLK										0x20b4
++#define CLK_CON_GAT_GOUT_BLK_HSI1_UID_XIU_P_HSI1_IPCLKPORT_ACLK										0x20b8
++#define DMYQCH_CON_PCIE_GEN4_0_QCH													0x3000
++#define DMYQCH_CON_PCIE_GEN4_0_QCH_SCLK_1												0x3004
++#define QCH_CON_D_TZPC_HSI1_QCH														0x3010
++#define QCH_CON_GPC_HSI1_QCH														0x3014
++#define QCH_CON_GPIO_HSI1_QCH														0x3018
++#define QCH_CON_HSI1_CMU_HSI1_QCH													0x301c
++#define QCH_CON_LHM_AXI_P_HSI1_QCH													0x3020
++#define QCH_CON_LHS_ACEL_D_HSI1_QCH													0x3024
++#define QCH_CON_PCIE_GEN4_0_QCH_APB_1													0x3028
++#define QCH_CON_PCIE_GEN4_0_QCH_APB_2													0x302c
++#define QCH_CON_PCIE_GEN4_0_QCH_AXI_1													0x3030
++#define QCH_CON_PCIE_GEN4_0_QCH_AXI_2													0x3034
++#define QCH_CON_PCIE_GEN4_0_QCH_DBG_1													0x3038
++#define QCH_CON_PCIE_GEN4_0_QCH_DBG_2													0x303c
++#define QCH_CON_PCIE_GEN4_0_QCH_PCS_APB													0x3040
++#define QCH_CON_PCIE_GEN4_0_QCH_PMA_APB													0x3044
++#define QCH_CON_PCIE_GEN4_0_QCH_UDBG													0x3048
++#define QCH_CON_PCIE_IA_GEN4A_0_QCH													0x304c
++#define QCH_CON_PCIE_IA_GEN4B_0_QCH													0x3050
++#define QCH_CON_PPMU_HSI1_QCH														0x3054
++#define QCH_CON_QE_PCIE_GEN4A_HSI1_QCH													0x3058
++#define QCH_CON_QE_PCIE_GEN4B_HSI1_QCH													0x305c
++#define QCH_CON_SSMT_HSI1_QCH														0x3060
++#define QCH_CON_SSMT_PCIE_IA_GEN4A_0_QCH												0x3064
++#define QCH_CON_SSMT_PCIE_IA_GEN4B_0_QCH												0x3068
++#define QCH_CON_SYSMMU_HSI1_QCH														0x306c
++#define QCH_CON_SYSREG_HSI1_QCH														0x3070
++#define QCH_CON_UASC_PCIE_GEN4A_DBI_0_QCH												0x3074
++#define QCH_CON_UASC_PCIE_GEN4A_SLV_0_QCH												0x3078
++#define QCH_CON_UASC_PCIE_GEN4B_DBI_0_QCH												0x307c
++#define QCH_CON_UASC_PCIE_GEN4B_SLV_0_QCH												0x3080
++
++static const unsigned long hsi1_clk_regs[] __initconst = {
++	PLL_CON0_MUX_CLKCMU_HSI1_BUS_USER,
++	PLL_CON1_MUX_CLKCMU_HSI1_BUS_USER,
++	PLL_CON0_MUX_CLKCMU_HSI1_PCIE_USER,
++	PLL_CON1_MUX_CLKCMU_HSI1_PCIE_USER,
++	HSI1_CMU_HSI1_CONTROLLER_OPTION,
++	CLK_CON_GAT_CLK_BLK_HSI1_UID_HSI1_CMU_HSI1_IPCLKPORT_PCLK,
++	CLK_CON_GAT_CLK_BLK_HSI1_UID_SSMT_PCIE_IA_GEN4A_0_IPCLKPORT_ACLK,
++	CLK_CON_GAT_CLK_BLK_HSI1_UID_SSMT_PCIE_IA_GEN4A_0_IPCLKPORT_PCLK,
++	CLK_CON_GAT_CLK_BLK_HSI1_UID_SSMT_PCIE_IA_GEN4B_0_IPCLKPORT_ACLK,
++	CLK_CON_GAT_CLK_BLK_HSI1_UID_SSMT_PCIE_IA_GEN4B_0_IPCLKPORT_PCLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_D_TZPC_HSI1_IPCLKPORT_PCLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_GPC_HSI1_IPCLKPORT_PCLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_GPIO_HSI1_IPCLKPORT_PCLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_LHM_AXI_P_HSI1_IPCLKPORT_I_CLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_LHS_ACEL_D_HSI1_IPCLKPORT_I_CLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_003_G4X2_DWC_PCIE_CTL_INST_0_DBI_ACLK_UG,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_003_G4X2_DWC_PCIE_CTL_INST_0_MSTR_ACLK_UG,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_003_G4X2_DWC_PCIE_CTL_INST_0_SLV_ACLK_UG,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_003_PCIE_SUB_CTRL_INST_0_I_DRIVER_APB_CLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_003_PCIE_SUB_CTRL_INST_0_PHY_REFCLK_IN,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_004_G4X1_DWC_PCIE_CTL_INST_0_DBI_ACLK_UG,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_004_G4X1_DWC_PCIE_CTL_INST_0_MSTR_ACLK_UG,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_004_G4X1_DWC_PCIE_CTL_INST_0_SLV_ACLK_UG,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_004_PCIE_SUB_CTRL_INST_0_I_DRIVER_APB_CLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_004_PCIE_SUB_CTRL_INST_0_PHY_REFCLK_IN,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCS_PMA_INST_0_PHY_UDBG_I_APB_PCLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCS_PMA_INST_0_PIPE_PAL_PCIE_INST_0_I_APB_PCLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCS_PMA_INST_0_SF_PCIEPHY210X2_LN05LPE_QCH_TM_WRAPPER_INST_0_I_APB_PCLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_IA_GEN4A_0_IPCLKPORT_I_CLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_IA_GEN4B_0_IPCLKPORT_I_CLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_PPMU_HSI1_IPCLKPORT_ACLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_PPMU_HSI1_IPCLKPORT_PCLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_QE_PCIE_GEN4A_HSI1_IPCLKPORT_ACLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_QE_PCIE_GEN4A_HSI1_IPCLKPORT_PCLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_QE_PCIE_GEN4B_HSI1_IPCLKPORT_ACLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_QE_PCIE_GEN4B_HSI1_IPCLKPORT_PCLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_RSTNSYNC_CLK_HSI1_BUS_IPCLKPORT_CLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_RSTNSYNC_CLK_HSI1_OSCCLK_IPCLKPORT_CLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_SSMT_HSI1_IPCLKPORT_ACLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_SSMT_HSI1_IPCLKPORT_PCLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_SYSMMU_HSI1_IPCLKPORT_CLK_S2,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_SYSREG_HSI1_IPCLKPORT_PCLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4A_DBI_0_IPCLKPORT_ACLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4A_DBI_0_IPCLKPORT_PCLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4A_SLV_0_IPCLKPORT_ACLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4A_SLV_0_IPCLKPORT_PCLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4B_DBI_0_IPCLKPORT_ACLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4B_DBI_0_IPCLKPORT_PCLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4B_SLV_0_IPCLKPORT_ACLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4B_SLV_0_IPCLKPORT_PCLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_XIU_D_HSI1_IPCLKPORT_ACLK,
++	CLK_CON_GAT_GOUT_BLK_HSI1_UID_XIU_P_HSI1_IPCLKPORT_ACLK,
++	DMYQCH_CON_PCIE_GEN4_0_QCH,
++	DMYQCH_CON_PCIE_GEN4_0_QCH_SCLK_1,
++	QCH_CON_D_TZPC_HSI1_QCH,
++	QCH_CON_GPC_HSI1_QCH,
++	QCH_CON_GPIO_HSI1_QCH,
++	QCH_CON_HSI1_CMU_HSI1_QCH,
++	QCH_CON_LHM_AXI_P_HSI1_QCH,
++	QCH_CON_LHS_ACEL_D_HSI1_QCH,
++	QCH_CON_PCIE_GEN4_0_QCH_APB_1,
++	QCH_CON_PCIE_GEN4_0_QCH_APB_2,
++	QCH_CON_PCIE_GEN4_0_QCH_AXI_1,
++	QCH_CON_PCIE_GEN4_0_QCH_AXI_2,
++	QCH_CON_PCIE_GEN4_0_QCH_DBG_1,
++	QCH_CON_PCIE_GEN4_0_QCH_DBG_2,
++	QCH_CON_PCIE_GEN4_0_QCH_PCS_APB,
++	QCH_CON_PCIE_GEN4_0_QCH_PMA_APB,
++	QCH_CON_PCIE_GEN4_0_QCH_UDBG,
++	QCH_CON_PCIE_IA_GEN4A_0_QCH,
++	QCH_CON_PCIE_IA_GEN4B_0_QCH,
++	QCH_CON_PPMU_HSI1_QCH,
++	QCH_CON_QE_PCIE_GEN4A_HSI1_QCH,
++	QCH_CON_QE_PCIE_GEN4B_HSI1_QCH,
++	QCH_CON_SSMT_HSI1_QCH,
++	QCH_CON_SSMT_PCIE_IA_GEN4A_0_QCH,
++	QCH_CON_SSMT_PCIE_IA_GEN4B_0_QCH,
++	QCH_CON_SYSMMU_HSI1_QCH,
++	QCH_CON_SYSREG_HSI1_QCH,
++	QCH_CON_UASC_PCIE_GEN4A_DBI_0_QCH,
++	QCH_CON_UASC_PCIE_GEN4A_SLV_0_QCH,
++	QCH_CON_UASC_PCIE_GEN4B_DBI_0_QCH,
++	QCH_CON_UASC_PCIE_GEN4B_SLV_0_QCH,
++};
++
++/* List of parent clocks for Muxes in CMU_HSI1 */
++PNAME(mout_hsi1_bus_user_p)	= { "oscclk", "dout_cmu_hsi1_bus" };
++PNAME(mout_hsi1_pcie_user_p)	= { "oscclk", "dout_cmu_hsi1_pcie" };
++
++static const struct samsung_mux_clock hsi1_mux_clks[] __initconst = {
++	MUX(CLK_MOUT_HSI1_BUS_USER, "mout_hsi1_bus_user", mout_hsi1_bus_user_p,
++	    PLL_CON0_MUX_CLKCMU_HSI1_BUS_USER, 4, 1),
++	MUX(CLK_MOUT_HSI1_PCIE_USER, "mout_hsi1_pcie_user", mout_hsi1_pcie_user_p,
++	    PLL_CON0_MUX_CLKCMU_HSI1_PCIE_USER, 4, 1),
++};
++
++static const struct samsung_gate_clock hsi1_gate_clks[] __initconst = {
++	/* Keep the CMU clock enabled for register access. */
++	GATE(CLK_GOUT_HSI1_HSI1_CMU_HSI1_PCLK,
++	     "gout_hsi1_hsi1_cmu_hsi1_pclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_CLK_BLK_HSI1_UID_HSI1_CMU_HSI1_IPCLKPORT_PCLK,
++	     21, CLK_IS_CRITICAL, 0),
++	GATE(CLK_GOUT_HSI1_SSMT_PCIE_IA_GEN4A_0_ACLK,
++	     "gout_hsi1_ssmt_pcie_ia_gen4a_0_aclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_CLK_BLK_HSI1_UID_SSMT_PCIE_IA_GEN4A_0_IPCLKPORT_ACLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_SSMT_PCIE_IA_GEN4A_0_PCLK,
++	     "gout_hsi1_ssmt_pcie_ia_gen4a_0_pclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_CLK_BLK_HSI1_UID_SSMT_PCIE_IA_GEN4A_0_IPCLKPORT_PCLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_SSMT_PCIE_IA_GEN4B_0_ACLK,
++	     "gout_hsi1_ssmt_pcie_ia_gen4b_0_aclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_CLK_BLK_HSI1_UID_SSMT_PCIE_IA_GEN4B_0_IPCLKPORT_ACLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_SSMT_PCIE_IA_GEN4B_0_PCLK,
++	     "gout_hsi1_ssmt_pcie_ia_gen4b_0_pclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_CLK_BLK_HSI1_UID_SSMT_PCIE_IA_GEN4B_0_IPCLKPORT_PCLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_D_TZPC_HSI1_PCLK,
++	     "gout_hsi1_d_tzpc_hsi1_pclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_D_TZPC_HSI1_IPCLKPORT_PCLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_GPC_HSI1_PCLK,
++	     "gout_hsi1_gpc_hsi1_pclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_GPC_HSI1_IPCLKPORT_PCLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_GPIO_HSI1_PCLK,
++	     "gout_hsi1_gpio_hsi1_pclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_GPIO_HSI1_IPCLKPORT_PCLK,
++	     21, CLK_IGNORE_UNUSED, 0),
++	/* Keep the CMU clock enabled for register access. */
++	GATE(CLK_GOUT_HSI1_LHM_AXI_P_HSI1_I_CLK,
++	     "gout_hsi1_lhm_axi_p_hsi1_i_clk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_LHM_AXI_P_HSI1_IPCLKPORT_I_CLK,
++	     21, CLK_IS_CRITICAL, 0),
++	/* Keep this interconnect clock enabled until its consumer is added. */
++	GATE(CLK_GOUT_HSI1_LHS_ACEL_D_HSI1_I_CLK,
++	     "gout_hsi1_lhs_acel_d_hsi1_i_clk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_LHS_ACEL_D_HSI1_IPCLKPORT_I_CLK,
++	     21, CLK_IGNORE_UNUSED, 0),
++	GATE(CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_003_DBI_ACLK_UG,
++	     "gout_hsi1_pcie_gen4_0_pcie_003_dbi_aclk_ug", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_003_G4X2_DWC_PCIE_CTL_INST_0_DBI_ACLK_UG,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_003_MSTR_ACLK_UG,
++	     "gout_hsi1_pcie_gen4_0_pcie_003_mstr_aclk_ug", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_003_G4X2_DWC_PCIE_CTL_INST_0_MSTR_ACLK_UG,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_003_SLV_ACLK_UG,
++	     "gout_hsi1_pcie_gen4_0_pcie_003_slv_aclk_ug", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_003_G4X2_DWC_PCIE_CTL_INST_0_SLV_ACLK_UG,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_003_I_DRIVER_APB_CLK,
++	     "gout_hsi1_pcie_gen4_0_pcie_003_i_driver_apb_clk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_003_PCIE_SUB_CTRL_INST_0_I_DRIVER_APB_CLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_003_PHY_REFCLK_IN,
++	     "gout_hsi1_pcie_gen4_0_pcie_003_phy_refclk_in", "mout_hsi1_pcie_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_003_PCIE_SUB_CTRL_INST_0_PHY_REFCLK_IN,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_004_DBI_ACLK_UG,
++	     "gout_hsi1_pcie_gen4_0_pcie_004_dbi_aclk_ug", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_004_G4X1_DWC_PCIE_CTL_INST_0_DBI_ACLK_UG,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_004_MSTR_ACLK_UG,
++	     "gout_hsi1_pcie_gen4_0_pcie_004_mstr_aclk_ug", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_004_G4X1_DWC_PCIE_CTL_INST_0_MSTR_ACLK_UG,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_004_SLV_ACLK_UG,
++	     "gout_hsi1_pcie_gen4_0_pcie_004_slv_aclk_ug", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_004_G4X1_DWC_PCIE_CTL_INST_0_SLV_ACLK_UG,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_004_I_DRIVER_APB_CLK,
++	     "gout_hsi1_pcie_gen4_0_pcie_004_i_driver_apb_clk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_004_PCIE_SUB_CTRL_INST_0_I_DRIVER_APB_CLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_004_PHY_REFCLK_IN,
++	     "gout_hsi1_pcie_gen4_0_pcie_004_phy_refclk_in", "mout_hsi1_pcie_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCIE_004_PCIE_SUB_CTRL_INST_0_PHY_REFCLK_IN,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_PCIE_GEN4_0_PCS_PMA_PHY_UDBG_I_APB_PCLK,
++	     "gout_hsi1_pcie_gen4_0_pcs_pma_phy_udbg_i_apb_pclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCS_PMA_INST_0_PHY_UDBG_I_APB_PCLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_PCIE_GEN4_0_PCS_PMA_PIPE_PAL_PCIE_I_APB_PCLK,
++	     "gout_hsi1_pcie_gen4_0_pcs_pma_pipe_pal_pcie_i_apb_pclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCS_PMA_INST_0_PIPE_PAL_PCIE_INST_0_I_APB_PCLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_PCIE_GEN4_0_PCS_PMA_PCIEPHY210X2_QCH_I_APB_PCLK,
++	     "gout_hsi1_pcie_gen4_0_pcs_pma_pciephy210x2_qch_i_apb_pclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_GEN4_0_IPCLKPORT_PCS_PMA_INST_0_SF_PCIEPHY210X2_LN05LPE_QCH_TM_WRAPPER_INST_0_I_APB_PCLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_PCIE_IA_GEN4A_0_I_CLK,
++	     "gout_hsi1_pcie_ia_gen4a_0_i_clk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_IA_GEN4A_0_IPCLKPORT_I_CLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_PCIE_IA_GEN4B_0_I_CLK,
++	     "gout_hsi1_pcie_ia_gen4b_0_i_clk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_PCIE_IA_GEN4B_0_IPCLKPORT_I_CLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_PPMU_HSI1_ACLK,
++	     "gout_hsi1_ppmu_hsi1_aclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_PPMU_HSI1_IPCLKPORT_ACLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_PPMU_HSI1_PCLK,
++	     "gout_hsi1_ppmu_hsi1_pclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_PPMU_HSI1_IPCLKPORT_PCLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_QE_PCIE_GEN4A_HSI1_ACLK,
++	     "gout_hsi1_qe_pcie_gen4a_hsi1_aclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_QE_PCIE_GEN4A_HSI1_IPCLKPORT_ACLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_QE_PCIE_GEN4A_HSI1_PCLK,
++	     "gout_hsi1_qe_pcie_gen4a_hsi1_pclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_QE_PCIE_GEN4A_HSI1_IPCLKPORT_PCLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_QE_PCIE_GEN4B_HSI1_ACLK,
++	     "gout_hsi1_qe_pcie_gen4b_hsi1_aclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_QE_PCIE_GEN4B_HSI1_IPCLKPORT_ACLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_QE_PCIE_GEN4B_HSI1_PCLK,
++	     "gout_hsi1_qe_pcie_gen4b_hsi1_pclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_QE_PCIE_GEN4B_HSI1_IPCLKPORT_PCLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_CLK_HSI1_BUS_CLK,
++	     "gout_hsi1_clk_hsi1_bus_clk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_RSTNSYNC_CLK_HSI1_BUS_IPCLKPORT_CLK,
++	     21, CLK_IS_CRITICAL, 0),
++	GATE(CLK_GOUT_HSI1_CLK_HSI1_OSCCLK_CLK,
++	     "gout_hsi1_clk_hsi1_oscclk_clk", "oscclk",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_RSTNSYNC_CLK_HSI1_OSCCLK_IPCLKPORT_CLK,
++	     21, 0, 0),
++	/* Keep this interconnect clock enabled until its consumer is added. */
++	GATE(CLK_GOUT_HSI1_SSMT_HSI1_ACLK,
++	     "gout_hsi1_ssmt_hsi1_aclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_SSMT_HSI1_IPCLKPORT_ACLK,
++	     21, CLK_IGNORE_UNUSED, 0),
++	/* Keep this interconnect clock enabled until its consumer is added. */
++	GATE(CLK_GOUT_HSI1_SSMT_HSI1_PCLK,
++	     "gout_hsi1_ssmt_hsi1_pclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_SSMT_HSI1_IPCLKPORT_PCLK,
++	     21, CLK_IGNORE_UNUSED, 0),
++	/* Keep this interconnect clock enabled until its consumer is added. */
++	GATE(CLK_GOUT_HSI1_SYSMMU_HSI1_CLK_S2,
++	     "gout_hsi1_sysmmu_hsi1_clk_s2", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_SYSMMU_HSI1_IPCLKPORT_CLK_S2,
++	     21, CLK_IGNORE_UNUSED, 0),
++	GATE(CLK_GOUT_HSI1_SYSREG_HSI1_PCLK,
++	     "gout_hsi1_sysreg_hsi1_pclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_SYSREG_HSI1_IPCLKPORT_PCLK,
++	     21, CLK_IS_CRITICAL, 0),
++	GATE(CLK_GOUT_HSI1_UASC_PCIE_GEN4A_DBI_0_ACLK,
++	     "gout_hsi1_uasc_pcie_gen4a_dbi_0_aclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4A_DBI_0_IPCLKPORT_ACLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_UASC_PCIE_GEN4A_DBI_0_PCLK,
++	     "gout_hsi1_uasc_pcie_gen4a_dbi_0_pclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4A_DBI_0_IPCLKPORT_PCLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_UASC_PCIE_GEN4A_SLV_0_ACLK,
++	     "gout_hsi1_uasc_pcie_gen4a_slv_0_aclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4A_SLV_0_IPCLKPORT_ACLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_UASC_PCIE_GEN4A_SLV_0_PCLK,
++	     "gout_hsi1_uasc_pcie_gen4a_slv_0_pclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4A_SLV_0_IPCLKPORT_PCLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_UASC_PCIE_GEN4B_DBI_0_ACLK,
++	     "gout_hsi1_uasc_pcie_gen4b_dbi_0_aclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4B_DBI_0_IPCLKPORT_ACLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_UASC_PCIE_GEN4B_DBI_0_PCLK,
++	     "gout_hsi1_uasc_pcie_gen4b_dbi_0_pclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4B_DBI_0_IPCLKPORT_PCLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_UASC_PCIE_GEN4B_SLV_0_ACLK,
++	     "gout_hsi1_uasc_pcie_gen4b_slv_0_aclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4B_SLV_0_IPCLKPORT_ACLK,
++	     21, 0, 0),
++	GATE(CLK_GOUT_HSI1_UASC_PCIE_GEN4B_SLV_0_PCLK,
++	     "gout_hsi1_uasc_pcie_gen4b_slv_0_pclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_UASC_PCIE_GEN4B_SLV_0_IPCLKPORT_PCLK,
++	     21, 0, 0),
++	/* Keep this interconnect clock enabled until its consumer is added. */
++	GATE(CLK_GOUT_HSI1_XIU_D_HSI1_ACLK,
++	     "gout_hsi1_xiu_d_hsi1_aclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_XIU_D_HSI1_IPCLKPORT_ACLK,
++	     21, CLK_IGNORE_UNUSED, 0),
++	/* Keep this interconnect clock enabled until its consumer is added. */
++	GATE(CLK_GOUT_HSI1_XIU_P_HSI1_ACLK,
++	     "gout_hsi1_xiu_p_hsi1_aclk", "mout_hsi1_bus_user",
++	     CLK_CON_GAT_GOUT_BLK_HSI1_UID_XIU_P_HSI1_IPCLKPORT_ACLK,
++	     21, CLK_IGNORE_UNUSED, 0),
++};
++
++static const struct samsung_cmu_info hsi1_cmu_info __initconst = {
++	.mux_clks		= hsi1_mux_clks,
++	.nr_mux_clks		= ARRAY_SIZE(hsi1_mux_clks),
++	.gate_clks		= hsi1_gate_clks,
++	.nr_gate_clks		= ARRAY_SIZE(hsi1_gate_clks),
++	.nr_clk_ids		= CLKS_NR_HSI1,
++	.clk_regs		= hsi1_clk_regs,
++	.nr_clk_regs		= ARRAY_SIZE(hsi1_clk_regs),
++	.sysreg_clk_regs	= dcrg_memclk_sysreg,
++	.nr_sysreg_clk_regs	= ARRAY_SIZE(dcrg_memclk_sysreg),
++	.clk_name		= "bus",
++	.auto_clock_gate        = true,
++	.gate_dbg_offset        = GS101_GATE_DBG_OFFSET,
++	.option_offset		= HSI1_CMU_HSI1_CONTROLLER_OPTION,
++	.drcg_offset		= GS101_DRCG_EN_OFFSET,
++	.memclk_offset		= GS101_MEMCLK_OFFSET,
++};
++
+ /* ---- CMU_HSI2 ------------------------------------------------------------ */
+ 
+ /* Register Offset definitions for CMU_HSI2 (0x14400000) */
+@@ -4729,6 +5136,9 @@
+ 		.compatible = "google,gs101-cmu-hsi0",
+ 		.data = &hsi0_cmu_info,
+ 	}, {
++		.compatible = "google,gs101-cmu-hsi1",
++		.data = &hsi1_cmu_info,
++	}, {
+ 		.compatible = "google,gs101-cmu-hsi2",
+ 		.data = &hsi2_cmu_info,
+ 	}, {
+--- a/include/dt-bindings/clock/google,gs101.h
++++ b/include/dt-bindings/clock/google,gs101.h
+@@ -402,6 +402,57 @@
+ #define CLK_GOUT_HSI0_XIU_D0_HSI0_ACLK				50
+ #define CLK_GOUT_HSI0_XIU_D1_HSI0_ACLK				51
+ #define CLK_GOUT_HSI0_XIU_P_HSI0_ACLK				52
++
++/* CMU_HSI1 */
++#define CLK_MOUT_HSI1_BUS_USER						1
++#define CLK_MOUT_HSI1_PCIE_USER						2
++#define CLK_GOUT_HSI1_HSI1_CMU_HSI1_PCLK				3
++#define CLK_GOUT_HSI1_SSMT_PCIE_IA_GEN4A_0_ACLK				4
++#define CLK_GOUT_HSI1_SSMT_PCIE_IA_GEN4A_0_PCLK				5
++#define CLK_GOUT_HSI1_SSMT_PCIE_IA_GEN4B_0_ACLK				6
++#define CLK_GOUT_HSI1_SSMT_PCIE_IA_GEN4B_0_PCLK				7
++#define CLK_GOUT_HSI1_D_TZPC_HSI1_PCLK					8
++#define CLK_GOUT_HSI1_GPC_HSI1_PCLK					9
++#define CLK_GOUT_HSI1_GPIO_HSI1_PCLK					10
++#define CLK_GOUT_HSI1_LHM_AXI_P_HSI1_I_CLK				11
++#define CLK_GOUT_HSI1_LHS_ACEL_D_HSI1_I_CLK				12
++#define CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_003_DBI_ACLK_UG			13
++#define CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_003_MSTR_ACLK_UG			14
++#define CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_003_SLV_ACLK_UG			15
++#define CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_003_I_DRIVER_APB_CLK		16
++#define CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_003_PHY_REFCLK_IN		17
++#define CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_004_DBI_ACLK_UG			18
++#define CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_004_MSTR_ACLK_UG			19
++#define CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_004_SLV_ACLK_UG			20
++#define CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_004_I_DRIVER_APB_CLK		21
++#define CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_004_PHY_REFCLK_IN		22
++#define CLK_GOUT_HSI1_PCIE_GEN4_0_PCS_PMA_PHY_UDBG_I_APB_PCLK		23
++#define CLK_GOUT_HSI1_PCIE_GEN4_0_PCS_PMA_PIPE_PAL_PCIE_I_APB_PCLK	24
++#define CLK_GOUT_HSI1_PCIE_GEN4_0_PCS_PMA_PCIEPHY210X2_QCH_I_APB_PCLK	25
++#define CLK_GOUT_HSI1_PCIE_IA_GEN4A_0_I_CLK				26
++#define CLK_GOUT_HSI1_PCIE_IA_GEN4B_0_I_CLK				27
++#define CLK_GOUT_HSI1_PPMU_HSI1_ACLK					28
++#define CLK_GOUT_HSI1_PPMU_HSI1_PCLK					29
++#define CLK_GOUT_HSI1_QE_PCIE_GEN4A_HSI1_ACLK				30
++#define CLK_GOUT_HSI1_QE_PCIE_GEN4A_HSI1_PCLK				31
++#define CLK_GOUT_HSI1_QE_PCIE_GEN4B_HSI1_ACLK				32
++#define CLK_GOUT_HSI1_QE_PCIE_GEN4B_HSI1_PCLK				33
++#define CLK_GOUT_HSI1_CLK_HSI1_BUS_CLK					34
++#define CLK_GOUT_HSI1_CLK_HSI1_OSCCLK_CLK				35
++#define CLK_GOUT_HSI1_SSMT_HSI1_ACLK					36
++#define CLK_GOUT_HSI1_SSMT_HSI1_PCLK					37
++#define CLK_GOUT_HSI1_SYSMMU_HSI1_CLK_S2				38
++#define CLK_GOUT_HSI1_SYSREG_HSI1_PCLK					39
++#define CLK_GOUT_HSI1_UASC_PCIE_GEN4A_DBI_0_ACLK			40
++#define CLK_GOUT_HSI1_UASC_PCIE_GEN4A_DBI_0_PCLK			41
++#define CLK_GOUT_HSI1_UASC_PCIE_GEN4A_SLV_0_ACLK			42
++#define CLK_GOUT_HSI1_UASC_PCIE_GEN4A_SLV_0_PCLK			43
++#define CLK_GOUT_HSI1_UASC_PCIE_GEN4B_DBI_0_ACLK			44
++#define CLK_GOUT_HSI1_UASC_PCIE_GEN4B_DBI_0_PCLK			45
++#define CLK_GOUT_HSI1_UASC_PCIE_GEN4B_SLV_0_ACLK			46
++#define CLK_GOUT_HSI1_UASC_PCIE_GEN4B_SLV_0_PCLK			47
++#define CLK_GOUT_HSI1_XIU_D_HSI1_ACLK					48
++#define CLK_GOUT_HSI1_XIU_P_HSI1_ACLK					49
+ 
+ /* CMU_HSI2 */
+ #define CLK_MOUT_HSI2_BUS_USER						1
+--- /dev/null
++++ b/arch/arm64/boot/dts/exynos/google/gs101-bluejay-modem.dtsi
+@@ -0,0 +1,105 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Add native modem resources. Keep modem power and boot disabled. */
++
++&{/soc@0} {
++	cmu_hsi1: clock-controller@11800000 {
++		compatible = "google,gs101-cmu-hsi1";
++		reg = <0x11800000 0x10000>;
++		#clock-cells = <1>;
++		clocks = <&ext_24_5m>,
++			 <&cmu_top CLK_DOUT_CMU_HSI1_BUS>,
++			 <&cmu_top CLK_DOUT_CMU_HSI1_PCIE>;
++		clock-names = "oscclk", "bus", "pcie";
++		samsung,sysreg = <&sysreg_hsi1>;
++	};
++
++	sysreg_hsi1: syscon@11820000 {
++		compatible = "google,gs101-hsi1-sysreg", "syscon";
++		reg = <0x11820000 0x10000>;
++		clocks = <&cmu_hsi1 CLK_GOUT_HSI1_SYSREG_HSI1_PCLK>;
++	};
++
++
++	/* Keep the modem controller disabled until its manual test. */
++	pcie_0: pcie@11920000 {
++		compatible = "google,gs101-pcie-modem";
++		linux,pci-domain = <1>;
++		reg = <0x11920000 0x2000>,
++		      <0x11950000 0x2000>,
++		      <0x11940000 0x1000>,
++		      <0x11c00000 0x301000>,
++		      <0x40ffe000 0x2000>,
++		      <0x11900000 0x1000>;
++		reg-names = "elbi", "phy", "pcs", "dbi", "config", "ia";
++		ranges = <0x82000000 0 0x40000000 0x40000000 0 0xff0000>;
++		bus-range = <0x00 0xff>;
++		device_type = "pci";
++		#address-cells = <3>;
++		#size-cells = <2>;
++		num-lanes = <2>;
++		max-link-speed = <3>;
++		dma-coherent;
++		interrupts = <GIC_SPI 472 IRQ_TYPE_LEVEL_HIGH 0>;
++		clocks = <&cmu_hsi1 CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_003_PHY_REFCLK_IN>,
++			 <&cmu_hsi1 CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_003_DBI_ACLK_UG>,
++			 <&cmu_hsi1 CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_003_MSTR_ACLK_UG>,
++			 <&cmu_hsi1 CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_003_SLV_ACLK_UG>,
++			 <&cmu_hsi1 CLK_GOUT_HSI1_PCIE_GEN4_0_PCIE_003_I_DRIVER_APB_CLK>,
++			 <&cmu_hsi1 CLK_GOUT_HSI1_PCIE_GEN4_0_PCS_PMA_PHY_UDBG_I_APB_PCLK>,
++			 <&cmu_hsi1 CLK_GOUT_HSI1_PCIE_GEN4_0_PCS_PMA_PIPE_PAL_PCIE_I_APB_PCLK>,
++			 <&cmu_hsi1 CLK_GOUT_HSI1_PCIE_GEN4_0_PCS_PMA_PCIEPHY210X2_QCH_I_APB_PCLK>,
++			 <&cmu_hsi1 CLK_MOUT_HSI1_PCIE_USER>,
++			 <&cmu_hsi1 CLK_GOUT_HSI1_UASC_PCIE_GEN4A_DBI_0_ACLK>,
++			 <&cmu_hsi1 CLK_GOUT_HSI1_UASC_PCIE_GEN4A_DBI_0_PCLK>,
++			 <&cmu_hsi1 CLK_GOUT_HSI1_UASC_PCIE_GEN4A_SLV_0_ACLK>,
++			 <&cmu_hsi1 CLK_GOUT_HSI1_UASC_PCIE_GEN4A_SLV_0_PCLK>,
++			 <&cmu_hsi1 CLK_GOUT_HSI1_QE_PCIE_GEN4A_HSI1_ACLK>,
++			 <&cmu_hsi1 CLK_GOUT_HSI1_QE_PCIE_GEN4A_HSI1_PCLK>,
++			 <&cmu_hsi1 CLK_GOUT_HSI1_SSMT_PCIE_IA_GEN4A_0_ACLK>,
++			 <&cmu_hsi1 CLK_GOUT_HSI1_SSMT_PCIE_IA_GEN4A_0_PCLK>,
++			 /* I/A sequencers at the end, as on channel 1 */
++			 <&cmu_hsi1 CLK_GOUT_HSI1_PCIE_IA_GEN4A_0_I_CLK>,
++			 <&cmu_hsi1 CLK_GOUT_HSI1_PCIE_IA_GEN4B_0_I_CLK>;
++		clock-names = "phy_refclk", "dbi", "mstr", "slv", "apb",
++			      "pcs_udbg", "pcs_pipe", "pcs_qch", "pcie_user",
++			      "uasc_dbi_aclk", "uasc_dbi_pclk", "uasc_slv_aclk",
++			      "uasc_slv_pclk", "qe_aclk", "qe_pclk", "ssmt_aclk",
++			      "ssmt_pclk", "ia", "ia_b";
++		samsung,pmu-syscon = <&pmu_system_controller 0x3ec0>;
++		samsung,sysreg = <&sysreg_hsi1 0x704>;	/* Shareability (IOCC) */
++		pinctrl-names = "default";
++		pinctrl-0 = <&pcie0_clkreq &pcie0_perst>;
++		reset-gpios = <&gph0 0 GPIO_ACTIVE_LOW>;
++		vdd085-supply = <&bluejay_modem_vdd085>;
++		vdd18-supply = <&bluejay_modem_vdd18>;
++		status = "disabled";
++	};
++
++};
++
++&pinctrl_hsi1 {
++	clocks = <&cmu_hsi1 CLK_GOUT_HSI1_GPIO_HSI1_PCLK>;
++};
++
++&{/reserved-memory} {
++	cp_rmem: modem-memory@f0000000 {
++		compatible = "exynos,modem_if";
++		reg = <0 0xf0000000 0x800000>;
++		rmem_index = <0>;
++	};
++	cp_msi_rmem: modem-memory@f6200000 {
++		compatible = "exynos,modem_if";
++		reg = <0 0xf6200000 0x1000>;
++		rmem_index = <1>;
++	};
++	cp_rmem_1: modem-memory@e8000000 {
++		compatible = "exynos,modem_if";
++		reg = <0 0xe8000000 0x1c00000>;
++		rmem_index = <2>;
++	};
++	cp_rmem_2: modem-memory@ee000000 {
++		compatible = "exynos,modem_if";
++		reg = <0 0xee000000 0x400000>;
++		rmem_index = <3>;
++	};
++};
+--- a/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
++++ b/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
+@@ -9,6 +9,7 @@
+ /dts-v1/;
+ 
+ #include "gs101-pixel-common.dtsi"
++#include "gs101-bluejay-modem.dtsi"
+ #include "gs101-bluejay-pcie-test.dtsi"
+ #include "gs101-bluejay-bluetooth-test.dtsi"
+ #include "gs101-bluejay-nfc-test.dtsi"
+--- a/arch/arm64/boot/dts/exynos/google/gs101-pixel-common.dtsi
++++ b/arch/arm64/boot/dts/exynos/google/gs101-pixel-common.dtsi
+@@ -349,7 +349,7 @@
+ 				regulator-always-on;
+ 			};
+ 
+-			ldo16m {
++			bluejay_modem_vdd085: ldo16m {
+ 				regulator-name = "vdd085_pcie0";
+ 				regulator-min-microvolt = <725000>;
+ 				regulator-max-microvolt = <1300000>;
+@@ -361,7 +361,7 @@
+ 				regulator-max-microvolt = <1300000>;
+ 			};
+ 
+-			ldo18m {
++			bluejay_modem_vdd18: ldo18m {
+ 				regulator-name = "vdd18_pcie0";
+ 				regulator-min-microvolt = <1600000>;
+ 				regulator-max-microvolt = <1950000>;

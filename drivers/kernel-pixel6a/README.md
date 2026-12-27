@@ -1,7 +1,7 @@
 # Stable Pixel 6a kernel
 
 Build Linux 7.3 for Fedora 45 aarch64 and Google Pixel 6a, Bluejay.
-The RPM version is `7.3.0-5.fc45`. The kernel ABI is
+The RPM version is `7.3.0-6.fc45`. Release 5 is the tested device baseline. The kernel ABI is
 `7.3.0-pixel6a.fc45.aarch64`. The RPM release is separate from the ABI.
 Release 3 limits GPIO direction reads to GS101 PERIC banks.
 It rebuilds the module index after a kernel RPM upgrade.
@@ -22,9 +22,10 @@ Runtime services check hardware values before they load external modules.
 Keep the tested thermal, charge, speaker, and fixed GPU limits.
 
 Release 5 enables RTC class, sysfs, and device access. Automatic clock
-reads and writes and update IRQ emulation remain disabled. GNSS class,
-WWAN, and memoryless force feedback remain disabled.
-The Device Tree has no modem PCIe controller node. The new manual test
+reads and writes and update IRQ emulation remain disabled. GNSS class and memoryless force feedback remain disabled.
+Release 6 enables the WWAN framework. It adds HSI1 clock support, a
+disabled modem PCIe channel 0 node, and four named CP memory nodes.
+It retains the inherited stock physical memory reservations. The new manual test
 packages do not change these kernel settings. Camera capture, full CPU
 limits, dynamic GPU control, suspend, and enforcing SELinux need tests.
 Earlier device results remain in Git and the image builder documentation.
@@ -45,6 +46,19 @@ return an error. It does not change a pin function or output value.
 The manual vibration and GNSS tests need this handler to save and check
 GPIO state. Controller identification and physical output still need
 device tests. This change does not enable force feedback or GNSS startup.
+
+## Modem kernel stage
+
+Release 6 imports the public HSI1 clock table and channel 0 resources from
+Rocho-EL-Locho/linux-gs101 at commit
+`6128a6d38e88848ea4b3d9ce2ece221c9b46de50`. The current Wi-Fi channel 1
+resources stay unchanged. The HSI1 GPIO clock replaces the previous dummy
+clock. Direction reads include GPH0/GPH1 and GPA8/GPA9. GSA stays excluded.
+
+The clock source passes an exact kernel header syntax check. The Device
+Tree compiles and adds no warning types or paths. RAM boot and hardware
+tests are pending. The modem controller stays disabled. No modem power,
+firmware transfer, or automatic startup is enabled by this kernel stage.
 
 ## Build
 

@@ -1,0 +1,27 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] pinctrl: Read the checked Bluejay modem GPIO banks
+
+Add direction reads for the modem control and status banks. HSI1 now
+has a native clock provider. Keep the GSA banks excluded.
+
+---
+--- a/drivers/pinctrl/samsung/pinctrl-samsung.c
++++ b/drivers/pinctrl/samsung/pinctrl-samsung.c
+@@ -1135,11 +1135,15 @@
+ 		gc->fwnode = bank->fwnode;
+ 		gc->label = bank->name;
+ 
+-		/* Read PERIC and GPA6 banks. Keep GSA registers excluded. */
++		/* Read the checked PERIC, GNSS, and modem banks. Exclude GSA. */
+ 		if (of_device_is_compatible(pdev->dev.of_node,
+ 					    "google,gs101-pinctrl") &&
+ 		    (!strncmp(bank->name, "gpp", 3) ||
+-		     !strcmp(bank->name, "gpa6")))
++		     !strcmp(bank->name, "gpa6") ||
++		     !strcmp(bank->name, "gpa8") ||
++		     !strcmp(bank->name, "gpa9") ||
++		     !strcmp(bank->name, "gph0") ||
++		     !strcmp(bank->name, "gph1")))
+ 			gc->get_direction = samsung_gpio_get_direction;
+ 
+ 		ret = devm_gpiochip_add_data(&pdev->dev, gc, bank);
