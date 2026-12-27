@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        23%{?dist}
+Release:        24%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -159,8 +159,8 @@ Requires:       pixel6a-gpu >= 7.3.0-1
 Requires:       pixel6a-mesa-g78 >= 26.3.2-6
 Requires:       pixel6a-nfc >= 7.3.0-1
 Requires:       pixel6a-gnss >= 7.3.0-5
-Requires:       kernel-pixel6a >= 7.3.0-9
-Requires:       pixel6a-modem >= 7.3.0-11
+Requires:       kernel-pixel6a >= 7.3.0-10
+Requires:       pixel6a-modem >= 7.3.0-12
 Requires:       pixel6a-modem-daemon >= 0.1.0-1
 Requires:       pixel6a-modem-tools >= 1.25.95-1
 Requires:       libsamsung-sit >= 0.1.0-3
@@ -168,7 +168,7 @@ Requires:       ModemManager
 Requires:       pixel6a-vibration >= 7.3.0-9
 Requires:       pixel6a-rtc >= 7.3.0-2
 Requires:       pixel6a-battery >= 7.3.0-1
-Requires:       pixel6a-wifi-vendor >= 7.3.0-7
+Requires:       pixel6a-wifi-vendor >= 7.3.0-8
 
 %description
 Start the tested S5123 modem after private stock file preparation.
