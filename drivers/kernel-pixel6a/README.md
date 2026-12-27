@@ -53,11 +53,20 @@ Release 6 imports the public HSI1 clock table and channel 0 resources from
 Rocho-EL-Locho/linux-gs101 at commit
 `6128a6d38e88848ea4b3d9ce2ece221c9b46de50`. The current Wi-Fi channel 1
 resources stay unchanged. The HSI1 GPIO clock replaces the previous dummy
-clock. Direction reads include GPH0/GPH1 and GPA8/GPA9. GSA stays excluded.
+clock. Release 7 removes the new GPH0/GPH1 and GPA8/GPA9 direction reads.
+GPIO registration can call direction reads automatically. GSA stays excluded.
 
 The clock source passes an exact kernel header syntax check. The Device
-Tree compiles and adds no warning types or paths. RAM boot and hardware
-tests are pending. The modem controller stays disabled. No modem power,
+Tree compiles. Kernel 6 did not restore USB in its first RAM test. Kernel 7
+restored USB. HSI1 and all four named CP memory records pass the resource
+checks. Protected audio, native display, GPU, Phosh, GNSS, RTC, CPU
+protection, and charge policy checks pass on kernel 7.
+
+The first channel 0 probe failed address translation. The SoC range ends
+at `0x40000000`. The PCIe window and configuration region are above that
+limit. Release 8 puts the modem PCIe node below the root bus, as the
+tested Wi-Fi node does. COPR build 11601428 passes the exact register and
+range checks. RAM and CP boot tests remain open. The modem controller stays disabled. No modem power,
 firmware transfer, or automatic startup is enabled by this kernel stage.
 
 ## Build

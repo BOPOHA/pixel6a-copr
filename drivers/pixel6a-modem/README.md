@@ -2,7 +2,7 @@
 
 This package provides read-only modem resource checks and an offline Exynos
 SIT frame codec for `7.3.0-pixel6a.fc45.aarch64`.
-Release 3 also adds a manual CP boot port. It has no startup service.
+Release 5 includes a manual CP boot port. It has no startup service.
 
 ## Source
 
@@ -79,10 +79,9 @@ It does not touch the Wi-Fi controller.
 
 `codec_valid=Y` means the local codec check passed. `found=N` means no
 modem endpoint was found. This is a missing hardware dependency result,
-not a modem function pass. The stable kernel DTB has no modem
-PCIe controller node, HSI1 clock provider, or CP shared-memory regions.
-SPI9 exists with disabled status. Expect those results until the
-native kernel dependencies are added.
+not a modem function pass. Kernel releases through 5 have no native modem PCIe controller, HSI1
+provider, or named CP memory nodes. SPI9 exists with disabled status.
+Kernel releases 7 and 8 supply these native resources.
 
 ## Status and next stage
 
@@ -93,7 +92,7 @@ and UndefinedBehaviorSanitizer. On 26 December 2026, the synthetic codec
 passed on the phone. Controller, CP interface, and endpoint checks
 returned absent. No modem was started.
 
-The stable kernel has `CONFIG_WWAN` disabled. The native modem PCIe node,
+Kernel releases through 5 have `CONFIG_WWAN` disabled. Release 6 enables it. The native modem PCIe node,
 protected power sequence, authenticated boot, mailbox and DMA queues,
 fragment handling, WWAN ports, ModemManager, calls, and data remain open.
 Do not enable the unused controller from this preparation test.
@@ -169,7 +168,8 @@ prepares separate bus and CP interface overlays. The manual modules keep
 these overlays until reboot. Keep a separate 180-second recovery timer.
 
 All 21 CP source files pass the exact kernel header check. The core module
-passes the object link check. Signed build and device results are pending.
+passes the object link check. Signed COPR build 11601345 passes. The SPI-only device test passes.
+CP boot and data tests remain open.
 This is a boot port for testing. It is not a qualified modem release.
 
 ## Manual SPI test
@@ -192,8 +192,11 @@ modprobe pixel6a_modem_spi enable=1
 ## Manual CP boot test
 
 Kernel release 6 did not restore USB in its first RAM test. Kernel release 7
-removes automatic modem GPIO direction reads. Full bus and CP boot tests
-remain open. Keep the saved boot image in slot A.
+removes automatic modem GPIO direction reads and restores USB. HSI1 and
+all four named memory records pass. The first PCIe probe found an address
+translation error. Kernel release 8 uses the root bus for the PCIe window.
+Release 5 overlay tools use that root node. Full bus and CP boot tests remain
+open. Keep the saved boot image in slot A.
 
 The package has no automatic modem service. The input reader uses the stock
 Device Tree, `modem_a`, `efs`, `persist`, and `modem_userdata`. It opens stock
