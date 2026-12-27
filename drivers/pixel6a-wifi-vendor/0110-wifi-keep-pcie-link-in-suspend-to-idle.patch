@@ -1,0 +1,42 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] wifi: Keep the GS101 PCIe link on during suspend-to-idle
+
+Linux reads and restores PCI configuration before the DHD resume callback.
+The GS101 port returns zero while the link is off. Keep the link on so
+those callbacks can use the real endpoint state. The DHD firmware suspend
+request and endpoint D3hot state remain active. Deep suspend is unchanged.
+
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/dhd_pcie_linux.c
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/dhd_pcie_linux.c
+@@ -47,6 +47,7 @@
+ #include <pcicfg.h>
+ #include <dhd_pcie.h>
+ #include <dhd_linux.h>
++#include <linux/suspend.h>
+ #ifdef CONFIG_ARCH_MSM
+ #if IS_ENABLED(CONFIG_PCI_MSM) || defined(CONFIG_ARCH_MSM8996)
+ #include <linux/msm_pcie.h>
+@@ -1319,6 +1320,11 @@
+ {
+ 	int bcmerror = 0;
+ 
++	/* The GS101 link stays on during suspend-to-idle. */
++	if (IS_ENABLED(CONFIG_PCIE_GS101) &&
++		pm_suspend_target_state == PM_SUSPEND_TO_IDLE)
++		return 0;
++
+ 	bcmerror = dhdpcie_start_host_dev(bus);
+ 	if (bcmerror < 0) {
+ 		DHD_ERROR(("%s: PCIe RC resume failed!!! (%d)\n",
+@@ -1337,6 +1343,11 @@
+ static int dhdpcie_suspend_host_dev(dhd_bus_t *bus)
+ {
+ 	int bcmerror = 0;
++
++	/* Keep PCI configuration access valid for the Linux sleep callbacks. */
++	if (IS_ENABLED(CONFIG_PCIE_GS101) &&
++		pm_suspend_target_state == PM_SUSPEND_TO_IDLE)
++		return 0;
+ #ifdef CONFIG_ARCH_EXYNOS
+ 	/*
+ 	 * XXX : SWWLAN-82173, SWWLAN-82183 WAR for SS PCIe RC
