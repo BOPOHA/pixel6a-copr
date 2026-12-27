@@ -38,7 +38,7 @@ and digital volume at 817. Calibration and protection checks remain active.
 
 ## Call audio
 
-Release `1.0-14` adds the `Voice Call` UCM profile. It requires amplifier
+Release `1.0-15` adds the `Voice Call` UCM profile. It requires amplifier
 release 2 and AOC release 3. The amplifier RPM adds native AOC EP5 playback
 and EP4 capture.
 Calls selects this profile through callaudiod. The profile supplies
@@ -47,7 +47,8 @@ and factory calibration. The earpiece uses amplifier gain 6.
 
 The profile starts `pixel6a-call-audio.service` in the desktop account.
 The service prepares native PCM 4 and PCM 5. PCM 4 starts the modem audio
-flow. No audio is recorded or copied through the service. The service starts each call at 35 percent volume. It waits for the call
+flow. No audio is recorded or copied through the service. The service starts each call unmuted at 35 percent volume.
+It preserves the saved media mute state. It waits for the call
 audio nodes before it prepares the PCM handles. It maps desktop volume and mute to the modem controls. The UCM profile stops
 it when the call ends. The service is not enabled at desktop startup.
 

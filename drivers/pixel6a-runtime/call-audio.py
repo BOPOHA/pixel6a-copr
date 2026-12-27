@@ -108,6 +108,7 @@ def main():
                     raise
                 time.sleep(0.2)
         command("wpctl", "set-volume", sink, "0.35")
+        command("wpctl", "set-mute", sink, "0")
         alsa = library()
         handles.append(PCM(alsa, b"hw:Pixel6aAOC,4", 0))
         handles.append(PCM(alsa, b"hw:Pixel6aAOC,5", 1))

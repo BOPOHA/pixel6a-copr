@@ -15,6 +15,6 @@ kernel before a release.
 
 The phone exposes media PCM 2 and PCM 3, call playback PCM 4, and call
 capture PCM 5. Preparing PCM 4 starts the native modem audio path.
-Runtime release 14 supplies the Voice Call profile and keeps these native
+Runtime release 15 supplies the Voice Call profile and keeps these native
 handles open during calls. The user confirmed speech in both directions
 on 27 December 2026. Call volume needs further tests.
