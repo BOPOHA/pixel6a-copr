@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 # Maintainer: Anatolii Vorona <vorona.tolik@gmail.com>
 %global debug_package %{nil}
-%global runtime_units pixel6a-modem-setup.service pixel6a-cp-files.service pixel6a-cp-boot.service pixel6a-boot-success.service pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-gnss-check.service pixel6a-rtc-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
+%global runtime_units pixel6a-vibration-setup.service pixel6a-modem-setup.service pixel6a-cp-files.service pixel6a-cp-boot.service pixel6a-boot-success.service pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-gnss-check.service pixel6a-rtc-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        17%{?dist}
+Release:        18%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -99,6 +99,11 @@ Source86:       VoiceCall.conf.in
 Source87:       call-audio.py
 Source88:       pixel6a-call-audio.service
 Source89:       test-call-audio.py
+Source90:       extract-vibration-firmware.py
+Source91:       vibration-setup.sh
+Source92:       pixel6a-vibration-setup.service
+Source93:       71-pixel6a-vibration.rules
+Source94:       google,gs101-bluejay.json
 BuildRequires:  python3
 BuildRequires:  bash
 BuildRequires:  systemd-rpm-macros
@@ -153,6 +158,7 @@ Requires:       pixel6a-modem-daemon >= 0.1.0-1
 Requires:       pixel6a-modem-tools >= 1.25.95-1
 Requires:       libsamsung-sit >= 0.1.0-3
 Requires:       ModemManager
+Requires:       pixel6a-vibration >= 7.3.0-9
 Requires:       pixel6a-rtc >= 7.3.0-2
 Requires:       pixel6a-battery >= 7.3.0-1
 Requires:       pixel6a-wifi-vendor >= 7.3.0-1
@@ -180,6 +186,11 @@ The RPM contains no firmware, credentials, or device calibration records.
 cp -p %{sources} .
 
 %install
+install -D -m 0755 extract-vibration-firmware.py "%{buildroot}%{_libexecdir}/pixel6a/extract-vibration-firmware.py"
+install -D -m 0755 vibration-setup.sh "%{buildroot}%{_libexecdir}/pixel6a/vibration-setup.sh"
+install -D -m 0644 pixel6a-vibration-setup.service "%{buildroot}%{_unitdir}/pixel6a-vibration-setup.service"
+install -D -m 0644 71-pixel6a-vibration.rules "%{buildroot}%{_udevrulesdir}/71-pixel6a-vibration.rules"
+install -D -m 0644 google,gs101-bluejay.json "%{buildroot}%{_datadir}/feedbackd/themes/google,gs101-bluejay.json"
 install -D -m 0644 session.conf "%{buildroot}%{_sysconfdir}/pixel6a/session.conf"
 install -D -m 0755 session.py "%{buildroot}%{_libexecdir}/pixel6a/session.py"
 install -D -m 0644 audio_config.py "%{buildroot}%{_libexecdir}/pixel6a/audio_config.py"
@@ -303,6 +314,9 @@ python3 test-call-audio.py
 %systemd_postun %{runtime_units}
 
 %files
+%{_unitdir}/pixel6a-vibration-setup.service
+%{_udevrulesdir}/71-pixel6a-vibration.rules
+%{_datadir}/feedbackd/themes/google,gs101-bluejay.json
 %{_userunitdir}/pixel6a-call-audio.service
 %{_unitdir}/pixel6a-modem-setup.service
 %{_unitdir}/pixel6a-cp-files.service
@@ -366,6 +380,11 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-18
+- Start the tested vibration driver after protected audio startup.
+- Supply input permissions and a bounded incoming call vibration theme.
+- Own retained vibration firmware extraction in the runtime package.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-17
 - Install the PulseAudio sound backend for incoming call feedback.
 - Start protected speaker and ringtone output unmuted on first use.

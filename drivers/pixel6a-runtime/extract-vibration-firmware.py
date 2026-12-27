@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: MIT
-"""Install the stock CS40L26 firmware for a manual phone test."""
+"""Install the stock CS40L26 firmware before hardware startup."""
 import os
 from pathlib import Path
 import re

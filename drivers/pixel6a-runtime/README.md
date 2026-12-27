@@ -303,3 +303,27 @@ The first-use defaults enable the protected speaker at 35 percent and the
 ringtone role at 100 percent. Audio startup checks the protection firmware
 and calibration before it enables output. Saved user volume and mute settings
 remain in effect. Other media roles keep their existing mute defaults.
+
+## Vibration startup
+
+Release `1.0-18` requires vibration release 9. The runtime owns retained
+firmware extraction, the startup service, input permissions, and the device
+feedback theme. The vibration RPM owns the kernel modules. It has no runtime
+dependency. This keeps package dependencies in one direction.
+
+`pixel6a-vibration-setup.service` starts after SSH, CPU protection, and
+protected audio setup. It checks the running kernel build ID, module paths,
+firmware state, and one input device. It sends no effect at startup. The
+service removes the node and driver if startup fails. Its stop action
+removes the node first, so the driver restores the GPIO state.
+
+The input rule gives the active desktop account access to the motor. The
+device theme inherits the standard ringtone. It replaces incoming call
+vibration with one 100 ms rumble pulse. The driver keeps the tested ten
+percent gain limit. Full gain and suspend still need tests. No proprietary
+firmware is included in either RPM. Firmware extraction keeps `super`
+read-only and skips files that are already installed.
+
+Startup, the input rule, feedback invocation, idle state, and phone health
+checks passed on 27 December 2026. Physical incoming call vibration and
+automatic startup after reboot still need confirmation.

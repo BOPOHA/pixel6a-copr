@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Start the tested Pixel 6a vibration driver
+ConditionPathExists=/.pixel6a-fedora-root
+ConditionKernelVersion=7.3.0-pixel6a.fc45.aarch64
+Requires=sshd.service pixel6a-cpu-guard.service pixel6a-audio-setup.service
+After=sshd.service pixel6a-cpu-guard.service pixel6a-audio-setup.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/pixel6a/vibration-setup.sh start
+ExecStop=/usr/libexec/pixel6a/vibration-setup.sh stop
+RemainAfterExit=yes
+TimeoutStartSec=180
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

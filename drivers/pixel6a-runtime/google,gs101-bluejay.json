@@ -1,0 +1,19 @@
+{
+  "name": "google,gs101-bluejay",
+  "parent-name": "default",
+  "profiles": [
+    {
+      "name": "quiet",
+      "feedbacks": [
+        {
+          "event-name": "phone-incoming-call",
+          "type": "VibraRumble",
+          "duration": 100,
+          "count": 1,
+          "pause": 0,
+          "magnitude": 0.5
+        }
+      ]
+    }
+  ]
+}

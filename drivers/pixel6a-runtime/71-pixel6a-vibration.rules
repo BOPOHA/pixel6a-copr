@@ -1,0 +1,2 @@
+# SPDX-License-Identifier: MIT
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="pixel6a-vibration", ENV{ID_INPUT}="1", ENV{FEEDBACKD_TYPE}="vibra", TAG+="uaccess"

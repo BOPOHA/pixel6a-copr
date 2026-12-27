@@ -155,3 +155,12 @@ power management and logged error -13. Release 8 removes the requested
 IRQ handlers and the regmap IRQ chip before power management teardown.
 It tracks successful requests for partial probe cleanup.
 Repeat startup, output, and removal before automatic startup is added.
+
+## Runtime startup
+
+Release 9 moves retained firmware extraction to `pixel6a-runtime`. It
+removes the driver package dependency on runtime. Runtime release 18
+requires this driver and supplies the startup service, input rule, and
+bounded incoming call feedback theme. The kernel driver is unchanged
+from the tested release 8. Manual tests require runtime for the firmware
+extraction command. No proprietary firmware is included in either package.

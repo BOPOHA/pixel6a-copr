@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-vibration
 Version:        7.3.0
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        Manual Pixel 6a CS40L26 vibration tests
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -24,7 +24,6 @@ Source13:        cl_dsp-debugfs.c
 Source14:        pixel6a_vibration_node.c
 Source15:        vibration.dtso
 Source16:        build-overlay.py
-Source17:        extract-vibration-firmware.py
 Source18:        sources.sha256
 Patch0:         0001-input-port-manual-bluejay-cs40l26.patch
 ExclusiveArch:  aarch64
@@ -39,19 +38,16 @@ BuildRequires:  dtc
 Requires:       kernel-pixel6a-uname-r = %{kver}
 Requires:       kmod
 Requires:       kernel-pixel6a >= 7.3.0-3
-Requires:       pixel6a-runtime >= 1.0-3
-Requires:       python3
-Requires:       e2fsprogs
 
 %description
 Manual CS40L26A identification and native force-feedback tests.
 The native driver requires explicit loading. Test output is limited to
-ten percent gain and 100 ms. A manual tool reads stock firmware from
-retained vendor. No firmware or automatic startup is included.
+ten percent gain and 100 ms. The runtime package reads stock firmware from
+retained vendor and supplies startup. No firmware is included here.
 
 %prep
 %setup -q -c -T
-cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE12} %{SOURCE13} %{SOURCE14} %{SOURCE15} %{SOURCE16} %{SOURCE17} %{SOURCE18} .
+cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE12} %{SOURCE13} %{SOURCE14} %{SOURCE15} %{SOURCE16} %{SOURCE18} .
 sha256sum --check sources.sha256
 %patch -P 0 -p1
 
@@ -68,8 +64,6 @@ find %{buildroot} \( -name modules.order -o -name modules.builtin \) -delete
 install -d %{buildroot}%{_prefix}/lib/modprobe.d
 printf 'blacklist pixel6a_vibration\nblacklist pixel6a_vibration_node\nblacklist pixel6a_cs40l26\n' > %{buildroot}%{_prefix}/lib/modprobe.d/pixel6a-vibration.conf
 
-install -D -m 0755 extract-vibration-firmware.py \
-    %{buildroot}%{_libexecdir}/pixel6a/extract-vibration-firmware.py
 
 %check
 for module in pixel6a_vibration pixel6a_vibration_node pixel6a_cs40l26; do
@@ -88,9 +82,12 @@ done
 %doc README.md sources.sha256
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-vibration/
 %{_prefix}/lib/modprobe.d/pixel6a-vibration.conf
-%{_libexecdir}/pixel6a/extract-vibration-firmware.py
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-9
+- Move firmware extraction to the runtime package.
+- Remove the runtime dependency from the driver package.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-8
 - Remove managed IRQ handlers before power management teardown.
 - Track successful IRQ requests for partial probe cleanup.
