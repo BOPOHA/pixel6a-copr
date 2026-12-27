@@ -35,7 +35,7 @@ It contains no modem firmware or subscriber data.
 %autosetup -n ModemManager-%{commit}
 
 %build
-%meson --prefix=%{test_prefix} --libdir=lib64 --libexecdir=libexec \
+%meson --auto-features=disabled --prefix=%{test_prefix} --libdir=lib64 --libexecdir=libexec \
     --sysconfdir=%{test_prefix}/etc --localstatedir=%{_localstatedir}/lib/pixel6a-modem-tools \
     -Dplugin_samsung_sit=enabled -Dmbim=false -Dqmi=false -Dqrtr=false \
     -Dintrospection=false -Dvapi=false -Dman=false -Dgtk_doc=false \
