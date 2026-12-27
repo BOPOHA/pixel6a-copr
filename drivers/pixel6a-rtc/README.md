@@ -60,9 +60,10 @@ aliases passed. On 26 December 2026, valid snapshots passed on the phone.
 The stock read latch gave advancing seconds. Reads without the latch
 returned a stale sample. No startup setting was added.
 
-Kernel release 1 has `CONFIG_RTC_CLASS` disabled. This package does not create
-`/dev/rtc0`. A native RTC class driver, time setting, alarms, backup power,
-and wake tests remain open. Add the RTC class only after the read test.
+Kernel release 1 has `CONFIG_RTC_CLASS` disabled. Release 1 of this
+package does not create `/dev/rtc0`. Release 2 adds the manual read-only
+class described below. Time setting, alarms, backup power, boot time
+policy, and wake tests remain open.
 
 ## Read-only class interface
 
@@ -89,13 +90,27 @@ automatic startup remain disabled. Class registration and device tests
 must pass before any boot time policy is added.
 
 Kernel release 5 passed COPR build 11600777. RTC release 2 passed COPR
-build 11600792. Both RPM signatures passed on the host and phone. Both
-test RPMs are ready. The rootless RTC boot image and image checks passed.
-The repeated release 1 latch baseline passed with valid advancing UTC
-samples. Its module was removed, and phone protection checks passed.
-The matching RAM boot and class device tests wait for Fastboot readiness.
+build 11600792. Both RPM signatures passed on the host and phone. The
+rootless RTC boot image passed its checks and reached Fedora through
+Fastboot RAM boot. The test RPMs were installed after boot. The kernel
+build ID matched the installed image. GNSS, Phosh, and protection service
+checks passed before RTC tests.
 
-The installed kernel and RTC RPMs were restored to releases 4 and 1 while
-waiting for Fastboot. This keeps normal boot and persistent GNSS startup
-matched. Install the test RPMs after the RAM kernel starts, before the RTC
-class tests.
+On 27 December 2026, the release 2 latch test passed with valid advancing
+UTC samples. Two separate class load, read, and remove tests passed.
+`/dev/rtc0` and the sysfs date, time, and epoch values were valid. Repeated
+`RTC_RD_TIME` ioctls advanced by one second and agreed with sysfs. The
+alarm attribute was absent. Each removal removed the class device and
+node. No kernel warning or fault appeared during these tests. Phosh and
+protection checks passed after each test. Recovery timers were stopped
+after cleanup. No time or alarm setting was tested.
+
+The installed boot partition was unchanged. Kernel and RTC RPMs were
+restored to releases 4 and 1 after the tests. The signed release 2 RPM
+remains available for the next stage. No RTC startup policy was added.
+Time setting, alarms, backup power, and boot time policy remain open.
+
+The return to normal boot passed. The kernel build ID matched the installed
+image. GNSS startup ran automatically and passed. Phosh, protected audio,
+CPU protection, and charge policy were active. No system services failed.
+No RTC class device, test module, or recovery timer remained.

@@ -90,7 +90,7 @@ below come from earlier phone tests.
 | [pixel6a-gstreamer-v4l2](drivers/pixel6a-gstreamer-v4l2/README.md) | Private GStreamer V4L2 plugin with a capture buffer deadlock fix during seek. | Device tested. H.264 seeks passed. The plugin supports GStreamer 1.28.10. |
 | [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Registration passed with all outputs off. Camera supply control needs device tests. |
 | [pixel6a-camera](drivers/pixel6a-camera/README.md) | Manual camera clock reads and the stock PMIC GPIO sequence. | Partial. PMIC power and restoration passed. CIS clocks read 24.576 MHz. Correct sensor clocks, supply mapping, CSI, ISP, and capture remain open. |
-| [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | Manual S2MPG10 snapshots, stock read latch, and a read-only RTC class interface. | Valid advancing UTC latch samples passed again. Kernel release 5 and RTC release 2 signed builds passed. RAM boot and class device tests remain pending. Time setting, alarms, backup power, and boot time policy remain open. |
+| [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | Manual S2MPG10 snapshots, stock read latch, and a read-only RTC class interface. | Manual read-only RTC class tests passed twice on RAM kernel release 5 with RTC release 2. Sysfs and RTC_RD_TIME ioctls agree. Module removal and phone health checks pass. Time setting, alarms, backup power, boot time policy, and automatic startup remain open. |
 | [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | Manual CS40L26A identification, native force feedback, and retained firmware extraction. | Manual tests passed with release 8. The user felt the 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. Automatic startup, desktop feedback, full output gain, and suspend remain open. |
 | [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, supply control, timed MCU handshake, and one SSI receive test. | Release 5 passes GPIO checks and MCU wake on kernel release 4. SSI returns status zero and an empty header. GPIO and supply restoration and phone health pass. Missing GNSS power control blocked the earlier wake test. Firmware startup, payload receive, GNSS class, gpsd, and satellite fix remain open. Runtime release 4 runs a bounded startup check. |
 | [pixel6a-modem](drivers/pixel6a-modem/README.md) | Manual checks of an existing S5100 PCIe endpoint and a codec for one complete SIT frame. | Blocked. The synthetic SIT codec passes. Controller, CP interface, and endpoint are absent. Authenticated boot, mailbox, DMA, and WWAN remain open. |
@@ -98,22 +98,25 @@ below come from earlier phone tests.
 ## Manual driver preparation
 
 Five packages supply manual preparation stages: camera, RTC, vibration,
-GNSS, and modem. Signed COPR RPMs are available for all five. The image
-builder does not install them. They have no startup services. All five
-stages were tested separately with 180-second recovery timers. The test
+GNSS, and modem. Signed COPR RPMs are available for all five. Runtime
+release 4 now requires GNSS for its bounded startup check. The other four
+packages remain manual. All five stages were tested separately with
+180-second recovery timers. The test
 modules were then unloaded. Add automatic startup only after the required
 hardware functions pass.
 
 Bluejay uses CS40L26A. Its Device Tree deletes the common CS40L25A node.
 Do not select CS40L25A or CS40L50 from the common audio file.
-The native Samsung GPIO driver has no direction-read handler. Keep the
-driver preflight checks. Add that handler before repeating vibration
-and GNSS. The RTC test reads time but does not set the system clock.
+The initial Samsung GPIO driver has no direction-read handler. Kernel
+releases 3 and 4 add checked direction reads for PERIC and GPA6 banks.
+Keep the driver preflight checks. GSA stays excluded. The RTC test reads
+time but does not set the system clock.
 After recovery, the clock returned to image build time. A new RPM
 signature passed after the system clock was set from the host.
-The stable kernel has RTC, GNSS, WWAN, and memoryless force feedback
-support disabled. The test stages keep the exact stable kernel ABI.
-Their later native interfaces require a new kernel build and qualification.
+The initial kernel has RTC, GNSS, WWAN, and memoryless force feedback
+support disabled. Release 5 enables the RTC class for manual read-only
+tests. The test stages keep the exact stable kernel ABI. The other native
+interfaces still need a kernel build and device tests.
 The current DTB also has no modem PCIe controller node. A missing endpoint
 is a dependency result, not a modem function pass.
 
@@ -338,18 +341,30 @@ removes both test modules. Phosh and protection services started. No
 system services failed. No recovery timer remained. The service does not
 load firmware or provide a GNSS class, gpsd connection, or satellite fix.
 
-## RTC class preparation
+## RTC class tests
 
 Kernel release 5 passed signed COPR build
 [11600777](https://copr.fedorainfracloud.org/coprs/build/11600777).
 RTC release 2 passed signed COPR build
 [11600792](https://copr.fedorainfracloud.org/coprs/build/11600792).
-Signatures passed on the host and phone. Both test RPMs are ready. The
-repeated latch baseline passed with valid advancing UTC samples. The
-rootless test boot image passed its checks. The RAM boot and read-only
-class tests wait for Fastboot readiness. No RTC startup policy was added.
+Signatures passed on the host and phone. The rootless test boot image
+passed its checks and reached Fedora through Fastboot RAM boot. The test
+RPMs were installed after boot. The kernel build ID check passed. GNSS,
+Phosh, and protection checks passed. Boot-slot confirmation rejected the
+unchanged installed boot image, as expected during this RAM test.
 
-The installed kernel and RTC RPMs were restored to releases 4 and 1 while
-waiting for Fastboot. This keeps normal boot and persistent GNSS startup
-matched. Install the test RPMs after the RAM kernel starts, before the RTC
-class tests.
+The release 2 read latch test passed. Two separate class load, read, and
+remove tests passed. `/dev/rtc0` and sysfs reported valid UTC time.
+Repeated `RTC_RD_TIME` ioctls advanced by one second and agreed with sysfs.
+No alarm attribute was present. Removal removed the class device and node.
+No kernel warning or fault appeared during these tests. Phosh and
+protection checks passed. Each recovery timer was stopped after cleanup.
+
+The installed `boot_a` was unchanged. Kernel and RTC RPMs were restored to
+releases 4 and 1 after the tests. No RTC startup policy was added. Time
+setting, alarms, backup power, and boot time policy remain open.
+
+The return to normal boot passed. The kernel build ID matched the installed
+image. GNSS startup ran automatically and passed. Phosh, protected audio,
+CPU protection, and charge policy were active. No system services failed.
+No RTC class device, test module, or recovery timer remained.
