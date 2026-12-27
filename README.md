@@ -89,7 +89,7 @@ below come from earlier phone tests.
 | [pixel6a-mfc](drivers/pixel6a-mfc/README.md) | GS101 V4L2 H.264 hardware decoder, DMA helpers, power domain, and startup service. | Partial. Generated 1080p H.264 decoding and seeks passed. Test Video Player with longer clips. |
 | [pixel6a-gstreamer-v4l2](drivers/pixel6a-gstreamer-v4l2/README.md) | Private GStreamer V4L2 plugin with a capture buffer deadlock fix during seek. | Device tested. H.264 seeks passed. The plugin supports GStreamer 1.28.10. |
 | [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Registration passed with all outputs off. Camera supply control needs device tests. |
-| [pixel6a-camera](drivers/pixel6a-camera/README.md) | Manual camera clock reads and the stock PMIC GPIO sequence. | Partial. PMIC power and restoration passed. CIS clocks read 24.576 MHz. Correct sensor clocks, supply mapping, CSI, ISP, and capture remain open. |
+| [pixel6a-camera](drivers/pixel6a-camera/README.md) | Read-only camera clock parent audit and the stock PMIC GPIO sequence. | Partial. Release 3 clock audit and PMIC restoration pass on kernel release 5. All four CIS outputs report 24.576 MHz. Current parent rates cannot give exact stock 24 MHz and 26 MHz with the checked divider. Sensor clocks, supplies, identification, CSI, ISP, and capture remain open. |
 | [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | Manual S2MPG10 snapshots, stock read latch, and a read-only RTC class interface. | Read-only class tests passed twice on kernel release 5 with RTC release 2. Runtime release 5 starts the interface after normal reboot. Sysfs and ioctls agree. Phone health checks pass. Time setting, alarms, backup power, and boot time policy remain open. |
 | [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | Manual CS40L26A identification, native force feedback, and retained firmware extraction. | Manual tests passed with release 8. The user felt the 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. Automatic startup, desktop feedback, full output gain, and suspend remain open. |
 | [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, supply control, timed MCU handshake, and one SSI receive test. | Release 5 passes GPIO checks and MCU wake on kernel release 4. SSI returns status zero and an empty header. GPIO and supply restoration and phone health pass. Missing GNSS power control blocked the earlier wake test. Firmware startup, payload receive, GNSS class, gpsd, and satellite fix remain open. Runtime release 4 runs a bounded startup check. |
@@ -383,6 +383,42 @@ then started the read-only class automatically. `/dev/rtc0` remained
 available. Ioctl time reads agreed with sysfs and advanced. GNSS startup
 and boot-slot confirmation passed. Phosh and protection services were
 active. No system services failed. No recovery timer remained. The RTC
-module stays loaded at idle. The service does not set the system clock,
+module stays loaded at idle. A repeated service start also passed with the
+existing module. The service does not set the system clock,
 hardware time, or alarms. Boot time policy, time setting, alarms, and
 backup power remain open.
+
+## Camera clock and PMIC device checks
+
+Camera release `7.3.0-3.fc45` passed signed COPR build
+[11600906](https://copr.fedorainfracloud.org/coprs/build/11600906).
+Both modules compiled and linked with Clang and `W=1` against kernel
+release 5. Signatures passed on the host and phone. The RPM was installed
+separately. It has no startup service. Each test used an independent
+180-second recovery timer.
+
+The pinned stock Bluejay Device Tree selects these clocks:
+
+| Sensor | Output | Required rate | Reported current rate |
+| --- | --- | --- | --- |
+| Rear IMX363 | CIS_CLK3 | 26 MHz | 24.576 MHz |
+| Rear IMX386 | CIS_CLK0 | 24 MHz | 24.576 MHz |
+| Front IMX355 | CIS_CLK1 | 24 MHz | 24.576 MHz |
+
+The read-only audit covers CIS_CLK0 through CIS_CLK3. All select `oscclk`
+at 24.576 MHz. Requests for 24 MHz and 19.2 MHz round to 12.288 MHz.
+A 26 MHz request rounds to 24.576 MHz. None of the eight current parent
+rates gives exact 24 MHz, 19.2 MHz, or 26 MHz with the checked divider
+range of 1 through 32. The spare PLL reports 2.39616 GHz on this image.
+The clock source shares that PLL with memory and CORE paths. Changing the PLL from a camera helper
+is not qualified. Clock and firmware ownership need checks.
+No clock parent, divider, gate, PLL, sensor reset, or sensor supply changed.
+These kernel readings do not prove physical clock pin output.
+
+The separate stock PMIC sequence passed. The matrix read zero. GPIO output
+returned to zero and direction returned to 63. Both test modules were
+removed. No kernel warning or fault appeared during the tests. Phosh,
+protected audio, CPU protection, charge policy, GNSS, and persistent RTC
+checks passed. No system services failed. No recovery timer remained.
+Sensor clock correction, supplies, identification, CSI, ISP, and capture
+remain open. No camera startup policy was added.

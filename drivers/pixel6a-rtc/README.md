@@ -138,3 +138,5 @@ active. No system services failed. No recovery timer remained. The RTC
 module stays loaded at idle. The service does not set the system clock,
 hardware time, or alarms. Boot time policy, time setting, alarms, and
 backup power remain open.
+
+A repeated RTC service start also passed with the existing module loaded.
