@@ -128,3 +128,23 @@ Device Tree handoff copies stock reservations into the flat reservation
 table. A read-only table check returned mask 15. `/proc/iomem` lists all
 four ranges as reserved. Keep those reservations when adding native nodes.
 Missing named nodes do not mean these physical ranges are free.
+
+## Release 2 device result
+
+Signed COPR build
+[11601022](https://copr.fedorainfracloud.org/coprs/build/11601022)
+passed Clang module compilation with `W=1`, exact kernel version checks,
+empty device alias checks, and SIT codec vectors. Host sanitizer checks
+also passed. Signatures passed on the host and phone.
+
+Two manual tests passed on kernel release 5. SPI9 clock mask was 3, with
+errors `0,0`. SPI9 stayed disabled and unbound. The modem controller, HSI1
+provider, and CP interface remained absent. Both native memory masks were
+zero. The separate inherited reservation check returned mask 15.
+
+The PCI list stayed unchanged and Wi-Fi stayed connected. Both tests
+removed the module and stopped the recovery timer after health checks.
+Phosh, protected audio, CPU protection, charge policy, GNSS, RTC, and
+boot-slot confirmation checks passed. No kernel warning or fault appeared.
+No system or user services failed. No modem startup was enabled.
+These results qualify the read-only resource check, not modem operation.

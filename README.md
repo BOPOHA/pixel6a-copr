@@ -93,7 +93,7 @@ below come from earlier phone tests.
 | [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | Manual S2MPG10 snapshots, stock read latch, and a read-only RTC class interface. | Read-only class tests passed twice on kernel release 5 with RTC release 2. Runtime release 5 starts the interface after normal reboot. Sysfs and ioctls agree. Phone health checks pass. Time setting, alarms, backup power, and boot time policy remain open. |
 | [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | Manual CS40L26A identification, native force feedback, and retained firmware extraction. | Manual tests passed with release 8. The user felt the 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. Automatic startup, desktop feedback, full output gain, and suspend remain open. |
 | [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, supply control, timed MCU handshake, and one SSI receive test. | Release 5 passes GPIO checks and MCU wake on kernel release 4. SSI returns status zero and an empty header. GPIO and supply restoration and phone health pass. Missing GNSS power control blocked the earlier wake test. Firmware startup, payload receive, GNSS class, gpsd, and satellite fix remain open. Runtime release 4 runs a bounded startup check. |
-| [pixel6a-modem](drivers/pixel6a-modem/README.md) | Manual checks of an existing S5100 PCIe endpoint and a codec for one complete SIT frame. | Blocked. The synthetic SIT codec passes. Controller, CP interface, and endpoint are absent. Authenticated boot, mailbox, DMA, and WWAN remain open. |
+| [pixel6a-modem](drivers/pixel6a-modem/README.md) | Read-only SPI9, PCIe channel 0, HSI1, and CP memory checks. Includes a codec for one complete SIT frame. | Blocked. Release 2 resource tests pass twice. SPI9 clocks resolve and all four CP physical reservations are retained. Native PCIe channel 0, HSI1, and CP interface nodes are absent. Authenticated boot, mailbox, DMA, and WWAN remain open. |
 
 ## Manual driver preparation
 
@@ -422,3 +422,47 @@ protected audio, CPU protection, charge policy, GNSS, and persistent RTC
 checks passed. No system services failed. No recovery timer remained.
 Sensor clock correction, supplies, identification, CSI, ISP, and capture
 remain open. No camera startup policy was added.
+
+## Modem resource checks
+
+Modem `7.3.0-2.fc45` passed signed COPR build
+[11601022](https://copr.fedorainfracloud.org/coprs/build/11601022).
+The module compiled and linked with Clang and `W=1` against the exact
+stable kernel ABI. The offline SIT vectors and buffer limits passed.
+RPM signatures passed on the host and phone. The RPM was installed
+separately. Two manual load, check, and removal tests passed on kernel
+release 5. Each test used an independent 180-second recovery timer.
+
+| Resource | Result |
+| --- | --- |
+| Native SPI9 at `0x10d20000` | Present. The USI parent and SPI controller are disabled. No driver is bound. |
+| SPI9 clock handles | Both resolve. Mask 3, errors `0,0`. No rate read or clock enable was done. |
+| Modem PCIe channel 0 at `0x11920000` | No native controller node or endpoint. |
+| Native HSI1 clock provider | Absent. TOP clock outputs alone do not provide the local HSI1 clocks. |
+| CP interface | No native node. |
+| Four named CP memory regions | No native nodes or early reserved-memory records. Both node masks are zero. |
+| Inherited CP physical reservations | All four are present. Flat reservation mask 15. `/proc/iomem` lists all four ranges as reserved. |
+| Synthetic SIT codec | Passes. No modem data was exchanged. |
+
+The old controller check used an invented compatible string. The new
+check uses the stock channel 0 ELBI address. It does not select the
+working Wi-Fi controller on channel 1. Linux SPI bus numbers are assigned
+at startup. The test identifies stock SPI9 by its native Device Tree path.
+
+The stock-to-native Device Tree handoff already preserves CP physical
+reservations. Keep them when adding native named memory nodes. Missing
+node records do not mean these physical ranges are free. A runtime overlay
+cannot create early reserved-memory records or reserve memory already in use.
+
+The PCI list stayed unchanged. Wi-Fi stayed connected. No kernel warning
+or fault appeared during either test. Phosh, protected audio, CPU protection,
+charge policy, GNSS, persistent RTC, and boot-slot confirmation checks
+passed. No system or user services failed. No recovery timer remained.
+The modem module stayed unloaded. No modem power, reset, PCI configuration,
+firmware, shared-memory data, or mailbox state was written.
+
+The next kernel stage must add and test the native HSI1 clock provider,
+PCIe channel 0 resources, and CP memory nodes. SPI9 activation and cleanup
+need a separate test. Protected CP control, authenticated boot, mailbox,
+DMA queues, WWAN ports, calls, and mobile data remain open. No automatic
+modem startup or image dependency was added.
