@@ -90,7 +90,7 @@ below come from earlier phone tests.
 | [pixel6a-gstreamer-v4l2](drivers/pixel6a-gstreamer-v4l2/README.md) | Private GStreamer V4L2 plugin with a capture buffer deadlock fix during seek. | Device tested. H.264 seeks passed. The plugin supports GStreamer 1.28.10. |
 | [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Registration passed with all outputs off. Camera supply control needs device tests. |
 | [pixel6a-camera](drivers/pixel6a-camera/README.md) | Manual camera clock reads and the stock PMIC GPIO sequence. | Partial. PMIC power and restoration passed. CIS clocks read 24.576 MHz. Correct sensor clocks, supply mapping, CSI, ISP, and capture remain open. |
-| [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | Manual S2MPG10 RTC snapshots and a separate stock read latch test. | Partial. Valid snapshots and advancing time passed with the stock read latch. RTC class, boot time, time setting, alarms, and backup power remain open. |
+| [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | Manual S2MPG10 snapshots, stock read latch, and a read-only RTC class interface. | Valid advancing UTC latch samples passed again. Kernel release 5 and RTC release 2 signed builds passed. RAM boot and class device tests remain pending. Time setting, alarms, backup power, and boot time policy remain open. |
 | [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | Manual CS40L26A identification, native force feedback, and retained firmware extraction. | Manual tests passed with release 8. The user felt the 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. Automatic startup, desktop feedback, full output gain, and suspend remain open. |
 | [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, supply control, timed MCU handshake, and one SSI receive test. | Release 5 passes GPIO checks and MCU wake on kernel release 4. SSI returns status zero and an empty header. GPIO and supply restoration and phone health pass. Missing GNSS power control blocked the earlier wake test. Firmware startup, payload receive, GNSS class, gpsd, and satellite fix remain open. Runtime release 4 runs a bounded startup check. |
 | [pixel6a-modem](drivers/pixel6a-modem/README.md) | Manual checks of an existing S5100 PCIe endpoint and a codec for one complete SIT frame. | Blocked. The synthetic SIT codec passes. Controller, CP interface, and endpoint are absent. Authenticated boot, mailbox, DMA, and WWAN remain open. |
@@ -337,3 +337,19 @@ kernel build ID before GPIO access. It restores supply and GPIO state and
 removes both test modules. Phosh and protection services started. No
 system services failed. No recovery timer remained. The service does not
 load firmware or provide a GNSS class, gpsd connection, or satellite fix.
+
+## RTC class preparation
+
+Kernel release 5 passed signed COPR build
+[11600777](https://copr.fedorainfracloud.org/coprs/build/11600777).
+RTC release 2 passed signed COPR build
+[11600792](https://copr.fedorainfracloud.org/coprs/build/11600792).
+Signatures passed on the host and phone. Both test RPMs are ready. The
+repeated latch baseline passed with valid advancing UTC samples. The
+rootless test boot image passed its checks. The RAM boot and read-only
+class tests wait for Fastboot readiness. No RTC startup policy was added.
+
+The installed kernel and RTC RPMs were restored to releases 4 and 1 while
+waiting for Fastboot. This keeps normal boot and persistent GNSS startup
+matched. Install the test RPMs after the RAM kernel starts, before the RTC
+class tests.

@@ -60,7 +60,7 @@ aliases passed. On 26 December 2026, valid snapshots passed on the phone.
 The stock read latch gave advancing seconds. Reads without the latch
 returned a stale sample. No startup setting was added.
 
-The stable kernel has `CONFIG_RTC_CLASS` disabled. This package does not create
+Kernel release 1 has `CONFIG_RTC_CLASS` disabled. This package does not create
 `/dev/rtc0`. A native RTC class driver, time setting, alarms, backup power,
 and wake tests remain open. Add the RTC class only after the read test.
 
@@ -87,3 +87,15 @@ each sample. It supports the binary 24-hour date range 2000 through 2127.
 Time setting, alarms, oscillator changes, reset controls, firmware, and
 automatic startup remain disabled. Class registration and device tests
 must pass before any boot time policy is added.
+
+Kernel release 5 passed COPR build 11600777. RTC release 2 passed COPR
+build 11600792. Both RPM signatures passed on the host and phone. Both
+test RPMs are ready. The rootless RTC boot image and image checks passed.
+The repeated release 1 latch baseline passed with valid advancing UTC
+samples. Its module was removed, and phone protection checks passed.
+The matching RAM boot and class device tests wait for Fastboot readiness.
+
+The installed kernel and RTC RPMs were restored to releases 4 and 1 while
+waiting for Fastboot. This keeps normal boot and persistent GNSS startup
+matched. Install the test RPMs after the RAM kernel starts, before the RTC
+class tests.
