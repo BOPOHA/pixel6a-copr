@@ -2,7 +2,7 @@
 
 This package provides read-only modem resource checks and an offline Exynos
 SIT frame codec for `7.3.0-pixel6a.fc45.aarch64`.
-Release 5 includes a manual CP boot port. It has no startup service.
+Release 6 includes a manual CP boot port. It has no startup service.
 
 ## Source
 
@@ -218,3 +218,7 @@ The protocol reference is public GPL source
 [`akita-hwe/exynos-modem`](https://github.com/akita-hwe/exynos-modem), commit
 `7a9e22bac7500766e0b74aa0e18bba03fd4413e8`. The S5300 PCIe boot procedure
 is not used for the S5123 SPI transfer.
+
+Release 6 closes the SIT port after its two response checks. The boot
+port stays open. ModemManager or mm-sit-tool can then own the SIT port.
+Keep one reader for each control port.

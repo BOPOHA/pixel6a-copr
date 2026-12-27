@@ -136,10 +136,11 @@ def boot():
         print('CP normal boot passed.', flush=True)
     sit = os.open('/dev/umts_ipc', os.O_RDWR | os.O_NONBLOCK)
     query(sit, 0x0901, 1)
-    response = query(sit, 0x0200, 2)
+    query(sit, 0x0200, 2)
     print('The modem passed real firmware and SIM-status communication.', flush=True)
+    os.close(sit)
     (ROOT / 'boot-passed').touch(mode=0o600)
-    # Keep both CP ports open until the test stops or the phone reboots.
+    # Keep the boot port open. The modem control tool can now own the IPC port.
     while True:
         time.sleep(1)
 
