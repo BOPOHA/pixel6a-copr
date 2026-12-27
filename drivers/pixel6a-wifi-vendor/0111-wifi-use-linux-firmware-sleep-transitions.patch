@@ -1,0 +1,35 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] wifi: Use Linux firmware sleep transitions on Fedora
+
+Fedora does not supply Android early-suspend hooks or its resume command.
+Use the system sleep notifier for firmware suspend settings and restore
+those settings on resume. Keep the PCIe suspend-to-idle correction.
+
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/Kbuild
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/Kbuild
+@@ -628,8 +628,8 @@
+ DHDCFLAGS += -DDNGL_EVENT_SUPPORT -DPARSE_DONGLE_HOST_EVENT
+ DHDCFLAGS += -DWL_CFGVENDOR_SEND_ALERT_EVENT
+ 
+-# Early suspend
+-DHDCFLAGS += -DDHD_USE_EARLYSUSPEND
++# Use Linux system sleep on Fedora.
++DHDCFLAGS += -DDHD_USE_PM_SLEEP
+ 
+ # For Scan result patch
+ DHDCFLAGS += -DESCAN_RESULT_PATCH
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/dhd_linux.c
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/dhd_linux.c
+@@ -1231,10 +1231,8 @@
+ 	}
+ 
+ #if defined(DHD_USE_PM_SLEEP)
+-	/* The resume setting is handled in wl_android_set_suspendmode(). */
+-	if (suspend == TRUE) {
+-		dhd_suspend_resume_helper(dhdinfo, suspend, 0);
+-	}
++	/* Linux handles both firmware sleep transitions on Fedora. */
++	dhd_suspend_resume_helper(dhdinfo, suspend, 0);
+ #endif /* DHD_USE_PM_SLEEP */
+ 
+ #ifdef DHD_CUSTOM_CONFIG_RTS_IN_SUSPEND

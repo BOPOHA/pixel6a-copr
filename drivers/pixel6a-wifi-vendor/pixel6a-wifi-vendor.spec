@@ -8,7 +8,7 @@
 
 Name:           pixel6a-wifi-vendor
 Version:        7.3.0
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Google BCM4389 vendor driver test for Pixel 6a
 License:        GPL-2.0-only
 URL:            https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/
@@ -24,6 +24,7 @@ Patch87:        0087-wifi-omit-android-static-secondary-station.patch
 Patch108:       0108-pcie-keep-phy-state-in-suspend-to-idle.patch
 Patch109:       0109-pcie-enable-manual-modem-msi.patch
 Patch110:       0110-wifi-keep-pcie-link-in-suspend-to-idle.patch
+Patch111:       0111-wifi-use-linux-firmware-sleep-transitions.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -107,6 +108,9 @@ modinfo -F depends %{driver_dir}/bcmdhd4389.ko | grep -q pixel6a_vendor_pcie
 %{_usrsrc}/pixel6a-vendor-pcie/%{kver}/
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-6
+- Apply and restore firmware sleep settings through Linux system sleep.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-5
 - Keep the saved PCI D0 state for Linux suspend-to-idle callbacks.
 

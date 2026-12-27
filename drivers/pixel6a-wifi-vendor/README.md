@@ -40,8 +40,17 @@ passed. The exact kernel ABI check and project signature check passed.
 The first device cycle passed with the modem enabled. Wi-Fi reconnected,
 and three small gateway packets passed. The Wi-Fi saved-state warning
 and root-port power error were absent. The modem root-port and UFS
-resume errors remained. The second cycle is waiting for the Power button.
-Do not mark repeat suspend ready from one cycle. Sleep power use needs a test.
+resume errors remained. The second cycle resumed after the user pressed Power. Wi-Fi reported a
+firmware trap and a five-second `excess_pm_period` command timeout.
+The display wake helper also timed out while the user session was frozen.
+Wi-Fi reconnected, and the small gateway test passed afterward.
+System sleep statistics show two returns and no suspend errors. These
+counters do not test firmware health. Keep Wi-Fi suspend partial.
+
+Release 6 uses Linux system sleep for the firmware sleep settings. The
+previous source selected Android early-suspend hooks. Fedora has no such
+hooks or Android resume command. Both firmware transitions now use the
+Linux notifier. This change needs a device test. Sleep power use is untested.
 
 The phone initially used a clock value before the new RPM signature.
 This stopped RPM verification during Wi-Fi startup. Setting the correct
