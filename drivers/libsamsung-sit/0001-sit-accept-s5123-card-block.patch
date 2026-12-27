@@ -1,0 +1,86 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] sit: accept the S5123 card block without final padding
+
+Keep all 62 card field bytes and the 63-byte application records.
+Accept the optional final padding byte used by newer CP versions.
+Test both formats and reject incomplete card fields.
+
+--- a/crates/samsung-sit/src/sim.rs
++++ b/crates/samsung-sit/src/sim.rs
+@@ -10,6 +10,8 @@
+ 
+ /// Fixed size of one application record and of the card block that follows them.
+ const RECORD_SIZE: usize = 63;
++/// Size of the card fields without the optional final padding byte.
++const CARD_SIZE: usize = 62;
+ /// Offset of the first application record inside the frame.
+ const RECORDS_AT: usize = HEADER_SIZE + STATUS_SIZE + 5;
+ 
+@@ -80,8 +82,7 @@
+     app_state: u8,
+ }
+ 
+-/// The card block that follows the application records. Also 63 bytes, which is
+-/// why the reply length pins the application count exactly.
++/// The card fields use 62 bytes. Some CP versions add one padding byte.
+ #[derive(BinRead)]
+ struct CardBlock {
+     atr_len: u8,
+@@ -89,8 +90,6 @@
+     iccid_len: u8,
+     iccid: [u8; 10],
+     eid_len: u8,
+-    /// One trailing byte, zero in every captured frame.
+-    #[br(pad_after = 1)]
+     eid: [u8; 16],
+ }
+ 
+@@ -119,7 +118,8 @@
+ /// From `@17` the frame is `app_count` application records of 63 bytes followed
+ /// by one card block of the same size, so every captured length is exactly
+ /// `17 + 63 * (app_count + 1)`: 206 for a two-application UICC, 143 for an eSIM
+-/// profile, 80 for an empty slot. That is checked here.
++/// profile, 80 for an empty slot. S5123 omits the final card padding byte.
++/// Its corresponding lengths are 205, 142, and 79 bytes.
+ ///
+ /// **The PIN and PUK retry counters live in the application record** (`+57` to
+ /// `+60`), which is what makes them readable without spending an attempt. The
+@@ -133,7 +133,7 @@
+     let card_state = frame[12];
+     let app_count = frame[14] as usize;
+ 
+-    let want = RECORDS_AT + RECORD_SIZE * (app_count + 1);
++    let want = RECORDS_AT + RECORD_SIZE * app_count + CARD_SIZE;
+     if frame.len() < want {
+         return Err(SitError::Unsupported {
+             what: "SIM status length for its application count",
+@@ -438,6 +438,29 @@
+         assert_eq!(s.universal_pin_state, s.apps[0].pin1_state);
+     }
+ 
++    /// Accept both card padding formats. Require all card fields.
++    #[test]
++    fn sim_status_accepts_the_s5123_card_block() {
++        for count in [0, 1, 2] {
++            let mut padded = status_frame(count, pin_state::DISABLED, 3);
++            let card = RECORDS_AT + RECORD_SIZE * count as usize;
++            padded[card + 45] = 16;
++            padded[card + 46..card + 62].fill(0x11);
++            let expected = parse_sim_status(&padded).unwrap();
++            let mut compact = padded[..padded.len() - 1].to_vec();
++            let len = compact.len() as u16;
++            compact[4..6].copy_from_slice(&len.to_le_bytes());
++            assert_eq!(parse_sim_status(&compact).unwrap(), expected);
++            compact.pop();
++            let len = compact.len() as u16;
++            compact[4..6].copy_from_slice(&len.to_le_bytes());
++            assert!(matches!(
++                parse_sim_status(&compact),
++                Err(SitError::Unsupported { .. })
++            ));
++        }
++    }
++
+     /// The application count and the frame length pin each other down; a frame
+     /// too short for its count is refused rather than parsed into garbage.
+     #[test]
