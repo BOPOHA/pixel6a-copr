@@ -1,0 +1,192 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] PCI: gs101: Read modem root-port configuration in s2idle
+
+The modem turns its link off before system sleep. Linux still needs
+real root-port configuration during suspend and resume. The old
+callback returns device-not-found while the link is off. This causes
+inaccessible power-state errors.
+
+Prepare modem controller clocks once at probe. Enable them only for
+each offline root-port access during suspend-to-idle. This follows the
+stock controller access sequence without starting the endpoint link.
+Keep clock enables and power-state updates under the configuration
+lock. Do not read registers during link power transitions.
+
+Wi-Fi access and deep suspend keep their previous behavior. The
+kernel ABI and exported PCIe interface stay unchanged.
+
+--- a/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101-drv.c
++++ b/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101-drv.c
+@@ -229,6 +229,37 @@
+ 	return true;
+ }
+ 
++/* Prepare modem clocks once. Configuration access can then enable them atomically. */
++static void gs101_pcie_unprepare_modem_clks(void *data)
++{
++	struct gs101_pcie *p = data;
++
++	clk_bulk_unprepare(p->num_clks, p->clks);
++}
++
++static int gs101_pcie_enable_clks(struct gs101_pcie *p)
++{
++	return p->k->modem ? clk_bulk_enable(p->num_clks, p->clks) :
++		clk_bulk_prepare_enable(p->num_clks, p->clks);
++}
++
++static void gs101_pcie_disable_clks(struct gs101_pcie *p)
++{
++	if (p->k->modem)
++		clk_bulk_disable(p->num_clks, p->clks);
++	else
++		clk_bulk_disable_unprepare(p->num_clks, p->clks);
++}
++
++static void gs101_pcie_set_powered(struct gs101_pcie *p, bool powered)
++{
++	unsigned long flags;
++
++	raw_spin_lock_irqsave(&p->cfg_lock, flags);
++	WRITE_ONCE(p->powered, powered);
++	raw_spin_unlock_irqrestore(&p->cfg_lock, flags);
++}
++
+ /* Schritte 1–4 (Spec 3.3): Regler, PHY-Isolation, Takte, OSCCLK-Gating */
+ static int gs101_pcie_power_on(struct gs101_pcie *p)
+ {
+@@ -250,7 +281,7 @@
+ 	ret = regmap_update_bits(p->pmu, p->pmu_off, PMU_PHY_BYPASS, PMU_PHY_BYPASS);
+ 	if (ret)
+ 		goto err_vpcie;
+-	ret = clk_bulk_prepare_enable(p->num_clks, p->clks);
++	ret = gs101_pcie_enable_clks(p);
+ 	if (ret)
+ 		goto err_isol;
+ 	if (p->l1ss_link) {	/* before the first access to the I/A block (core_up) */
+@@ -260,11 +291,11 @@
+ 		p->ia_clk_on = true;
+ 	}
+ 	gs101_pcie_osc_gating(p, false);
+-	p->powered = true;
++	gs101_pcie_set_powered(p, true);
+ 	return 0;
+ 
+ err_clks:
+-	clk_bulk_disable_unprepare(p->num_clks, p->clks);
++	gs101_pcie_disable_clks(p);
+ err_isol:
+ 	regmap_update_bits(p->pmu, p->pmu_off, PMU_PHY_BYPASS, 0);
+ err_vpcie:
+@@ -288,12 +319,12 @@
+ 		clk_bulk_disable_unprepare(p->num_ia_clks, p->ia_clks);
+ 		p->ia_clk_on = false;
+ 	}
+-	clk_bulk_disable_unprepare(p->num_clks, p->clks);
++	gs101_pcie_disable_clks(p);
+ 	if (p->k->phy_isol)
+ 		regmap_update_bits(p->pmu, p->pmu_off, PMU_PHY_BYPASS, 0);
+ 	regulator_disable(p->vdd085);
+ 	regulator_disable(p->vdd18);
+-	p->powered = false;
++	gs101_pcie_set_powered(p, false);
+ 	/* Android exynos_pcie_rc_poweroff (use-sicd): ruhend */
+ }
+ 
+@@ -992,6 +1023,14 @@
+ 	p->ia_clks = p->clks + p->num_clks;
+ 	if (!p->num_ia_clks)
+ 		p->ia_ok = false;
++	if (p->k->modem) {
++		ret = clk_bulk_prepare(p->num_clks, p->clks);
++		if (ret)
++			return dev_err_probe(dev, ret, "Cannot prepare modem controller clocks.\n");
++		ret = devm_add_action_or_reset(dev, gs101_pcie_unprepare_modem_clks, p);
++		if (ret)
++			return ret;
++	}
+ 
+ 	p->vdd18 = devm_regulator_get(dev, "vdd18");
+ 	if (IS_ERR(p->vdd18))
+@@ -1135,7 +1174,7 @@
+ 		return 0;
+ 	if (p->k->modem && !p->schienen)	/* modem off: PHY unpowered, nothing to switch off */
+ 		return 0;
+-	if (clk_bulk_prepare_enable(p->num_clks, p->clks)) {
++	if (gs101_pcie_enable_clks(p)) {
+ 		dev_warn(dev, "resumed_phydown: Takte nicht an\n");
+ 		return 0;
+ 	}
+@@ -1152,7 +1191,7 @@
+ 	}
+ 	gs101_pcie_osc_gating(p, false);
+ 	gs101_pcie_seq_run(p->base, &gs101_pcie_phy_pwrdn);
+-	clk_bulk_disable_unprepare(p->num_clks, p->clks);
++	gs101_pcie_disable_clks(p);
+ 	p->phydowns++;
+ 	return 0;
+ }
+--- a/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101-exynos.c
++++ b/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101-exynos.c
+@@ -26,6 +26,7 @@
+ #include <linux/moduleparam.h>
+ #include <linux/pci.h>
+ #include <linux/pm_runtime.h>
++#include <linux/suspend.h>
+ #include <linux/regulator/consumer.h>
+ #include <linux/seq_file.h>
+ #include <linux/slab.h>
+@@ -62,25 +63,30 @@
+ 	return rp && rp->subordinate ? pci_get_slot(rp->subordinate, PCI_DEVFN(0, 0)) : NULL;
+ }
+ 
+-/*
+- * Like Samsung's skip_config: in state "aus" no DBI access to the
+- * root port (clocks off → hang), reads return ~0. Check and access
+- * under cfg_lock, which gs101_pcie_set_state() also takes - so no
+- * access overlaps the transition to "aus". Bus 1: gs101_pcie_child_read/_write.
+- */
++/* Read real root-port configuration while the modem link is off in s2idle. */
++static bool gs101_pcie_modem_config_idle(struct gs101_pcie *p)
++{
++	return p->k->modem && p->schienen && !p->powered &&
++		p->state == GS101_PCIE_AUS &&
++		pm_suspend_target_state == PM_SUSPEND_TO_IDLE;
++}
++
+ static int gs101_pcie_own_read(struct pci_bus *bus, unsigned int devfn, int where,
+ 			       int size, u32 *val)
+ {
+ 	struct gs101_pcie *p = to_gs101_pcie(to_dw_pcie_from_pp(bus->sysdata));
+ 	unsigned long flags;
+-	int ret;
++	int ret = PCIBIOS_DEVICE_NOT_FOUND;
+ 
+ 	raw_spin_lock_irqsave(&p->cfg_lock, flags);
+ 	if (p->state == GS101_PCIE_AN) {
+ 		ret = pci_generic_config_read(bus, devfn, where, size, val);
++	} else if (gs101_pcie_modem_config_idle(p) &&
++		   !clk_bulk_enable(p->num_clks, p->clks)) {
++		ret = pci_generic_config_read(bus, devfn, where, size, val);
++		clk_bulk_disable(p->num_clks, p->clks);
+ 	} else {
+ 		PCI_SET_ERROR_RESPONSE(val);
+-		ret = PCIBIOS_DEVICE_NOT_FOUND;
+ 	}
+ 	raw_spin_unlock_irqrestore(&p->cfg_lock, flags);
+ 	return ret;
+@@ -94,8 +100,13 @@
+ 	int ret = PCIBIOS_DEVICE_NOT_FOUND;
+ 
+ 	raw_spin_lock_irqsave(&p->cfg_lock, flags);
+-	if (p->state == GS101_PCIE_AN)
++	if (p->state == GS101_PCIE_AN) {
+ 		ret = pci_generic_config_write(bus, devfn, where, size, val);
++	} else if (gs101_pcie_modem_config_idle(p) &&
++		   !clk_bulk_enable(p->num_clks, p->clks)) {
++		ret = pci_generic_config_write(bus, devfn, where, size, val);
++		clk_bulk_disable(p->num_clks, p->clks);
++	}
+ 	raw_spin_unlock_irqrestore(&p->cfg_lock, flags);
+ 	return ret;
+ }

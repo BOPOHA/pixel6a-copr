@@ -8,11 +8,12 @@
 
 Name:           pixel6a-wifi-vendor
 Version:        7.3.0
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        Google BCM4389 vendor driver test for Pixel 6a
 License:        GPL-2.0-only
 URL:            https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/
 Source0:        https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-%{upstream_version}.tar.xz
+Source1:        pcie-pm-test.py
 Patch55:        0055-wifi-import-google-bcm4389-vendor-source.patch
 Patch56:        0056-wifi-import-gs101-vendor-port.patch
 Patch57:        0057-pci-import-gs101-vendor-control.patch
@@ -25,6 +26,7 @@ Patch108:       0108-pcie-keep-phy-state-in-suspend-to-idle.patch
 Patch109:       0109-pcie-enable-manual-modem-msi.patch
 Patch110:       0110-wifi-keep-pcie-link-in-suspend-to-idle.patch
 Patch111:       0111-wifi-use-linux-firmware-sleep-transitions.patch
+Patch112:       0112-pcie-read-modem-root-port-in-s2idle.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -34,6 +36,7 @@ BuildRequires:  lld
 BuildRequires:  make
 BuildRequires:  kmod
 BuildRequires:  glibc-devel
+BuildRequires:  python3
 Requires:       kernel-pixel6a-uname-r = %{kver}
 Requires:       kmod
 
@@ -87,6 +90,7 @@ cp -a %{pcie_dir}/include %{buildroot}%{_usrsrc}/pixel6a-vendor-pcie/%{kver}/
 install -m 0644 %{pcie_dir}/Module.symvers %{buildroot}%{_usrsrc}/pixel6a-vendor-pcie/%{kver}/Module.symvers
 
 %check
+python3 %{SOURCE1}
 for module in %{pcie_dir}/pixel6a_vendor_pcie.ko %{driver_dir}/bcmdhd4389.ko; do
     test -s "$module"
     test "$(modinfo -F vermagic "$module" | cut -d ' ' -f 1)" = "%{kver}"
@@ -108,6 +112,11 @@ modinfo -F depends %{driver_dir}/bcmdhd4389.ko | grep -q pixel6a_vendor_pcie
 %{_usrsrc}/pixel6a-vendor-pcie/%{kver}/
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-7
+- Read real modem root-port configuration during suspend-to-idle.
+- Prepare modem clocks once and enable them for each offline access.
+- Test clock balance, access failures, and transition guards.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-6
 - Apply and restore firmware sleep settings through Linux system sleep.
 
