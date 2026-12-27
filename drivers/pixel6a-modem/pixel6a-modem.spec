@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-modem
 Version:        7.3.0
-Release:        11%{?dist}
+Release:        12%{?dist}
 Summary:        Manual Pixel 6a modem boot and CP interface tests
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -31,6 +31,7 @@ Source20:       cpif-channel-test.py
 Source21:       0112-modem-enable-packet-queues.patch
 Source22:       0113-modem-complete-sleep-handshake-before-noirq.patch
 Source23:       cpif-pm-test.py
+Source24:       0114-modem-hold-phy-rails-while-cp-runs.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  pixel6a-wifi-vendor-devel >= 7.3.0-3
@@ -42,7 +43,7 @@ BuildRequires:  kmod
 BuildRequires:  python3
 Requires:       kernel-pixel6a-uname-r = %{kver}
 Requires:       kmod
-Requires:       pixel6a-wifi-vendor >= 7.3.0-3
+Requires:       pixel6a-wifi-vendor >= 7.3.0-8
 Requires:       python3
 Requires:       dtc
 
@@ -64,6 +65,7 @@ patch --batch -d cpif -p1 -i %{SOURCE8}
 patch --batch -d cpif -p1 -i %{SOURCE19}
 patch --batch -d cpif -p1 -i %{SOURCE21}
 patch --batch -d cpif -p1 -i %{SOURCE22}
+patch --batch -d cpif -p1 -i %{SOURCE24}
 
 %build
 %make_build -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 W=1 M="$PWD" modules
