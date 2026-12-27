@@ -20,17 +20,22 @@ The exact cause of the first firmware crash is not confirmed.
 Suspend and resume need fixes and repeat tests. Deep suspend was not tested.
 No power management setting was changed after these tests.
 
-## Release 4 suspend change
+## Release 5 suspend change
 
-Release 4 keeps the Wi-Fi PCIe link on during suspend-to-idle. Linux
+Release 5 keeps the Wi-Fi PCIe link on during suspend-to-idle. Linux
 must read the real PCI configuration before the DHD resume callback.
 The port returned zero while the link was off. This could cause an
 incorrect endpoint restore and a firmware crash.
 
+The driver also keeps the saved D0 state flag for Linux sleep callbacks.
+The 27 December baseline test confirmed that clearing this flag caused
+the PCI warning. Wi-Fi reconnected, but the PCI warnings remained.
+
 The DHD firmware suspend request and endpoint D3hot state remain active.
 Deep suspend and the modem channel keep their previous behavior.
 The kernel ABI and exported module interface are unchanged.
-This change needs repeat suspend tests on the phone. Do not mark it ready
+The release 4 test build was stopped before device testing.
+Release 5 needs repeat suspend tests on the phone. Do not mark it ready
 from a successful RPM build alone. Power use during sleep needs a test.
 
 ## Manual modem controller test
