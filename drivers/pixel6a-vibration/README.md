@@ -147,3 +147,11 @@ Release 6 tried regmap configuration limits. The I2C bus overrides them.
 Release 7 sets `CL_DSP_MAX_WLEN` to 128 in the firmware writer itself.
 All firmware and coefficient writes use that bounded loop. Repeat native
 startup and verify binding, firmware state, and the input device before output.
+
+Release 7 started stock firmware 7.2.81 and the input device on the phone.
+One 50 ms rumble upload, play, stop, and erase sequence completed.
+GPIO restoration passed. Managed IRQ removal then tried to use disabled
+power management and logged error -13. Release 8 removes the requested
+IRQ handlers and the regmap IRQ chip before power management teardown.
+It tracks successful requests for partial probe cleanup.
+Repeat startup, output, and removal before automatic startup is added.

@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-vibration
 Version:        7.3.0
-Release:        7%{?dist}
+Release:        8%{?dist}
 Summary:        Manual Pixel 6a CS40L26 vibration tests
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -91,6 +91,10 @@ done
 %{_libexecdir}/pixel6a/extract-vibration-firmware.py
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-8
+- Remove managed IRQ handlers before power management teardown.
+- Track successful IRQ requests for partial probe cleanup.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-7
 - Set the firmware writer chunk size directly to 128 bytes.
 - Remove regmap configuration limits that the I2C bus overrides.

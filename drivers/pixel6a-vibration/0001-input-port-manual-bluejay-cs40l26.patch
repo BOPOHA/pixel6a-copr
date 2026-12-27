@@ -44,7 +44,15 @@ Convert the standard Linux rumble effect to the stock sine generator.
  	struct ff_effect upload_effect;
  	struct ff_effect *erase_effect;
  	s16 *raw_custom_data;
-@@ -1297,8 +1302,8 @@
+@@ -1231,6 +1236,7 @@
+ 	u32 release_idx;
+ 	u32 clip_lvl;
+ 	struct regmap_irq_chip_data *irq_data;
++	unsigned int requested_irqs;
+ 	struct cs40l26_log_src *log_srcs;
+ 	u32 num_log_srcs;
+ 	u32 ng_thld;
+@@ -1297,8 +1303,8 @@
  int cs40l26_pm_state_transition(struct cs40l26_private *cs40l26, enum cs40l26_pm_state state);
  int cs40l26_get_ram_ext_algo_id(struct cs40l26_private *cs40l26, unsigned int *algo_id);
  int cs40l26_mailbox_write(struct cs40l26_private *cs40l26, u32 write_val);
@@ -67,6 +75,16 @@ Convert the standard Linux rumble effect to the stock sine generator.
  #include <linux/slab.h>
  #include <linux/mm.h>
  #include <linux/debugfs.h>
+@@ -80,7 +81,8 @@
+ 
+ #define CL_DSP_NUM_ALGOS_MAX		32
+ 
+-#define CL_DSP_MAX_WLEN			4096
++/* Bound firmware writes for the GS101 I2C FIFO controller. */
++#define CL_DSP_MAX_WLEN			128
+ 
+ #define CL_DSP_XM_UNPACKED_TYPE		0x0005
+ #define CL_DSP_YM_UNPACKED_TYPE		0x0006
 --- a/cs40l26.c
 +++ b/cs40l26.c
 @@ -327,7 +327,7 @@
@@ -161,7 +179,15 @@ Convert the standard Linux rumble effect to the stock sine generator.
  
  	cs40l26->input->ff->upload = cs40l26_upload_effect;
  	cs40l26->input->ff->playback = cs40l26_playback_effect;
-@@ -5054,7 +5075,7 @@
+@@ -4765,6 +4786,7 @@
+ 					cs40l26_irqs[i].name, error);
+ 			return error;
+ 		}
++		cs40l26->requested_irqs++;
+ 	}
+ 
+ 	return error;
+@@ -5054,7 +5076,7 @@
  
  static void cs40l26_hibernate_timer_callback(struct timer_list *t)
  {
@@ -170,7 +196,7 @@ Convert the standard Linux rumble effect to the stock sine generator.
  
  	dev_dbg(cs40l26->dev, "Time since ALLOW_HIBERNATE exceeded HE_TIME max");
  }
-@@ -5224,8 +5245,8 @@
+@@ -5224,8 +5246,8 @@
  	if (error)
  		cs40l26->asp_scale_pct = CS40L26_GAIN_FULL_SCALE;
  
@@ -181,7 +207,7 @@ Convert the standard Linux rumble effect to the stock sine generator.
  
  	error = device_property_read_u32(dev, "cirrus,ng-thld", &cs40l26->ng_thld);
  	if (error)
-@@ -5522,13 +5543,12 @@
+@@ -5522,13 +5544,12 @@
  	mutex_init(&cs40l26->cl_dsp_lock);
  
  	error = cs40l26_parse_device_id(cs40l26);
@@ -198,7 +224,7 @@ Convert the standard Linux rumble effect to the stock sine generator.
  	}
  
  	INIT_WORK(&cs40l26->vibe_start_work, cs40l26_vibe_start_worker);
-@@ -5560,6 +5580,14 @@
+@@ -5560,6 +5581,14 @@
  		goto err;
  	}
  
@@ -213,7 +239,7 @@ Convert the standard Linux rumble effect to the stock sine generator.
  	cs40l26->reset_gpio = devm_gpiod_get_optional(dev, "reset", GPIOD_OUT_HIGH);
  	if (IS_ERR(cs40l26->reset_gpio)) {
  		dev_err(dev, "Failed to get reset GPIO\n");
-@@ -5661,53 +5689,43 @@
+@@ -5661,53 +5690,57 @@
  
  int cs40l26_remove(struct cs40l26_private *cs40l26)
  {
@@ -227,6 +253,8 @@ Convert the standard Linux rumble effect to the stock sine generator.
 -
 -	cs40l26_pm_runtime_teardown(cs40l26);
 -
++	int irq;
++
 +	if (cs40l26->input && cs40l26->vibe_init_success) {
 +		sysfs_remove_groups(&cs40l26->dev->kobj, cs40l26_attr_groups);
 +		flush_workqueue(cs40l26->vibe_workqueue);
@@ -269,6 +297,18 @@ Convert the standard Linux rumble effect to the stock sine generator.
 -		return error;
 -
 +		cs40l26->vibe_workqueue = NULL;
++	}
++	/* Remove managed IRQs before power management and reset. */
++	if (cs40l26->irq_data) {
++		while (cs40l26->requested_irqs) {
++			cs40l26->requested_irqs--;
++			irq = regmap_irq_get_virq(cs40l26->irq_data,
++				cs40l26_irqs[cs40l26->requested_irqs].irq);
++			devm_free_irq(cs40l26->dev, irq, cs40l26);
++		}
++		devm_regmap_del_irq_chip(cs40l26->dev, cs40l26->irq,
++				cs40l26->irq_data);
++		cs40l26->irq_data = NULL;
 +	}
 +	if (cs40l26->fw_loaded)
 +		cs40l26_pm_runtime_teardown(cs40l26);
@@ -363,15 +403,3 @@ Convert the standard Linux rumble effect to the stock sine generator.
  
  MODULE_DESCRIPTION("CS40L26 I2C Driver");
  MODULE_AUTHOR("Fred Treven, Cirrus Logic Inc. <fred.treven@cirrus.com>");
---- a/cl_dsp.h
-+++ b/cl_dsp.h
-@@ -80,7 +80,8 @@
- 
- #define CL_DSP_NUM_ALGOS_MAX		32
- 
--#define CL_DSP_MAX_WLEN			4096
-+/* Bound firmware writes for the GS101 I2C FIFO controller. */
-+#define CL_DSP_MAX_WLEN			128
- 
- #define CL_DSP_XM_UNPACKED_TYPE		0x0005
- #define CL_DSP_YM_UNPACKED_TYPE		0x0006
