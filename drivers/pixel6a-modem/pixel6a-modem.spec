@@ -21,6 +21,7 @@ Source10:       pixel6a_modem_bus.c
 Source11:       pixel6a_modem_cpif.c
 Source12:       cpif.dts.in
 Source13:       prepare-modem-nodes.py
+Source14:       radio-source.sha256
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  clang
@@ -46,8 +47,8 @@ RAM boot, and timed recovery for the first hardware tests.
 cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} .
 cp %{SOURCE9} %{SOURCE10} %{SOURCE11} .
 mkdir cpif
-printf '3ed13533a0fe7ddd8adf0c45f6d1c2b8da8cafe4387428edeef6946b76e05ac7  %%s\n' '%{SOURCE7}' | sha256sum --check
 tar -xf %{SOURCE7} -C cpif
+(cd cpif && sha256sum --check %{SOURCE14})
 patch --batch -d cpif -p1 -i %{SOURCE8}
 
 %build
