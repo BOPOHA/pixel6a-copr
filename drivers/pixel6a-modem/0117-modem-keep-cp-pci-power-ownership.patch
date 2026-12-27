@@ -1,0 +1,63 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] modem: Keep CP ownership of PCI power during system sleep
+
+The PCI driver has no system PM callbacks. Linux can disable, save,
+and restore an endpoint whose link is already off. CP owns those steps.
+Use its real saved configuration and skip PCI bus PM during s2idle.
+Keep the physical PCI power state intact. Leave restore to the CP worker.
+Reject unsupported sleep and a missing CP backup.
+
+--- a/s51xx_pcie.c
++++ b/s51xx_pcie.c
+@@ -28,6 +28,7 @@
+ #include <linux/pci.h>
+ #include <linux/seq_file.h>
+ #include <linux/pm_runtime.h>
++#include <linux/suspend.h>
+ //#include <sound/samsung/abox.h>
+ 
+ #include <linux/exynos-pci-ctrl.h>
+@@ -480,8 +481,43 @@
+ 
+ MODULE_DEVICE_TABLE(pci, s51xx_pci_id_tbl);
+ 
++static int s51xx_pcie_system_suspend(struct device *dev)
++{
++	/* CP owns link power. Only suspend-to-idle is tested. */
++	if (pm_suspend_target_state != PM_SUSPEND_TO_IDLE)
++		return -EOPNOTSUPP;
++	return 0;
++}
++
++static int s51xx_pcie_system_suspend_noirq(struct device *dev)
++{
++	struct pci_dev *pdev = to_pci_dev(dev);
++	struct s51xx_pcie *pcie = pci_get_drvdata(pdev);
++
++	/* CP saves real configuration before it turns the link off. */
++	if (!pcie->pci_saved_configs)
++		return -EBUSY;
++	pdev->state_saved = true;
++	pdev->skip_bus_pm = true;
++	return 0;
++}
++
++static int s51xx_pcie_system_resume_noirq(struct device *dev)
++{
++	/* CP restores its saved configuration after physical power-on. */
++	to_pci_dev(dev)->state_saved = false;
++	return 0;
++}
++
++static const struct dev_pm_ops s51xx_pcie_pm_ops = {
++	.suspend = s51xx_pcie_system_suspend,
++	.suspend_noirq = s51xx_pcie_system_suspend_noirq,
++	.resume_noirq = s51xx_pcie_system_resume_noirq,
++};
++
+ static struct pci_driver s51xx_driver = {
+ 	.name = "s51xx",
++	.driver.pm = &s51xx_pcie_pm_ops,
+ 	.id_table = s51xx_pci_id_tbl,
+ 	.probe = s51xx_pcie_probe,
+ 	.remove = s51xx_pcie_remove,

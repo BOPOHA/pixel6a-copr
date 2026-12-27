@@ -314,3 +314,18 @@ on kernel 13 in RAM. One sleep cycle still woke early from IRQ `190`.
 The IRQ handler read a real modem wake request. PCI power error counts
 stayed zero. Registration returned after wake. The UFS resume fault also
 remains. Automatic suspend stays disabled.
+
+## CP ownership of PCI power
+
+Release 15 adds endpoint system PM callbacks for suspend-to-idle.
+The CP interface already saves real endpoint configuration and turns off
+its physical link. The previous PCI driver had no PM callbacks. Linux
+could therefore disable and save the endpoint after the CP link was off,
+then try an early restore before the CP wake worker powered it on.
+
+The new noirq callback requires the CP backup and skips PCI bus PM.
+The resume callback leaves the backup intact for the CP power-on worker.
+The physical PCI power state is unchanged. Other system sleep modes are
+rejected. The C tests cover a missing backup, unsupported sleep, and
+preservation of the physical state and saved data. Signed builds and
+phone tests remain required. Test this change after the UFS stock mode.
