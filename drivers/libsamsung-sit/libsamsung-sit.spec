@@ -11,30 +11,31 @@ Source0:        https://github.com/akita-hwe/exynos-modem/archive/%{commit}.tar.
 Source1:        https://crates.io/api/v1/crates/binrw/0.15.1/download#/binrw-0.15.1.crate
 Source2:        https://crates.io/api/v1/crates/binrw_derive/0.15.1/download#/binrw_derive-0.15.1.crate
 Source3:        COPYING
+Source4:        https://crates.io/api/v1/crates/array-init/2.1.0/download#/array-init-2.1.0.crate
 BuildRequires:  cargo-rpm-macros
 BuildRequires:  rust
 BuildRequires:  cargo
 BuildRequires:  gcc
 BuildRequires:  python3
-BuildRequires:  crate(cbindgen/default) >= 0.29
-BuildRequires:  crate(array-init/default) >= 2
-BuildRequires:  crate(bytemuck/default) >= 1
-BuildRequires:  crate(either/default) >= 1
-BuildRequires:  crate(owo-colors/default) >= 4
-BuildRequires:  crate(proc-macro2/span-locations) >= 1.0.53
-BuildRequires:  crate(quote/default) >= 1
-BuildRequires:  crate(syn/default) >= 2
-BuildRequires:  crate(syn/extra-traits) >= 2
-BuildRequires:  crate(syn/fold) >= 2
-BuildRequires:  crate(syn/full) >= 2
-BuildRequires:  crate(syn/visit) >= 2
+BuildRequires:  (crate(cbindgen/default) >= 0.29 with crate(cbindgen/default) < 0.30)
+BuildRequires:  (crate(bytemuck/default) >= 1 with crate(bytemuck/default) < 2)
+BuildRequires:  (crate(either/default) >= 1 with crate(either/default) < 2)
+BuildRequires:  (crate(owo-colors/default) >= 4 with crate(owo-colors/default) < 5)
+BuildRequires:  (crate(proc-macro2/span-locations) >= 1.0.53 with crate(proc-macro2/span-locations) < 2)
+BuildRequires:  (crate(quote/default) >= 1 with crate(quote/default) < 2)
+BuildRequires:  (crate(syn/default) >= 2 with crate(syn/default) < 3)
+BuildRequires:  (crate(syn/extra-traits) >= 2 with crate(syn/extra-traits) < 3)
+BuildRequires:  (crate(syn/fold) >= 2 with crate(syn/fold) < 3)
+BuildRequires:  (crate(syn/full) >= 2 with crate(syn/full) < 3)
+BuildRequires:  (crate(syn/visit) >= 2 with crate(syn/visit) < 3)
+Provides:       bundled(crate(array-init)) = 2.1.0
 Provides:       bundled(crate(binrw)) = 0.15.1
 Provides:       bundled(crate(binrw_derive)) = 0.15.1
 
 %description
 A C interface for the public Samsung SIT and AIMS protocol codecs.
 The package has no hardware startup service and no private modem inputs.
-Two missing Rust source crates are included from crates.io.
+Three missing Rust source crates are included from crates.io.
 All other Rust dependencies come from Fedora source packages.
 
 %package devel
@@ -48,6 +49,7 @@ C headers and pkg-config metadata for Samsung SIT consumers.
 %autosetup -n exynos-modem-%{commit}
 tar -xf %{SOURCE1}
 tar -xf %{SOURCE2}
+tar -xf %{SOURCE4}
 cp %{SOURCE3} COPYING
 python3 - <<'PYTHON'
 from pathlib import Path
@@ -55,8 +57,9 @@ import re
 Path('Cargo.toml').write_text('''[workspace]
 resolver = "2"
 members = ["crates/samsung-sit", "crates/samsung-aims", "crates/samsung-sit-ffi"]
-exclude = ["binrw-0.15.1", "binrw_derive-0.15.1"]
+exclude = ["binrw-0.15.1", "binrw_derive-0.15.1", "array-init-2.1.0"]
 [patch.crates-io]
+array-init = { path = "array-init-2.1.0" }
 binrw = { path = "binrw-0.15.1" }
 binrw_derive = { path = "binrw_derive-0.15.1" }
 ''')
@@ -86,7 +89,7 @@ sed -e 's|@prefix@|%{_prefix}|g' -e 's|@version@|%{version}|g' \
 %cargo_test -p samsung-sit -p samsung-aims -p samsung-sit-ffi
 
 %files
-%license COPYING binrw-0.15.1/LICENSE binrw_derive-0.15.1/LICENSE
+%license COPYING binrw-0.15.1/LICENSE binrw_derive-0.15.1/LICENSE array-init-2.1.0/LICENSE-MIT
 %{_libdir}/libsamsung_sit_ffi.so.0
 
 %files devel
