@@ -1,0 +1,67 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] modem: Hold PHY rails while CP runs
+
+The PCIe layer supplies a rail reference for an active modem.
+The CP port did not use it. Link idle therefore released all rail
+references and blocked root-port configuration access.
+
+Hold the rails before CP power-on. Return an enable error before
+changing CP GPIOs. Release the rails only after CP and PCIe power-off.
+Keep the reference during runtime idle and system suspend.
+
+--- a/modem_ctrl_s5100.c
++++ b/modem_ctrl_s5100.c
+@@ -980,6 +980,12 @@
+ 	struct link_device *ld = get_current_link(mc->iod);
+ 	struct modem_data __maybe_unused *modem = mc->mdm_data;
+ 	struct mem_link_device *mld = to_mem_link_device(ld);
++	int ret;
++
++	/* Keep PHY rails on while the modem runs, including link idle. */
++	ret = gs101_pcie_modem_schienen(mc->pcie_ch_num, true);
++	if (ret)
++		return ret;
+ 
+ 	mif_info("%s: +++\n", mc->name);
+ 
+@@ -1026,20 +1032,17 @@
+ {
+ 	mif_info("%s: +++\n", mc->name);
+ 
+-	if (mc->phone_state == STATE_OFFLINE)
+-		goto exit;
+-
+-	change_modem_state(mc, STATE_OFFLINE);
++	if (mc->phone_state != STATE_OFFLINE)
++		change_modem_state(mc, STATE_OFFLINE);
+ 
+ 	pcie_clean_dislink(mc);
+ 
+ 	gpio_power_off_cp(mc);
+ 	print_mc_state(mc);
+ 
+-exit:
+ 	mif_info("---\n");
+ 
+-	return 0;
++	return gs101_pcie_modem_schienen(mc->pcie_ch_num, false);
+ }
+ 
+ static int power_shutdown_cp(struct modem_ctl *mc)
+@@ -1072,14 +1075,12 @@
+ 	}
+ #endif
+ 
++exit:
+ 	gpio_power_off_cp(mc);
+ 	print_mc_state(mc);
+-
+ 	pcie_clean_dislink(mc);
+-
+-exit:
+ 	mif_err("---\n");
+-	return 0;
++	return gs101_pcie_modem_schienen(mc->pcie_ch_num, false);
+ }
+ 
+ static int power_reset_dump_cp(struct modem_ctl *mc, bool silent)
