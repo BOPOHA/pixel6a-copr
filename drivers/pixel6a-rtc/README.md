@@ -63,3 +63,27 @@ returned a stale sample. No startup setting was added.
 The stable kernel has `CONFIG_RTC_CLASS` disabled. This package does not create
 `/dev/rtc0`. A native RTC class driver, time setting, alarms, backup power,
 and wake tests remain open. Add the RTC class only after the read test.
+
+## Read-only class interface
+
+Release 2 requires kernel release 5, which enables `CONFIG_RTC_CLASS`.
+Automatic hardware-to-system clock reads, system-to-hardware writes, and
+update IRQ emulation remain disabled. The kernel ABI is unchanged.
+The manual `interface=1` option requires `latch=1` and valid advancing
+samples. It registers a separate child device under the native PMIC.
+The child owns the RTC class resources. Module removal removes that child
+and its class device. The native PMIC owns the register map and ACPM locks.
+
+After the signed RPM and matching RAM kernel pass their checks, use:
+
+```sh
+insmod "$(modinfo -n pixel6a_rtc)" enable=1 latch=1 interface=1
+cat /sys/class/rtc/rtc*/{name,date,time,since_epoch}
+rmmod pixel6a_rtc
+```
+
+The class supports only time reads. It uses the checked read latch for
+each sample. It supports the binary 24-hour date range 2000 through 2127.
+Time setting, alarms, oscillator changes, reset controls, firmware, and
+automatic startup remain disabled. Class registration and device tests
+must pass before any boot time policy is added.

@@ -6,6 +6,7 @@
 #include <linux/of_platform.h>
 #include <linux/platform_device.h>
 #include <linux/regmap.h>
+#include <linux/rtc.h>
 
 #define RTC_CTRL 0
 #define RTC_UPDATE 1
@@ -13,8 +14,11 @@
 #define RTC_READ_UPDATE BIT(0)
 #define RTC_WRITE_UPDATE (BIT(1) | BIT(4))
 
-static bool enable, latch, advancing, valid;
+static bool enable, latch, advancing, valid, interface;
+static struct platform_device *rtc_device;
 module_param(enable, bool, 0400);
+module_param(interface, bool, 0400);
+MODULE_PARM_DESC(interface, "Register a read-only RTC class device after valid advancing samples");
 module_param(latch, bool, 0400);
 module_param(advancing, bool, 0400);
 module_param(valid, bool, 0400);
@@ -49,29 +53,98 @@ static int read_sample(struct regmap *map, u8 sample[7])
 	return regmap_bulk_read(map, RTC_SECONDS, sample, 7);
 }
 
-static void decode_sample(const u8 data[7])
+static int decode_time(unsigned int ctrl, const u8 data[7], struct rtc_time *time)
 {
-	static const unsigned int month_days[] = {
-		31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31
-	};
-	unsigned int sec = data[0] & 0x7f, min = data[1] & 0x7f;
-	unsigned int hour = data[2] & 0x1f, day = data[4] & 0x1f;
-	unsigned int month = data[5] & 0x0f, year = 2000 + (data[6] & 0x7f);
-	unsigned int days;
+	/* Decode only the checked binary 24-hour mode and one weekday bit. */
+	if ((ctrl & 3) != 2 || !data[3] || (data[3] & ~0x7f) ||
+	    (data[3] & (data[3] - 1)))
+		return -EINVAL;
+	memset(time, 0, sizeof(*time));
+	time->tm_sec = data[0] & 0x7f;
+	time->tm_min = data[1] & 0x7f;
+	time->tm_hour = data[2] & 0x1f;
+	time->tm_wday = __ffs(data[3]);
+	time->tm_mday = data[4] & 0x1f;
+	time->tm_mon = (data[5] & 0x0f) - 1;
+	time->tm_year = 100 + (data[6] & 0x7f);
+	if (rtc_valid_tm(time))
+		return -EINVAL;
+	time->tm_yday = rtc_year_days(time->tm_mday, time->tm_mon, time->tm_year + 1900);
+	return 0;
+}
 
-	/* Decode only the stock binary 24-hour mode. Keep other modes raw. */
-	if ((control & 3) != 2 || sec > 59 || min > 59 || hour > 23 ||
-	    !month || month > 12 || !day || !data[3] ||
-	    (data[3] & ~0x7f) || (data[3] & (data[3] - 1)))
-		return;
-	days = month_days[month - 1];
-	if (month == 2 && !(year % 4) && (year % 100 || !(year % 400)))
-		days++;
-	if (day > days)
-		return;
-	valid = true;
-	snprintf(timestamp, sizeof(timestamp), "%04u-%02u-%02u %02u:%02u:%02u",
-		 year, month, day, hour, min, sec);
+static int pixel6a_read_time(struct device *device, struct rtc_time *time)
+{
+	struct regmap *map = dev_get_drvdata(device);
+	unsigned int ctrl;
+	u8 sample[7];
+	int ret;
+
+	ret = regmap_read(map, RTC_CTRL, &ctrl);
+	if (ret)
+		return ret;
+	ret = read_sample(map, sample);
+	return ret ? ret : decode_time(ctrl, sample, time);
+}
+
+static const struct rtc_class_ops pixel6a_rtc_ops = {
+	.read_time = pixel6a_read_time,
+};
+
+static int pixel6a_rtc_probe(struct platform_device *device)
+{
+	struct regmap *map = dev_get_regmap(device->dev.parent, "rtc");
+	struct rtc_device *rtc;
+
+	if (!map)
+		return -ENODEV;
+	rtc = devm_rtc_allocate_device(&device->dev);
+	if (IS_ERR(rtc))
+		return PTR_ERR(rtc);
+	platform_set_drvdata(device, map);
+	rtc->ops = &pixel6a_rtc_ops;
+	rtc->range_min = mktime64(2000, 1, 1, 0, 0, 0);
+	rtc->range_max = mktime64(2127, 12, 31, 23, 59, 59);
+	clear_bit(RTC_FEATURE_ALARM, rtc->features);
+	return devm_rtc_register_device(rtc);
+}
+
+static struct platform_driver pixel6a_rtc_driver = {
+	.probe = pixel6a_rtc_probe,
+	.driver = {
+		.name = "pixel6a-rtc-readonly",
+		.probe_type = PROBE_FORCE_SYNCHRONOUS,
+	},
+};
+
+static int register_interface(struct device *parent)
+{
+	int ret;
+
+	ret = platform_driver_register(&pixel6a_rtc_driver);
+	if (ret)
+		return ret;
+	rtc_device = platform_device_alloc("pixel6a-rtc-readonly", PLATFORM_DEVID_NONE);
+	if (!rtc_device) {
+		ret = -ENOMEM;
+		goto unregister_driver;
+	}
+	rtc_device->dev.parent = parent;
+	ret = platform_device_add(rtc_device);
+	if (ret) {
+		platform_device_put(rtc_device);
+		goto unregister_driver;
+	}
+	if (!rtc_device->dev.driver) {
+		platform_device_unregister(rtc_device);
+		ret = -ENODEV;
+		goto unregister_driver;
+	}
+	return 0;
+unregister_driver:
+	rtc_device = NULL;
+	platform_driver_unregister(&pixel6a_rtc_driver);
+	return ret;
 }
 
 static int __init pixel6a_rtc_init(void)
@@ -80,11 +153,14 @@ static int __init pixel6a_rtc_init(void)
 	struct device_node *node;
 	struct regmap *map;
 	u8 samples[2][7];
+	struct rtc_time time;
 	unsigned int index;
 	int ret;
 
 	if (!enable || !of_machine_is_compatible("google,gs101-bluejay"))
 		return -ENODEV;
+	if (interface && !latch)
+		return -EINVAL;
 	node = of_find_compatible_node(NULL, NULL, "samsung,s2mpg10-pmic");
 	if (!node)
 		return -ENODEV;
@@ -112,17 +188,29 @@ static int __init pixel6a_rtc_init(void)
 		first[index] = samples[0][index];
 		second[index] = samples[1][index];
 	}
-	decode_sample(samples[1]);
+	valid = !decode_time(control, samples[1], &time);
+	if (valid)
+		snprintf(timestamp, sizeof(timestamp), "%04d-%02d-%02d %02d:%02d:%02d",
+			 time.tm_year + 1900, time.tm_mon + 1, time.tm_mday,
+			 time.tm_hour, time.tm_min, time.tm_sec);
 	advancing = valid && (samples[0][0] != samples[1][0]);
 	pr_info("pixel6a-rtc: control=%u latch=%u valid=%u advancing=%u time=%s\n",
 		control, latch, valid, advancing, timestamp);
+	if (interface)
+		ret = valid && advancing ? register_interface(&device->dev) : -EINVAL;
 put_device:
 	put_device(&device->dev);
 	return ret;
 }
 
-static void __exit pixel6a_rtc_exit(void) { }
+static void __exit pixel6a_rtc_exit(void)
+{
+	if (rtc_device) {
+		platform_device_unregister(rtc_device);
+		platform_driver_unregister(&pixel6a_rtc_driver);
+	}
+}
 module_init(pixel6a_rtc_init);
 module_exit(pixel6a_rtc_exit);
-MODULE_DESCRIPTION("Manual S2MPG10 RTC snapshot and read latch test");
+MODULE_DESCRIPTION("Manual S2MPG10 RTC snapshots and read-only class interface");
 MODULE_LICENSE("GPL");
