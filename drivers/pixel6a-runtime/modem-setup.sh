@@ -22,21 +22,24 @@ done
 test -d /sys/module/pixel6a_vendor_pcie
 printf '1\n' > /sys/module/pixel6a_vendor_pcie/parameters/modem
 install -d -m 0755 /usr/lib/firmware/pixel6a
-for kind in bus cpif; do
+prepare_overlay() {
+    local kind=$1
     /usr/libexec/pixel6a/prepare-modem-nodes.py "$kind" > "/run/pixel6a-modem/$kind.dts"
     dtc -@ -I dts -O dtb -o "/usr/lib/firmware/pixel6a/modem-$kind.dtbo" "/run/pixel6a-modem/$kind.dts"
-done
+}
 if [[ ! -d /sys/module/pixel6a_modem_bus ]]; then
     modprobe pixel6a_modem enable=1
     for name in memory_region_mask reserved_memory_mask; do
         test "$(cat "/sys/module/pixel6a_modem/parameters/$name")" = 15
     done
     rmmod pixel6a_modem
+    prepare_overlay bus
     modprobe boot_device_spi
     modprobe pixel6a_modem_bus enable=1
 fi
 test -d /sys/bus/pci/devices/0001:00:00.0
 if [[ ! -d /sys/module/pixel6a_modem_cpif ]]; then
+    prepare_overlay cpif
     modprobe shm_ipc
     modprobe pixel6a_modem_cpif enable=1
 fi

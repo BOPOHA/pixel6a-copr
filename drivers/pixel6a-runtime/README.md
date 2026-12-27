@@ -38,7 +38,7 @@ and digital volume at 817. Calibration and protection checks remain active.
 
 ## Modem startup
 
-Release `1.0-8` starts the tested S5123 modem on kernel release 8.
+Release `1.0-9` starts the tested S5123 modem on kernel release 8.
 It requires modem release 8, the public file daemon, the SIT ModemManager,
 and SIT library release 3. The service order is:
 
