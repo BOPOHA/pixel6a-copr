@@ -307,5 +307,10 @@ Release 14 also checks the host wake GPIO and reserved message flag.
 The power-off worker can leave these pending after physical PCI power-off.
 Normal suspend waits for them to clear. The noirq check rejects a new
 request. Pending messages and GPIO requests remain intact on timeout.
-The C tests cover both new checks. The signed build and phone test remain
-required. Automatic suspend stays disabled.
+The C tests cover both new checks. Signed build
+[11603020](https://copr.fedorainfracloud.org/coprs/build/11603020) passed.
+The signed RPM passed installation. Cold startup and registration passed
+on kernel 13 in RAM. One sleep cycle still woke early from IRQ `190`.
+The IRQ handler read a real modem wake request. PCI power error counts
+stayed zero. Registration returned after wake. The UFS resume fault also
+remains. Automatic suspend stays disabled.

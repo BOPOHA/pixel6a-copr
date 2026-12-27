@@ -118,7 +118,21 @@ regulator has no startup delay in the Device Tree. The core now waits
 one millisecond before reference-clock and link restoration. Local checks
 compile the actual core function. They test power and link states, absent
 and always-on supplies, and regulator errors. This change needs a signed
-build and a phone test. It does not yet qualify UFS resume.
+build and a phone test. Signed build
+[11603019](https://copr.fedorainfracloud.org/coprs/build/11603019) passed.
+The RAM test also passed startup. One system sleep cycle still reported
+the same five UFS power and link error lines. Modem IRQ `190` caused early
+wake. The supply delay alone did not fix the fault.
+
+Release 14 selects the stock GS101 system-sleep mode in driver init.
+Stock `exynos_ufs_override_hba_params()` sets `UFS_PM_LVL_5`. This mode
+uses full device power-off and link-off, then full initialization on wake.
+The native driver had kept the core default, `UFS_PM_LVL_3`, and attempted
+Hibern8 exit after system sleep. Runtime idle keeps its current mode.
+The C test compiles GS101 init and checks the system mode, runtime mode,
+clock controls, and error return. The existing callback tests also cover
+balanced PHY power calls and device reset in the link-off path. A signed
+build and phone test remain required.
 
 ## Build
 

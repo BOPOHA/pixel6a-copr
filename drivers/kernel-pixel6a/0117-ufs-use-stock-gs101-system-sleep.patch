@@ -1,0 +1,20 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] ufs: Use the stock GS101 system sleep mode
+
+The stock driver sets system PM to device power-off and link-off.
+The native driver kept the default sleep and Hibern8 mode. Its link
+exit failed after system sleep. Select the stock mode in GS101 init.
+Keep runtime idle unchanged. Resume uses full device initialization.
+
+--- a/drivers/ufs/host/ufs-exynos.c
++++ b/drivers/ufs/host/ufs-exynos.c
+@@ -231,6 +231,9 @@
+ 	struct ufs_hba *hba = ufs->hba;
+ 	u32 reg;
+ 
++	/* Use the stock GS101 system sleep mode and full link restart. */
++	hba->spm_lvl = UFS_PM_LVL_5;
++
+ 	/* Enable WriteBooster */
+ 	hba->caps |= UFSHCD_CAP_WB_EN;
+ 

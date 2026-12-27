@@ -115,8 +115,17 @@ fault. Keep automatic suspend disabled.
 
 Kernel 13 adds the GS101 VCC supply delay. Modem 14 checks pending host
 wake requests and reserved messages before sleep. Local C tests pass.
-These changes still need signed builds and phone tests. They do not yet
-qualify system suspend.
+Signed builds [11603019](https://copr.fedorainfracloud.org/coprs/build/11603019)
+and [11603020](https://copr.fedorainfracloud.org/coprs/build/11603020) passed.
+RAM startup passed. One sleep cycle still reported five UFS error lines
+and early modem IRQ `190` wake. PCI power errors stayed zero. The modem
+reported a real wake request. Wi-Fi and the desktop recovered.
+
+Kernel 14 selects the stock GS101 system-sleep mode, `UFS_PM_LVL_5`.
+Stock uses full storage power-off and link-off, then full initialization.
+The native driver had kept the core Hibern8 default for system sleep.
+Runtime idle is unchanged. The C checks pass. The signed build and phone
+test remain required. System suspend is not yet ready.
 
 ## Driver readiness
 
