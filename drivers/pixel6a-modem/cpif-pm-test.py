@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: MIT
-"""Test modem sleep, timeout restoration, and a late wake request."""
+"""Test modem sleep, power work completion, and late wake requests."""
 import re
 import subprocess
 import tempfile
@@ -26,6 +26,10 @@ program = r'''
 #define spin_lock_irqsave(lock, flags) do { (void)(lock); (flags) = 0; } while (0)
 #define spin_unlock_irqrestore(lock, flags) do { (void)(lock); (void)(flags); } while (0)
 #define mif_info(...) ((void)0)
+struct work_struct { int busy; };
+static int mutex_trylock(int *lock) { if (*lock) return 0; *lock=1; return 1; }
+static void mutex_unlock(int *lock) { assert(*lock==1); *lock=0; }
+static int work_busy(struct work_struct *work) { return work->busy; }
 enum { CP_GPIO_CP2AP_WAKEUP, CP_GPIO_AP2CP_AP_ACTIVE };
 struct gpio { int value; };
 struct modem_ctl {
@@ -33,11 +37,13 @@ struct modem_ctl {
     bool pcie_powered_on;
     bool pcie_pm_suspended;
     int pcie_pm_lock;
+    int pcie_onoff_lock;
+    struct work_struct wakeup_work, suspend_work;
     struct gpio cp_gpio[2];
 };
 static unsigned long jiffies;
 static struct modem_ctl *worker;
-static bool busy;
+static bool busy, delayed_poweroff;
 static unsigned int waits, clock_updates, affinity_updates;
 static bool cp_online(struct modem_ctl *mc) { return mc->online; }
 static int mif_gpio_get_value(struct gpio *gpio, bool log)
@@ -55,7 +61,10 @@ static void usleep_range(unsigned int low, unsigned int high)
     assert(worker->cp_gpio[CP_GPIO_AP2CP_AP_ACTIVE].value == 0);
     waits++;
     jiffies += 200;
-    if (!busy) {
+    if (delayed_poweroff) {
+        worker->pcie_onoff_lock=0;
+        if (waits==2) worker->suspend_work.busy=0;
+    } else if (!busy) {
         worker->cp_gpio[CP_GPIO_CP2AP_WAKEUP].value = 0;
         worker->pcie_powered_on = false;
     }
@@ -87,6 +96,21 @@ int main(void)
     assert(mc.cp_gpio[CP_GPIO_CP2AP_WAKEUP].value == 1);
     assert(mc.cp_gpio[CP_GPIO_AP2CP_AP_ACTIVE].value == 1);
 
+    mc = (struct modem_ctl){ .online = true, .pcie_onoff_lock=1,
+        .suspend_work={1}, .cp_gpio={{0},{1}} };
+    waits=0; jiffies=0; busy=false; delayed_poweroff=true;
+    assert(suspend_cp(&mc)==0);
+    assert(waits==2 && !mc.pcie_onoff_lock && !mc.suspend_work.busy);
+    assert(mc.pcie_pm_suspended);
+    delayed_poweroff=false;
+
+    mc = (struct modem_ctl){ .online=true, .pcie_onoff_lock=1,
+        .cp_gpio={{0},{1}} };
+    waits=0; jiffies=0; busy=true;
+    assert(suspend_cp(&mc)==-EBUSY);
+    assert(waits==5 && !mc.pcie_pm_suspended && mc.pcie_onoff_lock==1);
+    assert(mc.cp_gpio[CP_GPIO_AP2CP_AP_ACTIVE].value==1);
+
     mc = (struct modem_ctl){ .cp_gpio = {{1}, {1}} };
     waits = 0;
     assert(suspend_cp(&mc) == 0 && suspend_noirq_cp(&mc) == 0);
@@ -102,4 +126,4 @@ with tempfile.TemporaryDirectory() as temporary:
                     '-UNDEBUG', '-x', 'c', '-', '-o', binary],
                    input=program, text=True, check=True)
     subprocess.run([binary], check=True)
-print('Modem sleep and wake request tests passed.')
+print('Modem sleep, power work, and wake request tests passed.')

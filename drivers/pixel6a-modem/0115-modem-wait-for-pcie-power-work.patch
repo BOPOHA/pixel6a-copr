@@ -1,0 +1,39 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] modem: Wait for PCI power work before system sleep
+
+The power flag changes before physical PCI power-off finishes.
+Check both workers and the PCI transition lock before completing sleep.
+Keep the one-second limit and preserve late wake requests.
+
+--- a/modem_ctrl_s5100.c
++++ b/modem_ctrl_s5100.c
+@@ -1940,15 +1940,22 @@
+ 	/* Let the wake worker finish before deferring new modem requests. */
+ 	timeout = jiffies + msecs_to_jiffies(1000);
+ 	do {
+-		spin_lock_irqsave(&mc->pcie_pm_lock, flags);
+-		if (!mif_gpio_get_value(&mc->cp_gpio[CP_GPIO_CP2AP_WAKEUP], false) &&
+-		    !READ_ONCE(mc->pcie_powered_on)) {
+-			mc->pcie_pm_suspended = true;
++		/* Wait for both workers and the physical PCI power transition. */
++		if (mutex_trylock(&mc->pcie_onoff_lock)) {
++			spin_lock_irqsave(&mc->pcie_pm_lock, flags);
++			if (!mif_gpio_get_value(&mc->cp_gpio[CP_GPIO_CP2AP_WAKEUP], false) &&
++			    !READ_ONCE(mc->pcie_powered_on) &&
++			    !work_busy(&mc->wakeup_work) &&
++			    !work_busy(&mc->suspend_work)) {
++				mc->pcie_pm_suspended = true;
++				spin_unlock_irqrestore(&mc->pcie_pm_lock, flags);
++				mutex_unlock(&mc->pcie_onoff_lock);
++				mif_info("The modem sleep handshake completed.\n");
++				return 0;
++			}
+ 			spin_unlock_irqrestore(&mc->pcie_pm_lock, flags);
+-			mif_info("The modem sleep handshake completed.\n");
+-			return 0;
++			mutex_unlock(&mc->pcie_onoff_lock);
+ 		}
+-		spin_unlock_irqrestore(&mc->pcie_pm_lock, flags);
+ 		usleep_range(1000, 2000);
+ 	} while (time_before(jiffies, timeout));
+ 

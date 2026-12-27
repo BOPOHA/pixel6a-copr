@@ -1,0 +1,78 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] ufs: Enable GS101 device reference-clock stop control
+
+GS101 requires bit 11 to control the external reference clock.
+Use this bit only for GS101. Keep the PHY register clock accessible.
+Add dynamic debug records for Hibern8 clock and device reset state.
+
+--- a/drivers/ufs/host/ufs-exynos.c
++++ b/drivers/ufs/host/ufs-exynos.c
+@@ -73,6 +73,7 @@
+ #define UNIPRO_PCLK_CTRL_EN	BIT(6)
+ #define UNIPRO_MCLK_CTRL_EN	BIT(5)
+ #define HCI_CORECLK_CTRL_EN	BIT(4)
++#define GS101_REFCLKOUT_CTRL_EN	BIT(11)
+ #define CLK_CTRL_EN_MASK	(REFCLK_CTRL_EN |\
+ 				 UNIPRO_PCLK_CTRL_EN |\
+ 				 UNIPRO_MCLK_CTRL_EN)
+@@ -530,13 +531,18 @@
+ {
+ 	u32 ctrl = hci_readl(ufs, HCI_CLKSTOP_CTRL);
+ 	u32 misc = hci_readl(ufs, HCI_MISC);
++	u32 mask = CLK_CTRL_EN_MASK;
++
++	/* GS101 has a separate enable for the device reference clock. */
++	if (ufs->opts & EXYNOS_UFS_OPT_GS101_REFCLK_CTRL)
++		mask |= GS101_REFCLKOUT_CTRL_EN;
+ 
+ 	if (en) {
+-		hci_writel(ufs, misc | CLK_CTRL_EN_MASK, HCI_MISC);
++		hci_writel(ufs, misc | mask, HCI_MISC);
+ 		hci_writel(ufs, ctrl | CLK_STOP_MASK, HCI_CLKSTOP_CTRL);
+ 	} else {
+ 		hci_writel(ufs, ctrl & ~CLK_STOP_MASK, HCI_CLKSTOP_CTRL);
+-		hci_writel(ufs, misc & ~CLK_CTRL_EN_MASK, HCI_MISC);
++		hci_writel(ufs, misc & ~mask, HCI_MISC);
+ 	}
+ }
+ 
+@@ -1657,6 +1663,9 @@
+ 		exynos_ufs_ungate_clks(ufs);
+ 
+ 		phy_notify_state(ufs->phy, phystate);
++		dev_dbg(hba->dev, "Hibern8 exit: gpio=%x stop=%x misc=%x\n",
++			hci_readl(ufs, HCI_GPIO_OUT),
++			hci_readl(ufs, HCI_CLKSTOP_CTRL), hci_readl(ufs, HCI_MISC));
+ 
+ 		if (ufs->opts & EXYNOS_UFS_OPT_USE_SW_HIBERN8_TIMER) {
+ 			static const unsigned int granularity_tbl[] = {
+@@ -1695,6 +1704,9 @@
+ 		exynos_ufs_gate_clks(ufs);
+ 		if (ufs->opts & EXYNOS_UFS_OPT_BROKEN_AUTO_CLK_CTRL)
+ 			exynos_ufs_enable_auto_ctrl_hcc(ufs);
++		dev_dbg(hba->dev, "Hibern8 enter: gpio=%x stop=%x misc=%x\n",
++			hci_readl(ufs, HCI_GPIO_OUT),
++			hci_readl(ufs, HCI_CLKSTOP_CTRL), hci_readl(ufs, HCI_MISC));
+ 	}
+ }
+ 
+@@ -2292,7 +2304,8 @@
+ 	.opts			= EXYNOS_UFS_OPT_SKIP_CONFIG_PHY_ATTR |
+ 				  EXYNOS_UFS_OPT_UFSPR_SECURE |
+ 				  EXYNOS_UFS_OPT_TIMER_TICK_SELECT |
+-				  EXYNOS_UFS_OPT_RETAIN_PHY_HIBERN8,
++				  EXYNOS_UFS_OPT_RETAIN_PHY_HIBERN8 |
++				  EXYNOS_UFS_OPT_GS101_REFCLK_CTRL,
+ 	.iocc_mask		= UFS_GS101_SHARABLE,
+ 	.drv_init		= gs101_ufs_drv_init,
+ 	.pre_link		= gs101_ufs_pre_link,
+--- a/drivers/ufs/host/ufs-exynos.h
++++ b/drivers/ufs/host/ufs-exynos.h
+@@ -247,6 +247,7 @@
+ #define EXYNOS_UFS_OPT_TIMER_TICK_SELECT	BIT(7)
+ /* Keep the GS101 PHY state while the link is in Hibern8. */
+ #define EXYNOS_UFS_OPT_RETAIN_PHY_HIBERN8	BIT(8)
++#define EXYNOS_UFS_OPT_GS101_REFCLK_CTRL		BIT(9)
+ };
+ 
+ #define for_each_ufs_rx_lane(ufs, i) \

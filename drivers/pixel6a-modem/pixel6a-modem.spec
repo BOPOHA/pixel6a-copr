@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-modem
 Version:        7.3.0
-Release:        12%{?dist}
+Release:        13%{?dist}
 Summary:        Manual Pixel 6a modem boot and CP interface tests
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -32,6 +32,7 @@ Source21:       0112-modem-enable-packet-queues.patch
 Source22:       0113-modem-complete-sleep-handshake-before-noirq.patch
 Source23:       cpif-pm-test.py
 Source24:       0114-modem-hold-phy-rails-while-cp-runs.patch
+Source25:       0115-modem-wait-for-pcie-power-work.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  pixel6a-wifi-vendor-devel >= 7.3.0-3
@@ -66,6 +67,7 @@ patch --batch -d cpif -p1 -i %{SOURCE19}
 patch --batch -d cpif -p1 -i %{SOURCE21}
 patch --batch -d cpif -p1 -i %{SOURCE22}
 patch --batch -d cpif -p1 -i %{SOURCE24}
+patch --batch -d cpif -p1 -i %{SOURCE25}
 
 %build
 %make_build -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 W=1 M="$PWD" modules
@@ -124,6 +126,11 @@ clang -std=c11 -O2 -UNDEBUG -Wall -Wextra -Werror sit-frame-test.c -o sit-frame-
 %{_datadir}/pixel6a/modem/
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-13
+- Wait for PCI power work before completing system sleep.
+- Keep the one-second timeout and late wake checks.
+- Test incomplete workers and a busy power transition.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-11
 - Complete the modem sleep handshake in normal device suspend.
 - Keep the final noirq wake check and restore active state on timeout.

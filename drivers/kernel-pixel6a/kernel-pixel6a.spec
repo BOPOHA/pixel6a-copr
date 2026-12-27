@@ -6,7 +6,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3.0
-Release:        11%{?dist}
+Release:        12%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -60,6 +60,7 @@ Patch111:       0111-ufs-retain-gs101-phy-in-hibern8.patch
 Patch112:       0112-pm-enable-dynamic-wake-diagnostics.patch
 Patch113:       0113-ufs-write-phy-settings-before-clock-stop.patch
 Patch114:       0114-phy-end-gs101-pre-power-table.patch
+Patch115:       0115-ufs-enable-gs101-reference-clock-stop.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc
@@ -179,6 +180,11 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 %{_prefix}/lib/modules/%{kver}/build
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-12
+- Enable the GS101 device reference-clock stop control.
+- Add dynamic Hibern8 clock and reset diagnostics.
+- Test GS101 and other SoC clock masks.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-11
 - Write Hibern8 PHY settings before stopping clocks.
 - End the GS101 pre-power PHY table.
