@@ -6,7 +6,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3.0
-Release:        7%{?dist}
+Release:        8%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -53,6 +53,7 @@ Patch104:       0104-gpio-select-pixel6a-native-interfaces.patch
 Patch105:       0105-media-select-native-camera-dma-interfaces.patch
 Patch106:       0106-pinctrl-samsung-read-gpio-direction.patch
 Patch107:       0107-clk-add-gs101-hsi1-modem-resources.patch
+Patch109:       0109-pcie-place-modem-controller-on-root-bus.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc
@@ -168,6 +169,9 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 %{_prefix}/lib/modules/%{kver}/build
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-8
+- Map modem PCIe resources through the root bus.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-7
 - Keep modem GPIO direction reads out of automatic startup.
 - Retain the HSI1 and CP memory resources for separate RAM tests.

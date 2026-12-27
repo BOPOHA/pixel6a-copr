@@ -34,12 +34,12 @@ def symbol(name, expected):
 
 if args.stage in ('spi', 'bus'):
     if args.stage == 'bus':
-        assert (root / 'soc@0/pcie@11920000/status').read_bytes() == b'disabled\0'
+        assert (root / 'pcie@11920000/status').read_bytes() == b'disabled\0'
     assert (root / spi_path.lstrip('/') / 'status').read_bytes() == b'disabled\0'
     spi_bus = symbol('spi9_bus', '/soc@0/pinctrl@10c40000/spi9-bus-pins')
     spi_cs = symbol('spi9_cs_func', '/soc@0/pinctrl@10c40000/spi9-cs-func-pins')
     pci_fragment = '''    fragment@0 {
-        target-path = "/soc@0/pcie@11920000";
+        target-path = "/pcie@11920000";
         __overlay__ { status = "okay"; };
     };''' if args.stage == 'bus' else ''
     print(f'''// SPDX-License-Identifier: GPL-2.0-only OR MIT
@@ -68,7 +68,7 @@ if args.stage in ('spi', 'bus'):
     }};
 }};''')
 else:
-    assert (root / 'soc@0/pcie@11920000/status').read_bytes() == b'okay\0'
+    assert (root / 'pcie@11920000/status').read_bytes() == b'okay\0'
     masters = [p for p in Path('/sys/class/spi_master').iterdir()
                if (p / 'of_node').resolve() == root / spi_path.lstrip('/')]
     assert len(masters) == 1

@@ -1,0 +1,38 @@
+From: Pixel 6a packaging <vorona.tolik@gmail.com>
+Subject: [PATCH] Place the modem PCIe window below the root bus
+
+The SoC bus maps only addresses below 0x40000000. The modem PCIe
+window and configuration registers are outside that range. Use the
+root bus, as the tested Wi-Fi controller does.
+
+--- a/arch/arm64/boot/dts/exynos/google/gs101-bluejay-modem.dtsi
++++ b/arch/arm64/boot/dts/exynos/google/gs101-bluejay-modem.dtsi
+@@ -20,18 +20,21 @@
+ 	};
+ 
+ 
++};
++
++/ {
+ 	/* Keep the modem controller disabled until its manual test. */
+ 	pcie_0: pcie@11920000 {
+ 		compatible = "google,gs101-pcie-modem";
+ 		linux,pci-domain = <1>;
+-		reg = <0x11920000 0x2000>,
+-		      <0x11950000 0x2000>,
+-		      <0x11940000 0x1000>,
+-		      <0x11c00000 0x301000>,
+-		      <0x40ffe000 0x2000>,
+-		      <0x11900000 0x1000>;
++		reg = <0 0x11920000 0x2000>,
++		      <0 0x11950000 0x2000>,
++		      <0 0x11940000 0x1000>,
++		      <0 0x11c00000 0x301000>,
++		      <0 0x40ffe000 0x2000>,
++		      <0 0x11900000 0x1000>;
+ 		reg-names = "elbi", "phy", "pcs", "dbi", "config", "ia";
+-		ranges = <0x82000000 0 0x40000000 0x40000000 0 0xff0000>;
++		ranges = <0x82000000 0 0x40000000 0 0x40000000 0 0xff0000>;
+ 		bus-range = <0x00 0xff>;
+ 		device_type = "pci";
+ 		#address-cells = <3>;
