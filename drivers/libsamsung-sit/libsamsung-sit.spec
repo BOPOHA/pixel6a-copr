@@ -71,7 +71,7 @@ PYTHON
 %cargo_prep
 
 %build
-%cargo_build -p samsung-sit-ffi
+%cargo_build
 
 %install
 install -D -m 0755 target/rpm/libsamsung_sit_ffi.so \
@@ -86,7 +86,7 @@ sed -e 's|@prefix@|%{_prefix}|g' -e 's|@version@|%{version}|g' \
     > %{buildroot}%{_libdir}/pkgconfig/samsung-sit-ffi.pc
 
 %check
-%cargo_test -p samsung-sit -p samsung-aims -p samsung-sit-ffi
+%cargo_test
 
 %files
 %license COPYING binrw-0.15.1/LICENSE binrw_derive-0.15.1/LICENSE array-init-2.1.0/LICENSE-MIT
