@@ -162,3 +162,9 @@ I2C5, UART5, and SPI5 returned to disabled. SSH, Phosh, CPU protection,
 charge policy, and protected audio stayed active. The recovery timer was
 stopped after those checks. Manual overlay removal still logs property
 memory leak warnings. No automatic startup was added.
+
+Runtime release 4 supplies `pixel6a-gnss-check.service`. Its preset enables
+the tested wake and SSI header check at boot. The service removes both
+modules and restores supply and GPIO state. Its normal reboot test passed.
+Firmware startup, the native GNSS interface, and a satellite fix remain
+open. The GNSS RPM still has no device alias or direct automatic loading.

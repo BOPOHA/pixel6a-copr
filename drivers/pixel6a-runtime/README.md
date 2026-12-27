@@ -189,3 +189,9 @@ restores supply and GPIO state and removes both GNSS test modules.
 It reports only status and byte counts. It does not load firmware or
 provide a GNSS class, gpsd connection, or satellite fix. The service does
 not hold the GNSS supplies on after the check.
+
+COPR build 11600767 and all runtime tests passed. RPM signatures passed
+on the host and phone. The startup check passed when enabled and ran
+automatically after a normal reboot with kernel release 4 installed in
+`boot_a`. Phosh and protection services started. No system services failed.
+No test modules or recovery timer remained.
