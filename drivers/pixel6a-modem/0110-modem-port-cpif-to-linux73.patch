@@ -601,7 +601,7 @@ pixel6a-wifi-vendor-devel RPM for the exact kernel ABI.
 +#endif /* __GOOGLE_MODEM_NOTIFIER_H__ */
 --- /dev/null
 +++ b/fedora-profile.h
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,17 @@
 +/* SPDX-License-Identifier: GPL-2.0-only */
 +#ifndef PIXEL6A_CPIF_PROFILE_H
 +#define PIXEL6A_CPIF_PROFILE_H
@@ -611,6 +611,7 @@ pixel6a-wifi-vendor-devel RPM for the exact kernel ABI.
 +#define CONFIG_SEC_MODEM_S5100 1
 +#define CONFIG_LINK_DEVICE_PCIE 1
 +#define CONFIG_LINK_DEVICE_WITH_SBD_ARCH 1
++#define CONFIG_CH_EXTENSION 1
 +#define CONFIG_SHM_IPC 1
 +#define CONFIG_BOOT_DEVICE_SPI 1
 +#define CONFIG_LINK_DEVICE_PCIE_IOCC 1

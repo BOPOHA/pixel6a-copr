@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        9%{?dist}
+Release:        10%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -138,7 +138,7 @@ Requires:       pixel6a-mesa-g78 >= 26.3.2-6
 Requires:       pixel6a-nfc >= 7.3.0-1
 Requires:       pixel6a-gnss >= 7.3.0-5
 Requires:       kernel-pixel6a >= 7.3.0-8
-Requires:       pixel6a-modem >= 7.3.0-8
+Requires:       pixel6a-modem >= 7.3.0-9
 Requires:       pixel6a-modem-daemon >= 0.1.0-1
 Requires:       pixel6a-modem-tools >= 1.25.95-1
 Requires:       libsamsung-sit >= 0.1.0-3
@@ -350,6 +350,9 @@ python3 test-modem-files.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-10
+- Require the modem packet channel correction.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-9
 - Prepare each modem overlay after its required bus is ready.
 - Reuse already attached modem ports.

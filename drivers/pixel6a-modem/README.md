@@ -2,7 +2,7 @@
 
 This package provides read-only modem resource checks and an offline Exynos
 SIT frame codec for `7.3.0-pixel6a.fc45.aarch64`.
-Release 6 includes a manual CP boot port. It has no startup service.
+Release 9 includes the CP boot port and extended packet channels. It has no startup service.
 
 ## Source
 
@@ -231,3 +231,11 @@ changed BAR resources and then used a missing upstream port. The kernel
 reported a fault. Release 7 rejects bridges and other domains. It keeps
 the BAR address and size assigned by Linux. Hardware retesting is open.
 No complete CP firmware boot or mobile data test has passed.
+
+## Extended packet channels
+
+Bluejay uses native packet channels 181 through 210. The CP interface build
+profile enables `CONFIG_CH_EXTENSION`. Without this setting, the driver
+classifies these channels as control channels. A data bearer can connect,
+but packet transfer fails. The RPM test checks both native channel functions
+with the actual build profile and Device Tree binding constants.

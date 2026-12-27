@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-modem
 Version:        7.3.0
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        Manual Pixel 6a modem boot and CP interface tests
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -27,6 +27,7 @@ Source16:       prepare-modem-inputs.py
 Source17:       boot-modem.py
 Source18:       modem-test.py
 Source19:       0111-modem-match-native-pci-endpoint.patch
+Source20:       cpif-channel-test.py
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  pixel6a-wifi-vendor-devel >= 7.3.0-3
@@ -94,6 +95,7 @@ for module in pixel6a_cpif shm_ipc boot_device_spi; do
 done
 python3 -m py_compile %{SOURCE13} %{SOURCE16} %{SOURCE17}
 python3 %{SOURCE18}
+python3 %{SOURCE20}
 clang -std=c11 -O2 -UNDEBUG -Wall -Wextra -Werror sit-frame-test.c -o sit-frame-test
 ./sit-frame-test
 
@@ -114,6 +116,10 @@ clang -std=c11 -O2 -UNDEBUG -Wall -Wextra -Werror sit-frame-test.c -o sit-frame-
 %{_datadir}/pixel6a/modem/
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-9
+- Enable the native extended packet channel range.
+- Test channel classification with the build profile.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-8
 - Signal service readiness after CP boot and SIT port release.
 
