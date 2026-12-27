@@ -10,7 +10,7 @@ The image builder installs signed RPMs. It needs no local firmware.
 The kernel and external drivers use version `7.3.0`.
 Their RPM release starts at `1` and increases for each package update.
 The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
-Boot support uses `1.0-2.fc45`. Runtime uses `1.0-11.fc45`.
+Boot support uses `1.0-2.fc45`. Runtime uses `1.0-20.fc45`.
 Runtime modules use `1.0-2.fc45`.
 Mesa, GTK, and GStreamer keep their upstream versions.
 Package names identify the device and function. They have no kernel
@@ -40,6 +40,13 @@ login, screen lock, idle suspend, and application preferences. RPM
 installation and removal update dconf. Fedora retains ownership of
 `/etc/dconf/profile/user`. Publish this runtime version before using
 the updated builder.
+
+COPR build [11602438](https://copr.fedorainfracloud.org/coprs/build/11602438)
+published runtime `1.0-20` from commit `baebac4`. The signed RPM passed
+signature and payload checks. The local RPM build passed all 58 runtime
+tests. Upgrade checks preserved unchanged and changed display settings.
+All seven dconf defaults kept their previous values. Image builds and
+phone tests for this configuration move remain open.
 
 Boot support generates the root firmware blacklist and initramfs driver
 exclusions from one module list. It also selects the UFS drivers.
