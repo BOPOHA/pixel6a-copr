@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Keep native Pixel 6a modem call audio open
+After=pipewire-pulse.service
+PartOf=pipewire.service
+ConditionPathExists=/run/pixel6a-speaker-calibration-ready
+
+[Service]
+Type=exec
+ExecStart=/usr/libexec/pixel6a/call-audio.py
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=5
+NoNewPrivileges=true

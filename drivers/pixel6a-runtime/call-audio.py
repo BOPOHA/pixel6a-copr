@@ -1,0 +1,104 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: MIT
+"""Keep the native modem audio handles open while VoiceCall is selected."""
+import ctypes
+from pathlib import Path
+import re
+import signal
+import subprocess
+import time
+
+
+def command(*args):
+    return subprocess.check_output(args, text=True, timeout=5).strip()
+
+
+def volume(text):
+    match = re.fullmatch(r"Volume: ([0-9]+\.[0-9]+)( \[MUTED\])?", text)
+    if match is None:
+        raise ValueError("The desktop audio volume is invalid.")
+    return min(100, round(float(match[1]) * 100)), bool(match[2])
+
+
+def check_card(text):
+    lines = text.splitlines()
+    for device, endpoint in (("00-04:", "EP5 call playback"),
+                             ("00-05:", "EP4 call capture")):
+        if not any(line.startswith(device) and endpoint in line for line in lines):
+            raise RuntimeError("The native modem audio endpoints are missing.")
+
+
+class PCM:
+    def __init__(self, library, device, direction):
+        self.library = library
+        self.handle = ctypes.c_void_p()
+        self.check(library.snd_pcm_open(ctypes.byref(self.handle), device, direction, 0))
+        try:
+            # S16_LE, interleaved access, two channels, 48 kHz, and 40 ms.
+            self.check(library.snd_pcm_set_params(self.handle, 2, 3, 2, 48000, 0, 40000))
+        except BaseException:
+            self.close()
+            raise
+
+    def check(self, result):
+        if result < 0:
+            raise RuntimeError("The native modem audio PCM failed: " +
+                               self.library.snd_strerror(result).decode())
+
+    def close(self):
+        if self.handle:
+            self.library.snd_pcm_close(self.handle)
+            self.handle = ctypes.c_void_p()
+
+
+def library():
+    alsa = ctypes.CDLL("libasound.so.2")
+    alsa.snd_pcm_open.argtypes = [ctypes.POINTER(ctypes.c_void_p), ctypes.c_char_p,
+                                ctypes.c_int, ctypes.c_int]
+    alsa.snd_pcm_set_params.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
+                                      ctypes.c_uint, ctypes.c_uint, ctypes.c_int,
+                                      ctypes.c_uint]
+    alsa.snd_pcm_close.argtypes = [ctypes.c_void_p]
+    alsa.snd_strerror.argtypes = [ctypes.c_int]
+    alsa.snd_strerror.restype = ctypes.c_char_p
+    return alsa
+
+
+def main():
+    if Path("/run/pixel6a-speaker-calibration-ready").read_text().strip() != "verified":
+        raise RuntimeError("Verified speaker calibration is required.")
+    check_card(Path("/proc/asound/pcm").read_text())
+    running = True
+
+    def stop(_signal, _frame):
+        nonlocal running
+        running = False
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    handles = []
+    previous = None
+    try:
+        alsa = library()
+        handles.append(PCM(alsa, b"hw:Pixel6aAOC,4", 0))
+        handles.append(PCM(alsa, b"hw:Pixel6aAOC,5", 1))
+        print("The native modem audio handles are prepared.", flush=True)
+        while running:
+            output = volume(command("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"))
+            microphone = volume(command("wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"))
+            state = output + (microphone[1],)
+            if state != previous:
+                for name, value in (("Voice Call Rx Volume", output[0]),
+                                    ("Incall Sink Mute", int(output[1])),
+                                    ("Voice Call Mic Mute", int(microphone[1]))):
+                    command("amixer", "-q", "-c0", "cset", "name=" + name, str(value))
+                previous = state
+            time.sleep(0.5)
+    finally:
+        for handle in reversed(handles):
+            handle.close()
+        print("The native modem audio handles are closed.", flush=True)
+
+
+if __name__ == "__main__":
+    main()

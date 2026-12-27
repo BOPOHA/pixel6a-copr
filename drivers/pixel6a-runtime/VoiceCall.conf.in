@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: MIT
+SectionVerb {
+    EnableSequence [
+        cset "name='Voice Call Mic Source' Builtin_MIC"
+        cset "name='Voice Call Audio Enable' 1"
+        cset "name='Voice Call Mic Mute' 0"
+        cset "name='Incall Sink Mute' 0"
+        cset "name='Audio DSP Mode' Telephony"
+        cset "name='PCM Playback Switch' 0"
+        cset "name='PCM Playback Volume' 1"
+        cset "name='Main AMP Enable Switch' 0"
+        cset "name='R Main AMP Enable Switch' 0"
+        cset "name='TDM_0_RX Chan' Four"
+        cset "name='TDM_0_RX Format' S32_LE"
+        cset "name='TDM_0_RX nSlot' Four"
+        cset "name='TDM_0_RX SlotFmt' S32_LE"
+        cset "name='TDM_0_RX Mixer EP5' 1"
+        cset "name='BUILDIN MIC ID CAPTURE LIST' 0,2,-1,-1"
+        cset "name='Audio Capture Mic Source' Builtin_MIC"
+        cset "name='MIC DC Blocker' 1"
+        cset "name='MIC Record Soft Gain (dB)' 0"
+        cset "name='INTERNAL_MIC_TX Sample Rate' SR_48K"
+        cset "name='INTERNAL_MIC_TX Format' S16_LE"
+        cset "name='INTERNAL_MIC_TX Chan' Two"
+        cset "name='EP4 TX Mixer INTERNAL_MIC_TX' 1"
+    ]
+    DisableSequence [
+        exec "/usr/bin/systemctl --user --no-block stop pixel6a-call-audio.service"
+        cset "name='Audio DSP Mode' Ambient"
+        cset "name='PCM Playback Switch' 0"
+        cset "name='Main AMP Enable Switch' 0"
+        cset "name='R Main AMP Enable Switch' 0"
+        cset "name='TDM_0_RX Mixer EP5' 0"
+        cset "name='EP4 TX Mixer INTERNAL_MIC_TX' 0"
+        cset "name='BUILDIN MIC POWER STATE' 0,0,0,0"
+    ]
+    Value {
+        TQ "Voice"
+        Priority 100
+    }
+}
+SectionDevice."Earpiece" {
+    Comment "Earpiece"
+    ConflictingDevice [ "Speaker" ]
+    EnableSequence [
+        exec "/usr/bin/test -f /run/pixel6a-speaker-calibration-ready"
+        cset "name='PCM Playback Volume' @PLAYBACK_VOLUME@"
+        cset "name='AMP PCM Gain' 6"
+        cset "name='R AMP PCM Gain' 6"
+        cset "name='Digital PCM Volume' @DIGITAL_VOLUME@"
+        cset "name='R Digital PCM Volume' @DIGITAL_VOLUME@"
+        cset "name='DRE DRE Switch' 1"
+        cset "name='R DRE DRE Switch' 1"
+        cset "name='PCM Source' DSP"
+        cset "name='R PCM Source' DSP"
+        cset "name='DSP RX1 Source' ASPRX1"
+        cset "name='R DSP RX1 Source' ASPRX1"
+        cset "name='DSP RX2 Source' ASPRX1"
+        cset "name='R DSP RX2 Source' ASPRX1"
+        cset "name='ASPRX1 Slot Position' 0"
+        cset "name='R ASPRX1 Slot Position' 1"
+        cset "name='TDM_0_RX Chan' Four"
+        cset "name='TDM_0_RX Format' S32_LE"
+        cset "name='TDM_0_RX nSlot' Four"
+        cset "name='TDM_0_RX SlotFmt' S32_LE"
+        cset "name='TDM_0_RX Mixer EP5' 1"
+        cset "name='PCM Playback Switch' 1"
+        cset "name='Main AMP Enable Switch' 1"
+        cset "name='R Main AMP Enable Switch' 0"
+        exec "/usr/bin/systemctl --user --no-block start pixel6a-call-audio.service"
+    ]
+    DisableSequence [
+        cset "name='PCM Playback Switch' 0"
+        cset "name='Main AMP Enable Switch' 0"
+        cset "name='R Main AMP Enable Switch' 0"
+        cset "name='PCM Playback Volume' 1"
+        cset "name='TDM_0_RX Mixer EP5' 0"
+    ]
+    Value {
+        PlaybackPriority 200
+        PlaybackPCM "hw:${CardId},3"
+        PlaybackChannels 2
+    }
+}
+SectionDevice."Speaker" {
+    Comment "Speakers"
+    ConflictingDevice [ "Earpiece" ]
+    EnableSequence [
+        exec "/usr/bin/test -f /run/pixel6a-speaker-calibration-ready"
+        cset "name='PCM Playback Volume' @PLAYBACK_VOLUME@"
+        cset "name='AMP PCM Gain' @AMP_GAIN@"
+        cset "name='R AMP PCM Gain' @AMP_GAIN@"
+        cset "name='Digital PCM Volume' @DIGITAL_VOLUME@"
+        cset "name='R Digital PCM Volume' @DIGITAL_VOLUME@"
+        cset "name='DRE DRE Switch' 1"
+        cset "name='R DRE DRE Switch' 1"
+        cset "name='PCM Source' DSP"
+        cset "name='R PCM Source' DSP"
+        cset "name='DSP RX1 Source' ASPRX1"
+        cset "name='R DSP RX1 Source' ASPRX1"
+        cset "name='DSP RX2 Source' ASPRX1"
+        cset "name='R DSP RX2 Source' ASPRX1"
+        cset "name='ASPRX1 Slot Position' 0"
+        cset "name='R ASPRX1 Slot Position' 1"
+        cset "name='TDM_0_RX Chan' Four"
+        cset "name='TDM_0_RX Format' S32_LE"
+        cset "name='TDM_0_RX nSlot' Four"
+        cset "name='TDM_0_RX SlotFmt' S32_LE"
+        cset "name='TDM_0_RX Mixer EP5' 1"
+        cset "name='PCM Playback Switch' 1"
+        cset "name='Main AMP Enable Switch' 1"
+        cset "name='R Main AMP Enable Switch' 1"
+        exec "/usr/bin/systemctl --user --no-block start pixel6a-call-audio.service"
+    ]
+    DisableSequence [
+        cset "name='PCM Playback Switch' 0"
+        cset "name='Main AMP Enable Switch' 0"
+        cset "name='R Main AMP Enable Switch' 0"
+        cset "name='PCM Playback Volume' 1"
+        cset "name='TDM_0_RX Mixer EP5' 0"
+    ]
+    Value {
+        PlaybackPriority 100
+        PlaybackPCM "hw:${CardId},3"
+        PlaybackChannels 2
+    }
+}
+SectionDevice."Mic" {
+    Comment "Microphones"
+    EnableSequence [
+        cset "name='BUILDIN MIC ID CAPTURE LIST' 0,2,-1,-1"
+        cset "name='Audio Capture Mic Source' Builtin_MIC"
+        cset "name='MIC DC Blocker' 1"
+        cset "name='MIC Record Soft Gain (dB)' 0"
+        cset "name='INTERNAL_MIC_TX Sample Rate' SR_48K"
+        cset "name='INTERNAL_MIC_TX Format' S16_LE"
+        cset "name='INTERNAL_MIC_TX Chan' Two"
+        cset "name='EP4 TX Mixer INTERNAL_MIC_TX' 1"
+    ]
+    DisableSequence [
+        cset "name='EP4 TX Mixer INTERNAL_MIC_TX' 0"
+        cset "name='BUILDIN MIC POWER STATE' 0,0,0,0"
+    ]
+    Value {
+        CapturePriority 100
+        CapturePCM "hw:${CardId},2"
+        CaptureChannels 2
+    }
+}

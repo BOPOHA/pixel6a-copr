@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        11%{?dist}
+Release:        12%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -95,6 +95,10 @@ Source82:       pixel6a-cp-files.service
 Source83:       pixel6a-modem-setup.service
 Source84:       prepare-modem-files.py
 Source85:       test-modem-files.py
+Source86:       VoiceCall.conf.in
+Source87:       call-audio.py
+Source88:       pixel6a-call-audio.service
+Source89:       test-call-audio.py
 BuildRequires:  python3
 BuildRequires:  bash
 BuildRequires:  systemd-rpm-macros
@@ -117,6 +121,8 @@ Requires:       python3
 Requires:       systemd
 Requires:       util-linux
 Requires:       alsa-utils
+Requires:       alsa-lib
+Requires:       callaudiod
 Requires:       alsa-ucm
 Requires:       greetd
 Requires:       pipewire
@@ -129,7 +135,7 @@ Requires:       pixel6a-boot-support >= 1.0-2
 Requires:       pixel6a-mfc >= 7.3.0-2
 Requires:       pixel6a-phosh-gdk >= 3.24.52-5
 Requires:       pixel6a-runtime-modules >= 1.0-2
-Requires:       pixel6a-amplifiers >= 7.3.0-1
+Requires:       pixel6a-amplifiers >= 7.3.0-2
 Requires:       pixel6a-bluetooth-input >= 7.3.0-1
 Requires:       pixel6a-camera-gpio >= 7.3.0-1
 Requires:       pixel6a-display-native >= 7.3.0-1
@@ -174,6 +180,9 @@ install -D -m 0644 session.conf "%{buildroot}%{_sysconfdir}/pixel6a/session.conf
 install -D -m 0755 session.py "%{buildroot}%{_libexecdir}/pixel6a/session.py"
 install -D -m 0644 audio_config.py "%{buildroot}%{_libexecdir}/pixel6a/audio_config.py"
 python3 audio_config.py HiFi.conf.in audio-defaults.json HiFi.conf
+python3 audio_config.py VoiceCall.conf.in audio-defaults.json VoiceCall.conf
+install -D -m 0755 call-audio.py "%{buildroot}%{_libexecdir}/pixel6a/call-audio.py"
+install -D -m 0644 pixel6a-call-audio.service "%{buildroot}%{_userunitdir}/pixel6a-call-audio.service"
 install -D -m 0644 80-pixel6a-runtime.preset "%{buildroot}%{_presetdir}/80-pixel6a-runtime.preset"
 install -D -m 0755 apply-speaker-calibration.py "%{buildroot}%{_libexecdir}/pixel6a/apply-speaker-calibration.py"
 install -D -m 0755 audio-setup.sh "%{buildroot}%{_libexecdir}/pixel6a/audio-setup.sh"
@@ -235,6 +244,7 @@ done
 install -D -m 0644 audio-defaults.json "%{buildroot}/usr/share/pixel6a/audio-defaults.json"
 install -D -m 0644 Pixel6a-AOC.conf "%{buildroot}/usr/share/alsa/ucm2/Pixel6a-AOC/Pixel6a-AOC.conf"
 install -D -m 0644 HiFi.conf "%{buildroot}/usr/share/alsa/ucm2/Pixel6a-AOC/HiFi.conf"
+install -D -m 0644 VoiceCall.conf "%{buildroot}/usr/share/alsa/ucm2/Pixel6a-AOC/VoiceCall.conf"
 install -D -m 0644 40-pixel6a-alsa.conf "%{buildroot}/usr/share/wireplumber/wireplumber.conf.d/40-pixel6a-alsa.conf"
 install -D -m 0644 10-pixel6a-wifi-primary.link "%{buildroot}/usr/lib/systemd/network/10-pixel6a-wifi-primary.link"
 install -D -m 0644 10-pixel6a-wifi-auxiliary.link "%{buildroot}/usr/lib/systemd/network/10-pixel6a-wifi-auxiliary.link"
@@ -277,6 +287,7 @@ python3 test-audio-config.py
 python3 test-running-kernel.py
 python3 test-rtc-check.py
 python3 test-modem-files.py
+python3 test-call-audio.py
 
 %post
 %systemd_post %{runtime_units} pixel6a-mfc.service ModemManager.service
@@ -288,6 +299,7 @@ python3 test-modem-files.py
 %systemd_postun %{runtime_units}
 
 %files
+%{_userunitdir}/pixel6a-call-audio.service
 %{_unitdir}/pixel6a-modem-setup.service
 %{_unitdir}/pixel6a-cp-files.service
 %{_unitdir}/pixel6a-cp-boot.service
@@ -350,6 +362,9 @@ python3 test-modem-files.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-12
+- Add a protected VoiceCall profile and native modem audio handles.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-11
 - Require the native modem packet queues.
 

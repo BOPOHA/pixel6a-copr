@@ -36,6 +36,24 @@ the UCM profile from `HiFi.conf.in` with `audio_config.py`. Audio restoration
 reads the same values. Playback volume stays at 1000, amplifier gain at 17,
 and digital volume at 817. Calibration and protection checks remain active.
 
+## Call audio
+
+Release `1.0-12` adds the `VoiceCall` UCM profile. It requires amplifier
+release 2. That release adds native AOC EP5 playback and EP4 capture.
+Calls selects this profile through callaudiod. The profile supplies
+separate Earpiece and Speaker routes. Both retain protection firmware
+and factory calibration. The earpiece uses amplifier gain 6.
+
+The profile starts `pixel6a-call-audio.service` in the desktop account.
+The service prepares native PCM 4 and PCM 5. PCM 4 starts the modem audio
+flow. No audio is recorded or copied through the service. The service
+maps desktop volume and mute to the modem controls. The UCM profile stops
+it when the call ends. The service is not enabled at desktop startup.
+
+The media PCM nodes remain available for desktop controls. The modem
+carries call audio through the AOC direct path. Media playback keeps the
+HiFi profile. Hardware call tests remain required for this release.
+
 ## Modem startup
 
 Release `1.0-11` starts the tested S5123 modem on kernel release 8.
