@@ -2,7 +2,8 @@
 
 This package provides read-only modem resource checks and an offline Exynos
 SIT frame codec for `7.3.0-pixel6a.fc45.aarch64`.
-Release 9 includes the CP boot port and extended packet channels. It has no startup service.
+Release 10 includes the CP boot port, extended packet channels, and native
+packet upload and download queues. It has no startup service.
 
 ## Source
 
@@ -239,3 +240,11 @@ profile enables `CONFIG_CH_EXTENSION`. Without this setting, the driver
 classifies these channels as control channels. A data bearer can connect,
 but packet transfer fails. The RPM test checks both native channel functions
 with the actual build profile and Device Tree binding constants.
+
+## Native packet queues
+
+Bluejay uses separate shared memory queues for packet upload and download.
+The build enables `CONFIG_CP_PKTPROC` and `CONFIG_CP_PKTPROC_UL`.
+Control messages use separate queues. CP boot, SMS, and data bearer setup
+can pass without these packet paths. The driver keeps the stock packet
+memory layout. It does not use DIT, a new IOMMU path, or throughput tests.

@@ -1,0 +1,153 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] modem: enable the native Bluejay packet queues
+
+Build the native packet upload and download paths. Use the Linux 7.3
+dummy network device API. Return errors for unsupported packet settings.
+Keep the stock shared memory layout and PCIe IOCC settings.
+
+--- a/Kbuild
++++ b/Kbuild
+@@ -2,5 +2,5 @@
+ ccflags-y += -I$(src)/fedora-include -I$(src) -include $(src)/fedora-profile.h
+ ccflags-y += -I$(VENDOR_PCIE_DIR)/include
+ obj-m += pixel6a_cpif.o
+-pixel6a_cpif-y := modem_main.o modem_variation.o modem_io_device.o net_io_device.o bootdump_io_device.o ipc_io_device.o modem_toe_device.o modem_utils.o modem_dump.o link_device.o link_device_memory_flow_control.o link_device_memory_debug.o link_device_memory_snapshot.o link_device_memory_legacy.o link_device_memory_sbd.o s51xx_pcie.o modem_ctrl_s5100.o modem_ctrl.o modem_notifier.o
++pixel6a_cpif-y := modem_main.o modem_variation.o modem_io_device.o net_io_device.o bootdump_io_device.o ipc_io_device.o modem_toe_device.o modem_utils.o modem_dump.o link_device.o link_device_memory_flow_control.o link_device_memory_debug.o link_device_memory_snapshot.o link_device_memory_legacy.o link_device_memory_sbd.o s51xx_pcie.o modem_ctrl_s5100.o modem_ctrl.o modem_notifier.o link_rx_pktproc.o link_tx_pktproc.o
+ obj-m += shm_ipc.o boot_device_spi.o
+--- a/fedora-profile.h
++++ b/fedora-profile.h
+@@ -8,6 +8,8 @@
+ #define CONFIG_LINK_DEVICE_PCIE 1
+ #define CONFIG_LINK_DEVICE_WITH_SBD_ARCH 1
+ #define CONFIG_CH_EXTENSION 1
++#define CONFIG_CP_PKTPROC 1
++#define CONFIG_CP_PKTPROC_UL 1
+ #define CONFIG_SHM_IPC 1
+ #define CONFIG_BOOT_DEVICE_SPI 1
+ #define CONFIG_LINK_DEVICE_PCIE_IOCC 1
+--- a/link_rx_pktproc.h
++++ b/link_rx_pktproc.h
+@@ -211,7 +211,7 @@
+ #endif
+ 
+ 	/* NAPI */
+-	struct net_device netdev;
++	struct net_device *netdev;
+ 	struct napi_struct napi;
+ 	struct napi_struct *napi_ptr;
+ 
+--- a/link_rx_pktproc.c
++++ b/link_rx_pktproc.c
+@@ -377,7 +377,8 @@
+ 					desc[fore].cp_data_paddr, desc[fore].reserved0,
+ 					desc[fore].control, desc[fore].status,
+ 					desc[fore].lro, desc[fore].clat, desc[fore].reserved1);
+-			panic("memory poison\n");
++			spin_unlock_irqrestore(&q->lock, flags);
++			return -EIO;
+ 		}
+ 		*q->fore_ptr = circ_new_ptr(q->num_desc, *q->fore_ptr, 1);
+ 		fore = circ_new_ptr(q->num_desc, fore, 1);
+@@ -1735,7 +1736,7 @@
+ 		/* Check if config and dt are consistent  */
+ 		if(ppa->use_netrx_mng != IS_ENABLED(CONFIG_EXYNOS_CPIF_NETRX_MGR)) {
+ 			mif_err("netrx mgr config and dt are inconsistent\n");
+-			panic("netrx mgr config and dt are inconsistent\n");
++
+ 			return -EINVAL;
+ 		}
+ #else
+@@ -1803,7 +1804,7 @@
+ 	/* Check if config and dt are consistent */
+ 	if (ppa->use_hw_iocc != IS_ENABLED(CONFIG_LINK_DEVICE_PCIE_IOCC)) {
+ 		mif_err("PCIe IOCC config and dt are inconsistent\n");
+-		panic("PCIe IOCC config and dt are inconsistent\n");
++
+ 		return -EINVAL;
+ 	}
+ 
+@@ -1836,7 +1837,7 @@
+ 	mif_dt_read_u32_noerr(np, "pktproc_dl_support", ppa->support);
+ 	if (!ppa->support) {
+ 		mif_err("pktproc_support is 0.\n");
+-		panic("pktproc_support is 0\n");
++
+ 		return 0;
+ 	}
+ 
+@@ -2072,8 +2073,12 @@
+ 
+ 		/* NAPI */
+ 		if (ppa->use_exclusive_irq) {
+-			init_dummy_netdev(&q->netdev);
+-			netif_napi_add(&q->netdev, &q->napi, pktproc_poll);
++			q->netdev = alloc_netdev_dummy(0);
++			if (!q->netdev) {
++				ret = -ENOMEM;
++				goto create_error;
++			}
++			netif_napi_add(q->netdev, &q->napi, pktproc_poll);
+ 			napi_enable(&q->napi);
+ 			q->napi_ptr = &q->napi;
+ 		} else {
+@@ -2145,6 +2150,11 @@
+ 		if (ppa->q[i]->manager)
+ 			cpif_exit_netrx_mng(ppa->q[i]->manager);
+ 
++		if (ppa->q[i]->netdev) {
++			napi_disable(&ppa->q[i]->napi);
++			netif_napi_del(&ppa->q[i]->napi);
++			free_netdev(ppa->q[i]->netdev);
++		}
+ 		kfree(ppa->q[i]->dma_addr);
+ 		kfree(ppa->q[i]);
+ 	}
+--- a/link_tx_pktproc.c
++++ b/link_tx_pktproc.c
+@@ -337,7 +337,7 @@
+ 	mif_dt_read_u32(np, "pktproc_ul_num_queue", ppa_ul->num_queue);
+ 	if (ppa_ul->num_queue == 1 && !IS_ENABLED(CONFIG_CP_PKTPROC_UL_SINGLE_QUEUE)) {
+ 		mif_err("Need to enable UL single queue config for single UL queue\n");
+-		panic("Need to enable UL single queue config for single UL queue.\n");
++
+ 		return -EINVAL;
+ 	}
+ 	if (ppa_ul->num_queue > PKTPROC_UL_QUEUE_MAX)
+--- a/link_device.c
++++ b/link_device.c
+@@ -2322,33 +2322,8 @@
+ 
+ #if IS_ENABLED(CONFIG_CP_PKTPROC)
+ 	if ((mode == CP_BOOT_RE_INIT) && mld->pktproc.use_dedicated_baaw) {
+-		mif_info("memaddr:0x%lx memsize:0x%08x\n",
+-				cp_shmem_get_base(cp_num, SHMEM_PKTPROC),
+-				cp_shmem_get_size(cp_num, SHMEM_PKTPROC)
+-#if IS_ENABLED(CONFIG_CP_PKTPROC_UL)
+-				+ cp_shmem_get_size(cp_num, SHMEM_PKTPROC_UL));
+-#else
+-				);
+-#endif
+-
+-		exynos_smc(SMC_ID_CLK, SSS_CLK_ENABLE, 0, 0);
+-#if IS_ENABLED(CONFIG_EXYNOS_CPIF_IOMMU)
+-		err = (int)exynos_smc(SMC_ID, CP_BOOT_EXT_BAAW,
+-			ppa->cp_base, SYSMMU_BAAW_SIZE);
+-#else
+-		err = (int)exynos_smc(SMC_ID, CP_BOOT_EXT_BAAW,
+-			(unsigned long)cp_shmem_get_base(cp_num, SHMEM_PKTPROC),
+-			(unsigned long)cp_shmem_get_size(cp_num, SHMEM_PKTPROC)
+-#if IS_ENABLED(CONFIG_CP_PKTPROC_UL)
+-			+ (unsigned long)cp_shmem_get_size(cp_num, SHMEM_PKTPROC_UL));
+-#else
+-			);
+-#endif
+-#endif
+-
+-		exynos_smc(SMC_ID_CLK, SSS_CLK_DISABLE, 0, 0);
+-		if (err)
+-			mif_err("ERROR: SMC call failure:%d\n", err);
++		mif_err("Dedicated packet address mapping is not supported.\n");
++		return -EOPNOTSUPP;
+ 	}
+ #endif
+ 

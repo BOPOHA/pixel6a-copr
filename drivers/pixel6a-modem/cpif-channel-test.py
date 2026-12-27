@@ -24,6 +24,8 @@ typedef uint8_t u8;
 #include "fedora-profile.h"
 #include "fedora-include/dt-bindings/soc/google/exynos-cpif.h"
 #define IS_ENABLED(option) (option)
+_Static_assert(CONFIG_CP_PKTPROC == 1, "The download packet queue is required.");
+_Static_assert(CONFIG_CP_PKTPROC_UL == 1, "The upload packet queues are required.");
 """ + "\n".join(functions) + r"""
 int main(void)
 {

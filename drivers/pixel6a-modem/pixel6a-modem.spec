@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-modem
 Version:        7.3.0
-Release:        9%{?dist}
+Release:        10%{?dist}
 Summary:        Manual Pixel 6a modem boot and CP interface tests
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -28,6 +28,7 @@ Source17:       boot-modem.py
 Source18:       modem-test.py
 Source19:       0111-modem-match-native-pci-endpoint.patch
 Source20:       cpif-channel-test.py
+Source21:       0112-modem-enable-packet-queues.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  pixel6a-wifi-vendor-devel >= 7.3.0-3
@@ -59,6 +60,7 @@ tar -xf %{SOURCE7} -C cpif
 (cd cpif && sha256sum --check %{SOURCE14})
 patch --batch -d cpif -p1 -i %{SOURCE8}
 patch --batch -d cpif -p1 -i %{SOURCE19}
+patch --batch -d cpif -p1 -i %{SOURCE21}
 
 %build
 %make_build -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 W=1 M="$PWD" modules
@@ -116,6 +118,10 @@ clang -std=c11 -O2 -UNDEBUG -Wall -Wextra -Werror sit-frame-test.c -o sit-frame-
 %{_datadir}/pixel6a/modem/
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-10
+- Build the native modem upload and download packet queues.
+- Use the Linux 7.3 dummy network device API.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-9
 - Enable the native extended packet channel range.
 - Test channel classification with the build profile.
