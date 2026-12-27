@@ -63,7 +63,9 @@ It checks the native SPI9 node at `0x10d20000`, its parent status,
 its bound driver, and both clock handles. Clock lookup does not read
 clock rates or enable clocks.
 It checks the native HSI1 clock provider. It compares the four stock
-shared-memory regions with early reserved-memory records.
+shared-memory nodes with early reserved-memory records.
+Inherited flat Device Tree reservations are a separate check.
+A zero node mask does not mean the physical memory is free.
 `spi_clock_mask=3` means both clock handles resolved.
 `memory_region_mask=15` means all four exact regions are in the Device Tree.
 `reserved_memory_mask=15` means all four also have reserved-memory records.
@@ -100,11 +102,29 @@ modem calibration partitions unchanged until the boot path is verified.
 ## Dependency order
 
 1. Add and test the native HSI1 clock provider and PCIe channel 0 resources.
-2. Reserve the four stock CP memory regions during early boot. A runtime
-   overlay cannot reserve memory that the kernel can already allocate.
+2. Preserve the four inherited stock CP memory reservations. Add native
+   named memory nodes during early boot. A runtime overlay cannot create
+   early reserved-memory records or reserve memory already in use.
 3. Enable SPI9 in a separate test. Check USI mode, pin state, and cleanup.
 4. Add protected CP power and reset control. Keep Wi-Fi channel 1 unchanged.
 5. Integrate authenticated firmware boot, mailbox control, and DMA queues.
 6. Add WWAN ports and test calls and data.
 
 Do not enable the modem controller or send boot data from this resource test.
+
+## Native resource inspection
+
+On 27 December 2026, read-only checks on kernel release 5 found SPI9 at
+`/soc@0/usi@10d200c0/spi@10d20000`. Both the USI parent and SPI controller
+are disabled. Linux SPI bus numbers are assigned at startup. Do not use
+a Linux bus number to identify the stock SPI9 controller.
+
+The native Device Tree has no PCIe channel 0 controller, HSI1 clock
+provider, CP interface node, or named CP shared-memory nodes. The current
+PCI list contains the Wi-Fi root bridge and endpoint on channel 1.
+
+All four stock CP physical memory regions are already reserved. The kernel
+Device Tree handoff copies stock reservations into the flat reservation
+table. A read-only table check returned mask 15. `/proc/iomem` lists all
+four ranges as reserved. Keep those reservations when adding native nodes.
+Missing named nodes do not mean these physical ranges are free.

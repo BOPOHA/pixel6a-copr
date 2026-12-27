@@ -8,6 +8,7 @@
 #include <linux/of_platform.h>
 #include <linux/of_reserved_mem.h>
 #include <linux/pci.h>
+#include <linux/platform_device.h>
 #include "sit-frame.h"
 
 static bool enable, controller_present, controller_active, cpif_present;
