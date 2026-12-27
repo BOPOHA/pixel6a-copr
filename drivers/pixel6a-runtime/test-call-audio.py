@@ -5,7 +5,8 @@ import importlib.util
 import json
 from pathlib import Path
 import unittest
-from unittest.mock import Mock
+import tempfile
+from unittest.mock import Mock, patch
 
 spec = importlib.util.spec_from_file_location("call_audio", Path(__file__).with_name("call-audio.py"))
 audio = importlib.util.module_from_spec(spec)
@@ -13,6 +14,26 @@ spec.loader.exec_module(audio)
 
 
 class CallAudioTests(unittest.TestCase):
+    def test_keep_selected_volume_for_the_next_call(self):
+        with tempfile.TemporaryDirectory() as directory:
+            state = Path(directory) / "pixel6a/call-volume"
+            with patch.object(audio, "STATE", state):
+                self.assertEqual(audio.load_volume(), 35)
+                audio.save_volume(100)
+                self.assertEqual(audio.load_volume(), 100)
+                audio.save_volume(50)
+                self.assertEqual(audio.load_volume(), 50)
+                self.assertEqual(state.stat().st_mode & 0o777, 0o600)
+
+    def test_invalid_saved_volume_stops_before_gain_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            state = Path(directory) / "call-volume"
+            with patch.object(audio, "STATE", state):
+                for value in ("-1", "101", "invalid"):
+                    state.write_text(value)
+                    with self.assertRaises(ValueError):
+                        audio.load_volume()
+
     def test_volume_and_mute(self):
         self.assertEqual(audio.volume("Volume: 0.37"), (37, False))
         self.assertEqual(audio.volume("Volume: 1.20 [MUTED]"), (100, True))

@@ -3,6 +3,7 @@
 """Keep the native modem audio handles open while the Voice Call profile is selected."""
 import ctypes
 import json
+import os
 from pathlib import Path
 import re
 import signal
@@ -10,6 +11,25 @@ import subprocess
 import time
 
 from audio_config import EARPIECE_GAIN, read_controls
+
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "pixel6a/call-volume"
+
+
+def load_volume():
+    if not STATE.exists():
+        return 35
+    value = int(STATE.read_text().strip())
+    if not 0 <= value <= 100:
+        raise ValueError("The saved call volume is outside its valid range.")
+    return value
+
+
+def save_volume(value):
+    STATE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temporary = STATE.with_suffix(".tmp")
+    temporary.write_text(str(value) + "\n")
+    temporary.chmod(0o600)
+    temporary.replace(STATE)
 
 
 def command(*args):
@@ -111,7 +131,7 @@ def main():
                 if attempt == 29:
                     raise
                 time.sleep(0.2)
-        command("wpctl", "set-volume", sink, "0.35")
+        command("wpctl", "set-volume", sink, str(load_volume() / 100))
         command("wpctl", "set-mute", sink, "0")
         alsa = library()
         handles.append(PCM(alsa, b"hw:Pixel6aAOC,4", 0))
@@ -139,6 +159,8 @@ def main():
                                     ("Incall Sink Mute", int(output[1])),
                                     ("Voice Call Mic Mute", int(microphone[1]))):
                     command("amixer", "-q", "-c0", "cset", "name=" + name, str(value))
+                if previous is None or previous[0] != output[0]:
+                    save_volume(output[0])
                 previous = state
             time.sleep(0.5)
     except subprocess.SubprocessError:

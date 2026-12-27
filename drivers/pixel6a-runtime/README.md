@@ -47,7 +47,8 @@ and factory calibration. The earpiece uses amplifier gain 6.
 
 The profile starts `pixel6a-call-audio.service` in the desktop account.
 The service prepares native PCM 4 and PCM 5. PCM 4 starts the modem audio
-flow. No audio is recorded or copied through the service. The service starts each call unmuted at 35 percent volume.
+flow. No audio is recorded or copied through the service. The first call starts unmuted at 35 percent volume. Release 19 saves
+the selected volume in the desktop account and restores it on later calls.
 It preserves the saved media mute state. It waits for the call
 audio nodes before it prepares the PCM handles. It maps desktop volume and mute to the modem controls. The UCM profile stops
 it when the call ends. The service is not enabled at desktop startup.
@@ -64,7 +65,11 @@ HiFi profile. The media state service preserves its saved settings during
 a call. It restores these settings after HiFi returns. AOC release 3 implements the
 call receive-volume control through the native telephony receive gain. The user confirmed speech in both directions on 27 December 2026.
 Speaker selection, mute, and call-end restoration passed the control tests.
-The user confirmed speech in both directions. Call volume remains too low.
+The user confirmed speech in both directions. The native output stayed at
+35 percent during the initial volume test. At 100 percent, the user confirmed
+sufficient receive volume and working slider control. Release 19 keeps the
+selected volume across service restarts and calls. It stores only one volume
+value. It stores no call history or audio.
 
 ## Modem startup
 
@@ -297,7 +302,7 @@ Release `1.0-17` requires `feedbackd`, `sound-theme-freedesktop`, and
 `libcanberra-backend-pulse`. The image disables weak dependencies. Without
 the PulseAudio backend, libcanberra reports `No such driver` and the phone
 does not ring. The user heard the standard ringtone after backend installation
-on 27 December 2026. A real incoming call still needs confirmation.
+on 27 December 2026. The user confirmed ringtone and vibration during a real incoming call.
 
 The first-use defaults enable the protected speaker at 35 percent and the
 ringtone role at 100 percent. Audio startup checks the protection firmware
@@ -325,5 +330,5 @@ firmware is included in either RPM. Firmware extraction keeps `super`
 read-only and skips files that are already installed.
 
 Startup, the input rule, feedback invocation, idle state, and phone health
-checks passed on 27 December 2026. Physical incoming call vibration and
-automatic startup after reboot still need confirmation.
+checks passed on 27 December 2026. The user confirmed physical vibration during a real incoming call.
+Automatic startup after reboot still needs confirmation.

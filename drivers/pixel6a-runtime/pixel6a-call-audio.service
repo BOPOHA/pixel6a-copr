@@ -12,3 +12,4 @@ Restart=on-failure
 RestartSec=2
 TimeoutStopSec=5
 NoNewPrivileges=true
+UMask=0077

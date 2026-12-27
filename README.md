@@ -92,7 +92,7 @@ below come from earlier phone tests.
 | [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Registration passed with all outputs off. Camera supply control needs device tests. |
 | [pixel6a-camera](drivers/pixel6a-camera/README.md) | Read-only camera clock parent audit and the stock PMIC GPIO sequence. | Partial. Release 3 clock audit and PMIC restoration pass on kernel release 5. All four CIS outputs report 24.576 MHz. Current parent rates cannot give exact stock 24 MHz and 26 MHz with the checked divider. Sensor clocks, supplies, identification, CSI, ISP, and capture remain open. |
 | [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | Manual S2MPG10 snapshots, stock read latch, and a read-only RTC class interface. | Read-only class tests passed twice on kernel release 5 with RTC release 2. Runtime release 5 starts the interface after normal reboot. Sysfs and ioctls agree. Phone health checks pass. Time setting, alarms, backup power, and boot time policy remain open. |
-| [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | Manual CS40L26A identification, native force feedback, and retained firmware extraction. | Manual tests passed with release 8. The user felt the 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. Automatic startup, desktop feedback, full output gain, and suspend remain open. |
+| [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | Manual CS40L26A identification, native force feedback, and retained firmware extraction. | Manual tests passed with release 8. The user felt the 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. Runtime release 18 adds guarded startup, input permissions, and a bounded device theme. The user confirmed ringtone and vibration on a real incoming call. Reboot startup, full output gain, and suspend remain open. |
 | [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, supply control, timed MCU handshake, and one SSI receive test. | Release 5 passes GPIO checks and MCU wake on kernel release 4. SSI returns status zero and an empty header. GPIO and supply restoration and phone health pass. Missing GNSS power control blocked the earlier wake test. Firmware startup, payload receive, GNSS class, gpsd, and satellite fix remain open. Runtime release 4 runs a bounded startup check. |
 | [pixel6a-modem](drivers/pixel6a-modem/README.md) | SPI9, PCIe, CP memory, S5123 firmware boot, SIT communication, and packet queues. | Partial. Kernel 8 passes CP boot. SIM identity and operator reads, carrier selection, home LTE registration, and SMS sending and reception pass. Release 10 passes modem-bound LTE DNS and HTTPS with native packet queues. The user confirmed call speech in both directions on 27 December 2026. Call volume, IMS, 2G packet service, and long-term stability remain open. |
 | [libsamsung-sit](drivers/libsamsung-sit/README.md) | Public SIT and AIMS codecs with a C interface. | Release 3 passes COPR codec and C interface tests. S5123 SIM padding and flat file metadata fixes pass live identity reads. |
@@ -490,3 +490,24 @@ The first APN change can cause the CP to register again. A second connection
 passed. The private phone profile uses manual connection and metered data.
 The image has no carrier-specific profile. Calls, IMS, 2G packet service,
 and long-term stability remain open.
+
+## Incoming call alerts
+
+The user confirmed the standard ringtone and a short vibration on a real
+incoming call on 27 December 2026. Runtime release 17 requires the missing
+`libcanberra-backend-pulse` package. It enables protected first-use ringtone
+output and keeps saved user mute settings.
+
+Runtime release 18 owns vibration firmware extraction, startup, the input
+rule, and the device feedback theme. It requires vibration release 9. The
+driver package has no runtime dependency. Its kernel code is unchanged
+from release 8. Incoming call vibration uses a 100 ms rumble pulse with the
+tested ten percent gain limit. Automatic startup after reboot, full gain,
+and suspend still need tests.
+
+Native call speech works in both directions. The native call output stayed at 35 percent during the initial volume
+test. At 100 percent, the user confirmed sufficient receive volume and
+working slider control. Runtime release 19 keeps the selected volume
+across service restarts and calls. The modem was already at its maximum
+volume setting. Earpiece qualification and reboot persistence still need
+confirmation.
