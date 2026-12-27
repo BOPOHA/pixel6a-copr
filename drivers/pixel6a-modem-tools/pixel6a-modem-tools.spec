@@ -14,6 +14,7 @@ BuildRequires:  meson
 BuildRequires:  ninja-build
 BuildRequires:  gettext
 BuildRequires:  libxslt
+BuildRequires:  dbus-daemon
 BuildRequires:  python3
 BuildRequires:  pkgconfig(glib-2.0)
 BuildRequires:  pkgconfig(gio-unix-2.0)
