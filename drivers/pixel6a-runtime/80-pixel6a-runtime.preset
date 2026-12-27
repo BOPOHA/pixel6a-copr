@@ -13,6 +13,7 @@ enable pixel6a-display-setup.service
 enable pixel6a-display-wake.service
 enable pixel6a-gpu-monitor.service
 enable pixel6a-gpu-setup.service
+enable pixel6a-gnss-check.service
 enable pixel6a-media-keys.service
 enable pixel6a-nfc-setup.service
 enable pixel6a-wifi-setup.service

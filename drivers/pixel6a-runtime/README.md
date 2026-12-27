@@ -178,3 +178,14 @@ Build this package through public COPR SCM:
 ```sh
 make copr-build package=pixel6a-runtime
 ```
+
+## GNSS startup check
+
+Runtime release 4 requires GNSS release 5 and kernel release 4 or later.
+Its preset enables `pixel6a-gnss-check.service`. The oneshot service runs
+after SSH, CPU protection, and battery setup. It checks the running kernel
+build ID before GPIO access. It checks MCU wake and one SSI header, then
+restores supply and GPIO state and removes both GNSS test modules.
+It reports only status and byte counts. It does not load firmware or
+provide a GNSS class, gpsd connection, or satellite fix. The service does
+not hold the GNSS supplies on after the check.
