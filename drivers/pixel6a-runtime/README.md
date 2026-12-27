@@ -38,8 +38,8 @@ and digital volume at 817. Calibration and protection checks remain active.
 
 ## Modem startup
 
-Release `1.0-9` starts the tested S5123 modem on kernel release 8.
-It requires modem release 8, the public file daemon, the SIT ModemManager,
+Release `1.0-11` starts the tested S5123 modem on kernel release 8.
+It requires modem release 10, the public file daemon, the SIT ModemManager,
 and SIT library release 3. The service order is:
 
 1. `pixel6a-modem-setup.service` checks the running kernel and protection
@@ -59,7 +59,8 @@ mode `0700`. Private files use mode `0600`. No private data enters the RPM.
 
 SIM identity reads, carrier selection, and roaming network registration
 passed on the phone. The SIM operator identifier remains empty. Mobile data,
-calls, and SMS are not qualified. The package creates no mobile data profile.
+calls, and IMS remain open. LTE DNS and HTTPS, SMS sending, and SMS
+reception pass. The package creates no mobile data profile.
 Keep mobile data disabled until the owner selects a SIM and starts a test.
 Restart the phone to remove the modem overlays. Do not unload attached drivers
 or restart the CP boot service during use.
