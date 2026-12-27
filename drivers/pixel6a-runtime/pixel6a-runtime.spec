@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        24%{?dist}
+Release:        25%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -159,7 +159,7 @@ Requires:       pixel6a-gpu >= 7.3.0-1
 Requires:       pixel6a-mesa-g78 >= 26.3.2-6
 Requires:       pixel6a-nfc >= 7.3.0-1
 Requires:       pixel6a-gnss >= 7.3.0-5
-Requires:       kernel-pixel6a >= 7.3.0-10
+Requires:       kernel-pixel6a >= 7.3.0-11
 Requires:       pixel6a-modem >= 7.3.0-12
 Requires:       pixel6a-modem-daemon >= 0.1.0-1
 Requires:       pixel6a-modem-tools >= 1.25.95-1
@@ -398,6 +398,9 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-25
+- Require the UFS PHY clock-order and table bounds fixes.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-23
 - Require the UFS device state and modem sleep handshake fixes.
 - Require real modem root-port configuration access in suspend-to-idle.
