@@ -14,8 +14,9 @@ module_param(receive, bool, 0400);
 module_param(handshake, bool, 0400);
 module_param(transport, bool, 0400);
 module_param(restored, bool, 0400);
-static unsigned int gpio_state[4], status, announced, received, payload[32];
+static unsigned int gpio_state[4], gpio_direction[4], status, announced, received, payload[32];
 module_param_array(gpio_state, uint, NULL, 0400);
+module_param_array(gpio_direction, uint, NULL, 0400);
 module_param(status, uint, 0400);
 module_param(announced, uint, 0400);
 module_param(received, uint, 0400);
@@ -115,11 +116,14 @@ static int __init pixel6a_gnss_init(void)
 		}
 		directions[index] = gpiod_get_direction(lines[index]);
 		values[index] = gpiod_get_value_cansleep(lines[index]);
+		pr_info("pixel6a-gnss: %s direction=%d value=%d\n",
+			names[index], directions[index], values[index]);
 		if (directions[index] < 0 || values[index] < 0) {
 			ret = directions[index] < 0 ? directions[index] : values[index];
 			goto release_lines;
 		}
 		gpio_state[index] = values[index];
+		gpio_direction[index] = directions[index];
 	}
 	if (wake) {
 		/* Standby is active low. Its logical value must be one. */

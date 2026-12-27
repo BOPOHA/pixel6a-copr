@@ -1,9 +1,10 @@
 From: Anatolii Vorona <vorona.tolik@gmail.com>
-Subject: [PATCH] pinctrl: samsung: Read GS101 PERIC GPIO direction
+Subject: [PATCH] pinctrl: samsung: Read GS101 PERIC and GPA6 GPIO direction
 
 Read GPIO direction for the manual vibration and GNSS tests.
-Enable this callback only for GS101 PERIC banks. GSA registers belong
-to secure firmware. A read during GPIO registration causes an SError.
+Enable this callback only for GS101 PERIC banks and GPA6. GNSS uses
+GPA6 for host request. GSA registers belong to secure firmware. A read
+during GPIO registration causes an SError.
 Keep the other banks and SoCs unchanged.
 
 ---
@@ -55,15 +56,16 @@ Keep the other banks and SoCs unchanged.
  /*
   * The samsung_gpio_set_direction() should be called with "bank->slock" held
   * to avoid race condition.
-@@ -1095,6 +1134,12 @@
+@@ -1095,6 +1134,13 @@
  		gc->parent = &pdev->dev;
  		gc->fwnode = bank->fwnode;
  		gc->label = bank->name;
 +
-+		/* GSA registers belong to secure firmware. Read PERIC banks only. */
++		/* Read PERIC and GPA6 banks. Keep GSA registers excluded. */
 +		if (of_device_is_compatible(pdev->dev.of_node,
 +					    "google,gs101-pinctrl") &&
-+		    !strncmp(bank->name, "gpp", 3))
++		    (!strncmp(bank->name, "gpp", 3) ||
++		     !strcmp(bank->name, "gpa6")))
 +			gc->get_direction = samsung_gpio_get_direction;
  
  		ret = devm_gpiochip_add_data(&pdev->dev, gc, bank);

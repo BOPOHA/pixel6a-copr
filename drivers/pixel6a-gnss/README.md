@@ -103,3 +103,13 @@ The stable kernel has `CONFIG_GNSS` disabled. This package does not provide a
 GNSS class device, gpsd integration, firmware loading, or a satellite
 fix. Test the controller, GPIOs, and handshake first. Then add the native
 GNSS interface and stock firmware path. Keep proprietary data out of Git.
+
+## Corrected GPIO preflight
+
+Kernel release 3 reads GPIO direction for PERIC banks. The repeated
+GNSS test reached host request on GPA6 and returned EOPNOTSUPP.
+No handshake or SPI receive started. The test modules were removed.
+SSH, Phosh, CPU protection, charge policy, and protected audio stayed active.
+Kernel release 4 also enables direction reads for GPA6. GSA stays excluded.
+GNSS release 2 requires that kernel and reports each GPIO direction and
+logical value. Repeat the read-only check before handshake and receive.

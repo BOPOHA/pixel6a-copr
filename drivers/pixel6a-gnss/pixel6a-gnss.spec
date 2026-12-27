@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-gnss
 Version:        7.3.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Manual Pixel 6a gnss preparation tests
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -26,6 +26,7 @@ BuildRequires:  python3
 BuildRequires:  dtc
 Requires:       kernel-pixel6a-uname-r = %{kver}
 Requires:       kmod
+Requires:       kernel-pixel6a >= 7.3.0-4
 
 %description
 Manual Bluejay SPI5 test node, GPIO reads, bounded MCU handshake, and
@@ -67,5 +68,9 @@ done
 %{_prefix}/lib/modprobe.d/pixel6a-gnss.conf
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-2
+- Require GPA6 GPIO direction reads from kernel release 4.
+- Report each GPIO direction and logical value before the handshake.
+
 * Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-1
 - Use stable package names and the exact kernel ABI.
