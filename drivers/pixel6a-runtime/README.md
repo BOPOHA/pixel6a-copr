@@ -67,7 +67,7 @@ call receive-volume control through the native telephony receive gain. The user 
 Speaker selection, mute, and call-end restoration passed the control tests.
 The user confirmed speech in both directions. The native output stayed at
 35 percent during the initial volume test. At 100 percent, the user confirmed
-sufficient receive volume and working slider control. Release 19 keeps the
+sufficient speaker and earpiece volume and working slider control. Release 19 keeps the
 selected volume across service restarts and calls. It stores only one volume
 value. It stores no call history or audio.
 
@@ -331,4 +331,17 @@ read-only and skips files that are already installed.
 
 Startup, the input rule, feedback invocation, idle state, and phone health
 checks passed on 27 December 2026. The user confirmed physical vibration during a real incoming call.
-Automatic startup after reboot still needs confirmation.
+Automatic startup and incoming feedback invocation passed after normal
+reboot with the signed release 19 RPM. The motor returned to idle.
+
+## Signed phone verification
+
+COPR build [11602344](https://copr.fedorainfracloud.org/coprs/build/11602344)
+produced signed runtime `1.0-19`. Build
+[11602329](https://copr.fedorainfracloud.org/coprs/build/11602329) produced
+signed vibration `7.3.0-9`. Both were installed over USB. Package verification
+passed after normal reboot. Phosh, ModemManager, speaker protection, and
+vibration startup were active. All 69 AOC services were present. No system
+services failed. Native call controls restored 100 percent volume, selected
+both amplifier routes, and closed the PCM handles cleanly. Incoming feedback
+completed and the motor returned to idle. No mobile data test was run.

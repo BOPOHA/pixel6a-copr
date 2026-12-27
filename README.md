@@ -77,7 +77,7 @@ below come from earlier phone tests.
 | [pixel6a-runtime-modules](drivers/pixel6a-runtime-modules/README.md) | Seven thermal, GSA, speaker, Bluetooth, display, and GPU helper modules. Includes a GPU shader check. | Device tested. Hardware node startup and GPU shader checks passed. |
 | [pixel6a-trusty](drivers/pixel6a-trusty/README.md) | Trusty core, IRQ, Virtio, IPC, and module build files. | Device tested. Trusty startup, Virtio, and IPC passed. |
 | [pixel6a-gsa](drivers/pixel6a-gsa/README.md) | GSA authentication, mailbox control, Trusty HWMGR access, and module build files. | Device tested. Authenticated AOC loading passed. Modem boot needs separate integration. |
-| [pixel6a-aoc](drivers/pixel6a-aoc/README.md) | AOC firmware transport, service drivers, and the Bluejay ALSA card. | Partial. All 69 AOC services and speaker playback passed. On 27 December 2026, the user confirmed Bluetooth headset audio and browser microphone input through YouTube voice search. Headset microphone input remains untested. Native call endpoints pass speech in both directions. Call volume needs further tests. |
+| [pixel6a-aoc](drivers/pixel6a-aoc/README.md) | AOC firmware transport, service drivers, and the Bluejay ALSA card. | Partial. All 69 AOC services and speaker playback passed. On 27 December 2026, the user confirmed Bluetooth headset audio and browser microphone input through YouTube voice search. Headset microphone input remains untested. Native call endpoints pass speech in both directions. Speaker and earpiece call volume passed at 100 percent. |
 | [pixel6a-amplifiers](drivers/pixel6a-amplifiers/README.md) | CS35L41 speaker drivers, protection DSP controls, and the Bluejay speaker node. | Device tested. Speaker playback, both factory calibration checks, and stock gain passed. Native call playback and capture endpoints pass speech in both directions. |
 | [pixel6a-battery](drivers/pixel6a-battery/README.md) | MAX77759 M5 gauge model setup and EEPROM learned state restore. | Partial. Battery percentage and protected gauge startup passed. Unplugged use and charge thresholds need tests. |
 | [pixel6a-wifi-vendor](drivers/pixel6a-wifi-vendor/README.md) | BCM4389 Wi-Fi protocol driver and GS101 PCIe transport. | Partial. Scan, connection, routing, and transfers passed. The current freeze test exposed a firmware crash after resume and a wake lock that blocked the second suspend. Suspend and resume need fixes and repeat tests. |
@@ -92,9 +92,9 @@ below come from earlier phone tests.
 | [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Registration passed with all outputs off. Camera supply control needs device tests. |
 | [pixel6a-camera](drivers/pixel6a-camera/README.md) | Read-only camera clock parent audit and the stock PMIC GPIO sequence. | Partial. Release 3 clock audit and PMIC restoration pass on kernel release 5. All four CIS outputs report 24.576 MHz. Current parent rates cannot give exact stock 24 MHz and 26 MHz with the checked divider. Sensor clocks, supplies, identification, CSI, ISP, and capture remain open. |
 | [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | Manual S2MPG10 snapshots, stock read latch, and a read-only RTC class interface. | Read-only class tests passed twice on kernel release 5 with RTC release 2. Runtime release 5 starts the interface after normal reboot. Sysfs and ioctls agree. Phone health checks pass. Time setting, alarms, backup power, and boot time policy remain open. |
-| [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | Manual CS40L26A identification, native force feedback, and retained firmware extraction. | Manual tests passed with release 8. The user felt the 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. Runtime release 18 adds guarded startup, input permissions, and a bounded device theme. The user confirmed ringtone and vibration on a real incoming call. Reboot startup, full output gain, and suspend remain open. |
+| [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | Manual CS40L26A identification, native force feedback, and retained firmware extraction. | Manual tests passed with release 8. The user felt the 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. Runtime release 18 adds guarded startup, input permissions, and a bounded device theme. The user confirmed ringtone and vibration on a real incoming call. Automatic startup and incoming feedback invocation passed after normal reboot with runtime 19 and vibration 9. Full output gain and vibration suspend remain open. |
 | [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, supply control, timed MCU handshake, and one SSI receive test. | Release 5 passes GPIO checks and MCU wake on kernel release 4. SSI returns status zero and an empty header. GPIO and supply restoration and phone health pass. Missing GNSS power control blocked the earlier wake test. Firmware startup, payload receive, GNSS class, gpsd, and satellite fix remain open. Runtime release 4 runs a bounded startup check. |
-| [pixel6a-modem](drivers/pixel6a-modem/README.md) | SPI9, PCIe, CP memory, S5123 firmware boot, SIT communication, and packet queues. | Partial. Kernel 8 passes CP boot. SIM identity and operator reads, carrier selection, home LTE registration, and SMS sending and reception pass. Release 10 passes modem-bound LTE DNS and HTTPS with native packet queues. The user confirmed call speech in both directions on 27 December 2026. Call volume, IMS, 2G packet service, and long-term stability remain open. |
+| [pixel6a-modem](drivers/pixel6a-modem/README.md) | SPI9, PCIe, CP memory, S5123 firmware boot, SIT communication, and packet queues. | Partial. Kernel 8 passes CP boot. SIM identity and operator reads, carrier selection, home LTE registration, and SMS sending and reception pass. Release 10 passes modem-bound LTE DNS and HTTPS with native packet queues. The user confirmed call speech in both directions on 27 December 2026. Speaker and earpiece call volume passed at 100 percent. IMS, 2G packet service, and long-term stability remain open. |
 | [libsamsung-sit](drivers/libsamsung-sit/README.md) | Public SIT and AIMS codecs with a C interface. | Release 3 passes COPR codec and C interface tests. S5123 SIM padding and flat file metadata fixes pass live identity reads. |
 | [pixel6a-modem-tools](drivers/pixel6a-modem-tools/README.md) | Private SIT ModemManager and mm-sit-tool. | All 21 COPR tests pass. Modem detection, enable, carrier selection, home LTE registration, and SMS sending and reception pass. Runtime release 11 selects it through the standard service. LTE DNS and HTTPS pass. The user confirmed call speech in both directions on 27 December 2026. Call volume and IMS qualification remain open. |
 | [pixel6a-modem-daemon](drivers/pixel6a-modem-daemon/README.md) | Public RFS, GEMS, radio extension, and GIPC channel handlers. | COPR tests and live port startup pass. File services stay active during CP boot and network registration. Runtime starts it before the separate S5123 boot client. Data-load tests remain open. |
@@ -502,12 +502,21 @@ Runtime release 18 owns vibration firmware extraction, startup, the input
 rule, and the device feedback theme. It requires vibration release 9. The
 driver package has no runtime dependency. Its kernel code is unchanged
 from release 8. Incoming call vibration uses a 100 ms rumble pulse with the
-tested ten percent gain limit. Automatic startup after reboot, full gain,
-and suspend still need tests.
+tested ten percent gain limit. Automatic startup and incoming feedback
+invocation passed after normal reboot. Full gain and vibration suspend
+still need tests.
 
 Native call speech works in both directions. The native call output stayed at 35 percent during the initial volume
-test. At 100 percent, the user confirmed sufficient receive volume and
+test. At 100 percent, the user confirmed sufficient speaker and earpiece volume and
 working slider control. Runtime release 19 keeps the selected volume
 across service restarts and calls. The modem was already at its maximum
-volume setting. Earpiece qualification and reboot persistence still need
-confirmation.
+volume setting. Saved volume restoration passed after normal reboot.
+
+Signed COPR runtime build
+[11602344](https://copr.fedorainfracloud.org/coprs/build/11602344) and vibration
+build [11602329](https://copr.fedorainfracloud.org/coprs/build/11602329) passed.
+Both RPMs were installed over USB with signature checks. Package verification
+and normal reboot passed. Phosh, ModemManager, speaker protection, and
+vibration startup remained active. All 69 AOC services were present. No
+system services failed. Native call controls restored 100 percent volume
+and closed cleanly. The known faulty AOC release 2 build was removed from COPR.
