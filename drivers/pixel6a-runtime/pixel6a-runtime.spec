@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        12%{?dist}
+Release:        13%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -135,6 +135,7 @@ Requires:       pixel6a-boot-support >= 1.0-2
 Requires:       pixel6a-mfc >= 7.3.0-2
 Requires:       pixel6a-phosh-gdk >= 3.24.52-5
 Requires:       pixel6a-runtime-modules >= 1.0-2
+Requires:       pixel6a-aoc >= 7.3.0-2
 Requires:       pixel6a-amplifiers >= 7.3.0-2
 Requires:       pixel6a-bluetooth-input >= 7.3.0-1
 Requires:       pixel6a-camera-gpio >= 7.3.0-1
@@ -362,6 +363,11 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-13
+- Prepare native call handles and keep desktop PCM routes available.
+- Use the standard Voice Call profile and start calls at 35 percent volume.
+- Restore media settings after calls and check the calibration status.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-12
 - Add a protected VoiceCall profile and native modem audio handles.
 

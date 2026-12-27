@@ -40,4 +40,5 @@ for prefix, record in zip(('', 'R '), records):
         if actual != raw:
             raise SystemExit('The protected DSP calibration readback failed.')
 pathlib.Path('/run/pixel6a-speaker-calibration-ready').write_text('verified\n')
+pathlib.Path('/run/pixel6a-speaker-calibration-ready').chmod(0o644)
 print('Both protected DSP calibration readback checks pass. Speaker output is disabled.')

@@ -31,12 +31,19 @@ def protected():
     return CALIBRATION.is_file() and CALIBRATION.read_text().strip() == 'verified'
 
 
+class CallActive(RuntimeError):
+    pass
+
+
 def nodes():
     result = {}
     for item in json.loads(command('pw-dump')):
         info = item.get('info', {})
         props = info.get('props', {})
         name = props.get('node.name', '')
+        if name.startswith('alsa_output.platform-pixel6a-aoc-card.') and any(
+                marker in name for marker in ('Voice Call__', 'Voice_Call__')):
+            raise CallActive('The call audio profile is active.')
         if props.get('media.class') != 'Audio/Sink':
             continue
         if name != SPEAKER and name not in {ROLE_PREFIX + role for role in ROLES}:
@@ -159,9 +166,17 @@ def main():
     elif action == 'save':
         save()
     elif action == 'watch':
+        call_active = False
         while True:
             try:
-                save()
+                if call_active:
+                    nodes()
+                    restore()
+                    call_active = False
+                else:
+                    save()
+            except CallActive:
+                call_active = True
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
                 print(str(error), flush=True)
             time.sleep(1)

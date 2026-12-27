@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: MIT
-"""Keep the native modem audio handles open while VoiceCall is selected."""
+"""Keep the native modem audio handles open while the Voice Call profile is selected."""
 import ctypes
+import json
 from pathlib import Path
 import re
 import signal
@@ -28,6 +29,23 @@ def check_card(text):
             raise RuntimeError("The native modem audio endpoints are missing.")
 
 
+def call_nodes(text):
+    nodes = {}
+    for item in json.loads(text):
+        props = item.get("info", {}).get("props", {})
+        name = props.get("node.name", "")
+        kind = props.get("media.class")
+        if kind in ("Audio/Sink", "Audio/Source") and name.startswith(
+                ("alsa_output.platform-pixel6a-aoc-card.Voice_Call__",
+                 "alsa_input.platform-pixel6a-aoc-card.Voice_Call__")):
+            if kind in nodes:
+                raise RuntimeError("The call audio nodes are not unique.")
+            nodes[kind] = str(item["id"])
+    if nodes.keys() != {"Audio/Sink", "Audio/Source"}:
+        raise RuntimeError("The call audio nodes are not ready.")
+    return nodes["Audio/Sink"], nodes["Audio/Source"]
+
+
 class PCM:
     def __init__(self, library, device, direction):
         self.library = library
@@ -36,6 +54,7 @@ class PCM:
         try:
             # S16_LE, interleaved access, two channels, 48 kHz, and 40 ms.
             self.check(library.snd_pcm_set_params(self.handle, 2, 3, 2, 48000, 0, 40000))
+            self.check(library.snd_pcm_prepare(self.handle))
         except BaseException:
             self.close()
             raise
@@ -58,6 +77,7 @@ def library():
     alsa.snd_pcm_set_params.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
                                       ctypes.c_uint, ctypes.c_uint, ctypes.c_int,
                                       ctypes.c_uint]
+    alsa.snd_pcm_prepare.argtypes = [ctypes.c_void_p]
     alsa.snd_pcm_close.argtypes = [ctypes.c_void_p]
     alsa.snd_strerror.argtypes = [ctypes.c_int]
     alsa.snd_strerror.restype = ctypes.c_char_p
@@ -79,13 +99,22 @@ def main():
     handles = []
     previous = None
     try:
+        for attempt in range(30):
+            try:
+                sink, source = call_nodes(command("pw-dump"))
+                break
+            except RuntimeError:
+                if attempt == 29:
+                    raise
+                time.sleep(0.2)
+        command("wpctl", "set-volume", sink, "0.35")
         alsa = library()
         handles.append(PCM(alsa, b"hw:Pixel6aAOC,4", 0))
         handles.append(PCM(alsa, b"hw:Pixel6aAOC,5", 1))
         print("The native modem audio handles are prepared.", flush=True)
         while running:
-            output = volume(command("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"))
-            microphone = volume(command("wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"))
+            output = volume(command("wpctl", "get-volume", sink))
+            microphone = volume(command("wpctl", "get-volume", source))
             state = output + (microphone[1],)
             if state != previous:
                 for name, value in (("Voice Call Rx Volume", output[0]),

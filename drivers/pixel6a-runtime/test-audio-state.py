@@ -61,6 +61,20 @@ class AudioStateTests(unittest.TestCase):
             audio.load()
 
 
+    def test_call_profile_keeps_saved_media_state(self):
+        original = json.dumps({'version': 1, 'nodes': {
+            audio.SPEAKER: {'volume': 0.7, 'mute': False}}})
+        self.state.write_text(original)
+        call_nodes = [{'info': {'props': {
+            'media.class': 'Audio/Sink',
+            'node.name': 'alsa_output.platform-pixel6a-aoc-card.Voice_Call__Earpiece__sink'}}}]
+        with patch.object(audio, 'protected', return_value=True), \
+                patch.object(audio, 'TRANSITION', self.root / 'transition'), \
+                patch.object(audio, 'command', return_value=json.dumps(call_nodes)):
+            with self.assertRaises(audio.CallActive):
+                audio.save()
+        self.assertEqual(self.state.read_text(), original)
+
     def test_restore_uses_common_controls_after_protection_checks(self):
         data = json.loads(self.defaults.read_text())
         controls = {'playback_volume': 900, 'amp_gain': 16, 'digital_volume': 800}

@@ -15,6 +15,7 @@ SectionVerb {
         cset "name='TDM_0_RX nSlot' Four"
         cset "name='TDM_0_RX SlotFmt' S32_LE"
         cset "name='TDM_0_RX Mixer EP5' 1"
+        cset "name='TDM_0_RX Mixer EP2' 1"
         cset "name='BUILDIN MIC ID CAPTURE LIST' 0,2,-1,-1"
         cset "name='Audio Capture Mic Source' Builtin_MIC"
         cset "name='MIC DC Blocker' 1"
@@ -23,6 +24,7 @@ SectionVerb {
         cset "name='INTERNAL_MIC_TX Format' S16_LE"
         cset "name='INTERNAL_MIC_TX Chan' Two"
         cset "name='EP4 TX Mixer INTERNAL_MIC_TX' 1"
+        cset "name='EP1 TX Mixer INTERNAL_MIC_TX' 1"
     ]
     DisableSequence [
         exec "/usr/bin/systemctl --user --no-block stop pixel6a-call-audio.service"
@@ -31,7 +33,9 @@ SectionVerb {
         cset "name='Main AMP Enable Switch' 0"
         cset "name='R Main AMP Enable Switch' 0"
         cset "name='TDM_0_RX Mixer EP5' 0"
+        cset "name='TDM_0_RX Mixer EP2' 0"
         cset "name='EP4 TX Mixer INTERNAL_MIC_TX' 0"
+        cset "name='EP1 TX Mixer INTERNAL_MIC_TX' 0"
         cset "name='BUILDIN MIC POWER STATE' 0,0,0,0"
     ]
     Value {
@@ -64,6 +68,7 @@ SectionDevice."Earpiece" {
         cset "name='TDM_0_RX nSlot' Four"
         cset "name='TDM_0_RX SlotFmt' S32_LE"
         cset "name='TDM_0_RX Mixer EP5' 1"
+        cset "name='TDM_0_RX Mixer EP2' 1"
         cset "name='PCM Playback Switch' 1"
         cset "name='Main AMP Enable Switch' 1"
         cset "name='R Main AMP Enable Switch' 0"
@@ -75,6 +80,7 @@ SectionDevice."Earpiece" {
         cset "name='R Main AMP Enable Switch' 0"
         cset "name='PCM Playback Volume' 1"
         cset "name='TDM_0_RX Mixer EP5' 0"
+        cset "name='TDM_0_RX Mixer EP2' 0"
     ]
     Value {
         PlaybackPriority 200
@@ -107,6 +113,7 @@ SectionDevice."Speaker" {
         cset "name='TDM_0_RX nSlot' Four"
         cset "name='TDM_0_RX SlotFmt' S32_LE"
         cset "name='TDM_0_RX Mixer EP5' 1"
+        cset "name='TDM_0_RX Mixer EP2' 1"
         cset "name='PCM Playback Switch' 1"
         cset "name='Main AMP Enable Switch' 1"
         cset "name='R Main AMP Enable Switch' 1"
@@ -118,6 +125,7 @@ SectionDevice."Speaker" {
         cset "name='R Main AMP Enable Switch' 0"
         cset "name='PCM Playback Volume' 1"
         cset "name='TDM_0_RX Mixer EP5' 0"
+        cset "name='TDM_0_RX Mixer EP2' 0"
     ]
     Value {
         PlaybackPriority 100
@@ -136,9 +144,11 @@ SectionDevice."Mic" {
         cset "name='INTERNAL_MIC_TX Format' S16_LE"
         cset "name='INTERNAL_MIC_TX Chan' Two"
         cset "name='EP4 TX Mixer INTERNAL_MIC_TX' 1"
+        cset "name='EP1 TX Mixer INTERNAL_MIC_TX' 1"
     ]
     DisableSequence [
         cset "name='EP4 TX Mixer INTERNAL_MIC_TX' 0"
+        cset "name='EP1 TX Mixer INTERNAL_MIC_TX' 0"
         cset "name='BUILDIN MIC POWER STATE' 0,0,0,0"
     ]
     Value {
