@@ -1,0 +1,91 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] pci: restore manual GS101 modem binding and MSI dispatch
+
+Keep modem tests disabled by default. Use the channel 0 IRQ from its
+Device Tree node. Dispatch MSI with Linux 7.3 exported IRQ interfaces.
+Keep the Wi-Fi INTx path unchanged.
+
+--- a/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101-drv.c
++++ b/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101-drv.c
+@@ -24,6 +24,7 @@
+ #include <linux/gpio/consumer.h>
+ #include <linux/interrupt.h>
+ #include <linux/iopoll.h>
++#include <linux/irqdomain.h>
+ #include <linux/mfd/syscon.h>
+ #include <linux/module.h>
+ #include <linux/moduleparam.h>
+@@ -118,7 +119,7 @@
+  */
+ static bool gs101_pcie_mit_modem;
+ module_param_named(modem, gs101_pcie_mit_modem, bool, 0644);
+-MODULE_PARM_DESC(modem, "PCIe-Kanal 0 (Modem) in Betrieb nehmen (Vorgabe 1)");
++MODULE_PARM_DESC(modem, "Enable manual modem controller tests (default: false).");
+ 
+ static const struct gs101_pcie_kanal gs101_pcie_wlan = {
+ 	.ch = GS101_PCIE_WLAN_CH,
+@@ -758,6 +759,35 @@
+  * rising edge. If another MSI arrives during processing it would stay
+  * pending; briefly masking everything and unmasking creates a new edge.
+  */
++/* Dispatch MSI through the native DesignWare IRQ domain. */
++static void gs101_pcie_msi(struct gs101_pcie *p)
++{
++	struct dw_pcie_rp *pp = &p->pci.pp;
++	u32 ctrl;
++
++	if (!pp->irq_domain)
++		return;
++	p->msis++;
++	for (ctrl = 0; ctrl < pp->num_vectors / MAX_MSI_IRQS_PER_CTRL; ctrl++) {
++		u32 reg_off = ctrl * MSI_REG_CTRL_BLOCK_SIZE;
++		u32 irq_off = ctrl * MAX_MSI_IRQS_PER_CTRL;
++		unsigned long status, bit;
++
++		status = dw_pcie_readl_dbi(&p->pci, PCIE_MSI_INTR0_STATUS + reg_off);
++		for_each_set_bit(bit, &status, MAX_MSI_IRQS_PER_CTRL)
++			generic_handle_demux_domain_irq(pp->irq_domain, irq_off + bit);
++	}
++	/* Mask and restore the receiver to create a new ELBI rising edge. */
++	guard(raw_spinlock)(&pp->lock);
++	for (ctrl = 0; ctrl < pp->num_vectors / MAX_MSI_IRQS_PER_CTRL; ctrl++) {
++		u32 reg_off = ctrl * MSI_REG_CTRL_BLOCK_SIZE;
++
++		dw_pcie_writel_dbi(&p->pci, PCIE_MSI_INTR0_MASK + reg_off, ~0U);
++		dw_pcie_writel_dbi(&p->pci, PCIE_MSI_INTR0_MASK + reg_off,
++				   pp->irq_mask[ctrl]);
++	}
++}
++
+ /*
+  * Shared with the endpoint's INTx and the root port services (PME, AER,
+  * bwctrl) on the same SPI. Acknowledges all ELBI status bits as Android does,
+@@ -782,6 +812,8 @@
+ 	if (!gs101_pcie_irq_owned(st, p->irq_en))
+ 		return IRQ_NONE;
+ 
++	if (p->k->modem && (st[2] & p->irq_en[2] & IRQ2_MSI_RISING))
++		gs101_pcie_msi(p);
+ 	if (st[1] & p->irq_en[1] & IRQ1_LINK_DOWN) {
+ 		p->link_downs++;
+ 		p->irq_en[1] &= ~IRQ1_LINK_DOWN;
+@@ -985,8 +1017,9 @@
+ 		return dev_err_probe(dev, PTR_ERR(p->perst), "PERST# fehlt\n");
+ 
+ 	/* Bluejay uses SPI 509 for INTx. SPI 510 is the MSI line. */
+-	p->irq = platform_get_irq_byname_optional(pdev, "intx");
+-	if (p->irq == -ENXIO || p->irq == -EINVAL) {
++	p->irq = p->k->modem ? platform_get_irq(pdev, 0) :
++		platform_get_irq_byname_optional(pdev, "intx");
++	if (!p->k->modem && (p->irq == -ENXIO || p->irq == -EINVAL)) {
+ 		struct of_phandle_args interrupt;
+ 
+ 		if (!of_machine_is_compatible("google,gs101-bluejay"))
+@@ -1053,6 +1086,7 @@
+ 
+ static const struct of_device_id gs101_pcie_of_match[] = {
+ 	{ .compatible = "google,gs101-pcie-test", .data = &gs101_pcie_wlan },
++	{ .compatible = "google,gs101-pcie-modem", .data = &gs101_pcie_modem },
+ 	{ }
+ };
+ /* Load this candidate manually. Do not add an automatic device alias. */

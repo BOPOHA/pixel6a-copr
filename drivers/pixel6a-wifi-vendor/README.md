@@ -19,3 +19,13 @@ Kernel statistics record device suspend as the failed step.
 The exact cause of the first firmware crash is not confirmed.
 Suspend and resume need fixes and repeat tests. Deep suspend was not tested.
 No power management setting was changed after these tests.
+
+## Manual modem controller test
+
+Release 2 restores the public channel 0 controller match and MSI handler.
+The handler uses the Linux 7.3 IRQ domain interface. The channel 0 IRQ
+comes from its Device Tree node. The Wi-Fi INTx path stays unchanged.
+
+The modem parameter defaults to false. The kernel 6 modem controller node
+stays disabled. This release does not power or boot the modem at startup.
+Test the controller with timed recovery before enabling the CP interface.

@@ -8,7 +8,7 @@
 
 Name:           pixel6a-wifi-vendor
 Version:        7.3.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Google BCM4389 vendor driver test for Pixel 6a
 License:        GPL-2.0-only
 URL:            https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/
@@ -22,6 +22,7 @@ Patch63:        0063-pci-use-bluejay-intx-for-vendor-wifi.patch
 Patch67:        0067-wifi-use-one-station-for-fedora-phosh.patch
 Patch87:        0087-wifi-omit-android-static-secondary-station.patch
 Patch108:       0108-pcie-keep-phy-state-in-suspend-to-idle.patch
+Patch109:       0109-pcie-enable-manual-modem-msi.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -88,5 +89,10 @@ modinfo -F depends %{driver_dir}/bcmdhd4389.ko | grep -q pixel6a_vendor_pcie
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-wifi-vendor/
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-2
+- Restore manual modem controller binding.
+- Use the native channel 0 IRQ and Linux 7.3 MSI dispatch.
+- Keep modem tests disabled by default.
+
 * Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-1
 - Use stable package names and the exact kernel ABI.
