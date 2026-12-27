@@ -6,7 +6,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -146,6 +146,10 @@ MODULE
 make -C "$devel" ARCH=arm64 LLVM=1 M="$PWD/devel-check" modules
 test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1)" = "%{kver}"
 
+%posttrans
+# Rebuild the index after all kernel and external module RPM changes.
+/usr/sbin/depmod -a "%{kver}"
+
 %files
 %license COPYING
 %{_prefix}/lib/modules/%{kver}/
@@ -157,6 +161,10 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 %{_prefix}/lib/modules/%{kver}/build
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-3
+- Read direction only from GS101 PERIC GPIO banks.
+- Rebuild the module index after a kernel RPM upgrade.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-2
 - Read Samsung GPIO direction for manual vibration and GNSS tests.
 
