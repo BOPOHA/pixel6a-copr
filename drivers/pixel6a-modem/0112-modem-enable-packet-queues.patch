@@ -3,7 +3,8 @@ Subject: [PATCH] modem: enable the native Bluejay packet queues
 
 Build the native packet upload and download paths. Use the Linux 7.3
 dummy network device API. Return errors for unsupported packet settings.
-Keep the stock shared memory layout and PCIe IOCC settings.
+Keep the stock shared memory layout and PCIe IOCC settings. Bluejay uses
+the shared packet interrupt. Separate MSI vectors are not supported.
 
 --- a/Kbuild
 +++ b/Kbuild
@@ -147,6 +148,32 @@ Keep the stock shared memory layout and PCIe IOCC settings.
 -		if (err)
 -			mif_err("ERROR: SMC call failure:%d\n", err);
 +		mif_err("Dedicated packet address mapping is not supported.\n");
++		return -EOPNOTSUPP;
+ 	}
+ #endif
+ 
+--- a/modem_ctrl_s5100.c
++++ b/modem_ctrl_s5100.c
+@@ -777,21 +777,8 @@
+ 
+ #if IS_ENABLED(CONFIG_CP_PKTPROC)
+ 	if (mld->pktproc.use_exclusive_irq) {
+-		struct pktproc_adaptor *ppa = &mld->pktproc;
+-		unsigned int i;
+-
+-		for (i = 0; i < ppa->num_queue; i++) {
+-			struct pktproc_queue *q = ppa->q[i];
+-
+-			ret = register_separated_msi_vector(mc->pcie_ch_num, q->irq_handler, q,
+-							    &q->irq);
+-			if (ret < 0) {
+-				mif_err("register_separated_msi_vector for pktproc q[%u] err:%d\n",
+-					i, ret);
+-				q->irq = 0;
+-				return -EIO;
+-			}
+-		}
++		mif_err("Separate packet MSI vectors are not supported.\n");
 +		return -EOPNOTSUPP;
  	}
  #endif
