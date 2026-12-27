@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Use SIM 0 and one SIT control port. Group the native data ports with it.
+SUBSYSTEM=="cpif", KERNEL=="umts_ipc0", ENV{ID_MM_CANDIDATE}="1", ENV{ID_MM_DEVICE_PROCESS}="1", ENV{ID_MM_PORT_TYPE_SIT}="1", ENV{ID_MM_PHYSDEV_UID}="pixel6a-s5123"
+SUBSYSTEM=="cpif", KERNEL=="umts_ipc1", ENV{ID_MM_DEVICE_IGNORE}="1"
+SUBSYSTEM=="net", KERNEL=="rmnet*", ENV{ID_MM_CANDIDATE}="1", ENV{ID_MM_DEVICE_PROCESS}="1", ENV{ID_MM_PHYSDEV_UID}="pixel6a-s5123"

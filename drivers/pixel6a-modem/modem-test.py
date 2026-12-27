@@ -6,6 +6,8 @@ import contextlib
 import importlib.util
 import io
 import struct
+import socket
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -22,6 +24,18 @@ inputs = module('modem_inputs', 'prepare-modem-inputs.py')
 
 
 class ModemTests(unittest.TestCase):
+    def test_service_ready_socket(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            address = str(Path(temporary) / 'notify')
+            with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as server:
+                server.bind(address)
+                server.settimeout(1)
+                with patch.dict(boot.os.environ, {'NOTIFY_SOCKET': address}):
+                    boot.notify_ready()
+                self.assertTrue(server.recv(1024).startswith(b'READY=1\n'))
+        with patch.dict(boot.os.environ, {}, clear=True):
+            boot.notify_ready()
+
     def test_download_frames_and_crc(self):
         data = bytes((n % 251 for n in range(boot.MSS + 7)))
         writes, acks = [], []

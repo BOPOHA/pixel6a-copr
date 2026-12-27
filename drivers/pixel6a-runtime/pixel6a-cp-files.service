@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Serve private Pixel 6a modem files
+Requires=pixel6a-modem-setup.service
+After=pixel6a-modem-setup.service
+Before=pixel6a-cp-boot.service
+
+[Service]
+Type=exec
+ExecStart=/usr/libexec/pixel6a/exynos-modem --boot-dev none --rfs-dev /dev/umts_rfs0 --oem-gems-dev /dev/oem_ipc1 --oem-radioext-dev /dev/oem_ipc0 --oem-gipc-dev /dev/oem_ipc3 --uecap-dir /var/lib/pixel6a/modem/stock/uecapconfig --state-dir /var/lib/pixel6a/modem/state
+ExecStartPost=/usr/libexec/pixel6a/modem-files-ready.py
+TimeoutStartSec=20
+TimeoutStopSec=10
+UMask=0077
+LimitCORE=0

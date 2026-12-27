@@ -6,11 +6,22 @@ import ctypes
 import fcntl
 import os
 import select
+import socket
 import struct
 import time
 
 ROOT = Path('/run/pixel6a-modem')
 MSS = 0xc000
+
+
+def notify_ready():
+    address = os.environ.get('NOTIFY_SOCKET')
+    if address:
+        if address.startswith('@'):
+            address = '\0' + address[1:]
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as notify:
+            notify.connect(address)
+            notify.sendall(b'READY=1\nSTATUS=The CP is online. The SIT port is available.')
 
 
 def ioctl(fd, number, data=None):
@@ -140,6 +151,7 @@ def boot():
     print('The modem passed real firmware and SIM-status communication.', flush=True)
     os.close(sit)
     (ROOT / 'boot-passed').touch(mode=0o600)
+    notify_ready()
     # Keep the boot port open. The modem control tool can now own the IPC port.
     while True:
         time.sleep(1)

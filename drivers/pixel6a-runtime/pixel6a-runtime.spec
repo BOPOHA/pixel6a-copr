@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 # Maintainer: Anatolii Vorona <vorona.tolik@gmail.com>
 %global debug_package %{nil}
-%global runtime_units pixel6a-boot-success.service pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-gnss-check.service pixel6a-rtc-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
+%global runtime_units pixel6a-modem-setup.service pixel6a-cp-files.service pixel6a-cp-boot.service pixel6a-boot-success.service pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-gnss-check.service pixel6a-rtc-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -85,6 +85,16 @@ Source72:       rtc-setup.sh
 Source73:       pixel6a-rtc-setup.service
 Source74:       rtc-check.py
 Source75:       test-rtc-check.py
+Source76:       60-pixel6a-sit.conf
+Source77:       79-pixel6a-modem.rules
+Source78:       80-pixel6a-modem.preset
+Source79:       modem-files-ready.py
+Source80:       modem-setup.sh
+Source81:       pixel6a-cp-boot.service
+Source82:       pixel6a-cp-files.service
+Source83:       pixel6a-modem-setup.service
+Source84:       prepare-modem-files.py
+Source85:       test-modem-files.py
 BuildRequires:  python3
 BuildRequires:  bash
 BuildRequires:  systemd-rpm-macros
@@ -127,12 +137,21 @@ Requires:       pixel6a-gpu >= 7.3.0-1
 Requires:       pixel6a-mesa-g78 >= 26.3.2-6
 Requires:       pixel6a-nfc >= 7.3.0-1
 Requires:       pixel6a-gnss >= 7.3.0-5
-Requires:       kernel-pixel6a >= 7.3.0-5
+Requires:       kernel-pixel6a >= 7.3.0-8
+Requires:       pixel6a-modem >= 7.3.0-8
+Requires:       pixel6a-modem-daemon >= 0.1.0-1
+Requires:       pixel6a-modem-tools >= 1.25.95-1
+Requires:       libsamsung-sit >= 0.1.0-3
+Requires:       ModemManager
 Requires:       pixel6a-rtc >= 7.3.0-2
 Requires:       pixel6a-battery >= 7.3.0-1
 Requires:       pixel6a-wifi-vendor >= 7.3.0-1
 
 %description
+Start the tested S5123 modem after private stock file preparation.
+Keep the file service ready before CP firmware boot.
+Use the separate SIT ModemManager through the standard service.
+Create no mobile data connection profile.
 Start the read-only RTC interface. Do not set the system clock or alarms.
 Check GNSS wake and one SSI header at boot, then restore power and GPIOs.
 Initialize the stock battery gauge with all model and calibration checks.
@@ -231,6 +250,17 @@ for unit in alsa-state.service alsa-restore.service alsa-card-wait@.service; do
 done
 ln -s /dev/null "%{buildroot}%{_sysconfdir}/udev/rules.d/90-alsa-restore.rules"
 
+
+for script in modem-setup.sh modem-files-ready.py prepare-modem-files.py; do
+    install -D -m 0755 "$script" "%{buildroot}%{_libexecdir}/pixel6a/$script"
+done
+for unit in pixel6a-modem-setup.service pixel6a-cp-files.service pixel6a-cp-boot.service; do
+    install -D -m 0644 "$unit" "%{buildroot}%{_unitdir}/$unit"
+done
+install -D -m 0644 60-pixel6a-sit.conf "%{buildroot}%{_unitdir}/ModemManager.service.d/60-pixel6a-sit.conf"
+install -D -m 0644 79-pixel6a-modem.rules "%{buildroot}%{_udevrulesdir}/79-pixel6a-modem.rules"
+install -D -m 0644 80-pixel6a-modem.preset "%{buildroot}%{_presetdir}/80-pixel6a-modem.preset"
+
 %check
 for script in *.sh charge-policy; do bash -n "$script"; done
 python3 - <<'PYTHON'
@@ -246,9 +276,10 @@ python3 test-session.py
 python3 test-audio-config.py
 python3 test-running-kernel.py
 python3 test-rtc-check.py
+python3 test-modem-files.py
 
 %post
-%systemd_post %{runtime_units} pixel6a-mfc.service
+%systemd_post %{runtime_units} pixel6a-mfc.service ModemManager.service
 
 %preun
 %systemd_preun %{runtime_units}
@@ -257,6 +288,13 @@ python3 test-rtc-check.py
 %systemd_postun %{runtime_units}
 
 %files
+%{_unitdir}/pixel6a-modem-setup.service
+%{_unitdir}/pixel6a-cp-files.service
+%{_unitdir}/pixel6a-cp-boot.service
+%dir %{_unitdir}/ModemManager.service.d
+%{_unitdir}/ModemManager.service.d/60-pixel6a-sit.conf
+%{_udevrulesdir}/79-pixel6a-modem.rules
+%{_presetdir}/80-pixel6a-modem.preset
 %dir %{_sysconfdir}/pixel6a
 %config(noreplace) %{_sysconfdir}/pixel6a/session.conf
 %license MIT-LICENSE
@@ -312,6 +350,11 @@ python3 test-rtc-check.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-7
+- Start the tested modem with private retained stock inputs.
+- Order file services before CP boot and SIT ModemManager.
+- Keep mobile data profile creation manual.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-6
 - Resolve display and GPU references through Device Tree symbols.
 

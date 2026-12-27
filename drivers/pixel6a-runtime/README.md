@@ -36,6 +36,33 @@ the UCM profile from `HiFi.conf.in` with `audio_config.py`. Audio restoration
 reads the same values. Playback volume stays at 1000, amplifier gain at 17,
 and digital volume at 817. Calibration and protection checks remain active.
 
+## Modem startup
+
+Release `1.0-7` starts the tested S5123 modem on kernel release 8.
+It requires modem release 8, the public file daemon, the SIT ModemManager,
+and SIT library release 3. The service order is:
+
+1. `pixel6a-modem-setup.service` checks the running kernel and protection
+   services. It reads stock boot inputs and prepares the kernel ports.
+2. `pixel6a-cp-files.service` opens RFS, GEMS, radio extension, and GIPC ports.
+3. `pixel6a-cp-boot.service` downloads the seven firmware stages. It reports
+   readiness only after the CP is online and the SIT port is closed.
+4. The standard `ModemManager.service` starts the private SIT executable.
+   NetworkManager uses its standard D-Bus interface.
+
+Carrier files are cached under `/var/lib/pixel6a/modem/stock`.
+A modem image hash identifies the cache. Private NV changes stay under
+`/var/lib/pixel6a/modem/state`. Stock partitions remain read-only.
+Fresh boot inputs stay under `/run/pixel6a-modem`. Private directories use
+mode `0700`. Private files use mode `0600`. No private data enters the RPM.
+
+SIM identity reads, carrier selection, and roaming network registration
+passed on the phone. The SIM operator identifier remains empty. Mobile data,
+calls, and SMS are not qualified. The package creates no mobile data profile.
+Keep mobile data disabled until the owner selects a SIM and starts a test.
+Restart the phone to remove the modem overlays. Do not unload attached drivers
+or restart the CP boot service during use.
+
 ## Dependencies
 
 | Dependency | Function |

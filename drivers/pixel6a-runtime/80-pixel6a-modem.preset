@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: MIT
+enable pixel6a-modem-setup.service
+enable pixel6a-cp-boot.service
+enable ModemManager.service

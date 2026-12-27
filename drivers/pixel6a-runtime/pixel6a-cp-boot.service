@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Boot the Pixel 6a modem from retained stock inputs
+Requires=pixel6a-modem-setup.service pixel6a-cp-files.service
+After=pixel6a-modem-setup.service pixel6a-cp-files.service
+Before=ModemManager.service
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=/usr/libexec/pixel6a/boot-modem.py
+TimeoutStartSec=180
+TimeoutStopSec=10
+UMask=0077
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target
