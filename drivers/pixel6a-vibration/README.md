@@ -143,5 +143,7 @@ active. The original read without a reset pulse returned no acknowledgement.
 Native startup read the same ID and started the retained firmware load.
 A 4096-byte memory write timed out in the GS101 I2C controller.
 Cleanup restored the GPIO state. No vibration effect was sent.
-Release 6 limits raw reads and writes to 128 bytes. Repeat native startup
-and verify binding, firmware state, and the input device before output.
+Release 6 tried regmap configuration limits. The I2C bus overrides them.
+Release 7 sets `CL_DSP_MAX_WLEN` to 128 in the firmware writer itself.
+All firmware and coefficient writes use that bounded loop. Repeat native
+startup and verify binding, firmware state, and the input device before output.
