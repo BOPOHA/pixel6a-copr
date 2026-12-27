@@ -5,8 +5,8 @@ Use native GPIO descriptors, timers, network devices, and kernel logging.
 Keep the stock physical GPIO levels. Use the existing GS101 PCIe API.
 Return probe errors without a kernel panic. Keep optional trace DMA off.
 Google headers are from GS module commit
-204078758737776959ecc85c527a00fd2cabb62f. PCIe headers are from community
-Linux commit 6128a6d38e88848ea4b3d9ce2ece221c9b46de50.
+204078758737776959ecc85c527a00fd2cabb62f. Use PCIe headers from the
+pixel6a-wifi-vendor-devel RPM for the exact kernel ABI.
 
 --- a/Kbuild
 +++ b/Kbuild
@@ -64,7 +64,7 @@ Linux commit 6128a6d38e88848ea4b3d9ce2ece221c9b46de50.
 -obj-$(CONFIG_CP_THERMAL) += cp_thermal_zone.o
 +# SPDX-License-Identifier: GPL-2.0-only
 +ccflags-y += -I$(src)/fedora-include -I$(src) -include $(src)/fedora-profile.h
-+ccflags-y += -I$(src)/vendor-pcie-include
++ccflags-y += -I$(VENDOR_PCIE_DIR)/include
 +obj-m += pixel6a_cpif.o
 +pixel6a_cpif-y := modem_main.o modem_variation.o modem_io_device.o net_io_device.o bootdump_io_device.o ipc_io_device.o modem_toe_device.o modem_utils.o modem_dump.o link_device.o link_device_memory_flow_control.o link_device_memory_debug.o link_device_memory_snapshot.o link_device_memory_legacy.o link_device_memory_sbd.o s51xx_pcie.o modem_ctrl_s5100.o modem_ctrl.o modem_notifier.o
 +obj-m += shm_ipc.o boot_device_spi.o
@@ -1119,110 +1119,3 @@ Linux commit 6128a6d38e88848ea4b3d9ce2ece221c9b46de50.
  }
  
  static const struct of_device_id cp_shmem_dt_match[] = {
---- /dev/null
-+++ b/vendor-pcie-include/linux/exynos-pci-ctrl.h
-@@ -0,0 +1,53 @@
-+/* SPDX-License-Identifier: GPL-2.0-only */
-+/*
-+ * PCIe driver header file for gs101 SoC
-+ *
-+ * Copyright (C) 2020 Samsung Electronics Co., Ltd.
-+ *              http://www.samsung.com
-+ *
-+ * Pixel 6 / postmarketOS (phase C.2): condition CONFIG_PCI_EXYNOS_GS replaced
-+ * by CONFIG_PCIE_GS101; plus the functions bcmdhd uses from Samsung's
-+ * pcie-exynos-rc.c - provided here by pcie-gs101-exynos.c.
-+ * Local, not for upstream.
-+ */
-+#ifndef __EXYNOS_PCIE_CTRL_H
-+#define __EXYNOS_PCIE_CTRL_H
-+
-+/* PCIe L1SS Control ID */
-+#define PCIE_L1SS_CTRL_ARGOS	(0x1 << 0)
-+#define PCIE_L1SS_CTRL_BOOT	(0x1 << 1)
-+#define PCIE_L1SS_CTRL_CAMERA	(0x1 << 2)
-+#define PCIE_L1SS_CTRL_MODEM_IF	(0x1 << 3)
-+#define PCIE_L1SS_CTRL_WIFI	(0x1 << 4)
-+#define PCIE_L1SS_CTRL_SPEED	(0x1 << 30)
-+#define PCIE_L1SS_CTRL_TEST	(0x1 << 31)
-+
-+struct exynos_pcie_register_event;
-+
-+#if IS_ENABLED(CONFIG_PCIE_GS101)
-+extern int exynos_pcie_rc_l1ss_ctrl(int enable, int id, int ch_num);
-+extern int exynos_pcie_pm_resume(int ch_num);
-+extern void exynos_pcie_pm_suspend(int ch_num);
-+extern int exynos_pcie_l1_exit(int ch_num);
-+extern int exynos_pcie_register_event(struct exynos_pcie_register_event *reg);
-+extern int exynos_pcie_deregister_event(struct exynos_pcie_register_event *reg);
-+/* Pixel 6 (C.2): WL_REG_ON for bcmdhd's dhd_wlan_power (owned by pcie-gs101) */
-+extern int gs101_pcie_wlan_power(int ch_num, int on);
-+extern int gs101_pcie_link_an(int ch_num);
-+/* Pixel 6 (telephony M.1): for Google's modem driver cpif, channel 0 only */
-+extern int gs101_pcie_modem_schienen(int ch_num, bool an);
-+extern int exynos_pcie_poweron(int ch_num, int spd);
-+extern void exynos_pcie_poweroff(int ch_num);
-+extern int exynos_pcie_rc_chk_link_status(int ch_num);
-+extern bool exynos_pcie_rc_get_sudden_linkdown_state(int ch_num);
-+extern void exynos_pcie_rc_set_sudden_linkdown_state(int ch_num, bool recovery);
-+extern bool exynos_pcie_rc_get_cpl_timeout_state(int ch_num);
-+extern void exynos_pcie_rc_set_cpl_timeout_state(int ch_num, bool recovery);
-+extern void exynos_pcie_rc_force_linkdown_work(int ch_num);
-+extern void exynos_pcie_set_perst_gpio(int ch_num, bool on);
-+extern void exynos_pcie_set_ready_cto_recovery(int ch_num);
-+extern int exynos_pcie_set_msi_ctrl_addr(int ch_num, u64 msi_ctrl_addr);
-+extern void exynos_pcie_rc_register_dump(int ch_num);
-+#endif
-+
-+#endif
---- /dev/null
-+++ b/vendor-pcie-include/linux/exynos-pci-noti.h
-@@ -0,0 +1,48 @@
-+// SPDX-License-Identifier: GPL-2.0-only
-+/*
-+ * PCIe driver header file for gs101 SoC
-+ *
-+ * Copyright (C) 2020 Samsung Electronics Co., Ltd.
-+ *              http://www.samsung.com
-+ */
-+
-+#ifndef __PCI_NOTI_H
-+#define __PCI_NOTI_H
-+
-+#include <linux/types.h>
-+
-+struct completion;
-+
-+enum exynos_pcie_event {
-+	EXYNOS_PCIE_EVENT_INVALID = 0,
-+	EXYNOS_PCIE_EVENT_LINKDOWN = 0x1,
-+	EXYNOS_PCIE_EVENT_LINKUP = 0x2,
-+	EXYNOS_PCIE_EVENT_WAKEUP = 0x4,
-+	EXYNOS_PCIE_EVENT_WAKE_RECOVERY = 0x8,
-+	EXYNOS_PCIE_EVENT_NO_ACCESS = 0x10,
-+	EXYNOS_PCIE_EVENT_CPL_TIMEOUT = 0x20,
-+	EXYNOS_PCIE_EVENT_LINKDOWN_RECOVERY_FAIL = 0x40,
-+};
-+
-+enum exynos_pcie_trigger {
-+	EXYNOS_PCIE_TRIGGER_CALLBACK,
-+	EXYNOS_PCIE_TRIGGER_COMPLETION,
-+};
-+
-+struct exynos_pcie_notify {
-+	enum exynos_pcie_event event;
-+	void *user;
-+	void *data;
-+	u32 options;
-+};
-+
-+struct exynos_pcie_register_event {
-+	u32 events;
-+	void *user;
-+	enum exynos_pcie_trigger mode;
-+	void (*callback)(struct exynos_pcie_notify *notify);
-+	struct exynos_pcie_notify notify;
-+	struct completion *completion;
-+	u32 options;
-+};
-+#endif

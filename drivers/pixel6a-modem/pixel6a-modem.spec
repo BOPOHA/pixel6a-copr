@@ -24,6 +24,7 @@ Source13:       prepare-modem-nodes.py
 Source14:       radio-source.sha256
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
+BuildRequires:  pixel6a-wifi-vendor-devel >= 7.3.0-3
 BuildRequires:  clang
 BuildRequires:  llvm
 BuildRequires:  lld
@@ -31,7 +32,7 @@ BuildRequires:  make
 BuildRequires:  kmod
 Requires:       kernel-pixel6a-uname-r = %{kver}
 Requires:       kmod
-Requires:       pixel6a-wifi-vendor >= 7.3.0-2
+Requires:       pixel6a-wifi-vendor >= 7.3.0-3
 Requires:       python3
 Requires:       dtc
 
@@ -53,7 +54,9 @@ patch --batch -d cpif -p1 -i %{SOURCE8}
 
 %build
 %make_build -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 W=1 M="$PWD" modules
-%make_build -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 W=1 M="$PWD/cpif" modules
+%make_build -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 W=1 M="$PWD/cpif" \
+    VENDOR_PCIE_DIR=%{_usrsrc}/pixel6a-vendor-pcie/%{kver} \
+    KBUILD_EXTRA_SYMBOLS=%{_usrsrc}/pixel6a-vendor-pcie/%{kver}/Module.symvers modules
 
 %install
 make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$PWD" \
@@ -61,6 +64,8 @@ make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$PWD" \
     INSTALL_MOD_DIR=updates/pixel6a-modem INSTALL_MOD_STRIP=1 \
     DEPMOD=/usr/bin/true modules_install
 make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$PWD/cpif" \
+    VENDOR_PCIE_DIR=%{_usrsrc}/pixel6a-vendor-pcie/%{kver} \
+    KBUILD_EXTRA_SYMBOLS=%{_usrsrc}/pixel6a-vendor-pcie/%{kver}/Module.symvers \
     INSTALL_MOD_PATH=%{buildroot}%{_prefix} \
     INSTALL_MOD_DIR=updates/pixel6a-modem INSTALL_MOD_STRIP=1 \
     DEPMOD=/usr/bin/true modules_install
@@ -98,6 +103,7 @@ clang -std=c11 -O2 -UNDEBUG -Wall -Wextra -Werror sit-frame-test.c -o sit-frame-
 %changelog
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-3
 - Port the public S5100 CP interface to Linux 7.3.
+- Use the PCIe development RPM for headers and module symbols.
 - Use native GPIO descriptors and preserve stock physical levels.
 - Add separate manual bus and CP interface overlays.
 - Keep firmware and automatic startup out of the package.
