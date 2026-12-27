@@ -1,0 +1,33 @@
+From: Pixel 6a packaging <vorona.tolik@gmail.com>
+Subject: [PATCH] Reject parent components in CP file requests
+
+Keep CP file requests inside their selected directory.
+
+--- a/crates/exynos-modem/src/rfs.rs
++++ b/crates/exynos-modem/src/rfs.rs
+@@ -61,6 +61,10 @@
+ 
+ /// Resolve + open an OPEN(path) request read-only, honouring the whitelist.
+ fn open_path(path: &str) -> Option<File> {
++    if path.contains('\\') || Path::new(path).components().any(|part|
++        matches!(part, std::path::Component::ParentDir)) {
++        return None;
++    }
+     if !path.contains("carrierconfig") && !path.contains("confpack") {
+         eprintln!("rfs: reject (not whitelisted): {}", path);
+         return None;
+@@ -595,3 +599,14 @@
+         std::fs::remove_file(root.with_extension("dev")).ok();
+     }
+ }
++
++#[cfg(test)]
++mod pixel6a_path_tests {
++    #[test]
++    fn reject_parent_paths() {
++        for path in ["/vendor/firmware/carrierconfig/../../etc/passwd",
++                     "/carrierconfig/../private", "/carrierconfig/dir\\..\\private"] {
++            assert!(super::open_path(path).is_none());
++        }
++    }
++}
