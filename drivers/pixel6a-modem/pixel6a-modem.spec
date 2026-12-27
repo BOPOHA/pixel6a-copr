@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-modem
 Version:        7.3.0
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Manual Pixel 6a modem boot and CP interface tests
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -22,6 +22,10 @@ Source11:       pixel6a_modem_cpif.c
 Source12:       cpif.dts.in
 Source13:       prepare-modem-nodes.py
 Source14:       radio-source.sha256
+Source15:       pixel6a_modem_spi.c
+Source16:       prepare-modem-inputs.py
+Source17:       boot-modem.py
+Source18:       modem-test.py
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  pixel6a-wifi-vendor-devel >= 7.3.0-3
@@ -30,6 +34,7 @@ BuildRequires:  llvm
 BuildRequires:  lld
 BuildRequires:  make
 BuildRequires:  kmod
+BuildRequires:  python3
 Requires:       kernel-pixel6a-uname-r = %{kver}
 Requires:       kmod
 Requires:       pixel6a-wifi-vendor >= 7.3.0-3
@@ -46,7 +51,7 @@ RAM boot, and timed recovery for the first hardware tests.
 %prep
 %setup -q -c -T
 cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} .
-cp %{SOURCE9} %{SOURCE10} %{SOURCE11} .
+cp %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE15} .
 mkdir cpif
 tar -xf %{SOURCE7} -C cpif
 (cd cpif && sha256sum --check %{SOURCE14})
@@ -71,18 +76,22 @@ make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$PWD/cpif" \
     DEPMOD=/usr/bin/true modules_install
 install -D -m 0644 %{SOURCE12} %{buildroot}%{_datadir}/pixel6a/modem/cpif.dts.in
 install -D -m 0755 %{SOURCE13} %{buildroot}%{_libexecdir}/pixel6a/prepare-modem-nodes.py
+install -D -m 0755 %{SOURCE16} %{buildroot}%{_libexecdir}/pixel6a/prepare-modem-inputs.py
+install -D -m 0755 %{SOURCE17} %{buildroot}%{_libexecdir}/pixel6a/boot-modem.py
 find %{buildroot} \( -name modules.order -o -name modules.builtin \) -delete
 install -d %{buildroot}%{_prefix}/lib/modprobe.d
-printf 'blacklist pixel6a_modem\nblacklist pixel6a_modem_bus\nblacklist pixel6a_modem_cpif\nblacklist pixel6a_cpif\nblacklist shm_ipc\nblacklist boot_device_spi\n' > %{buildroot}%{_prefix}/lib/modprobe.d/pixel6a-modem.conf
+printf 'blacklist pixel6a_modem\nblacklist pixel6a_modem_spi\nblacklist pixel6a_modem_bus\nblacklist pixel6a_modem_cpif\nblacklist pixel6a_cpif\nblacklist shm_ipc\nblacklist boot_device_spi\n' > %{buildroot}%{_prefix}/lib/modprobe.d/pixel6a-modem.conf
 
 %check
-for module in pixel6a_modem pixel6a_modem_bus pixel6a_modem_cpif; do
+for module in pixel6a_modem pixel6a_modem_spi pixel6a_modem_bus pixel6a_modem_cpif; do
     test "$(modinfo -F vermagic "$module.ko" | cut -d ' ' -f1)" = '%{kver}'
     test -z "$(modinfo -F alias "$module.ko")"
 done
 for module in pixel6a_cpif shm_ipc boot_device_spi; do
     test "$(modinfo -F vermagic "cpif/$module.ko" | cut -d ' ' -f1)" = '%{kver}'
 done
+python3 -m py_compile %{SOURCE13} %{SOURCE16} %{SOURCE17}
+python3 %{SOURCE18}
 clang -std=c11 -O2 -UNDEBUG -Wall -Wextra -Werror sit-frame-test.c -o sit-frame-test
 ./sit-frame-test
 
@@ -98,9 +107,16 @@ clang -std=c11 -O2 -UNDEBUG -Wall -Wextra -Werror sit-frame-test.c -o sit-frame-
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-modem/
 %{_prefix}/lib/modprobe.d/pixel6a-modem.conf
 %{_libexecdir}/pixel6a/prepare-modem-nodes.py
+%{_libexecdir}/pixel6a/prepare-modem-inputs.py
+%{_libexecdir}/pixel6a/boot-modem.py
 %{_datadir}/pixel6a/modem/
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-4
+- Add a separate manual SPI boot client test.
+- Read boot inputs from stock partitions without writes.
+- Add a bounded S5123 firmware download and SIT response test.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-3
 - Port the public S5100 CP interface to Linux 7.3.
 - Use the PCIe development RPM for headers and module symbols.

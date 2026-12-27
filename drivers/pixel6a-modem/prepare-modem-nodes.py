@@ -8,11 +8,12 @@ import re
 
 root = Path('/sys/firmware/devicetree/base')
 parser = argparse.ArgumentParser()
-parser.add_argument('stage', choices=('bus', 'cpif'))
+parser.add_argument('stage', choices=('spi', 'bus', 'cpif'))
 args = parser.parse_args()
 assert os.uname().release == '7.3.0-pixel6a.fc45.aarch64'
 assert b'google,gs101-bluejay\0' in (root / 'compatible').read_bytes()
-assert (root / 'soc@0/clock-controller@11800000/compatible').read_bytes() == b'google,gs101-cmu-hsi1\0'
+if args.stage != 'spi':
+    assert (root / 'soc@0/clock-controller@11800000/compatible').read_bytes() == b'google,gs101-cmu-hsi1\0'
 assert not (root / 'cpif').exists()
 spi_path = '/soc@0/usi@10d200c0/spi@10d20000'
 
@@ -31,19 +32,21 @@ def symbol(name, expected):
     return phandle(path)
 
 
-if args.stage == 'bus':
-    assert (root / 'soc@0/pcie@11920000/status').read_bytes() == b'disabled\0'
+if args.stage in ('spi', 'bus'):
+    if args.stage == 'bus':
+        assert (root / 'soc@0/pcie@11920000/status').read_bytes() == b'disabled\0'
     assert (root / spi_path.lstrip('/') / 'status').read_bytes() == b'disabled\0'
     spi_bus = symbol('spi9_bus', '/soc@0/pinctrl@10c40000/spi9-bus-pins')
     spi_cs = symbol('spi9_cs_func', '/soc@0/pinctrl@10c40000/spi9-cs-func-pins')
+    pci_fragment = '''    fragment@0 {
+        target-path = "/soc@0/pcie@11920000";
+        __overlay__ { status = "okay"; };
+    };''' if args.stage == 'bus' else ''
     print(f'''// SPDX-License-Identifier: GPL-2.0-only OR MIT
 /dts-v1/;
 /plugin/;
 / {{
-    fragment@0 {{
-        target-path = "/soc@0/pcie@11920000";
-        __overlay__ {{ status = "okay"; }};
-    }};
+{pci_fragment}
     fragment@1 {{
         target-path = "/soc@0/usi@10d200c0";
         __overlay__ {{ samsung,mode = <2>; status = "okay"; }};

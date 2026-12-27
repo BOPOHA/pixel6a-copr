@@ -171,3 +171,47 @@ these overlays until reboot. Keep a separate 180-second recovery timer.
 All 21 CP source files pass the exact kernel header check. The core module
 passes the object link check. Signed build and device results are pending.
 This is a boot port for testing. It is not a qualified modem release.
+
+## Manual SPI test
+
+The SPI stage can run on kernel release 5. It adds the SPI9 controller and
+boot client. It does not start PCIe or change modem power and reset.
+Use a separate recovery timer. Reboot after the test. Do not remove a live
+overlay or its module.
+
+```sh
+systemd-run --unit=pixel6a-test-recovery --on-active=180 \
+    --timer-property=AccuracySec=1 /usr/bin/systemctl reboot
+install -d -m 0755 /usr/lib/firmware/pixel6a
+/usr/libexec/pixel6a/prepare-modem-nodes.py spi > /run/modem-spi.dts
+dtc -@ -I dts -O dtb -o /usr/lib/firmware/pixel6a/modem-spi.dtbo /run/modem-spi.dts
+modprobe boot_device_spi
+modprobe pixel6a_modem_spi enable=1
+```
+
+## Manual CP boot test
+
+Kernel release 6 did not restore USB in its first RAM test. Kernel release 7
+removes automatic modem GPIO direction reads. Full bus and CP boot tests
+remain open. Keep the saved boot image in slot A.
+
+The package has no automatic modem service. The input reader uses the stock
+Device Tree, `modem_a`, `efs`, `persist`, and `modem_userdata`. It opens stock
+partitions read-only. It checks the firmware section checksums and required
+private input sizes. The stock NV sidecar checksum format is not documented.
+The reader does not claim that those sidecar checksums passed.
+
+Private inputs stay in `/run/pixel6a-modem` with directory mode `0700` and
+file mode `0600`. Keep firmware, calibration, CP identities, and signatures
+out of Git and COPR. The current manual test uses stock slot A.
+
+The boot client uses the S5123 SPI boot mode. It downloads the seven stock
+sections and checks each real CP acknowledgement. It then checks real
+baseband-version and SIM-status SIT responses. A passed offline codec test
+cannot qualify these hardware steps. Calls and mobile data need further
+userspace work after CP startup.
+
+The protocol reference is public GPL source
+[`akita-hwe/exynos-modem`](https://github.com/akita-hwe/exynos-modem), commit
+`7a9e22bac7500766e0b74aa0e18bba03fd4413e8`. The S5300 PCIe boot procedure
+is not used for the S5123 SPI transfer.
