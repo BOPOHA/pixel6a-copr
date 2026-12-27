@@ -1,0 +1,25 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] ufs: exynos: Keep GS101 device state in Hibern8
+
+The GS101 suspend callback asserts the device reset for every link
+state. The core then tries Hibern8 exit on resume, but the reset has
+removed the device state. This causes a power control error and link
+recovery on each resume.
+
+Assert reset only when the core has set the link off. That path uses
+full host and device initialization on resume. Keep the existing PHY
+power sequence for Hibern8.
+
+--- a/drivers/ufs/host/ufs-exynos.c
++++ b/drivers/ufs/host/ufs-exynos.c
+@@ -1805,7 +1805,9 @@
+ 
+ static int gs101_ufs_suspend(struct exynos_ufs *ufs)
+ {
+-	hci_writel(ufs, 0 << 0, HCI_GPIO_OUT);
++	/* Keep the device state when the link enters hibernation. */
++	if (ufshcd_is_link_off(ufs->hba))
++		hci_writel(ufs, 0 << 0, HCI_GPIO_OUT);
+ 	return 0;
+ }
+ 
