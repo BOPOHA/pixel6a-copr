@@ -131,3 +131,17 @@ rmmod pixel6a_cs40l26
 ```
 
 Check the GPIO restore result and phone health before stopping recovery.
+
+## Device identification and transfer correction
+
+With kernel release 3 and vibration release 5, the manual reset test
+read device ID `0x40a260`, revision `0xa1`, and power control zero.
+GPIO directions and output values returned to their saved state.
+SSH, Phosh, CPU protection, charge policy, and protected audio remained
+active. The original read without a reset pulse returned no acknowledgement.
+
+Native startup read the same ID and started the retained firmware load.
+A 4096-byte memory write timed out in the GS101 I2C controller.
+Cleanup restored the GPIO state. No vibration effect was sent.
+Release 6 limits raw reads and writes to 128 bytes. Repeat native startup
+and verify binding, firmware state, and the input device before output.

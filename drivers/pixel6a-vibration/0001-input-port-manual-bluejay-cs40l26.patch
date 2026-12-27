@@ -363,3 +363,15 @@ Convert the standard Linux rumble effect to the stock sine generator.
  
  MODULE_DESCRIPTION("CS40L26 I2C Driver");
  MODULE_AUTHOR("Fred Treven, Cirrus Logic Inc. <fred.treven@cirrus.com>");
+--- a/cs40l26-tables.c
++++ b/cs40l26-tables.c
+@@ -17,6 +17,9 @@
+ 	.reg_bits = 32,
+ 	.val_bits = 32,
+ 	.reg_stride = 4,
++	/* Keep each I2C transfer short on the GS101 FIFO controller. */
++	.max_raw_write = 128,
++	.max_raw_read = 128,
+ 	.reg_format_endian = REGMAP_ENDIAN_BIG,
+ 	.val_format_endian = REGMAP_ENDIAN_BIG,
+ 	.max_register = CS40L26_LASTREG,
