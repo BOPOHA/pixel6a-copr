@@ -23,8 +23,9 @@ Active hardware overlays stay loaded until restart.
 | `gpu-node` | Mali-G78 at the tested fixed 151 MHz rate. |
 
 The runtime must check live display and GPU phandles before it loads these
-overlays. Their Device Tree compiler warnings refer to these external
-live phandles. Do not load the overlays without the runtime checks.
+overlays. The overlays use exported Device Tree symbols. The kernel resolves each
+reference when it applies the overlay. Phandle numbers can change between
+kernel builds. Do not load the overlays without the runtime checks.
 
 Thermal values retain 90 C BIG and MID passive trips, 95 C LITTLE passive
 trip, and 115 C hot and critical trips. The CPU guard must keep the tested

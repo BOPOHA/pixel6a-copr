@@ -17,6 +17,11 @@ assert int.from_bytes((clock/'#clock-cells').read_bytes(),'big')==1
 ic=r/'soc@0/interrupt-controller@10400000'
 gic=int.from_bytes((ic/'phandle').read_bytes(),'big')
 assert int.from_bytes((ic/'#interrupt-cells').read_bytes(),'big')==4
+for label, path in (('gic', '/soc@0/interrupt-controller@10400000'),
+                    ('acpm_ipc', '/firmware/power-management')):
+    assert (r/'__symbols__'/label).read_bytes().rstrip(b'\0').decode() == path
+gic = '&gic'
+phandle = '&acpm_ipc'
 print(f'''// SPDX-License-Identifier: GPL-2.0-only OR MIT
 /dts-v1/;
 /plugin/;

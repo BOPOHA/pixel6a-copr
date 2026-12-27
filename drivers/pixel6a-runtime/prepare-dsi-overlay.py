@@ -22,7 +22,16 @@ def phandle(path):
     node = root / path.lstrip('/')
     result = int.from_bytes((node / 'phandle').read_bytes(), 'big')
     assert 0 < result < 0xffffffff
-    return result
+    labels = {'/soc@0/interrupt-controller@10400000': 'gic',
+              '/soc@0/pinctrl@10c40000/gpp24-gpio-bank': 'gpp24',
+              '/soc@0/clock-controller@1c000000': 'cmu_dpu',
+              '/soc@0/system-controller@17460000': 'pmu_system_controller',
+              '/soc@0/pinctrl@10840000/disp-te-pri-on-pins': 'disp_te_pri_on',
+              '/soc@0/pinctrl@10840000/disp-te-pri-off-pins': 'disp_te_pri_off',
+              '/firmware/power-management/pmic-1/regulators/ldo22m': 's2mpg10_ldo22m'}
+    label = labels[path]
+    assert (root / '__symbols__' / label).read_bytes().rstrip(b'\0').decode() == path
+    return '&' + label
 
 
 gpio_path = (root / '__symbols__/gpp24').read_bytes().rstrip(b'\0').decode()
@@ -36,8 +45,9 @@ assert (root / vci_path.lstrip('/') / 'regulator-name').read_bytes() == b'vci_di
 for name in ('regulator-min-microvolt', 'regulator-max-microvolt'):
     assert int.from_bytes((root / vci_path.lstrip('/') / name).read_bytes(), 'big') == 3025000
 vci = phandle(vci_path)
-pmu = int.from_bytes((root / 'soc@0/phy@14704000/samsung,pmu-syscon').read_bytes(), 'big')
-assert pmu == phandle('/soc@0/system-controller@17460000')
+pmu_path = '/soc@0/system-controller@17460000'
+assert (root / 'soc@0/phy@14704000/samsung,pmu-syscon').read_bytes()[:4] == (root / pmu_path.lstrip('/') / 'phandle').read_bytes()
+pmu = phandle(pmu_path)
 te_paths = tuple('/soc@0/pinctrl@10840000/disp-te-pri-' + state + '-pins'
                  for state in ('on', 'off'))
 for path, function in zip(te_paths, (15, 0)):

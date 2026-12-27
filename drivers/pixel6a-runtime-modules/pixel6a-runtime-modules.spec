@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime-modules
 Version:        1.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Checked Bluejay hardware nodes for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -101,5 +101,8 @@ PYTHON
 %{_datadir}/pixel6a/runtime/
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-2
+- Resolve display and GPU references through Device Tree symbols.
+
 * Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-1
 - Use stable package names and the exact kernel ABI.
