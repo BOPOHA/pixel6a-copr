@@ -6,7 +6,7 @@
 
 Name:           pixel6a-aoc
 Version:        7.3.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Authenticated AOC and ALSA transport for Pixel 6a
 License:        GPL-2.0-only
 URL:            https://android.googlesource.com/kernel/google-modules/aoc/
@@ -15,6 +15,7 @@ Patch72:        0072-aoc-import-google-transport.patch
 Patch73:        0073-aoc-import-pixel6-linux73-port.patch
 Patch74:        0074-aoc-require-authenticated-bluejay-ram-tests.patch
 Patch109:       0109-aoc-mask-early-suspend-wake-channels.patch
+Patch110:       0110-aoc-add-native-call-volume-controls.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  pixel6a-gsa-devel-uname-r = %{kver}
@@ -78,5 +79,8 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-aoc/
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-2
+- Add call receive volume controls for the direct telephony mixer.
+
 * Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-1
 - Use stable package names and the exact kernel ABI.
