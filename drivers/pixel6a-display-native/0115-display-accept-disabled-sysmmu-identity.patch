@@ -1,0 +1,22 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] display: Accept disabled SysMMU identity mode
+
+With no translation client, the driver leaves hardware unchanged.
+CTRL can remain zero from the bootloader. Accept this value only
+when the DPU VERSION register confirms that the block is reachable.
+Keep warnings for translation clients and unreachable hardware.
+
+--- a/drivers/gpu/drm/pixel6a-native/drivers/iommu/samsung-iommu.c
++++ b/drivers/gpu/drm/pixel6a-native/drivers/iommu/samsung-iommu.c
+@@ -1600,6 +1600,11 @@
+ 	drvdata->n_ctrl_abweichend++;
+ 	drvdata->ctrl_abweichend = ctrl;
+ 
++	/* Disabled identity mode can keep the bootloader CTRL value zero. */
++	if (!drvdata->attached_count[0] && !ctrl &&
++	    readl_relaxed(drvdata->sfrbase + REG_MMU_VERSION) == MMU_VERSION_DPU)
++		return false;
++
+ 	if (drvdata->attached_count[0] > 0 &&
+ 	    ctrl == (MMU_CTRL_RESET | CTRL_MMU_ENABLE))
+ 		return false;

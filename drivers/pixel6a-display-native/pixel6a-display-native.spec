@@ -7,11 +7,12 @@
 
 Name:           pixel6a-display-native
 Version:        7.3.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Native GS101 display modules for Pixel 6a stable kernel
 License:        GPL-2.0-only
 URL:            https://github.com/Rocho-EL-Locho/linux-gs101
 Source0:        https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-%{upstream_version}.tar.xz
+Source1:        test-sysmmu-state.py
 Patch0:         0097-display-import-native-reference.patch
 Patch1:         0098-display-adapt-bluejay-linux.patch
 Patch2:         0099-display-import-bluejay-panel.patch
@@ -21,6 +22,7 @@ Patch5:         0102-display-set-iommu-module-owner.patch
 Patch6:         0103-display-use-opaque-primary-plane.patch
 Patch7:         0106-display-send-sleep-before-host-stop.patch
 Patch8:         0107-display-delay-te-until-frame.patch
+Patch9:         0115-display-accept-disabled-sysmmu-identity.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  clang
@@ -28,6 +30,7 @@ BuildRequires:  llvm
 BuildRequires:  lld
 BuildRequires:  make
 BuildRequires:  kmod
+BuildRequires:  python3
 Requires:       kernel-pixel6a-uname-r = %{kver}
 Requires:       kmod
 Provides:       pixel6a-display-native-uname-r = %{kver}
@@ -60,6 +63,7 @@ make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 \
 find %{buildroot} -name modules.order -o -name modules.builtin | xargs -r rm -f
 
 %check
+python3 %{SOURCE1} %{driver_dir}/drivers/iommu/samsung-iommu.c
 for name in gs101-drm pixel6a-sysmmu pixel6a-bluejay-panel; do
     test "$(modinfo -F vermagic %{driver_dir}/$name.ko | cut -d ' ' -f 1)" = '%{kver}'
     test "$(modinfo -F license %{driver_dir}/$name.ko)" = GPL
@@ -79,5 +83,9 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-display-native/
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-2
+- Accept disabled SysMMU identity mode when hardware access passes.
+- Keep warnings for translation clients and inaccessible hardware.
+
 * Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-1
 - Use stable package names and the exact kernel ABI.
