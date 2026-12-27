@@ -1,0 +1,105 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: MIT
+"""Test modem sleep, timeout restoration, and a late wake request."""
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+
+source = Path('cpif/modem_ctrl_s5100.c').read_text()
+functions = []
+for name in ('suspend_noirq_cp', 'suspend_cp', 'resume_cp'):
+    match = re.search(r'static int ' + name + r'\(struct modem_ctl \*mc\)\n\{.*?\n\}',
+                      source, re.S)
+    if match is None:
+        raise SystemExit('The modem sleep function is missing.')
+    functions.append(match[0])
+program = r'''
+#include <assert.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <errno.h>
+#define IS_ENABLED(option) 0
+#define READ_ONCE(value) (value)
+#define msecs_to_jiffies(value) (value)
+#define time_before(a, b) ((long)((a) - (b)) < 0)
+#define spin_lock_irqsave(lock, flags) do { (void)(lock); (flags) = 0; } while (0)
+#define spin_unlock_irqrestore(lock, flags) do { (void)(lock); (void)(flags); } while (0)
+#define mif_info(...) ((void)0)
+enum { CP_GPIO_CP2AP_WAKEUP, CP_GPIO_AP2CP_AP_ACTIVE };
+struct gpio { int value; };
+struct modem_ctl {
+    bool online;
+    bool pcie_powered_on;
+    bool pcie_pm_suspended;
+    int pcie_pm_lock;
+    struct gpio cp_gpio[2];
+};
+static unsigned long jiffies;
+static struct modem_ctl *worker;
+static bool busy;
+static unsigned int waits, clock_updates, affinity_updates;
+static bool cp_online(struct modem_ctl *mc) { return mc->online; }
+static int mif_gpio_get_value(struct gpio *gpio, bool log)
+{ (void)log; return gpio->value; }
+static void mif_gpio_set_value(struct gpio *gpio, int value, int delay)
+{ (void)delay; gpio->value = value; }
+static void modem_ctrl_set_kerneltime(struct modem_ctl *mc)
+{ (void)mc; clock_updates++; }
+static void s5100_set_pcie_irq_affinity(struct modem_ctl *mc)
+{ (void)mc; affinity_updates++; }
+static void usleep_range(unsigned int low, unsigned int high)
+{
+    assert(low == 1000 && high == 2000);
+    assert(!worker->pcie_pm_suspended);
+    assert(worker->cp_gpio[CP_GPIO_AP2CP_AP_ACTIVE].value == 0);
+    waits++;
+    jiffies += 200;
+    if (!busy) {
+        worker->cp_gpio[CP_GPIO_CP2AP_WAKEUP].value = 0;
+        worker->pcie_powered_on = false;
+    }
+}
+''' + '\n'.join(functions) + r'''
+int main(void)
+{
+    struct modem_ctl mc = { .online = true, .pcie_powered_on = true,
+        .cp_gpio = {{1}, {1}} };
+    worker = &mc;
+    assert(suspend_cp(&mc) == 0);
+    assert(waits == 1 && clock_updates == 1);
+    assert(mc.pcie_pm_suspended && !mc.pcie_powered_on);
+    assert(suspend_noirq_cp(&mc) == 0);
+    mc.cp_gpio[CP_GPIO_CP2AP_WAKEUP].value = 1;
+    assert(suspend_noirq_cp(&mc) == -EBUSY);
+    assert(resume_cp(&mc) == 0);
+    assert(mc.cp_gpio[CP_GPIO_AP2CP_AP_ACTIVE].value == 1);
+    assert(affinity_updates == 1 && clock_updates == 2);
+
+    mc = (struct modem_ctl){ .online = true, .pcie_powered_on = true,
+        .cp_gpio = {{1}, {1}} };
+    waits = 0;
+    jiffies = 0;
+    busy = true;
+    assert(suspend_cp(&mc) == -EBUSY);
+    assert(waits == 5 && jiffies == 1000);
+    assert(!mc.pcie_pm_suspended && mc.pcie_powered_on);
+    assert(mc.cp_gpio[CP_GPIO_CP2AP_WAKEUP].value == 1);
+    assert(mc.cp_gpio[CP_GPIO_AP2CP_AP_ACTIVE].value == 1);
+
+    mc = (struct modem_ctl){ .cp_gpio = {{1}, {1}} };
+    waits = 0;
+    assert(suspend_cp(&mc) == 0 && suspend_noirq_cp(&mc) == 0);
+    assert(waits == 0 && !mc.pcie_pm_suspended);
+    assert(mc.cp_gpio[CP_GPIO_AP2CP_AP_ACTIVE].value == 1);
+    assert(suspend_cp(NULL) == 0 && suspend_noirq_cp(NULL) == 0);
+    return 0;
+}
+'''
+with tempfile.TemporaryDirectory() as temporary:
+    binary = str(Path(temporary) / 'sleep')
+    subprocess.run(['clang', '-std=c11', '-Wall', '-Wextra', '-Werror',
+                    '-UNDEBUG', '-x', 'c', '-', '-o', binary],
+                   input=program, text=True, check=True)
+    subprocess.run([binary], check=True)
+print('Modem sleep and wake request tests passed.')

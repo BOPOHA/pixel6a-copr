@@ -1,0 +1,141 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] modem: Complete the sleep handshake before noirq suspend
+
+The early PM notifier defers modem wake work before user tasks and
+normal device callbacks stop. The AP-active signal changes only in
+noirq suspend. This can leave link work pending during system sleep.
+
+Change AP-active in normal device suspend. Allow the existing worker
+to release the PCIe link before marking the modem suspended. Use a
+bounded wait and restore AP-active if the modem stays busy. Keep a
+final noirq check for a new request. Resume restores the active signal
+and processes deferred wake work through the existing PM notifier.
+
+--- a/modem_ctrl_s5100.c
++++ b/modem_ctrl_s5100.c
+@@ -1907,30 +1907,55 @@
+ 
+ #endif
+ 
++static int suspend_noirq_cp(struct modem_ctl *mc)
++{
++	if (!mc || !cp_online(mc))
++		return 0;
++
++#if IS_ENABLED(CONFIG_CPIF_AP_SUSPEND_DURING_VOICE_CALL)
++	if (mc->pcie_voice_call_on)
++		return 0;
++#endif
++
++	if (mif_gpio_get_value(&mc->cp_gpio[CP_GPIO_CP2AP_WAKEUP], false)) {
++		mif_info("The modem requested wake before system sleep.\n");
++		return -EBUSY;
++	}
++	return 0;
++}
++
+ static int suspend_cp(struct modem_ctl *mc)
+ {
+-	if (!mc)
++	unsigned long timeout, flags;
++
++	if (!mc || !cp_online(mc))
+ 		return 0;
+-
+-	do {
+-#if IS_ENABLED(CONFIG_CPIF_AP_SUSPEND_DURING_VOICE_CALL)
+-		if (mc->pcie_voice_call_on)
+-			break;
+-#endif
+-
+-		if (mif_gpio_get_value(&mc->cp_gpio[CP_GPIO_CP2AP_WAKEUP], true) == 1) {
+-			mif_err("abort suspend\n");
+-			return -EBUSY;
+-		}
+-	} while (0);
+ 
+ #if !IS_ENABLED(CONFIG_CP_LCD_NOTIFIER)
+ 	modem_ctrl_set_kerneltime(mc);
+ 	mif_gpio_set_value(&mc->cp_gpio[CP_GPIO_AP2CP_AP_ACTIVE], 0, 0);
+-	mif_gpio_get_value(&mc->cp_gpio[CP_GPIO_AP2CP_AP_ACTIVE], true);
+-#endif
+-
+-	return 0;
++#endif
++
++	/* Let the wake worker finish before deferring new modem requests. */
++	timeout = jiffies + msecs_to_jiffies(1000);
++	do {
++		spin_lock_irqsave(&mc->pcie_pm_lock, flags);
++		if (!mif_gpio_get_value(&mc->cp_gpio[CP_GPIO_CP2AP_WAKEUP], false) &&
++		    !READ_ONCE(mc->pcie_powered_on)) {
++			mc->pcie_pm_suspended = true;
++			spin_unlock_irqrestore(&mc->pcie_pm_lock, flags);
++			mif_info("The modem sleep handshake completed.\n");
++			return 0;
++		}
++		spin_unlock_irqrestore(&mc->pcie_pm_lock, flags);
++		usleep_range(1000, 2000);
++	} while (time_before(jiffies, timeout));
++
++#if !IS_ENABLED(CONFIG_CP_LCD_NOTIFIER)
++	mif_gpio_set_value(&mc->cp_gpio[CP_GPIO_AP2CP_AP_ACTIVE], 1, 0);
++#endif
++	mif_info("The modem is busy. Keep the pending wake request.\n");
++	return -EBUSY;
+ }
+ 
+ static int resume_cp(struct modem_ctl *mc)
+@@ -1977,9 +2002,7 @@
+ 	case PM_SUSPEND_PREPARE:
+ 		mif_info("Suspend prepare\n");
+ 
+-		spin_lock_irqsave(&mc->pcie_pm_lock, flags);
+-		mc->pcie_pm_suspended = true;
+-		spin_unlock_irqrestore(&mc->pcie_pm_lock, flags);
++		/* Normal device suspend completes the modem sleep handshake. */
+ 		break;
+ 	case PM_POST_SUSPEND:
+ 		mif_info("Resume done\n");
+@@ -2038,6 +2061,7 @@
+ 	mc->ops.trigger_cp_crash = trigger_cp_crash;
+ 
+ 	mc->ops.suspend = suspend_cp;
++	mc->ops.suspend_noirq = suspend_noirq_cp;
+ 	mc->ops.resume = resume_cp;
+ }
+ 
+--- a/modem_main.c
++++ b/modem_main.c
+@@ -969,8 +969,20 @@
+ 	return 0;
+ }
+ 
++static int modem_suspend_noirq(struct device *dev)
++{
++	struct modem_ctl *mc = dev_get_drvdata(dev);
++
++	if (mc->ops.suspend_noirq)
++		return mc->ops.suspend_noirq(mc);
++	return 0;
++}
++
+ static const struct dev_pm_ops cpif_pm_ops = {
+-	SET_NOIRQ_SYSTEM_SLEEP_PM_OPS(modem_suspend, modem_resume)
++	SET_SYSTEM_SLEEP_PM_OPS(modem_suspend, modem_resume)
++	.suspend_noirq = modem_suspend_noirq,
++	.freeze_noirq = modem_suspend_noirq,
++	.poweroff_noirq = modem_suspend_noirq,
+ };
+ 
+ static struct platform_driver cpif_driver = {
+--- a/modem_prj.h
++++ b/modem_prj.h
+@@ -554,6 +554,7 @@
+ 	int (*start_dump_boot)(struct modem_ctl *mc);
+ 
+ 	int (*suspend)(struct modem_ctl *mc);
++	int (*suspend_noirq)(struct modem_ctl *mc);
+ 	int (*resume)(struct modem_ctl *mc);
+ };
+ 

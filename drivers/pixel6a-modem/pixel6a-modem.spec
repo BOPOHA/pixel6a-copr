@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-modem
 Version:        7.3.0
-Release:        10%{?dist}
+Release:        11%{?dist}
 Summary:        Manual Pixel 6a modem boot and CP interface tests
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -29,6 +29,8 @@ Source18:       modem-test.py
 Source19:       0111-modem-match-native-pci-endpoint.patch
 Source20:       cpif-channel-test.py
 Source21:       0112-modem-enable-packet-queues.patch
+Source22:       0113-modem-complete-sleep-handshake-before-noirq.patch
+Source23:       cpif-pm-test.py
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  pixel6a-wifi-vendor-devel >= 7.3.0-3
@@ -61,6 +63,7 @@ tar -xf %{SOURCE7} -C cpif
 patch --batch -d cpif -p1 -i %{SOURCE8}
 patch --batch -d cpif -p1 -i %{SOURCE19}
 patch --batch -d cpif -p1 -i %{SOURCE21}
+patch --batch -d cpif -p1 -i %{SOURCE22}
 
 %build
 %make_build -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 W=1 M="$PWD" modules
@@ -98,6 +101,7 @@ done
 python3 -m py_compile %{SOURCE13} %{SOURCE16} %{SOURCE17}
 python3 %{SOURCE18}
 python3 %{SOURCE20}
+python3 %{SOURCE23}
 clang -std=c11 -O2 -UNDEBUG -Wall -Wextra -Werror sit-frame-test.c -o sit-frame-test
 ./sit-frame-test
 
@@ -118,6 +122,11 @@ clang -std=c11 -O2 -UNDEBUG -Wall -Wextra -Werror sit-frame-test.c -o sit-frame-
 %{_datadir}/pixel6a/modem/
 
 %changelog
+* Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-11
+- Complete the modem sleep handshake in normal device suspend.
+- Keep the final noirq wake check and restore active state on timeout.
+- Test sleep completion, busy restoration, and a late wake request.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-10
 - Build the native modem upload and download packet queues.
 - Use the Linux 7.3 dummy network device API.
