@@ -4,11 +4,13 @@
 %global test_prefix %{_libexecdir}/pixel6a/modem-tools
 Name:           pixel6a-modem-tools
 Version:        1.25.95
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Manual Samsung SIT modem control tools
 License:        GPL-2.0-or-later AND LGPL-2.1-or-later
 URL:            https://github.com/akita-hwe/ModemManager
 Source0:        https://github.com/akita-hwe/ModemManager/archive/%{commit}.tar.gz
+Source1:        test-sit-metadata.py
+Patch0:         0001-sit-trace-receive-metadata.patch
 BuildRequires:  gcc
 BuildRequires:  meson
 BuildRequires:  ninja-build
@@ -54,6 +56,7 @@ It contains no modem firmware or subscriber data.
 %meson_install
 
 %check
+python3 %{SOURCE1}
 %meson_test
 
 %files
@@ -61,5 +64,8 @@ It contains no modem firmware or subscriber data.
 %{test_prefix}/
 
 %changelog
+* Mon Dec 28 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.25.95-2
+- Add an optional SIT receive metadata trace for sleep tests.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.25.95-1
 - Build the public Samsung SIT tools for manual modem tests.

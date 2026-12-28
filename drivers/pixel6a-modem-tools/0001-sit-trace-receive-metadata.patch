@@ -1,0 +1,60 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] sit: Add optional receive metadata for sleep tests
+
+Repeated system sleep ends with a real modem wake GPIO request.
+Keep the current SIT reader and record validated receive headers.
+Enable the trace only with MM_SIT_TRACE_METADATA=1. Record boottime,
+message type, message ID, and transaction token. Include late responses.
+Keep payloads and subscriber data out of the trace. Leave the current
+receive, response matching, and sleep policy unchanged.
+
+--- a/src/plugins/samsung-sit/mm-port-serial-sit.c
++++ b/src/plugins/samsung-sit/mm-port-serial-sit.c
+@@ -1,5 +1,7 @@
+ /* SPDX-License-Identifier: GPL-2.0-or-later */
+ /* Copyright (C) 2026 The ModemManager authors */
++
++#include <time.h>
+ 
+ #include "mm-log-object.h"
+ #include "mm-port-serial-sit.h"
+@@ -48,10 +50,31 @@
+ }
+ 
+ static void
++trace_receive_metadata (MMPortSerialSit    *self,
++                        const gchar        *prefix,
++                        const MMSitMessage *message)
++{
++    struct timespec now;
++
++    /* Record validated receive headers only when the test is enabled. */
++    if (g_strcmp0 (g_getenv ("MM_SIT_TRACE_METADATA"), "1") != 0 ||
++        !g_str_has_prefix (prefix, "<--") ||
++        clock_gettime (CLOCK_BOOTTIME, &now) < 0)
++        return;
++
++    mm_obj_msg (self, "SIT receive metadata: boottime_ns=%" G_GUINT64_FORMAT
++                " type=%u id=0x%04x token=0x%04x",
++                (guint64) now.tv_sec * G_GUINT64_CONSTANT (1000000000) + now.tv_nsec,
++                (guint) message->type, (guint) message->id, (guint) message->token);
++}
++
++static void
+ log_message (MMPortSerialSit    *self,
+              const gchar        *prefix,
+              const MMSitMessage *message)
+ {
++    trace_receive_metadata (self, prefix, message);
++
+     if (message->has_status)
+         mm_obj_dbg (self, "%s %s (0x%04x), token 0x%04x, length %u, status %u",
+                     prefix,
+@@ -129,6 +152,7 @@
+ 
+             waiting_for = (guint16) GPOINTER_TO_UINT (g_queue_peek_head (self->priv->pending_tokens));
+             if (message->token != waiting_for) {
++                trace_receive_metadata (self, "<-- late response", message);
+                 mm_obj_dbg (self, "<-- late response %s (0x%04x), token 0x%04x: dropped, waiting for token 0x%04x",
+                             mm_sit_message_id_get_string (message->id), message->id,
+                             message->token, waiting_for);

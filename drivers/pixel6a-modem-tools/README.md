@@ -14,3 +14,21 @@ Keep one owner for each SIT port. Two readers can lose responses.
 
 Firmware, factory calibration, carrier files, and subscriber records
 remain on the phone. Do not include these files in Git or COPR.
+
+
+## Sleep wake trace
+
+Release 2 adds an optional receive metadata trace to the existing SIT
+reader. Set `MM_SIT_TRACE_METADATA=1` in the ModemManager service environment
+for a watched sleep test. The trace is disabled by default.
+
+The INFO records contain boot time in nanoseconds, message type, message ID,
+and transaction token. They include validated late responses. Payloads,
+subscriber records, phone numbers, and card data are not included.
+Receive handling, response matching, and the sleep policy stay unchanged.
+Do not enable global DEBUG for this test. Keep one SIT reader per port.
+Remove the temporary service environment setting after the test.
+
+The local helper checks confirm the default, transmit, and clock-error
+paths produce no trace. Response, indication, and late-response checks
+confirm that only the selected header fields are recorded.
