@@ -688,3 +688,12 @@ Wi-Fi client operation and these repeated resume tests pass. Sleep power
 use remains unmeasured. Keep automatic suspend disabled.
 The installed boot image must use the same kernel as root before slot
 confirmation.
+
+Signed [COPR build 11607007](https://copr.fedorainfracloud.org/coprs/build/11607007)
+passed all 58 runtime package tests. Host and phone signature checks and
+installation passed. A normal reboot selected D0 `Y` from runtime 1.0-30
+without a manual write. RPM verification passed. Both SSH paths, Wi-Fi
+association, small LAN gateway tests, modem registration, Phosh, and
+protection services passed. The CPU guard had no restart. No startup job
+or failed system service remained. Test tracing was removed before reboot.
+The builder requires runtime 1.0-30 for new userdata images.
