@@ -25,7 +25,9 @@ program = r'''
 #define time_before(a, b) ((long)((a) - (b)) < 0)
 #define spin_lock_irqsave(lock, flags) do { (void)(lock); (flags) = 0; } while (0)
 #define spin_unlock_irqrestore(lock, flags) do { (void)(lock); (void)(flags); } while (0)
-#define mif_info(...) ((void)0)
+#define jiffies_to_msecs(value) ((unsigned int)(value))
+typedef unsigned long long u64;
+static void mif_info(const char *format, ...) { (void)format; }
 struct work_struct { int busy; };
 static int mutex_trylock(int *lock) { if (*lock) return 0; *lock=1; return 1; }
 static void mutex_unlock(int *lock) { assert(*lock==1); *lock=0; }
@@ -43,6 +45,7 @@ struct modem_ctl {
     struct gpio cp_gpio[3];
 };
 static unsigned long jiffies;
+static u64 ktime_get_boottime_ns(void) { return (u64)jiffies * 1000000; }
 static struct modem_ctl *worker;
 static bool busy, delayed_poweroff, late_request;
 static unsigned int waits, clock_updates, affinity_updates;

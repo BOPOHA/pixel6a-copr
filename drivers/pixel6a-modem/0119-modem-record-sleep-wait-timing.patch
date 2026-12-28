@@ -1,0 +1,56 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] modem: Record the completed sleep wait interval
+
+The phone log shows a shorter interval than the stable jiffies wait.
+Record jiffies and boottime at entry and completion. Keep the GPIO,
+worker, lock, timeout, and wake IRQ behavior unchanged.
+
+--- a/modem_ctrl_s5100.c
++++ b/modem_ctrl_s5100.c
+@@ -1929,11 +1929,15 @@
+ 
+ static int suspend_cp(struct modem_ctl *mc)
+ {
+-	unsigned long timeout, idle_since, flags;
++	unsigned long timeout, idle_since, flags, start_jiffies, end_jiffies;
++	u64 start_ns, end_ns;
+ 	bool ready;
+ 
+ 	if (!mc || !cp_online(mc))
+ 		return 0;
++
++	start_jiffies = jiffies;
++	start_ns = ktime_get_boottime_ns();
+ 
+ #if !IS_ENABLED(CONFIG_CP_LCD_NOTIFIER)
+ 	modem_ctrl_set_kerneltime(mc);
+@@ -1958,8 +1962,16 @@
+ 				if (!time_before(jiffies,
+ 						idle_since + msecs_to_jiffies(30))) {
+ 					mc->pcie_pm_suspended = true;
++					end_jiffies = jiffies;
++					end_ns = ktime_get_boottime_ns();
+ 					spin_unlock_irqrestore(&mc->pcie_pm_lock, flags);
+ 					mutex_unlock(&mc->pcie_onoff_lock);
++					mif_info("Sleep timing: start_jiffies=%lu end_jiffies=%lu elapsed_ms=%u quiet_ticks=%lu start_ns=%llu end_ns=%llu reason=idle.\n",
++						start_jiffies, end_jiffies,
++						jiffies_to_msecs(end_jiffies - start_jiffies),
++						end_jiffies - idle_since,
++						(unsigned long long)start_ns,
++						(unsigned long long)end_ns);
+ 					mif_info("The modem sleep handshake completed.\n");
+ 					return 0;
+ 				}
+@@ -1976,6 +1988,12 @@
+ #if !IS_ENABLED(CONFIG_CP_LCD_NOTIFIER)
+ 	mif_gpio_set_value(&mc->cp_gpio[CP_GPIO_AP2CP_AP_ACTIVE], 1, 0);
+ #endif
++	end_jiffies = jiffies;
++	end_ns = ktime_get_boottime_ns();
++	mif_info("Sleep timing: start_jiffies=%lu end_jiffies=%lu elapsed_ms=%u start_ns=%llu end_ns=%llu reason=busy.\n",
++		start_jiffies, end_jiffies,
++		jiffies_to_msecs(end_jiffies - start_jiffies),
++		(unsigned long long)start_ns, (unsigned long long)end_ns);
+ 	mif_info("The modem is busy. Keep the pending wake request.\n");
+ 	return -EBUSY;
+ }

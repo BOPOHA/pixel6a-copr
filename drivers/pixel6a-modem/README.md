@@ -357,3 +357,16 @@ Wi-Fi, and kernel fault errors were zero. A ModemManager isolation test
 has not restored USB or Wi-Fi SSH. The user reported early screen wake.
 The kernel log and recovery result remain unconfirmed. Do not
 mark longer system sleep as ready.
+
+## Sleep timing diagnostics
+
+Release 17 records jiffies, elapsed milliseconds, and boottime when the
+sleep wait completes or returns busy. A successful wait also records the
+continuous idle tick count. The GPIO handshake, workers, locks, one-second
+deadline, and wake IRQ behavior stay unchanged. The records contain no
+message payload or subscriber data.
+
+The modem 16 binary contains the expected eight-tick quiet check at
+`HZ=250`. The earlier kernel log interval still appears shorter than that
+wait. The new records let the phone test compare the two time sources.
+Build, signature, and phone checks remain required.
