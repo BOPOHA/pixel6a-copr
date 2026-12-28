@@ -36,7 +36,7 @@ This package does not replace Fedora ModemManager or enable a service.
 It contains no modem firmware or subscriber data.
 
 %prep
-%autosetup -n ModemManager-%{commit}
+%autosetup -p1 -n ModemManager-%{commit}
 
 %build
 %meson --auto-features=disabled --prefix=%{test_prefix} --libdir=lib64 --libexecdir=libexec \
