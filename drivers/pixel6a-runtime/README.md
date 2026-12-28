@@ -451,3 +451,24 @@ suspend disabled until repeated error-free resume tests pass.
 
 The user confirmed that the desktop is visible after normal reboot.
 The physical desktop check passed for the persistent checkpoint.
+
+## CPU guard during sleep
+
+Release 29 adds `pixel6a-cpu-sleep.service` as a required sleep dependency.
+It freezes the CPU guard cgroup before `sleep.target` and thaws it after
+sleep. Systemd pauses the watchdog while the cgroup is frozen and resets
+it on thaw. The guard keeps its PID and active service state. Dependent
+modem services stay active. The awake five-second watchdog stays enabled.
+CPU frequency limits and kernel thermal control stay in place.
+
+The RPM owns the unit and a relative link in `sleep.target.requires`.
+Upgrades install the same dependency as fresh images. No preset change
+is needed. `ExecStopPost` also attempts thaw if unit startup fails.
+The unit does not enable automatic suspend or the Wi-Fi D0 test mode.
+
+Two seven-second awake checks passed. Cycles 28 and 29 kept the CPU guard
+PID and restart count unchanged. Cycle 29 completed about 5.6 seconds
+between kernel sleep entry and exit. This exceeds the old watchdog
+interval. All modem services stayed active. No watchdog abort occurred.
+The modem still woke early. Long system sleep validation remains open.
+Release 29 requires the GEMS temperature response fix from daemon release 3.

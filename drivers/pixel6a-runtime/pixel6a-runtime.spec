@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 # Maintainer: Anatolii Vorona <vorona.tolik@gmail.com>
 %global debug_package %{nil}
-%global runtime_units pixel6a-vibration-setup.service pixel6a-modem-setup.service pixel6a-cp-files.service pixel6a-cp-boot.service pixel6a-boot-success.service pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-gnss-check.service pixel6a-rtc-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
+%global runtime_units pixel6a-vibration-setup.service pixel6a-modem-setup.service pixel6a-cp-files.service pixel6a-cp-boot.service pixel6a-boot-success.service pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-sleep.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-gnss-check.service pixel6a-rtc-setup.service pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        28%{?dist}
+Release:        29%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -106,6 +106,7 @@ Source93:       71-pixel6a-vibration.rules
 Source94:       google,gs101-bluejay.json
 Source95:       phoc.ini
 Source96:       50-pixel6a-hardware
+Source97:       pixel6a-cpu-sleep.service
 BuildRequires:  python3
 BuildRequires:  bash
 BuildRequires:  systemd-rpm-macros
@@ -130,7 +131,7 @@ Requires(posttrans): coreutils
 Requires(postun): dconf
 Requires:       procps-ng
 Requires:       python3
-Requires:       systemd
+Requires:       systemd >= 262
 Requires:       util-linux
 Requires:       alsa-utils
 Requires:       alsa-lib
@@ -161,7 +162,7 @@ Requires:       pixel6a-nfc >= 7.3.0-1
 Requires:       pixel6a-gnss >= 7.3.0-5
 Requires:       kernel-pixel6a >= 7.3.0-16
 Requires:       pixel6a-modem >= 7.3.0-17
-Requires:       pixel6a-modem-daemon >= 0.1.0-1
+Requires:       pixel6a-modem-daemon >= 0.1.0-3
 Requires:       pixel6a-modem-tools >= 1.25.95-1
 Requires:       libsamsung-sit >= 0.1.0-3
 Requires:       ModemManager
@@ -238,6 +239,9 @@ install -D -m 0644 pixel6a-camera-gpio-setup.service "%{buildroot}%{_unitdir}/pi
 install -D -m 0644 pixel6a-charge-policy.service "%{buildroot}%{_unitdir}/pixel6a-charge-policy.service"
 install -D -m 0644 pixel6a-charge-policy.timer "%{buildroot}%{_unitdir}/pixel6a-charge-policy.timer"
 install -D -m 0644 pixel6a-cpu-guard.service "%{buildroot}%{_unitdir}/pixel6a-cpu-guard.service"
+install -D -m 0644 pixel6a-cpu-sleep.service "%{buildroot}%{_unitdir}/pixel6a-cpu-sleep.service"
+install -d "%{buildroot}%{_unitdir}/sleep.target.requires"
+ln -s ../pixel6a-cpu-sleep.service "%{buildroot}%{_unitdir}/sleep.target.requires/pixel6a-cpu-sleep.service"
 install -D -m 0644 pixel6a-cpu-setup.service "%{buildroot}%{_unitdir}/pixel6a-cpu-setup.service"
 install -D -m 0644 pixel6a-display-setup.service "%{buildroot}%{_unitdir}/pixel6a-display-setup.service"
 install -D -m 0644 pixel6a-display-wake.service "%{buildroot}%{_unitdir}/pixel6a-display-wake.service"
@@ -368,6 +372,9 @@ python3 test-call-audio.py
 %{_unitdir}/pixel6a-charge-policy.service
 %{_unitdir}/pixel6a-charge-policy.timer
 %{_unitdir}/pixel6a-cpu-guard.service
+%{_unitdir}/pixel6a-cpu-sleep.service
+%dir %{_unitdir}/sleep.target.requires
+%{_unitdir}/sleep.target.requires/pixel6a-cpu-sleep.service
 %{_unitdir}/pixel6a-cpu-setup.service
 %{_unitdir}/pixel6a-display-setup.service
 %{_unitdir}/pixel6a-display-wake.service
@@ -398,6 +405,11 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Mon Dec 28 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-29
+- Freeze the CPU guard cgroup during sleep and thaw it after wake.
+- Keep its watchdog and dependent modem services active while awake.
+- Require the GEMS temperature response fix.
+
 * Mon Dec 28 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-28
 - Require the tested UFS and modem sleep packages.
 

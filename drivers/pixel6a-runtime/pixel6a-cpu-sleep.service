@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Freeze the Pixel 6a CPU guard during sleep
+ConditionKernelVersion=7.3.0-pixel6a.fc45.aarch64
+ConditionPathExists=/.pixel6a-fedora-root
+Requires=pixel6a-cpu-guard.service
+After=pixel6a-cpu-guard.service
+Before=sleep.target
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/systemctl freeze pixel6a-cpu-guard.service
+ExecStopPost=/usr/bin/systemctl thaw pixel6a-cpu-guard.service
