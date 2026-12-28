@@ -176,8 +176,8 @@ the parameter changes. Deep sleep and normal PCI power control stay unchanged.
 The callback tests cover the default mode, deep sleep, non-GS101 systems,
 an endpoint already in D3, a failed state save, independent devices, a
 parameter change before resume, and five repeated retained-D0 cycles.
-Device validation of the optional mode remains open. Do not enable it
-in the runtime package until the device tests pass.
+The initial device validation was pending. The completed long tests
+are recorded below.
 
 Signed [COPR build 11606589](https://copr.fedorainfracloud.org/coprs/build/11606589)
 passed both callback test groups. The host and phone verified the RPM
@@ -191,9 +191,25 @@ clock was corrected from the trusted build host. The corrected time was
 saved in the existing `/usr/lib/clock-epoch` file. A second normal reboot
 passed automatic Wi-Fi, modem, audio, and protection startup. No system
 units failed. Registration and three small LAN gateway packets passed.
-The optional D0 mode remains disabled. Its watched device test is next.
+D0 mode was disabled at that checkpoint. The later watched tests are
+recorded below.
 
 The runtime package currently updates the clock floor on its own upgrade.
 A module-only upgrade can need a newer clock floor. A common runtime
 transaction trigger for module upgrades is a separate maintenance task.
 Keep RPM signature verification active.
+
+
+## Repeated long resume tests
+
+Release 9 D0 mode passed three watched cycles with kernel 16, modem 17,
+runtime 29, and modem daemon 3. Kernel intervals were 85.5, 301.2, and
+307.7 seconds. The screen stayed off until Power. Both SSH connections,
+association, and three small LAN gateway packets passed after each wake.
+No firmware trap, command timeout, storage fault, PCI power error, or
+kernel fault occurred. The CPU guard did not restart.
+
+Runtime release 30 selects `s2idle_keep_d0=Y` after loading the module.
+The module default remains disabled for use outside that runtime.
+Client operation and the listed resume tests pass. Sleep power use,
+access point mode, and long Bluetooth coexistence remain untested.

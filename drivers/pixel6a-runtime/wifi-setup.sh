@@ -28,6 +28,7 @@ if test ! -d /sys/module/bcmdhd4389; then
         nvram_path=updates/brcm/brcmfmac4389c1-pcie.txt \
         clm_path=updates/brcm/brcmfmac4389c1-pcie.clm_blob dhd_intr=1
 fi
+printf 'Y\n' > /sys/module/bcmdhd4389/parameters/s2idle_keep_d0
 rfkill unblock wlan
 for attempt in $(seq 1 15); do
     test ! -e /sys/class/net/wlp1s0/phy80211 || break

@@ -222,7 +222,7 @@ and SMS have passed.
 | [pixel6a-aoc](drivers/pixel6a-aoc/README.md) | AOC firmware transport, service drivers, and the Bluejay ALSA card. | Partial. All 69 AOC services are present. Speaker audio, browser microphone input, Bluetooth headset media audio, and native call speech in both directions pass. Speaker and earpiece call volume pass. Headset microphone input and Bluetooth call routing remain untested. |
 | [pixel6a-amplifiers](drivers/pixel6a-amplifiers/README.md) | CS35L41 speaker drivers, protection DSP controls, and the Bluejay speaker node. | Device tested. Speaker playback, both factory calibration checks, and stock gain passed. Native call playback and capture endpoints pass speech in both directions. |
 | [pixel6a-battery](drivers/pixel6a-battery/README.md) | MAX77759 M5 gauge model setup and EEPROM learned state restore. | Partial. Protected gauge startup and battery percentage pass. The latest image reports 100 percent. Unplugged use, charge thresholds, and temperature limits need tests. |
-| [pixel6a-wifi-vendor](drivers/pixel6a-wifi-vendor/README.md) | BCM4389 Wi-Fi protocol driver and GS101 PCIe transport. | Partial. Startup, association, routing, and transfers pass. Release 9 D0 mode passed an 85-second sleep cycle with runtime 29 and the GEMS response fix. Desktop wake took 2.6 seconds. No Wi-Fi fault occurred. Repeat long cycles before making D0 mode persistent. Sleep power use remains open. |
+| [pixel6a-wifi-vendor](drivers/pixel6a-wifi-vendor/README.md) | BCM4389 Wi-Fi protocol driver and GS101 PCIe transport. | Client operation and repeated resume pass. Three D0 sleep cycles lasted 85.5, 301.2, and 307.7 seconds. No Wi-Fi fault occurred. Runtime 30 selects this setting. Sleep power use and other Wi-Fi modes remain untested. |
 | [pixel6a-bluetooth-input](drivers/pixel6a-bluetooth-input/README.md) | UHID support for Bluetooth mice and keyboards. Controller startup uses the kernel and runtime packages. | Partial. Bluetooth mouse input passes. Controller startup passes on the latest image. Keyboard input needs tests. Headset audio is provided through the audio and Bluetooth stack. |
 | [pixel6a-nfc](drivers/pixel6a-nfc/README.md) | ST21NFC direct NCI transport, mode setup, and idle handling. | Partial. Controller startup, target detection, and read-only ISO-DEP data reading pass. Two tests read a 40-byte card directory response with status `9000`. A repeat scan timed out with neard active. Find the cause and repeat removal, polling, and reading. NDEF and card emulation remain untested. PC/SC is not the driver interface. |
 | [pixel6a-display-native](drivers/pixel6a-display-native/README.md) | GS101 DRM, native DSI, Bluejay panel, and SysMMU drivers. | Partial. Native cold boot and display output pass on the latest image. Earlier brightness and screen wake tests pass. Repeat display wake during suspend tests. |
@@ -666,18 +666,25 @@ vibration startup remained active. All 69 AOC services were present. No
 system services failed. Native call controls restored 100 percent volume
 and closed cleanly. The known faulty AOC release 2 build was removed from COPR.
 
-## Long sleep check, 29 December 2026
+## Long sleep checks, 29 December 2026
 
-Kernel 16, modem 17, runtime 29, Wi-Fi 9, and modem daemon 3 passed an
-85.5-second sleep cycle. The test used optional Wi-Fi D0 mode. The GEMS
-temperature response fixed an unanswered request in the old daemon.
-There was no early modem wake. The CPU guard had no watchdog restart.
-Wi-Fi, UFS, PHY, PCI power, and kernel error counts were zero.
-The desktop returned in 2.6 seconds. Both SSH paths, modem registration,
-three small gateway packets, and protection checks passed.
+Kernel 16, modem 17, runtime 29, Wi-Fi 9, and modem daemon 3 passed three
+watched sleep cycles. Kernel entry-to-exit intervals were 85.5, 301.2,
+and 307.7 seconds. Each test used Wi-Fi D0 mode. The screen stayed off
+until Power. The first desktop return took 2.6 seconds. Both SSH paths,
+modem registration, three small LAN gateway packets, and protection
+checks passed after each wake.
 
-The GEMS response and CPU sleep unit are installed from signed RPMs.
-The runtime owns the sleep dependency. New userdata builds require
-runtime 1.0-29. D0 mode was restored to its disabled default after the test.
-Repeat two long cycles before making D0 mode persistent. Measure sleep
-power use after those tests. Keep automatic suspend disabled.
+There was no early modem wake. The CPU guard kept its process and had
+no watchdog restart. Wi-Fi firmware traps and command timeouts were zero.
+UFS, PHY, PCI power, and kernel error counts were zero. The GEMS response
+fix and CPU sleep unit came from signed RPMs. Temporary tracing was removed.
+
+Runtime 1.0-30 selects the tested Wi-Fi D0 setting in its existing startup
+script. It requires Wi-Fi 7.3.0-9 or later. The driver still completes the
+firmware D3 handshake and host-ready wake. No new service or kernel build
+is needed. New userdata builds must require runtime 1.0-30.
+Wi-Fi client operation and these repeated resume tests pass. Sleep power
+use remains unmeasured. Keep automatic suspend disabled.
+The installed boot image must use the same kernel as root before slot
+confirmation.

@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        29%{?dist}
+Release:        30%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -169,7 +169,7 @@ Requires:       ModemManager
 Requires:       pixel6a-vibration >= 7.3.0-9
 Requires:       pixel6a-rtc >= 7.3.0-2
 Requires:       pixel6a-battery >= 7.3.0-1
-Requires:       pixel6a-wifi-vendor >= 7.3.0-8
+Requires:       pixel6a-wifi-vendor >= 7.3.0-9
 
 %description
 Start the tested S5123 modem after private stock file preparation.
@@ -405,6 +405,10 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Tue Dec 29 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-30
+- Enable Wi-Fi D0 retention in the protected startup service.
+- Require the Wi-Fi module that provides this sleep setting.
+
 * Mon Dec 28 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-29
 - Freeze the CPU guard cgroup during sleep and thaw it after wake.
 - Keep its watchdog and dependent modem services active while awake.

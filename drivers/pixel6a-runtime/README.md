@@ -478,5 +478,22 @@ an 85.5-second sleep cycle with modem daemon 3 and Wi-Fi 9 D0 mode.
 The CPU guard kept its PID and had no watchdog restart. All modem services
 stayed active. There was no early modem wake. Wi-Fi, UFS, PHY, PCI power,
 and kernel error counts were zero. The desktop returned in 2.6 seconds.
-Normal Wi-Fi mode was restored. Repeat two long cycles before making D0
-mode persistent. Automatic suspend remains disabled.
+Normal Wi-Fi mode was restored after that test. The two later long
+cycles are recorded below. Automatic suspend remains disabled.
+
+
+## Wi-Fi resume setting
+
+Release 30 sets `s2idle_keep_d0=Y` in the existing `wifi-setup.sh` script,
+after the module load block. The same write covers a module that is
+already loaded. Startup uses `insmod`, so a `modprobe.d` setting alone
+would not apply. The RPM requires Wi-Fi release 9, which supplies this
+parameter. No new service, configuration file, or kernel module is added.
+
+Three watched cycles passed with this setting and the installed CPU sleep
+unit and GEMS response fix. Kernel intervals were 85.5, 301.2, and 307.7
+seconds. The screen stayed off until Power. Both SSH paths, modem
+registration, and small LAN gateway tests passed. The CPU guard did not
+restart. Wi-Fi traps, command timeouts, UFS, PHY, PCI power, and kernel
+error counts were zero. Sleep power use is unmeasured. Automatic suspend
+remains disabled.
