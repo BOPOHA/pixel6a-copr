@@ -14,3 +14,23 @@ Factory partitions stay read-only. Use a private test state directory
 and umask `0077`. CP file writes go to that directory. Keep carrier and
 UE capability files on the phone. Do not put these files in Git or COPR.
 The test package has no automatic startup service.
+
+## Optional GEMS receive trace
+
+Release 2 can record the boot time, message type, message ID, and token
+from the existing GEMS handler. It records no payload, file name, or
+subscriber value. It adds no reader and sends no extra command.
+The trace is off by default. Set `PIXEL6A_GEMS_TRACE_METADATA=1` in the
+`pixel6a-cp-files.service` environment before starting a diagnostic boot.
+Do not enable verbose mode for this test.
+
+The trace stops after 256 records per GEMS handler instance. After that
+limit, it omits further records. An omitted record does not prove that
+no packet arrived. Remove the environment setting after the test.
+The runtime RPM owns automatic channel startup.
+
+Cycle 28 recorded `oem_ipc1` as the first received channel after modem
+wake. Its message type is not yet known. This trace can identify the
+GEMS header. It does not by itself prove that GEMS caused the wake.
+The package tests check payload exclusion, opt-in, the record limit,
+and the boot clock.

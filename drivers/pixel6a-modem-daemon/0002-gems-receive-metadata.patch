@@ -1,0 +1,147 @@
+--- a/crates/exynos-modem/src/oem.rs
++++ b/crates/exynos-modem/src/oem.rs
+@@ -8,6 +8,7 @@
+ use std::fs::{self, OpenOptions};
+ use std::io::{Seek, SeekFrom, Write};
+ use std::path::{Path, PathBuf};
++use std::sync::atomic::{AtomicUsize, Ordering};
+ 
+ use prost::Message;
+ 
+@@ -34,10 +35,60 @@
+     chan::run(dev, &oem);
+ }
+ 
++const RECEIVE_TRACE_LIMIT: usize = 256;
++
++struct ReceiveTrace {
++    remaining: AtomicUsize,
++}
++
++impl ReceiveTrace {
++    fn new(enabled: bool) -> Self {
++        Self {
++            remaining: AtomicUsize::new(if enabled { RECEIVE_TRACE_LIMIT } else { 0 }),
++        }
++    }
++
++    fn line(&self, req: &ModemSvcMessage, boottime_ns: u64) -> Option<String> {
++        self.remaining
++            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |remaining| {
++                remaining.checked_sub(1)
++            })
++            .ok()?;
++        Some(format!(
++            "GEMS receive metadata: boottime_ns={} type={} id=0x{:08x} token={:?}",
++            boottime_ns, req.r#type, req.message_id, req.token
++        ))
++    }
++
++    fn receive(&self, req: &ModemSvcMessage) {
++        if self.remaining.load(Ordering::Relaxed) == 0 {
++            return;
++        }
++        let Some(stamp) = boottime_ns() else {
++            return;
++        };
++        if let Some(line) = self.line(req, stamp) {
++            eprintln!("{}", line);
++        }
++    }
++}
++
++fn boottime_ns() -> Option<u64> {
++    let mut stamp = libc::timespec { tv_sec: 0, tv_nsec: 0 };
++    if unsafe { libc::clock_gettime(libc::CLOCK_BOOTTIME, &mut stamp) } != 0 {
++        return None;
++    }
++    u64::try_from(stamp.tv_sec)
++        .ok()?
++        .checked_mul(1_000_000_000)?
++        .checked_add(u64::try_from(stamp.tv_nsec).ok()?)
++}
++
+ pub struct Oem {
+     uecap_dir: PathBuf,
+     store: Store,
+     verbose: bool,
++    receive_trace: ReceiveTrace,
+ }
+ 
+ impl Handler for Oem {
+@@ -56,6 +107,9 @@
+             uecap_dir,
+             store: Store::new(PathBuf::from(crate::store::DEFAULT_ROOT)),
+             verbose,
++            receive_trace: ReceiveTrace::new(
++                std::env::var("PIXEL6A_GEMS_TRACE_METADATA").is_ok_and(|value| value == "1"),
++            ),
+         }
+     }
+ 
+@@ -74,6 +128,7 @@
+                 return Vec::new();
+             }
+         };
++        self.receive_trace.receive(&req);
+         if self.verbose {
+             eprintln!("oem <= {}", describe(&req));
+         }
+@@ -925,3 +980,57 @@
+         assert_eq!(out.len(), 2, "8 bytes / block 4 = 2 blocks, no empty tail");
+     }
+ }
++
++#[cfg(test)]
++mod receive_trace_tests {
++    use super::*;
++    use crate::pb::UserspaceLogIndication;
++
++    fn message() -> ModemSvcMessage {
++        ModemSvcMessage {
++            r#type: ModemSvcMessageType::Indication as i32,
++            message_id: 8,
++            token: Some(12),
++            result: None,
++            payload: Some(Payload::UserspacelogMessage(UserspaceLogMessage {
++                userspace_log: Some(userspace_log_message::UserspaceLog::LogIndication(
++                    UserspaceLogIndication {
++                        level: 2,
++                        log: "PRIVATE_TEST_PAYLOAD".into(),
++                    },
++                )),
++            })),
++        }
++    }
++
++    #[test]
++    fn receive_trace_does_not_include_payload() {
++        let trace = ReceiveTrace::new(true);
++        assert_eq!(
++            trace.line(&message(), 123),
++            Some("GEMS receive metadata: boottime_ns=123 type=3 id=0x00000008 token=Some(12)".into())
++        );
++    }
++
++    #[test]
++    fn receive_trace_is_disabled_without_opt_in() {
++        assert!(ReceiveTrace::new(false).line(&message(), 123).is_none());
++    }
++
++    #[test]
++    fn receive_trace_stops_at_the_record_limit() {
++        let trace = ReceiveTrace::new(true);
++        for _ in 0..RECEIVE_TRACE_LIMIT {
++            assert!(trace.line(&message(), 123).is_some());
++        }
++        assert!(trace.line(&message(), 123).is_none());
++    }
++
++    #[test]
++    fn receive_trace_uses_the_boot_clock() {
++        let first = boottime_ns().expect("Read the boot clock.");
++        let second = boottime_ns().expect("Read the boot clock.");
++        assert!(first > 0);
++        assert!(second >= first);
++    }
++}
