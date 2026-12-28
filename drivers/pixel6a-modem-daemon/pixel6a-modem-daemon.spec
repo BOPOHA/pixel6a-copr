@@ -3,7 +3,7 @@
 %global commit 7a9e22bac7500766e0b74aa0e18bba03fd4413e8
 Name:           pixel6a-modem-daemon
 Version:        0.1.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Manual Exynos modem RFS and GEMS channel service
 License:        GPL-2.0-or-later
 URL:            https://github.com/akita-hwe/exynos-modem
@@ -11,6 +11,7 @@ Source0:        https://github.com/akita-hwe/exynos-modem/archive/%{commit}.tar.
 Source1:        COPYING
 Patch0:         0001-rfs-reject-parent-paths.patch
 Patch1:         0002-gems-receive-metadata.patch
+Patch2:         0003-gems-ack-temperature-requests.patch
 BuildRequires:  cargo-rpm-macros
 BuildRequires:  rust
 BuildRequires:  cargo
@@ -52,6 +53,11 @@ install -D -m 0755 target/rpm/exynos-modem %{buildroot}%{_libexecdir}/pixel6a/ex
 %{_libexecdir}/pixel6a/exynos-modem
 
 %changelog
+* Mon Dec 28 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 0.1.0-3
+- Reply to GEMS temperature requests with the defined empty response.
+- Keep the request token and reject response loops and invalid requests.
+- Use the current Rust atomic update method in the trace helper.
+
 * Mon Dec 28 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 0.1.0-2
 - Add an optional GEMS receive header trace with a fixed record limit.
 - Check trace limits, payload exclusion, and the boot clock.

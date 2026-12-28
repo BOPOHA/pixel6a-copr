@@ -1,0 +1,138 @@
+--- a/crates/exynos-modem/src/oem.rs
++++ b/crates/exynos-modem/src/oem.rs
+@@ -16,9 +16,9 @@
+ use crate::detail;
+ use crate::pb::modem_svc_message::Payload;
+ use crate::pb::{
+-    file_message, property_message, uecap_file_message, userspace_log_message, FileDirectory,
++    file_message, modem_temperature_message, property_message, uecap_file_message, userspace_log_message, FileDirectory,
+     FileMessage, FileMessageResult, FileWriteResponse, ModemSvcMessage, ModemSvcMessageType,
+-    ModemSvcResult, PropertyMessage, PropertyReadResponse, PropertyWriteResponse, UecapFileMessage,
++    ModemSvcResult, ModemTemperatureMessage, ModemTemperatureSetResponse, PropertyMessage, PropertyReadResponse, PropertyWriteResponse, UecapFileMessage,
+     UecapFileMessageResult, UecapFileReadResponse, UserspaceLogMessage,
+ };
+ use crate::store::{Kind, Store};
+@@ -50,7 +50,7 @@
+ 
+     fn line(&self, req: &ModemSvcMessage, boottime_ns: u64) -> Option<String> {
+         self.remaining
+-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |remaining| {
++            .try_update(Ordering::Relaxed, Ordering::Relaxed, |remaining| {
+                 remaining.checked_sub(1)
+             })
+             .ok()?;
+@@ -137,6 +137,7 @@
+             Some(Payload::UecapFileMessage(m)) => self.handle_uecap(&req, m),
+             Some(Payload::PropertyMessage(m)) => self.handle_property(&req, m),
+             Some(Payload::FileMessage(m)) => self.handle_file(&req, m),
++            Some(Payload::ModemTemperatureMessage(m)) => self.handle_temperature(&req, m),
+             Some(Payload::UserspacelogMessage(m)) => {
+                 self.handle_log(m);
+                 Vec::new()
+@@ -243,6 +244,34 @@
+             block
+         );
+         msgs
++    }
++
++    fn handle_temperature(
++        &self,
++        req: &ModemSvcMessage,
++        m: &ModemTemperatureMessage,
++    ) -> Vec<ModemSvcMessage> {
++        use modem_temperature_message::ModemTemperature;
++        if req.r#type != ModemSvcMessageType::Request as i32
++            || req.message_id != 10
++            || !matches!(
++                &m.modem_temperature,
++                Some(ModemTemperature::ModemTemperatureRequest(_))
++            )
++        {
++            return Vec::new();
++        }
++        vec![ModemSvcMessage {
++            r#type: ModemSvcMessageType::Response as i32,
++            message_id: req.message_id,
++            token: req.token,
++            result: Some(ModemSvcResult::Success as i32),
++            payload: Some(Payload::ModemTemperatureMessage(ModemTemperatureMessage {
++                modem_temperature: Some(ModemTemperature::ModemTemperatureResponse(
++                    ModemTemperatureSetResponse {},
++                )),
++            })),
++        }]
+     }
+ 
+     fn handle_property(&self, req: &ModemSvcMessage, m: &PropertyMessage) -> Vec<ModemSvcMessage> {
+@@ -1034,3 +1063,71 @@
+         assert!(second >= first);
+     }
+ }
++
++#[cfg(test)]
++mod temperature_reply_tests {
++    use super::*;
++    use crate::pb::ModemTemperatureSetRequest;
++    use modem_temperature_message::ModemTemperature;
++
++    fn request() -> ModemSvcMessage {
++        ModemSvcMessage {
++            r#type: ModemSvcMessageType::Request as i32,
++            message_id: 10,
++            token: Some(0x1234),
++            result: None,
++            payload: Some(Payload::ModemTemperatureMessage(ModemTemperatureMessage {
++                modem_temperature: Some(ModemTemperature::ModemTemperatureRequest(
++                    ModemTemperatureSetRequest { sensors: Vec::new() },
++                )),
++            })),
++        }
++    }
++
++    fn replies(req: ModemSvcMessage) -> Vec<Vec<u8>> {
++        Oem::new(PathBuf::from("/nonexistent"), false).handle(&req.encode_to_vec())
++    }
++
++    #[test]
++    fn temperature_request_gets_one_empty_response() {
++        let frames = replies(request());
++        assert_eq!(frames.len(), 1);
++        let response = ModemSvcMessage::decode(&frames[0][..]).unwrap();
++        assert_eq!(response.r#type, ModemSvcMessageType::Response as i32);
++        assert_eq!(response.message_id, 10);
++        assert_eq!(response.token, Some(0x1234));
++        assert_eq!(response.result, Some(ModemSvcResult::Success as i32));
++        let Some(Payload::ModemTemperatureMessage(m)) = response.payload else {
++            panic!("Expected a temperature response.");
++        };
++        assert!(matches!(
++            m.modem_temperature,
++            Some(ModemTemperature::ModemTemperatureResponse(_))
++        ));
++    }
++
++    #[test]
++    fn temperature_responses_and_indications_get_no_reply() {
++        for kind in [ModemSvcMessageType::Response, ModemSvcMessageType::Indication] {
++            let mut req = request();
++            req.r#type = kind as i32;
++            assert!(replies(req).is_empty());
++        }
++    }
++
++    #[test]
++    fn temperature_request_with_wrong_id_gets_no_reply() {
++        let mut req = request();
++        req.message_id = 5;
++        assert!(replies(req).is_empty());
++    }
++
++    #[test]
++    fn empty_temperature_payload_gets_no_reply() {
++        let mut req = request();
++        req.payload = Some(Payload::ModemTemperatureMessage(ModemTemperatureMessage {
++            modem_temperature: None,
++        }));
++        assert!(replies(req).is_empty());
++    }
++}

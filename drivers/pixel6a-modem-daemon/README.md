@@ -34,3 +34,19 @@ wake. Its message type is not yet known. This trace can identify the
 GEMS header. It does not by itself prove that GEMS caused the wake.
 The package tests check payload exclusion, opt-in, the record limit,
 and the boot clock.
+
+## GEMS temperature responses
+
+Release 3 responds to a GEMS temperature request with the empty
+`ModemTemperatureSetResponse` defined by the protocol. It keeps the
+message ID and transaction token. It sends no reply to a response,
+indication, wrong message ID, or empty temperature payload.
+It uses the existing reader and reply path. It changes no temperature
+limit and writes no device register.
+
+Cycle 29 recorded a temperature request, message `0x0a`, as the first
+GEMS message after the early modem wake. The preceding request arrived
+about ten seconds earlier. The old handler left these requests unanswered.
+This is a confirmed handler defect. A device sleep test must show whether
+the response also prevents early wake. Keep automatic suspend disabled
+until repeated long sleep tests pass.
