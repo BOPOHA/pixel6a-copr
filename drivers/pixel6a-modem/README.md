@@ -346,5 +346,7 @@ requests until GPIOs, workers, and physical power stay idle. It uses the
 existing modem quiet interval and resets the interval after activity.
 The one-second limit and noirq check remain. A request is not discarded.
 Wake IRQs remain enabled. C tests cover a late request, worker completion,
-continuous idle, and a busy timeout. The signed build and phone test are
-still required. The phone test must confirm this change.
+continuous idle, and a busy timeout. Signed COPR build
+[11603130](https://copr.fedorainfracloud.org/coprs/build/11603130) passed
+all C test groups. Signature checks passed on the host and phone. The RPM
+is installed. The phone sleep test remains required.

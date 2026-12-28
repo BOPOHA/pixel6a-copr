@@ -145,9 +145,13 @@ link-off sleep. The resume callback had called calibration before host
 reset and link setup. The existing link startup callback now returns PHY
 initialization errors. GS101 also sets the connection idle before it
 changes peer attributes. Other controllers keep their power-on behavior.
-Four local C test groups pass. Tests cover deferred power-on, connection
-state, initialization order, and a PHY error. The signed build and phone
-test remain required.
+Tests cover deferred power-on, connection state, initialization order,
+and a PHY error. Signed COPR build
+[11603119](https://copr.fedorainfracloud.org/coprs/build/11603119) passed
+all four C test groups. The RPM signature passed on the host and phone.
+The kernel is installed. The normal rootless boot image passed its
+checks. The UFS module in initramfs matches the signed kernel package.
+The phone sleep test remains required.
 
 ## Build
 

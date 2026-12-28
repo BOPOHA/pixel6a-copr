@@ -141,14 +141,20 @@ The same UFS errors remained. Wi-Fi and registration recovered.
 
 Kernel 15 defers GS101 PHY power-on to full link initialization. It also
 sets the connection idle before peer updates and returns PHY init errors.
-All four local C test groups pass. The signed build and phone test remain
-required. Keep automatic suspend disabled.
+Signed COPR build
+[11603119](https://copr.fedorainfracloud.org/coprs/build/11603119) passed
+all four C test groups. The RPM signature passed on the host and phone.
+The kernel is installed. The normal rootless boot image passed header,
+compression, and AVB checks. Its UFS module matches the signed package.
+The phone sleep test remains required. Keep automatic suspend disabled.
 
 Modem 16 requires 30 ms of continuous idle after AP-active is lowered.
 The modem 15 log showed a real wake request about 15 ms after the sleep
 check completed. The new check keeps handling requests during this
-interval. Its one-second limit and noirq check remain. Local C tests
-pass. The signed build and phone test are still required.
+interval. Its one-second limit and noirq check remain. Signed COPR build
+[11603130](https://copr.fedorainfracloud.org/coprs/build/11603130) passed
+all C test groups. The RPM passed signature checks and installation on
+the phone. The phone sleep test remains required.
 
 ## Driver readiness
 
