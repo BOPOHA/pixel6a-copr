@@ -131,8 +131,23 @@ The native driver had kept the core default, `UFS_PM_LVL_3`, and attempted
 Hibern8 exit after system sleep. Runtime idle keeps its current mode.
 The C test compiles GS101 init and checks the system mode, runtime mode,
 clock controls, and error return. The existing callback tests also cover
-balanced PHY power calls and device reset in the link-off path. A signed
-build and phone test remain required.
+balanced PHY power calls and device reset in the link-off path. Signed
+build [11603055](https://copr.fedorainfracloud.org/coprs/build/11603055)
+passed all three C test groups. The RPM passed signed installation. The
+normal boot image passed RAM startup. The phone reported system mode 5
+and runtime mode 3. One sleep cycle had no fatal Hibern8 exit error. PHY
+calibration still produced three error lines. Peer attribute `0x4021`
+also produced one error. Modem IRQ `190` caused early wake. Wi-Fi and
+registration recovered. Modem 15 did not change these UFS results.
+
+Release 15 leaves PHY power-on to full link initialization after GS101
+link-off sleep. The resume callback had called calibration before host
+reset and link setup. The existing link startup callback now returns PHY
+initialization errors. GS101 also sets the connection idle before it
+changes peer attributes. Other controllers keep their power-on behavior.
+Four local C test groups pass. Tests cover deferred power-on, connection
+state, initialization order, and a PHY error. The signed build and phone
+test remain required.
 
 ## Build
 

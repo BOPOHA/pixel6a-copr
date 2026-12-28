@@ -6,7 +6,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3.0
-Release:        14%{?dist}
+Release:        15%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -16,6 +16,7 @@ Source2:        export-kernel-devel.sh
 Source3:        test-ufs-pm.py
 Source4:        test-ufs-vcc.py
 Source5:        test-ufs-system-sleep.py
+Source6:        test-ufs-link-restart.py
 Patch1:         0001-dt-bindings-add-bluejay.patch
 Patch2:         0002-dts-add-bluejay.patch
 Patch3:         0003-dts-add-bluejay-ramoops.patch
@@ -65,6 +66,7 @@ Patch114:       0114-phy-end-gs101-pre-power-table.patch
 Patch115:       0115-ufs-enable-gs101-reference-clock-stop.patch
 Patch116:       0116-ufs-wait-for-gs101-vcc-supply.patch
 Patch117:       0117-ufs-use-stock-gs101-system-sleep.patch
+Patch118:       0118-ufs-restart-gs101-phy-with-link.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc
@@ -153,6 +155,7 @@ ln -s "%{_usrsrc}/kernels/%{kver}" "$dir/build"
 python3 %{SOURCE3} "$PWD"
 python3 %{SOURCE4} "$PWD"
 python3 %{SOURCE5} "$PWD"
+python3 %{SOURCE6} "$PWD"
 # Build against the packaged files to detect a missing header or tool.
 devel="%{buildroot}%{_usrsrc}/kernels/%{kver}"
 test "$(make -s -C "$devel" ARCH=arm64 LLVM=1 kernelrelease)" = "%{kver}"
@@ -186,6 +189,10 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 %{_prefix}/lib/modules/%{kver}/build
 
 %changelog
+* Mon Dec 28 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-15
+- Restart the GS101 PHY during full link initialization after sleep.
+- Return PHY errors and set the connection idle before peer updates.
+
 * Mon Dec 28 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-14
 - Use the stock GS101 full storage power-off mode for system sleep.
 - Keep runtime idle unchanged and test full link restart selection.

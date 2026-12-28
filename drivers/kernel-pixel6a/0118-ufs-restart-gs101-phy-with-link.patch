@@ -1,0 +1,72 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] ufs: Restart the GS101 PHY during full link initialization
+
+The GS101 system sleep mode turns the link off. The resume callback
+powered the PHY before host reset and full link setup. Calibration
+timed out there. Leave power-on to the existing link startup sequence.
+Keep the Hibern8 path and other controllers unchanged.
+Return PHY initialization errors instead of continuing with a failed PHY.
+Set the connection idle before changing peer attributes after restart.
+
+--- a/drivers/ufs/host/ufs-exynos.c
++++ b/drivers/ufs/host/ufs-exynos.c
+@@ -1141,6 +1141,7 @@
+ static int exynos_ufs_pre_link(struct ufs_hba *hba)
+ {
+ 	struct exynos_ufs *ufs = ufshcd_get_variant(hba);
++	int ret;
+ 
+ 	/* hci */
+ 	exynos_ufs_config_intr(ufs, DFES_DEF_L2_ERRS, UNIPRO_L2);
+@@ -1157,7 +1158,9 @@
+ 		ufs->drv_data->pre_link(ufs);
+ 
+ 	/* m-phy */
+-	exynos_ufs_phy_init(ufs);
++	ret = exynos_ufs_phy_init(ufs);
++	if (ret)
++		return ret;
+ 	if (!(ufs->opts & EXYNOS_UFS_OPT_SKIP_CONFIG_PHY_ATTR)) {
+ 		exynos_ufs_config_phy_time_attr(ufs);
+ 		exynos_ufs_config_phy_cap_attr(ufs);
+@@ -1851,7 +1854,9 @@
+ 
+ 	if (!ufshcd_is_link_active(hba) &&
+ 	    !((ufs->opts & EXYNOS_UFS_OPT_RETAIN_PHY_HIBERN8) &&
+-	      ufshcd_is_link_hibern8(hba)))
++	      ufshcd_is_link_hibern8(hba)) &&
++	    !((ufs->opts & EXYNOS_UFS_OPT_REINIT_PHY_LINK_OFF) &&
++	      ufshcd_is_link_off(hba)))
+ 		phy_power_on(ufs->phy);
+ 
+ 	exynos_ufs_config_smu(ufs);
+@@ -2078,6 +2083,8 @@
+ 
+ 	ufshcd_dme_set(hba, UIC_ARG_MIB(0x200), 0x0);
+ 	ufshcd_dme_set(hba, UIC_ARG_MIB(PA_LOCAL_TX_LCC_ENABLE), 0x0);
++	/* Set the connection idle before changing its peer attributes. */
++	ufshcd_dme_set(hba, UIC_ARG_MIB(T_CONNECTIONSTATE), CPORT_IDLE);
+ 	ufshcd_dme_set(hba, UIC_ARG_MIB(N_DEVICEID), 0x0);
+ 	ufshcd_dme_set(hba, UIC_ARG_MIB(N_DEVICEID_VALID), 0x1);
+ 	ufshcd_dme_set(hba, UIC_ARG_MIB(T_PEERDEVICEID), 0x1);
+@@ -2309,7 +2316,8 @@
+ 				  EXYNOS_UFS_OPT_UFSPR_SECURE |
+ 				  EXYNOS_UFS_OPT_TIMER_TICK_SELECT |
+ 				  EXYNOS_UFS_OPT_RETAIN_PHY_HIBERN8 |
+-				  EXYNOS_UFS_OPT_GS101_REFCLK_CTRL,
++				  EXYNOS_UFS_OPT_GS101_REFCLK_CTRL |
++				  EXYNOS_UFS_OPT_REINIT_PHY_LINK_OFF,
+ 	.iocc_mask		= UFS_GS101_SHARABLE,
+ 	.drv_init		= gs101_ufs_drv_init,
+ 	.pre_link		= gs101_ufs_pre_link,
+--- a/drivers/ufs/host/ufs-exynos.h
++++ b/drivers/ufs/host/ufs-exynos.h
+@@ -248,6 +248,8 @@
+ /* Keep the GS101 PHY state while the link is in Hibern8. */
+ #define EXYNOS_UFS_OPT_RETAIN_PHY_HIBERN8	BIT(8)
+ #define EXYNOS_UFS_OPT_GS101_REFCLK_CTRL		BIT(9)
++/* Restart the PHY during link startup after full system sleep. */
++#define EXYNOS_UFS_OPT_REINIT_PHY_LINK_OFF	BIT(10)
+ };
+ 
+ #define for_each_ufs_rx_lane(ufs, i) \

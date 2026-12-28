@@ -25,6 +25,7 @@ typedef unsigned int u32;
 #define dev_dbg(...) ((void)0)
 static u32 registers[256];
 #define EXYNOS_UFS_OPT_RETAIN_PHY_HIBERN8 256
+#define EXYNOS_UFS_OPT_REINIT_PHY_LINK_OFF 1024
 #define HCI_GPIO_OUT 112
 #define EXYNOS_UFS_OPT_BROKEN_AUTO_CLK_CTRL 1
 enum uic_cmd_dme { UIC_CMD_DME_HIBER_ENTER, UIC_CMD_DME_HIBER_EXIT };
@@ -68,6 +69,13 @@ assert(!off && !resets);
 assert(exynos_ufs_suspend(&h,SYSTEM,POST_CHANGE)==0);
 assert(exynos_ufs_resume(&h,SYSTEM)==0);
 assert(off==(unsigned)(link==2) && on==off && resets==off);
+}
+u.opts |= EXYNOS_UFS_OPT_REINIT_PHY_LINK_OFF;
+for (int link=0;link<3;link++) {
+h.link=link;off=on=resets=0;
+assert(exynos_ufs_suspend(&h,SYSTEM,POST_CHANGE)==0);
+assert(exynos_ufs_resume(&h,SYSTEM)==0);
+assert(off==(unsigned)(link==2) && !on && resets==off);
 }
 u.opts=0;h.link=1;off=on=resets=0;
 assert(exynos_ufs_suspend(&h,SYSTEM,POST_CHANGE)==0);

@@ -124,8 +124,25 @@ reported a real wake request. Wi-Fi and the desktop recovered.
 Kernel 14 selects the stock GS101 system-sleep mode, `UFS_PM_LVL_5`.
 Stock uses full storage power-off and link-off, then full initialization.
 The native driver had kept the core Hibern8 default for system sleep.
-Runtime idle is unchanged. The C checks pass. The signed build and phone
-test remain required. System suspend is not yet ready.
+Runtime idle is unchanged. Signed build
+[11603055](https://copr.fedorainfracloud.org/coprs/build/11603055) passed
+all three C test groups. The signed RPM and normal boot image passed
+startup. The phone confirmed system mode 5 and runtime mode 3. One sleep
+cycle removed the fatal Hibern8 exit errors. It still reported one peer
+attribute error and three PHY calibration error lines. Modem IRQ `190`
+still caused early wake. Wi-Fi and registration recovered.
+
+Modem 15 passed signed build
+[11603062](https://copr.fedorainfracloud.org/coprs/build/11603062).
+It gives CP ownership of endpoint PCI power during system sleep. Startup
+and registration passed on kernel 14. One sleep cycle still woke early
+from a real modem request on IRQ `190`. PCI power errors stayed zero.
+The same UFS errors remained. Wi-Fi and registration recovered.
+
+Kernel 15 defers GS101 PHY power-on to full link initialization. It also
+sets the connection idle before peer updates and returns PHY init errors.
+All four local C test groups pass. The signed build and phone test remain
+required. Keep automatic suspend disabled.
 
 ## Driver readiness
 

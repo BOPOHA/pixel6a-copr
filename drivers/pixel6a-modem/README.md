@@ -327,5 +327,11 @@ The new noirq callback requires the CP backup and skips PCI bus PM.
 The resume callback leaves the backup intact for the CP power-on worker.
 The physical PCI power state is unchanged. Other system sleep modes are
 rejected. The C tests cover a missing backup, unsupported sleep, and
-preservation of the physical state and saved data. Signed builds and
-phone tests remain required. Test this change after the UFS stock mode.
+preservation of the physical state and saved data. Signed COPR build
+[11603062](https://copr.fedorainfracloud.org/coprs/build/11603062) passed
+all C test groups. Signature checks and installation passed. Cold startup
+and registration passed on kernel 14. One sleep cycle still woke early
+from IRQ `190`. The handler read a real modem wake request. PCI power
+errors stayed zero. Wi-Fi and registration recovered. The kernel 14 PHY
+calibration and peer attribute errors remained. Keep automatic suspend
+disabled. Longer system sleep is not yet validated.
