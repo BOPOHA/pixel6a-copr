@@ -144,6 +144,12 @@ sets the connection idle before peer updates and returns PHY init errors.
 All four local C test groups pass. The signed build and phone test remain
 required. Keep automatic suspend disabled.
 
+Modem 16 requires 30 ms of continuous idle after AP-active is lowered.
+The modem 15 log showed a real wake request about 15 ms after the sleep
+check completed. The new check keeps handling requests during this
+interval. Its one-second limit and noirq check remain. Local C tests
+pass. The signed build and phone test are still required.
+
 ## Driver readiness
 
 Status date: 27 December 2026. All 27 source packages under `drivers/`

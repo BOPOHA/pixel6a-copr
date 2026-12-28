@@ -1,0 +1,60 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] modem: Require stable idle after the AP sleep signal
+
+AP-active is lowered during system suspend. The existing check can
+complete at once if PCI power is already off. Phone logs show a CP
+wake request about 15 ms later. Keep handling requests until GPIOs,
+workers, and physical power stay idle for the existing 30 ms interval.
+Reset the interval after any activity. Keep the one-second limit and
+the noirq wake check. Do not discard a request or disable a wake IRQ.
+
+--- a/modem_ctrl_s5100.c
++++ b/modem_ctrl_s5100.c
+@@ -1929,7 +1929,8 @@
+ 
+ static int suspend_cp(struct modem_ctl *mc)
+ {
+-	unsigned long timeout, flags;
++	unsigned long timeout, idle_since, flags;
++	bool ready;
+ 
+ 	if (!mc || !cp_online(mc))
+ 		return 0;
+@@ -1941,7 +1942,9 @@
+ 
+ 	/* Let the wake worker finish before deferring new modem requests. */
+ 	timeout = jiffies + msecs_to_jiffies(1000);
++	idle_since = jiffies;
+ 	do {
++		ready = false;
+ 		/* Wait for both workers and the physical PCI power transition. */
+ 		if (mutex_trylock(&mc->pcie_onoff_lock)) {
+ 			spin_lock_irqsave(&mc->pcie_pm_lock, flags);
+@@ -1951,15 +1954,22 @@
+ 			    !READ_ONCE(mc->pcie_powered_on) &&
+ 			    !work_busy(&mc->wakeup_work) &&
+ 			    !work_busy(&mc->suspend_work)) {
+-				mc->pcie_pm_suspended = true;
+-				spin_unlock_irqrestore(&mc->pcie_pm_lock, flags);
+-				mutex_unlock(&mc->pcie_onoff_lock);
+-				mif_info("The modem sleep handshake completed.\n");
+-				return 0;
++				/* Use the existing 30 ms modem quiet interval. */
++				if (!time_before(jiffies,
++						idle_since + msecs_to_jiffies(30))) {
++					mc->pcie_pm_suspended = true;
++					spin_unlock_irqrestore(&mc->pcie_pm_lock, flags);
++					mutex_unlock(&mc->pcie_onoff_lock);
++					mif_info("The modem sleep handshake completed.\n");
++					return 0;
++				}
++				ready = true;
+ 			}
+ 			spin_unlock_irqrestore(&mc->pcie_pm_lock, flags);
+ 			mutex_unlock(&mc->pcie_onoff_lock);
+ 		}
++		if (!ready)
++			idle_since = jiffies;
+ 		usleep_range(1000, 2000);
+ 	} while (time_before(jiffies, timeout));
+ 

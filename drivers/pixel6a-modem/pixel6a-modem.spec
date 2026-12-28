@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-modem
 Version:        7.3.0
-Release:        15%{?dist}
+Release:        16%{?dist}
 Summary:        Manual Pixel 6a modem boot and CP interface tests
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -36,6 +36,7 @@ Source25:       0115-modem-wait-for-pcie-power-work.patch
 Source26:       0116-modem-check-both-wake-requests.patch
 Source27:       0117-modem-keep-cp-pci-power-ownership.patch
 Source28:       s51xx-pm-test.py
+Source29:       0118-modem-wait-for-stable-sleep-handshake.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  pixel6a-wifi-vendor-devel >= 7.3.0-3
@@ -73,6 +74,7 @@ patch --batch -d cpif -p1 -i %{SOURCE24}
 patch --batch -d cpif -p1 -i %{SOURCE25}
 patch --batch -d cpif -p1 -i %{SOURCE26}
 patch --batch -d cpif -p1 -i %{SOURCE27}
+patch --batch -d cpif -p1 -i %{SOURCE29}
 
 %build
 %make_build -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 W=1 M="$PWD" modules
@@ -132,6 +134,10 @@ clang -std=c11 -O2 -UNDEBUG -Wall -Wextra -Werror sit-frame-test.c -o sit-frame-
 %{_datadir}/pixel6a/modem/
 
 %changelog
+* Mon Dec 28 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-16
+- Require stable modem idle after the AP sleep signal.
+- Keep late requests and the one-second sleep limit.
+
 * Mon Dec 28 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-15
 - Keep CP ownership of endpoint power and saved configuration in s2idle.
 - Avoid generic PCI save and restore while the CP link is off.

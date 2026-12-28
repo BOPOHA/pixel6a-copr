@@ -335,3 +335,16 @@ from IRQ `190`. The handler read a real modem wake request. PCI power
 errors stayed zero. Wi-Fi and registration recovered. The kernel 14 PHY
 calibration and peer attribute errors remained. Keep automatic suspend
 disabled. Longer system sleep is not yet validated.
+
+## Stable sleep transition
+
+Release 16 requires 30 ms of continuous idle after AP-active is lowered.
+The previous check could complete at once if PCI power was already off.
+The kernel 14 and modem 15 phone log showed a CP wake request about 15 ms
+later. This can race with system sleep. The new check keeps handling
+requests until GPIOs, workers, and physical power stay idle. It uses the
+existing modem quiet interval and resets the interval after activity.
+The one-second limit and noirq check remain. A request is not discarded.
+Wake IRQs remain enabled. C tests cover a late request, worker completion,
+continuous idle, and a busy timeout. The signed build and phone test are
+still required. The phone test must confirm this change.

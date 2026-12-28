@@ -44,7 +44,7 @@ struct modem_ctl {
 };
 static unsigned long jiffies;
 static struct modem_ctl *worker;
-static bool busy, delayed_poweroff;
+static bool busy, delayed_poweroff, late_request;
 static unsigned int waits, clock_updates, affinity_updates;
 static bool cp_online(struct modem_ctl *mc) { return mc->online; }
 static int mif_gpio_get_value(struct gpio *gpio, bool log)
@@ -61,8 +61,19 @@ static void usleep_range(unsigned int low, unsigned int high)
     assert(!worker->pcie_pm_suspended);
     assert(worker->cp_gpio[CP_GPIO_AP2CP_AP_ACTIVE].value == 0);
     waits++;
-    jiffies += 200;
-    if (delayed_poweroff) {
+    jiffies += 2;
+    if (late_request) {
+        if (jiffies == 16) {
+            worker->cp_gpio[CP_GPIO_CP2AP_WAKEUP].value = 1;
+            worker->pcie_powered_on = true;
+            worker->wakeup_work.busy = 1;
+        }
+        if (jiffies == 40) {
+            worker->cp_gpio[CP_GPIO_CP2AP_WAKEUP].value = 0;
+            worker->pcie_powered_on = false;
+            worker->wakeup_work.busy = 0;
+        }
+    } else if (delayed_poweroff) {
         worker->pcie_onoff_lock=0;
         if (waits==2) worker->suspend_work.busy=0;
     } else if (!busy) {
@@ -77,7 +88,7 @@ int main(void)
         .cp_gpio = {{1}, {1}} };
     worker = &mc;
     assert(suspend_cp(&mc) == 0);
-    assert(waits == 1 && clock_updates == 1);
+    assert(waits == 15 && jiffies == 30 && clock_updates == 1);
     assert(mc.pcie_pm_suspended && !mc.pcie_powered_on);
     assert(suspend_noirq_cp(&mc) == 0);
     mc.cp_gpio[CP_GPIO_CP2AP_WAKEUP].value = 1;
@@ -100,7 +111,7 @@ int main(void)
     jiffies = 0;
     busy = true;
     assert(suspend_cp(&mc) == -EBUSY);
-    assert(waits == 5 && jiffies == 1000);
+    assert(waits == 500 && jiffies == 1000);
     assert(!mc.pcie_pm_suspended && mc.pcie_powered_on);
     assert(mc.cp_gpio[CP_GPIO_CP2AP_WAKEUP].value == 1);
     assert(mc.cp_gpio[CP_GPIO_AP2CP_AP_ACTIVE].value == 1);
@@ -109,7 +120,7 @@ int main(void)
         .suspend_work={1}, .cp_gpio={{0},{1}} };
     waits=0; jiffies=0; busy=false; delayed_poweroff=true;
     assert(suspend_cp(&mc)==0);
-    assert(waits==2 && !mc.pcie_onoff_lock && !mc.suspend_work.busy);
+    assert(waits==16 && jiffies==32 && !mc.pcie_onoff_lock && !mc.suspend_work.busy);
     assert(mc.pcie_pm_suspended);
     delayed_poweroff=false;
 
@@ -117,7 +128,7 @@ int main(void)
         .cp_gpio={{0},{1}} };
     waits=0; jiffies=0; busy=true;
     assert(suspend_cp(&mc)==-EBUSY);
-    assert(waits==5 && !mc.pcie_pm_suspended && mc.pcie_onoff_lock==1);
+    assert(waits==500 && jiffies==1000 && !mc.pcie_pm_suspended && mc.pcie_onoff_lock==1);
     assert(mc.cp_gpio[CP_GPIO_AP2CP_AP_ACTIVE].value==1);
 
     for (int pending = 0; pending < 2; pending++) {
@@ -126,11 +137,19 @@ int main(void)
         mc.reserve_doorbell_int = pending == 1;
         waits=0; jiffies=0; busy=false;
         assert(suspend_cp(&mc)==-EBUSY);
-        assert(waits==5 && !mc.pcie_pm_suspended);
+        assert(waits==500 && jiffies==1000 && !mc.pcie_pm_suspended);
         assert(mc.cp_gpio[CP_GPIO_AP2CP_AP_ACTIVE].value==1);
         assert(mc.cp_gpio[CP_GPIO_AP2CP_WAKEUP].value==(pending==0));
         assert(mc.reserve_doorbell_int==(pending==1));
     }
+
+    mc = (struct modem_ctl){ .online=true, .cp_gpio={{0},{1},{0}} };
+    waits=0; jiffies=0; busy=false; late_request=true;
+    assert(suspend_cp(&mc)==0);
+    assert(waits==34 && jiffies==68 && mc.pcie_pm_suspended);
+    assert(!mc.pcie_powered_on && !mc.wakeup_work.busy);
+    assert(!mc.cp_gpio[CP_GPIO_CP2AP_WAKEUP].value);
+    late_request=false;
 
     mc = (struct modem_ctl){ .cp_gpio = {{1}, {1}} };
     waits = 0;
