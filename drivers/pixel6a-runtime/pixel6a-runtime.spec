@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        26%{?dist}
+Release:        27%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -398,6 +398,10 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Mon Dec 28 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-27
+- Keep the SIT modem object and control port during sleep.
+- Select the existing quick suspend mode and notification filter.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-26
 - Require the GS101 reference-clock control.
 - Require complete modem power work before sleep.

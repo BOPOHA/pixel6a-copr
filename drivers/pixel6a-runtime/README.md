@@ -111,6 +111,21 @@ The tested phone profile uses manual connection and metered data.
 Restart the phone to remove the modem overlays. Do not unload attached drivers
 or restart the CP boot service during use.
 
+## Modem sleep mode
+
+Release `1.0-27` selects `--test-quick-suspend-resume` for the private
+SIT ModemManager. This option already exists in the packaged source.
+The full mode removes the modem object before sleep and scans again
+after wake. Quick mode keeps the object and control port open.
+
+Before sleep, quick mode calls the SIT notification filter and screen-off
+commands. The filter keeps registration-failure reports. Calls, SMS, SIM
+changes, and network time remain outside that filter. After wake, the
+existing synchronization restores notifications and registration state.
+The service does not select the modem low-power option or stop the CP.
+This change needs a phone sleep and wake test. It does not yet prove that
+modem IRQ `190` stops waking the phone early.
+
 ## Dependencies
 
 | Dependency | Function |

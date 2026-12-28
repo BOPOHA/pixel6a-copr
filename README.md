@@ -169,6 +169,12 @@ test now covers ten full link restarts and initialization cleanup. It
 rejects the old code and passes the fix. All four local C test groups
 pass. Signed build and phone tests remain required.
 
+Runtime 27 selects the existing SIT quick suspend mode. Full mode removes
+and recreates the modem object. Quick mode keeps the control port open,
+reduces notifications before sleep, and restores them after wake. Calls
+and SMS stay outside the reduced notification filter. All 58 local
+runtime tests pass. The RPM build and phone test remain required.
+
 ## Driver readiness
 
 Status date: 27 December 2026. All 27 source packages under `drivers/`
