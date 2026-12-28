@@ -156,6 +156,19 @@ interval. Its one-second limit and noirq check remain. Signed COPR build
 all C test groups. The RPM passed signature checks and installation on
 the phone. The phone sleep test remains required.
 
+Kernel 15 and modem 16 passed RAM startup together. One sleep cycle had
+zero UFS, PHY, PCI power, Wi-Fi, and kernel fault errors. The modem still
+woke the phone early from IRQ `190`. Longer sleep remains open. A separate
+ModemManager isolation test has not yet returned over SSH. Its wake and
+recovery result is unconfirmed.
+
+Kernel 16 balances PHY initialization after full link-off sleep. The old
+link startup code only released initialization while the PHY was powered.
+The new deferred power-on path can leave it initialized and off. The C
+test now covers ten full link restarts and initialization cleanup. It
+rejects the old code and passes the fix. All four local C test groups
+pass. Signed build and phone tests remain required.
+
 ## Driver readiness
 
 Status date: 27 December 2026. All 27 source packages under `drivers/`

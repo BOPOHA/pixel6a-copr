@@ -350,3 +350,9 @@ continuous idle, and a busy timeout. Signed COPR build
 [11603130](https://copr.fedorainfracloud.org/coprs/build/11603130) passed
 all C test groups. Signature checks passed on the host and phone. The RPM
 is installed. The phone sleep test remains required.
+
+The kernel 15 and modem 16 RAM test passed startup and registration. One
+sleep cycle still woke early from modem IRQ `190`. UFS, PHY, PCI power,
+Wi-Fi, and kernel fault errors were zero. A ModemManager isolation test
+has not yet returned over SSH. Its wake result is unconfirmed. Do not
+mark longer system sleep as ready.

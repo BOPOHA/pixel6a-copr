@@ -153,6 +153,18 @@ The kernel is installed. The normal rootless boot image passed its
 checks. The UFS module in initramfs matches the signed kernel package.
 The phone sleep test remains required.
 
+Kernel 15 and modem 16 passed RAM startup. One phone sleep cycle had zero
+UFS and PHY errors. PCI power errors, Wi-Fi errors, and kernel faults were
+also zero. Modem IRQ `190` still caused early wake. Repeat sleep and full
+physical wake remain required.
+
+Release 16 balances PHY initialization after full link-off sleep. The
+PHY can be initialized with its power count at zero. The old link startup
+code did not release that initialization before a fresh init call. The
+new code releases the existing init before restart. The C test covers ten
+full restarts and final cleanup. It rejects the old code. All four local
+C test groups pass. Signed build and phone tests remain required.
+
 ## Build
 
 ```sh

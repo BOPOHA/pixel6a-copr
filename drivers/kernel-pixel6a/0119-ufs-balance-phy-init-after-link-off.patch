@@ -1,0 +1,25 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] ufs: Balance PHY initialization after full link-off sleep
+
+GS101 full link-off resume defers PHY power-on to link startup.
+The PHY is still initialized after its power-off callback. The old
+startup code only released initialization while the PHY was powered.
+Release the existing initialization before a fresh PHY init. Keep
+cold startup and the powered restart path unchanged.
+
+--- a/drivers/ufs/host/ufs-exynos.c
++++ b/drivers/ufs/host/ufs-exynos.c
+@@ -1051,10 +1051,11 @@
+ 
+ 	phy_set_bus_width(generic_phy, ufs->avail_ln_rx);
+ 
+-	if (generic_phy->power_count) {
++	if (generic_phy->power_count)
+ 		phy_power_off(generic_phy);
++	/* Full link-off resume can leave the PHY initialized and off. */
++	if (generic_phy->init_count)
+ 		phy_exit(generic_phy);
+-	}
+ 
+ 	ret = phy_init(generic_phy);
+ 	if (ret) {
