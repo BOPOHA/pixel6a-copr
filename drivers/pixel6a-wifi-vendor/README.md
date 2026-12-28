@@ -178,3 +178,22 @@ an endpoint already in D3, a failed state save, independent devices, a
 parameter change before resume, and five repeated retained-D0 cycles.
 Device validation of the optional mode remains open. Do not enable it
 in the runtime package until the device tests pass.
+
+Signed [COPR build 11606589](https://copr.fedorainfracloud.org/coprs/build/11606589)
+passed both callback test groups. The host and phone verified the RPM
+signature. Installation passed. The shared PCI module build ID and
+`Module.symvers` match release 8. The loaded Wi-Fi module build ID matches
+the signed release 9 RPM.
+
+The first normal reboot exposed an old boot clock floor. The phone clock
+was earlier than the RPM signature. RPM rejected the header until the
+clock was corrected from the trusted build host. The corrected time was
+saved in the existing `/usr/lib/clock-epoch` file. A second normal reboot
+passed automatic Wi-Fi, modem, audio, and protection startup. No system
+units failed. Registration and three small LAN gateway packets passed.
+The optional D0 mode remains disabled. Its watched device test is next.
+
+The runtime package currently updates the clock floor on its own upgrade.
+A module-only upgrade can need a newer clock floor. A common runtime
+transaction trigger for module upgrades is a separate maintenance task.
+Keep RPM signature verification active.
