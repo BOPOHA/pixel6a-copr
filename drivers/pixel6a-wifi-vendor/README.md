@@ -149,3 +149,32 @@ The user saw the desktop six to seven seconds after Power. UFS and PCI
 power errors were zero. Registration, gateway traffic, both SSH paths,
 and protection passed after recovery. The fault also occurs after a
 shorter sleep. It is not explained by the old preparation-gap claim.
+
+## Cycle 21 and optional endpoint D0 test
+
+Cycle 21 used installed kernel 16, modem 17, runtime 28, and Wi-Fi 8.
+The extra ARP and filter sleep settings were temporarily disabled through
+`SETSUSPENDOPT 1`. The normal firmware D3 request and PCI D3hot transition
+remained active. The separate excess-PM settings also remained active.
+
+The screen stayed off until Power wake. About 80 seconds passed between
+firmware D3 ACK and PCI resume. Host-ready was sent. The first restore
+command, `excess_pm_period`, timed out after about five seconds. Firmware
+reported the same TRAP 4. This rules out the extra ARP and filter settings
+as the sole cause. The desktop returned in 6–7 seconds. Wi-Fi recovered.
+USB SSH, Wi-Fi SSH, three small LAN gateway packets, and protection checks
+passed. UFS, PHY, PCI power, and kernel error counts stayed at zero.
+The temporary settings were restored. The recovery timer was stopped.
+
+Release 9 adds an optional `s2idle_keep_d0` module parameter. It is disabled
+by default. When enabled on GS101, it retains endpoint D0 during s2idle.
+The firmware D3 request and host-ready wake still run. The saved D0 state
+also prevents the PCI core from selecting D3 in the noirq phase. Each
+device records whether it retained D0. Resume uses this record even if
+the parameter changes. Deep sleep and normal PCI power control stay unchanged.
+
+The callback tests cover the default mode, deep sleep, non-GS101 systems,
+an endpoint already in D3, a failed state save, independent devices, a
+parameter change before resume, and five repeated retained-D0 cycles.
+Device validation of the optional mode remains open. Do not enable it
+in the runtime package until the device tests pass.

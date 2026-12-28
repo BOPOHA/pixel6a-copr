@@ -1,0 +1,83 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] wifi: Add an optional retained-D0 s2idle test
+
+Long system sleep receives firmware D3 ACK, then host-ready on wake.
+The first firmware restore command times out. Firmware reports TRAP 4.
+Extra ARP and filter sleep settings are not the sole cause.
+
+Add an optional GS101 s2idle test that retains endpoint D0 and the
+existing PCI link. Save D0 so Linux also retains it during noirq.
+Keep the firmware D3 handshake and host-ready sequence unchanged.
+Track the retained state per device so resume follows the completed
+suspend path even if the test parameter changes. Keep the test disabled
+by default. Deep sleep and normal PCI power control stay unchanged.
+
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/dhd_pcie_linux.c
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/dhd_pcie_linux.c
+@@ -106,6 +106,11 @@
+ #define BCMPCI_DEV_ID PCI_ANY_ID
+ #endif
+ 
++/* Keep this diagnostic mode disabled until device tests pass. */
++static bool s2idle_keep_d0;
++module_param(s2idle_keep_d0, bool, 0644);
++MODULE_PARM_DESC(s2idle_keep_d0, "Keep the GS101 Wi-Fi endpoint in D0 during s2idle");
++
+ extern int dhd_plat_pcie_link_an(void);
+ 
+ #ifdef FORCE_TPOWERON
+@@ -129,6 +134,7 @@
+ 	char pciname[32];
+ 	struct pci_saved_state* default_state;
+ 	struct pci_saved_state* state;
++	bool s2idle_d0;
+ #ifdef BCMPCIE_OOB_HOST_WAKE
+ 	void *os_cxt;			/* Pointer to per-OS private data */
+ #endif /* BCMPCIE_OOB_HOST_WAKE */
+@@ -1517,11 +1523,46 @@
+ 	}
+ }
+ 
++/* Keep firmware sleep active while testing the endpoint power transition. */
++static bool dhdpcie_s2idle_d0(dhd_bus_t *bus, bool state)
++{
++	struct pci_dev *dev = bus->dev;
++	dhdpcie_info_t *pch = pci_get_drvdata(dev);
++
++	if (!pch)
++		return FALSE;
++
++	if (!state) {
++		if (!pch->s2idle_d0)
++			return FALSE;
++		pch->s2idle_d0 = FALSE;
++		DHD_ERROR(("%s: Resume the retained D0 endpoint.\n", __FUNCTION__));
++		return TRUE;
++	}
++
++	pch->s2idle_d0 = FALSE;
++	if (!s2idle_keep_d0 || !IS_ENABLED(CONFIG_PCIE_GS101) ||
++	    pm_suspend_target_state != PM_SUSPEND_TO_IDLE ||
++	    dev->current_state != PCI_D0)
++		return FALSE;
++
++	/* A saved D0 state keeps the PCI core from selecting D3 in noirq. */
++	if (pci_save_state(dev))
++		return FALSE;
++
++	pch->s2idle_d0 = TRUE;
++	DHD_ERROR(("%s: Retain D0 after firmware D3 ACK.\n", __FUNCTION__));
++	return TRUE;
++}
++
+ int dhdpcie_pci_suspend_resume(dhd_bus_t *bus, bool state)
+ {
+ 	int rc;
+ 
+ 	struct pci_dev *dev = bus->dev;
++
++	if (dhdpcie_s2idle_d0(bus, state))
++		return 0;
+ 
+ 	if (state) {
+ 		bus->ptm_ctrl_reg = dhdpcie_bus_cfg_read_dword(bus, PCI_CFG_PTM_CTRL, 4);
