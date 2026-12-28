@@ -123,3 +123,29 @@ reads returned real register values with rails held. Wi-Fi gateway traffic
 passed after wake. No firmware trap or command timeout occurred. The first
 wake interrupt was modem IRQ `190`. UFS still failed at Hibern8 exit.
 Longer sleep and repeated cycles remain required.
+
+
+## Longer system sleep check
+
+Cycle 19 used Wi-Fi release 8 with kernel 16, modem 17, and runtime 27.
+The phone remained in the suspend path for about seven minutes. Power
+restored the desktop. UFS and PCI power errors stayed at zero. Wi-Fi had
+one five-second command timeout and firmware `TRAP 4` during resume.
+Its existing reset path restored association and gateway traffic. Both
+USB and Wi-Fi SSH returned. This is not an error-free Wi-Fi resume pass.
+
+The earlier preparation-stall diagnosis used journal receipt timestamps.
+Original kernel source timestamps show normal preparation before sleep.
+Use `_SOURCE_MONOTONIC_TIMESTAMP` from journal JSON for event intervals.
+Compare a watched 60-second sleep with this longer cycle. Check firmware
+wake, host-ready, PCI state, and interrupt restoration before the first
+resume command. Keep automatic suspend disabled until repeated cycles
+pass without a command timeout or firmware trap.
+
+
+Cycle 20 repeated the test with about 75 seconds between the Wi-Fi sleep
+and wake callbacks. It again had one command timeout and firmware trap.
+The user saw the desktop six to seven seconds after Power. UFS and PCI
+power errors were zero. Registration, gateway traffic, both SSH paths,
+and protection passed after recovery. The fault also occurs after a
+shorter sleep. It is not explained by the old preparation-gap claim.

@@ -340,8 +340,8 @@ disabled. Longer system sleep is not yet validated.
 
 Release 16 requires 30 ms of continuous idle after AP-active is lowered.
 The previous check could complete at once if PCI power was already off.
-The kernel 14 and modem 15 phone log showed a CP wake request about 15 ms
-later. This can race with system sleep. The new check keeps handling
+The kernel 14 and modem 15 phone test woke early. Its short logged
+interval used journal receipt times, so it did not measure hardware timing. The new check keeps handling
 requests until GPIOs, workers, and physical power stay idle. It uses the
 existing modem quiet interval and resets the interval after activity.
 The one-second limit and noirq check remain. A request is not discarded.
@@ -353,10 +353,9 @@ is installed. The phone sleep test remains required.
 
 The kernel 15 and modem 16 RAM test passed startup and registration. One
 sleep cycle still woke early from modem IRQ `190`. UFS, PHY, PCI power,
-Wi-Fi, and kernel fault errors were zero. A ModemManager isolation test
-has not restored USB or Wi-Fi SSH. The user reported early screen wake.
-The kernel log and recovery result remain unconfirmed. Do not
-mark longer system sleep as ready.
+Wi-Fi, and kernel fault errors were zero. The recovered isolation-test
+log also had zero UFS and PCI power errors, but Wi-Fi had a firmware trap.
+Source timestamps later disproved the apparent preparation stall.
 
 ## Sleep timing diagnostics
 
@@ -367,6 +366,19 @@ deadline, and wake IRQ behavior stay unchanged. The records contain no
 message payload or subscriber data.
 
 The modem 16 binary contains the expected eight-tick quiet check at
-`HZ=250`. The earlier kernel log interval still appears shorter than that
-wait. The new records let the phone test compare the two time sources.
-Build, signature, and phone checks remain required.
+`HZ=250`. Signed COPR build
+[11606223](https://copr.fedorainfracloud.org/coprs/build/11606223) passed its
+package checks. Signature verification and installation passed on the
+host and phone. The loaded module build note matched the signed RPM.
+
+Cycle 19 with kernel 16 and runtime 27 recorded eight quiet ticks, 32 ms
+by jiffies, and about 29 ms by boottime. The phone remained in the suspend
+path for about seven minutes. Power restored the desktop. Registration,
+Wi-Fi traffic, and protection checks passed after wake. UFS and PCI power
+errors were zero. Wi-Fi had a command timeout and firmware trap, then
+recovered. Repeated error-free system resume remains required.
+
+Use the journal JSON `_SOURCE_MONOTONIC_TIMESTAMP` field for kernel event
+intervals. The journal receipt timestamp can be delayed during sleep.
+The earlier 1.2 ms wait and 49-minute preparation gap used receipt times.
+Source timestamps disproved both conclusions.

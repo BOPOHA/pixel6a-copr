@@ -417,3 +417,18 @@ work before sleep. COPR build
 58 package tests and published the signed RPM. The signature passed on
 the host and phone. The RPM is installed. The new kernel RAM test remains
 required. No protection limit or hardware helper changed in this release.
+
+
+## Power checkpoint dependencies
+
+Release `1.0-28` requires kernel `7.3.0-16` and modem `7.3.0-17` or newer.
+It keeps the runtime 27 quick SIT sleep path and service presets. This
+release changes package requirements only. It adds no test timer,
+private input, or manual device configuration.
+
+Kernel 16 and modem 17 passed RAM startup and a longer physical Power
+wake test. UFS and modem PCI power errors were zero. Wi-Fi had a command
+timeout and firmware trap, then recovered. Keep automatic suspend
+disabled until repeated Wi-Fi resume tests pass without those faults.
+The normal image build must install this dependency set. The installed
+boot image must use the same kernel as root before slot confirmation.
