@@ -354,5 +354,6 @@ is installed. The phone sleep test remains required.
 The kernel 15 and modem 16 RAM test passed startup and registration. One
 sleep cycle still woke early from modem IRQ `190`. UFS, PHY, PCI power,
 Wi-Fi, and kernel fault errors were zero. A ModemManager isolation test
-has not yet returned over SSH. Its wake result is unconfirmed. Do not
+has not restored USB or Wi-Fi SSH. The user reported early screen wake.
+The kernel log and recovery result remain unconfirmed. Do not
 mark longer system sleep as ready.

@@ -159,21 +159,29 @@ the phone. The phone sleep test remains required.
 Kernel 15 and modem 16 passed RAM startup together. One sleep cycle had
 zero UFS, PHY, PCI power, Wi-Fi, and kernel fault errors. The modem still
 woke the phone early from IRQ `190`. Longer sleep remains open. A separate
-ModemManager isolation test has not yet returned over SSH. Its wake and
-recovery result is unconfirmed.
+ModemManager isolation test did not restore USB or Wi-Fi SSH. The user
+reported early screen wake. Its kernel log and recovery result remain
+unconfirmed. Stopping ModemManager can also turn off the radio.
 
 Kernel 16 balances PHY initialization after full link-off sleep. The old
 link startup code only released initialization while the PHY was powered.
 The new deferred power-on path can leave it initialized and off. The C
 test now covers ten full link restarts and initialization cleanup. It
 rejects the old code and passes the fix. All four local C test groups
-pass. Signed build and phone tests remain required.
+pass. Signed COPR build
+[11604633](https://copr.fedorainfracloud.org/coprs/build/11604633) also
+passed all four groups. The host RPM signature passed. The normal `make -B boot` target passed. The image passed header,
+compression, AVB, and initramfs UFS module checks. Phone tests remain
+required.
 
 Runtime 27 selects the existing SIT quick suspend mode. Full mode removes
 and recreates the modem object. Quick mode keeps the control port open,
 reduces notifications before sleep, and restores them after wake. Calls
 and SMS stay outside the reduced notification filter. All 58 local
-runtime tests pass. The RPM build and phone test remain required.
+runtime tests pass. Signed COPR build
+[11604678](https://copr.fedorainfracloud.org/coprs/build/11604678) passed
+the same 58 tests. The host RPM signature passed. Phone tests remain
+required.
 
 ## Driver readiness
 

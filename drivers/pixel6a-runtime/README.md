@@ -126,6 +126,11 @@ The service does not select the modem low-power option or stop the CP.
 This change needs a phone sleep and wake test. It does not yet prove that
 modem IRQ `190` stops waking the phone early.
 
+Signed COPR build
+[11604678](https://copr.fedorainfracloud.org/coprs/build/11604678) passed
+all 58 runtime tests. The RPM signature passed on the host. Installation,
+sleep, physical wake, and modem recovery tests remain required.
+
 ## Dependencies
 
 | Dependency | Function |

@@ -163,7 +163,11 @@ PHY can be initialized with its power count at zero. The old link startup
 code did not release that initialization before a fresh init call. The
 new code releases the existing init before restart. The C test covers ten
 full restarts and final cleanup. It rejects the old code. All four local
-C test groups pass. Signed build and phone tests remain required.
+C test groups pass. Signed COPR build
+[11604633](https://copr.fedorainfracloud.org/coprs/build/11604633) passed
+all four groups. The RPM signature passed on the host. The normal `make -B boot` target passed. The 64 MiB image passed header,
+compression, AVB, and initramfs UFS module checks. The image belongs to
+the host user. Phone tests remain required.
 
 ## Build
 
