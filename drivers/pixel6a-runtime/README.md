@@ -472,3 +472,11 @@ between kernel sleep entry and exit. This exceeds the old watchdog
 interval. All modem services stayed active. No watchdog abort occurred.
 The modem still woke early. Long system sleep validation remains open.
 Release 29 requires the GEMS temperature response fix from daemon release 3.
+
+Cycle 30 used the installed RPM unit without a temporary copy. It passed
+an 85.5-second sleep cycle with modem daemon 3 and Wi-Fi 9 D0 mode.
+The CPU guard kept its PID and had no watchdog restart. All modem services
+stayed active. There was no early modem wake. Wi-Fi, UFS, PHY, PCI power,
+and kernel error counts were zero. The desktop returned in 2.6 seconds.
+Normal Wi-Fi mode was restored. Repeat two long cycles before making D0
+mode persistent. Automatic suspend remains disabled.

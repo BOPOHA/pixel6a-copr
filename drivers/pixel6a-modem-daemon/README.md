@@ -47,6 +47,8 @@ limit and writes no device register.
 Cycle 29 recorded a temperature request, message `0x0a`, as the first
 GEMS message after the early modem wake. The preceding request arrived
 about ten seconds earlier. The old handler left these requests unanswered.
-This is a confirmed handler defect. A device sleep test must show whether
-the response also prevents early wake. Keep automatic suspend disabled
-until repeated long sleep tests pass.
+This is a confirmed handler defect. Cycle 30 then passed an 85.5-second
+sleep cycle with release 3, runtime 29, and Wi-Fi 9 D0 mode. There was no
+early modem wake. The desktop returned in 2.6 seconds. The next temperature
+request arrived 4.4 seconds after sleep exit. Repeat long cycles before
+making D0 mode persistent. Keep automatic suspend disabled.
