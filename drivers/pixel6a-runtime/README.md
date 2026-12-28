@@ -448,3 +448,6 @@ small Wi-Fi gateway packets passed. No test recovery timer remains.
 The previous boot image is saved on the host. The known Wi-Fi resume
 command timeout and firmware trap still need repair. Keep automatic
 suspend disabled until repeated error-free resume tests pass.
+
+The user confirmed that the desktop is visible after normal reboot.
+The physical desktop check passed for the persistent checkpoint.
