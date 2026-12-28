@@ -382,3 +382,19 @@ Use the journal JSON `_SOURCE_MONOTONIC_TIMESTAMP` field for kernel event
 intervals. The journal receipt timestamp can be delayed during sleep.
 The earlier 1.2 ms wait and 49-minute preparation gap used receipt times.
 Source timestamps disproved both conclusions.
+
+
+## Persistent power checkpoint
+
+The tested kernel 16 boot image was installed in `boot_a`. Its readback
+hash matched the RAM-tested image. Read-only access was restored. Normal
+reboot passed with kernel 16, modem 17, runtime 28, and Wi-Fi 8 installed.
+Userdata and vendor boot were unchanged. Slot `a` is confirmed.
+
+No startup jobs or failed system units remain. Modem setup, CP boot,
+file services, RTC, GNSS, vibration, audio, CPU protection, and charging
+services are active. Registration state 8, USB SSH, Wi-Fi SSH, and three
+small Wi-Fi gateway packets passed. No test recovery timer remains.
+The previous boot image is saved on the host. The known Wi-Fi resume
+command timeout and firmware trap still need repair. Keep automatic
+suspend disabled until repeated error-free resume tests pass.
