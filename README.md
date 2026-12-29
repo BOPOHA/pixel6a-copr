@@ -206,9 +206,11 @@ It did not repeat every physical test.
 
 Use the [fix and test order](https://github.com/BOPOHA/pixel6a-builder/blob/main/docs/driver-support.md#fix-order).
 Three long Wi-Fi release 9 D0 sleep cycles pass with kernel 16, modem 17,
-and the runtime sleep fixes. Sleep power use and charging thresholds need
-validation. RTC time writes and boot time policy now pass. Camera capture
-and the full GNSS interface need implementation. Basic call speech, call
+and the runtime sleep fixes. A later USB-free whole cycle lasted 708.6
+seconds and resumed without a Wi-Fi fault. Its coarse power estimate was
+244 mA and 1.02 W. CPU idle and timer changes, later modem wake, and charge
+thresholds need further tests. RTC time writes and boot time policy now
+pass. Camera capture and the full GNSS interface need implementation. Basic call speech, call
 volume, ringtone, vibration, and SMS have passed.
 
 | Package | Provides | Readiness and remaining work |
@@ -222,13 +224,13 @@ volume, ringtone, vibration, and SMS have passed.
 | [pixel6a-aoc](drivers/pixel6a-aoc/README.md) | AOC firmware transport, service drivers, and the Bluejay ALSA card. | Partial. All 69 AOC services are present. Speaker audio, browser microphone input, Bluetooth headset media audio, and native call speech in both directions pass. Speaker and earpiece call volume pass. Headset microphone input and Bluetooth call routing remain untested. |
 | [pixel6a-amplifiers](drivers/pixel6a-amplifiers/README.md) | CS35L41 speaker drivers, protection DSP controls, and the Bluejay speaker node. | Device tested. Speaker playback, both factory calibration checks, and stock gain passed. Native call playback and capture endpoints pass speech in both directions. |
 | [pixel6a-battery](drivers/pixel6a-battery/README.md) | MAX77759 M5 gauge model setup and EEPROM learned state restore. | Partial. Protected gauge startup and battery percentage pass. Earlier image tests reported 100 percent. Runtime 33 checks all five battery readings before charging. Physical USB removal, charge thresholds, and temperature limits need tests. |
-| [pixel6a-wifi-vendor](drivers/pixel6a-wifi-vendor/README.md) | BCM4389 Wi-Fi protocol driver and GS101 PCIe transport. | Client operation and repeated resume pass. Three D0 sleep cycles lasted 85.5, 301.2, and 307.7 seconds. No Wi-Fi fault occurred. Runtime 30 selects this setting. Sleep power use and other Wi-Fi modes remain untested. |
-| [pixel6a-bluetooth-input](drivers/pixel6a-bluetooth-input/README.md) | UHID support for Bluetooth mice and keyboards. Controller startup uses the kernel and runtime packages. | Partial. Bluetooth mouse input passes. Controller startup and a two-minute discovery test pass. Wi-Fi remains connected. Keyboard input needs tests. Headset audio is provided through the audio and Bluetooth stack. |
+| [pixel6a-wifi-vendor](drivers/pixel6a-wifi-vendor/README.md) | BCM4389 Wi-Fi protocol driver and GS101 PCIe transport. | Client operation and repeated resume pass. Three D0 sleep cycles lasted 85.5, 301.2, and 307.7 seconds. No Wi-Fi fault occurred. Runtime 30 selects this setting. A 708.6-second USB-free cycle passed resume. Ten-minute Bluetooth discovery with ten Wi-Fi scans and thirty LAN echoes passes at 5 GHz. Whole-device power reduction, later modem wake, and other Wi-Fi modes remain open. |
+| [pixel6a-bluetooth-input](drivers/pixel6a-bluetooth-input/README.md) | UHID support for Bluetooth mice and keyboards. Controller startup uses the kernel and runtime packages. | Partial. Bluetooth mouse input passes. Controller startup and ten-minute discovery with Wi-Fi scans and LAN echoes pass. Wi-Fi remains connected at 5 GHz. Keyboard input needs tests. Headset audio is provided through the audio and Bluetooth stack. |
 | [pixel6a-nfc](drivers/pixel6a-nfc/README.md) | ST21NFC direct NCI transport, mode setup, and idle handling. | Partial. Controller startup, target detection, and read-only ISO-DEP data reading pass. Two tests read a 40-byte card directory response with status `9000`. Thirty standalone polls pass, including twenty without a power cycle. The earlier timeout with neard active remains unexplained. Repeat physical removal and reading. NDEF and card emulation remain untested. PC/SC is not the driver interface. |
 | [pixel6a-display-native](drivers/pixel6a-display-native/README.md) | GS101 DRM, native DSI, Bluejay panel, and SysMMU drivers. | Partial. Native cold boot and display output pass on the latest image. Earlier brightness and screen wake tests pass. Earlier watched long sleep tests restore the desktop. Repeat physical checks after the next image flash. |
 | [pixel6a-gpu](drivers/pixel6a-gpu/README.md) | Mali-G78 Panfrost driver and a helper for GPU temperature and clock readings. | Partial. Startup passes. Earlier shader checks pass at a fixed 151 MHz. Dynamic clocks and power transitions need implementation and tests. |
 | [pixel6a-mesa-g78](drivers/pixel6a-mesa-g78/pixel6a-mesa-g78.spec) | Private Mesa OpenGL, EGL, and GLES libraries for Mali-G78. | Device tested. Wayland EGL and GPU rendering passed. Vulkan is disabled. Full application coverage remains open. |
-| [pixel6a-phosh-gdk](drivers/pixel6a-phosh-gdk/README.md) | GDK Wayland buffer scale fix and the freeze suspend setting. | Partial. Desktop startup passes. Three long sleep cycles pass with the current Wi-Fi, modem, UFS, and runtime fixes. Sleep power use remains unmeasured. |
+| [pixel6a-phosh-gdk](drivers/pixel6a-phosh-gdk/README.md) | GDK Wayland buffer scale fix and the freeze suspend setting. | Partial. Desktop startup passes. Long sleep cycles pass resume with the current Wi-Fi, modem, UFS, and runtime fixes. Whole-device power reduction remains open. |
 | [pixel6a-mfc](drivers/pixel6a-mfc/README.md) | GS101 V4L2 H.264 hardware decoder, DMA helpers, power domain, and startup service. | Partial. Generated 1080p H.264 decoding and seeks pass. Automatic startup passes. A ten-minute 1080p H.264 hardware test passes all 18000 frames. Suspend and other hardware codecs need tests. |
 | [pixel6a-gstreamer-v4l2](drivers/pixel6a-gstreamer-v4l2/README.md) | Private GStreamer V4L2 plugin with a capture buffer deadlock fix during seek. | Device tested. H.264 seeks passed. The plugin supports GStreamer 1.28.10. |
 | [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Automatic GPIO startup passes with all outputs off. Sensor supplies and capture integration need further work. |
@@ -765,3 +767,30 @@ Four automatic timer runs checked all five readings and selected charge
 inhibit at 98 percent. Both SSH paths, Phosh, modem registration, and
 protection services passed. No system service failed. Physical charge
 current and USB removal tests remain open.
+
+## USB-free sleep power check, 29 December 2026
+
+Kernel 16, modem 17, Wi-Fi 9, and runtime 33 passed resume after a
+708.565-second whole cycle through logind. Both sleep notices passed.
+Wi-Fi restored its retained D0 state without a timeout. The CPU guard had
+no restart. The boot ID stayed unchanged, and no system service failed.
+The user confirmed that the screen woke before Power. A modem wake GPIO
+request was recorded around resume. Its message needs identification.
+
+The gauge charge difference was 48000 microampere-hours. The coarse
+whole-device estimate was 244 mA and 1.02 W. USB stayed disconnected.
+Kernel 16 has CPU idle and idle tick suppression disabled. The phone has
+no CPU idle driver, although its Device Tree includes idle-state nodes.
+These functions need a separate kernel test. Keep the tested Wi-Fi D0
+setting and automatic suspend disabled.
+
+The first two measurement helpers started `suspend.target` directly.
+This bypassed logind and its ModemManager sleep notice. Those short
+cycles are invalid for normal-suspend qualification. The corrected helper
+uses logind and waits for its resume notice. Driver RPMs remain unchanged.
+
+The Wi-Fi and Bluetooth test lasted 605.212 seconds. Ten Wi-Fi scans,
+thirty LAN echo replies, and sixty Bluetooth state checks passed.
+Wi-Fi stayed connected at 5200 MHz. Discovery stopped correctly. The CPU
+guard had no restart, and no system service failed. Headset traffic,
+2.4 GHz Wi-Fi, and access point mode remain untested.

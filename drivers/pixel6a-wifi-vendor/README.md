@@ -213,3 +213,21 @@ Runtime release 30 selects `s2idle_keep_d0=Y` after loading the module.
 The module default remains disabled for use outside that runtime.
 Client operation and the listed resume tests pass. Sleep power use,
 access point mode, and long Bluetooth coexistence remain untested.
+
+## USB-free resume and power estimate
+
+With runtime 33, kernel 16, and modem 17, release 9 passed resume after a
+708.565-second whole cycle through logind. The firmware D3 handshake and
+retained D0 resume passed. No Wi-Fi timeout occurred. A modem wake GPIO
+request was recorded around the early resume.
+
+Gauge readings gave a coarse whole-device estimate of 244 mA and 1.02 W.
+This does not identify Wi-Fi power. CPU idle and idle tick suppression
+are disabled in kernel 16. These functions and the later modem wake need
+separate tests. Keep the tested D0 setting and automatic suspend disabled.
+
+A 605.212-second Bluetooth discovery test passed with ten Wi-Fi scans,
+thirty LAN echo replies, and sixty Bluetooth state checks. Wi-Fi remained
+connected at 5200 MHz. Discovery stopped correctly. There was no CPU guard
+restart or failed system service. Headset traffic, 2.4 GHz Wi-Fi, and
+access point mode remain untested.

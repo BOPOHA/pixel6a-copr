@@ -169,6 +169,22 @@ all four groups. The RPM signature passed on the host. The normal `make -B boot`
 compression, AVB, and initramfs UFS module checks. The image belongs to
 the host user. Phone tests remain required.
 
+## CPU idle and sleep power
+
+Kernel 16 keeps CPU idle and idle tick suppression disabled. The spec
+checks the disabled CPU idle setting. The live phone has no CPU idle
+driver, although the Device Tree includes PSCI idle-state nodes.
+
+A 708.565-second USB-free whole cycle through logind passed resume.
+The gauge difference gave a coarse whole-device estimate of 244 mA
+and 1.02 W. A modem wake GPIO request was recorded around the early
+resume. This test does not identify which hardware uses the power.
+
+Idle tick suppression and PSCI idle states need separate kernel tests.
+Keep the current voltage and frequency limits. Check the kernel ABI and
+rebuild external modules if it changes. Keep automatic suspend disabled
+until repeated power and wake tests pass.
+
 ## Build
 
 ```sh
