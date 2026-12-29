@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        31%{?dist}
+Release:        32%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -161,7 +161,7 @@ Requires:       pixel6a-display-native >= 7.3.0-1
 Requires:       pixel6a-gpu >= 7.3.0-1
 Requires:       pixel6a-mesa-g78 >= 26.3.2-6
 Requires:       pixel6a-nfc >= 7.3.0-1
-Requires:       pixel6a-gnss >= 7.3.0-5
+Requires:       pixel6a-gnss >= 7.3.0-6
 Requires:       kernel-pixel6a >= 7.3.0-16
 Requires:       pixel6a-modem >= 7.3.0-17
 Requires:       pixel6a-modem-daemon >= 0.1.0-3
@@ -419,6 +419,9 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Tue Dec 29 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-32
+- Require both GNSS receive header length checks at startup.
+
 * Tue Dec 29 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-31
 - Read RTC before system initialization and never move system time backward.
 - Synchronize hardware UTC only after NTP synchronization.

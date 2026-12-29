@@ -530,3 +530,21 @@ samples, disagreement, clock rollback, unsynchronized writes, leap dates,
 calendar limits, and write readback. The service order passed verification
 on the phone. The advance policy kept the already correct live system
 clock. Signed RPM installation and normal early boot remain to be tested.
+
+## RTC and GNSS updates, 29 December 2026
+
+Release 31 requires RTC release 3. RTC startup runs before `time-set.target`
+and `sysinit.target`. It advances system time from a valid RTC reading.
+It never moves system time backward. The hardware clock uses UTC. A timer
+synchronizes it only after NTP reports synchronization. The timer runs one
+minute after boot, then every 30 minutes. RTC alarms remain unsupported.
+
+The signed release 31 RPM passed 65 package tests and a normal phone reboot.
+RTC startup advanced the system clock before Wi-Fi startup. The timer wrote
+checked UTC after NTP synchronization. Both SSH paths, Phosh, modem
+registration, Wi-Fi LAN traffic, and protection services passed.
+
+Release 32 requires GNSS release 6. This driver checks length limits in
+both SSI receive headers. The normal boot check still reads one header,
+restores GPIO and supply state, and removes both manual modules. It does
+not load GNSS firmware or provide satellite reception.
