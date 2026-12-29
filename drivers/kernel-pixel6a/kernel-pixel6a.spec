@@ -6,7 +6,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3.0
-Release:        17%{?dist}
+Release:        18%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -17,6 +17,7 @@ Source3:        test-ufs-pm.py
 Source4:        test-ufs-vcc.py
 Source5:        test-ufs-system-sleep.py
 Source6:        test-ufs-link-restart.py
+Source7:        test-cpuidle-wfi.py
 Patch1:         0001-dt-bindings-add-bluejay.patch
 Patch2:         0002-dts-add-bluejay.patch
 Patch3:         0003-dts-add-bluejay-ramoops.patch
@@ -68,6 +69,7 @@ Patch116:       0116-ufs-wait-for-gs101-vcc-supply.patch
 Patch117:       0117-ufs-use-stock-gs101-system-sleep.patch
 Patch118:       0118-ufs-restart-gs101-phy-with-link.patch
 Patch119:       0119-ufs-balance-phy-init-after-link-off.patch
+Patch120:       0120-cpuidle-wait-after-gs101-sleep-failure.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc
@@ -111,12 +113,12 @@ export KBUILD_BUILD_USER=fedora KBUILD_BUILD_HOST=build
 export KBUILD_BUILD_TIMESTAMP="$(date -u -d "@${SOURCE_DATE_EPOCH:-0}")"
 export KBUILD_BUILD_VERSION=1
 make ARCH=arm64 LLVM=1 LOCALVERSION="%{?dist}.%{_arch}" bluejay_defconfig
-for setting in TICK_ONESHOT NO_HZ_COMMON NO_HZ_IDLE RTC_CLASS RTC_INTF_DEV RTC_INTF_SYSFS MEDIA_CAMERA_SUPPORT MEDIA_CONTROLLER VIDEO_V4L2_SUBDEV_API VIDEO_CAMERA_SENSOR DMABUF_HEAPS GPIO_PIXEL6A_NATIVE_INTERFACES GPIO_REGMAP CMA DMA_CMA CMA_DEBUGFS DRM_PIXEL6A_NATIVE_INTERFACES DRM_GEM_DMA_HELPER DRM_BRIDGE_CONNECTOR DRM_DISPLAY_HELPER DRM_MIPI_DSI BACKLIGHT_CLASS_DEVICE THERMAL_EMULATION CPU_FREQ CPUFREQ_DT_PLATDEV PM_OPP CPU_THERMAL THERMAL_OF CPU_FREQ_DEFAULT_GOV_SCHEDUTIL CPU_FREQ_GOV_SCHEDUTIL EXYNOS_IOMMU OF_OVERLAY DYNAMIC_DEBUG SOUND SERIAL_DEV_BUS BT_HCIUART_SERDEV BT_HCIUART_BCM MAGIC_SYSRQ WATCHDOG_SYSFS NVMEM NVMEM_SYSFS NVMEM_REBOOT_MODE MODULE_UNLOAD ARM64_4K_PAGES ARM64_VA_BITS_48 ARM64_PA_BITS_48 INPUT_EVDEV SPI_S3C64XX INPUT_TOUCHSCREEN SQUASHFS_XATTR SQUASHFS_XZ SQUASHFS_ZSTD DRM_SIMPLEDRM FB_DEVICE DEBUG_FS USB_GADGET USB_CONFIGFS USB_CONFIGFS_ECM USB_CONFIGFS_RNDIS USB_DWC3_EXYNOS TYPEC_TCPCI_MAXIM S3C2410_WATCHDOG POWER_RESET_SYSCON POWER_RESET_SYSCON_POWEROFF SYSCON_REBOOT_MODE PSTORE PSTORE_CONSOLE PSTORE_PMSG PSTORE_RAM SECURITY_SELINUX RD_LZ4; do
+for setting in CPU_IDLE CPU_IDLE_MULTIPLE_DRIVERS DT_IDLE_STATES ARM_PSCI_CPUIDLE CPU_IDLE_GOV_MENU TICK_ONESHOT NO_HZ_COMMON NO_HZ_IDLE RTC_CLASS RTC_INTF_DEV RTC_INTF_SYSFS MEDIA_CAMERA_SUPPORT MEDIA_CONTROLLER VIDEO_V4L2_SUBDEV_API VIDEO_CAMERA_SENSOR DMABUF_HEAPS GPIO_PIXEL6A_NATIVE_INTERFACES GPIO_REGMAP CMA DMA_CMA CMA_DEBUGFS DRM_PIXEL6A_NATIVE_INTERFACES DRM_GEM_DMA_HELPER DRM_BRIDGE_CONNECTOR DRM_DISPLAY_HELPER DRM_MIPI_DSI BACKLIGHT_CLASS_DEVICE THERMAL_EMULATION CPU_FREQ CPUFREQ_DT_PLATDEV PM_OPP CPU_THERMAL THERMAL_OF CPU_FREQ_DEFAULT_GOV_SCHEDUTIL CPU_FREQ_GOV_SCHEDUTIL EXYNOS_IOMMU OF_OVERLAY DYNAMIC_DEBUG SOUND SERIAL_DEV_BUS BT_HCIUART_SERDEV BT_HCIUART_BCM MAGIC_SYSRQ WATCHDOG_SYSFS NVMEM NVMEM_SYSFS NVMEM_REBOOT_MODE MODULE_UNLOAD ARM64_4K_PAGES ARM64_VA_BITS_48 ARM64_PA_BITS_48 INPUT_EVDEV SPI_S3C64XX INPUT_TOUCHSCREEN SQUASHFS_XATTR SQUASHFS_XZ SQUASHFS_ZSTD DRM_SIMPLEDRM FB_DEVICE DEBUG_FS USB_GADGET USB_CONFIGFS USB_CONFIGFS_ECM USB_CONFIGFS_RNDIS USB_DWC3_EXYNOS TYPEC_TCPCI_MAXIM S3C2410_WATCHDOG POWER_RESET_SYSCON POWER_RESET_SYSCON_POWEROFF SYSCON_REBOOT_MODE PSTORE PSTORE_CONSOLE PSTORE_PMSG PSTORE_RAM SECURITY_SELINUX RD_LZ4; do
     grep -qx "CONFIG_${setting}=y" .config || { echo "Set CONFIG_${setting}=y."; exit 1; }
 done
 grep -qx 'CONFIG_THERMAL_EMERGENCY_POWEROFF_DELAY_MS=5000' .config
 grep -qx 'CONFIG_CMA_SIZE_MBYTES=128' .config
-grep -qx '# CONFIG_CPU_IDLE is not set' .config
+grep -qx '# CONFIG_ARM_PSCI_CPUIDLE_DOMAIN is not set' .config
 grep -qx 'CONFIG_USB_ETH=m' .config
 for setting in RTC_HCTOSYS RTC_SYSTOHC RTC_INTF_DEV_UIE_EMUL; do
     grep -qx "# CONFIG_${setting} is not set" .config
@@ -157,6 +159,7 @@ python3 %{SOURCE3} "$PWD"
 python3 %{SOURCE4} "$PWD"
 python3 %{SOURCE5} "$PWD"
 python3 %{SOURCE6} "$PWD"
+python3 %{SOURCE7} "$PWD"
 # Build against the packaged files to detect a missing header or tool.
 devel="%{buildroot}%{_usrsrc}/kernels/%{kver}"
 test "$(make -s -C "$devel" ARCH=arm64 LLVM=1 kernelrelease)" = "%{kver}"
@@ -190,6 +193,11 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 %{_prefix}/lib/modules/%{kver}/build
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-18
+- Enable PSCI CPU idle with the tested GS101 sleep fallback.
+- Wait after a failed sleep entry and count it as rejected.
+- Check callback errors, CPU context balance, and machine selection.
+
 * Tue Dec 29 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-17
 - Enable idle tick suppression. Keep CPU idle disabled.
 - Check the three resolved tick options during the RPM build.

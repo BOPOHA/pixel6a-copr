@@ -215,7 +215,7 @@ volume, ringtone, vibration, and SMS have passed.
 
 | Package | Provides | Readiness and remaining work |
 | --- | --- | --- |
-| [kernel-pixel6a](drivers/kernel-pixel6a/README.md) | Linux kernel, Bluejay Device Tree, storage, USB, touch, thermal interfaces, and module build files. | Partial. Cold boot, touch, USB, and bounded CPU control pass. Full CPU limits, thermal response, and sleep power use need further work. |
+| [kernel-pixel6a](drivers/kernel-pixel6a/README.md) | Linux kernel, Bluejay Device Tree, storage, USB, touch, thermal interfaces, and module build files. | Partial. Cold boot, touch, USB, and bounded CPU control pass. Release 18 adds the tested GS101 sleep fallback. A clean RAM kernel passed 45.5 minutes of sleep with Power wake and desktop return in 1–2 seconds. Signed normal boot remains required. Deep CPU sleep, full CPU limits, thermal response, and lower sleep power remain open. |
 | [pixel6a-boot-support](drivers/pixel6a-boot-support/README.md) | Dracut module for USB networking, initramfs SSH, and userdata root checks. | Device tested. USB SSH and userdata root checks pass. The latest slot a checkpoint passes. |
 | [pixel6a-runtime](drivers/pixel6a-runtime/README.md) | Protected hardware startup, firmware extraction, charge policy, desktop helpers, and boot slot confirmation. | Partial. Firmware extraction, automatic hardware startup, relabeling, and boot confirmation pass. Runtime 31 adds checked RTC boot time and NTP synchronization. Physical charge threshold tests remain open. |
 | [pixel6a-runtime-modules](drivers/pixel6a-runtime-modules/README.md) | Seven thermal, GSA, speaker, Bluetooth, display, and GPU helper modules. Includes a GPU shader check. | Device tested. Hardware node startup and GPU shader checks passed. |
@@ -802,3 +802,13 @@ thirty LAN echo replies, and sixty Bluetooth state checks passed.
 Wi-Fi stayed connected at 5200 MHz. Discovery stopped correctly. The CPU
 guard had no restart, and no system service failed. Headset traffic,
 2.4 GHz Wi-Fi, and access point mode remain untested.
+
+## Clean GS101 sleep result, 30 December 2026
+
+Kernel release 18 adds the clean WFI fallback after a failed GS101 sleep
+entry. The RPM checks the actual callbacks and rejected-state accounting.
+A 45.5-minute USB-free RAM test passed Power wake, Wi-Fi, modem registration,
+Bluetooth discovery, and service recovery. The timer retry loop did not
+return. No checked kernel, UFS, PHY, modem PCIe, or Wi-Fi error occurred.
+The coarse power estimate is 224 mA and 0.89 W. Deep PSCI sleep remains
+unresolved. The signed RPM and normal boot test remain required.

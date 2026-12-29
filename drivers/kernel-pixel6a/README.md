@@ -1,7 +1,7 @@
 # Stable Pixel 6a kernel
 
 Build Linux 7.3 for Fedora 45 aarch64 and Google Pixel 6a, Bluejay.
-The RPM version is `7.3.0-10.fc45`. The kernel ABI is
+The RPM version is `7.3.0-18.fc45`. The kernel ABI is
 `7.3.0-pixel6a.fc45.aarch64`. The RPM release is separate from the ABI.
 Release 3 limits GPIO direction reads to GS101 PERIC banks.
 It rebuilds the module index after a kernel RPM upgrade.
@@ -213,6 +213,35 @@ had expired during the long sleep. Reboot was refused while suspend was
 still active. The measurement had saved both sleep notices and all gauge
 values before timer cleanup failed. The boot ID stayed unchanged. No
 system service failed after the two test failures were cleared.
+
+## Release 18 GS101 sleep fallback
+
+Release 18 enables PSCI CPU idle and keeps idle tick suppression enabled.
+GS101 firmware returns locally from CPU_SUSPEND without CPU context loss
+in the tested suspend path. Linux returns `-95`, and the idle core repeats
+the failed entry. This can cause millions of timer interrupts.
+
+The GS101 non-domain sleep callback now waits with WFI after a failed
+entry. CPU PM has returned before the wait. The idle core counts the
+failed state as rejected. Normal idle and domain callbacks are unchanged.
+The clean patch contains no diagnostic counters or register writes.
+The RPM check compiles the actual callbacks. It checks successful and
+failed returns, WFI waits, counters, balanced context calls, and GS101
+selection. All four UFS check groups remain enabled.
+
+The clean kernel and modules compile. Thirty-five public layout values
+match kernel 16. No existing export is removed or changed. RAM startup
+passes all eight CPU idle states, both SSH paths, and protection services.
+The clean USB-free sleep cycle lasted 2732.097 seconds. Power button
+IRQ 133 caused wake. The desktop returned in 1–2 seconds. Timer IRQs
+increased by 1515, or about 0.55 per second over the full cycle. Wi-Fi,
+modem registration, Bluetooth discovery, services, and hardware error
+checks passed after resume. No diagnostic counters were present.
+
+The coarse whole-cycle estimate was 224 mA and 0.89 W. This is not a
+controlled power comparison. Deep PSCI sleep remains unresolved. The
+message from an earlier modem wake is unidentified. Keep automatic
+suspend disabled. Signed RPM installation and normal boot remain required.
 
 ## Build
 

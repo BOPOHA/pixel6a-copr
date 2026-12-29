@@ -1,0 +1,92 @@
+Subject: [PATCH] Wait after a failed GS101 suspend idle entry
+
+GS101 firmware can return locally from CPU_SUSPEND without CPU context
+loss. The idle core then repeats the failed sleep entry. Wait with WFI
+after CPU PM returns, and count the failed sleep state as rejected.
+Keep normal and hierarchical idle callbacks unchanged.
+
+---
+--- a/drivers/cpuidle/cpuidle-psci.c
++++ b/drivers/cpuidle/cpuidle-psci.c
+@@ -223,6 +223,23 @@
+ 	return CPU_PM_CPU_IDLE_ENTER_PARAM_RCU(psci_cpu_suspend_enter, idx, state[idx]);
+ }
+ 
++static __cpuidle int psci_enter_s2idle_state(struct cpuidle_device *dev,
++					   struct cpuidle_driver *drv, int idx)
++{
++	int ret = psci_enter_idle_state(dev, drv, idx);
++
++	if (ret >= 0)
++		return ret;
++
++	/* CPU PM has returned. Wait for an IRQ before another failed entry. */
++	ct_cpuidle_enter();
++	cpu_do_idle();
++	ct_cpuidle_exit();
++
++	/* WFI does not qualify as a successful PSCI sleep entry. */
++	return ret;
++}
++
+ static const struct of_device_id psci_idle_state_match[] = {
+ 	{ .compatible = "arm,idle-state",
+ 	  .data = psci_enter_idle_state },
+@@ -352,7 +369,7 @@
+ 	struct cpuidle_driver *drv;
+ 	struct device_node *cpu_node;
+ 	const char *enable_method;
+-	int ret = 0;
++	int i, ret = 0;
+ 
+ 	cpu_node = of_cpu_device_node_get(cpu);
+ 	if (!cpu_node)
+@@ -409,6 +426,14 @@
+ 		return ret;
+ 	}
+ 
++	/* Keep the GS101 sleep fallback separate from normal and domain idle. */
++	if (of_machine_is_compatible("google,gs101")) {
++		for (i = 1; i < drv->state_count; i++) {
++			if (drv->states[i].enter_s2idle == psci_enter_idle_state)
++				drv->states[i].enter_s2idle = psci_enter_s2idle_state;
++		}
++	}
++
+ 	ret = cpuidle_register(drv, NULL);
+ 	if (ret)
+ 		goto deinit;
+--- a/drivers/cpuidle/cpuidle.c
++++ b/drivers/cpuidle/cpuidle.c
+@@ -146,6 +146,7 @@
+ {
+ 	struct cpuidle_state *target_state = &drv->states[index];
+ 	ktime_t time_start, time_end;
++	int entered;
+ 
+ 	instrumentation_begin();
+ 
+@@ -163,7 +164,7 @@
+ 		/* Annotate away the indirect call */
+ 		instrumentation_begin();
+ 	}
+-	target_state->enter_s2idle(dev, drv, index);
++	entered = target_state->enter_s2idle(dev, drv, index);
+ 	if (WARN_ON_ONCE(!irqs_disabled()))
+ 		raw_local_irq_disable();
+ 	if (!(target_state->flags & CPUIDLE_FLAG_RCU_IDLE)) {
+@@ -175,8 +176,12 @@
+ 
+ 	time_end = ns_to_ktime(local_clock_noinstr());
+ 
+-	dev->states_usage[index].s2idle_time += ktime_us_delta(time_end, time_start);
+-	dev->states_usage[index].s2idle_usage++;
++	if (entered < 0) {
++		dev->states_usage[index].rejected++;
++	} else {
++		dev->states_usage[index].s2idle_time += ktime_us_delta(time_end, time_start);
++		dev->states_usage[index].s2idle_usage++;
++	}
+ 	instrumentation_end();
+ }
+ 
