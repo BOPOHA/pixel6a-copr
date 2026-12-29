@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-gnss
 Version:        7.3.0
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Manual Pixel 6a gnss preparation tests
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -15,6 +15,7 @@ Source4:        Kbuild
 Source5:        README.md
 Source6:        GPL-2.0-only.txt
 Source7:        MIT-LICENSE
+Source8:        test-ssi.py
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  clang
@@ -34,7 +35,7 @@ one SSI receive test. Firmware and automatic startup stay disabled.
 
 %prep
 %setup -q -c -T
-cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} .
+cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} .
 
 %build
 python3 build-overlay.py
@@ -50,6 +51,7 @@ install -d %{buildroot}%{_prefix}/lib/modprobe.d
 printf 'blacklist pixel6a_gnss\nblacklist pixel6a_gnss_node\n' > %{buildroot}%{_prefix}/lib/modprobe.d/pixel6a-gnss.conf
 
 %check
+python3 test-ssi.py
 for module in pixel6a_gnss pixel6a_gnss_node; do
     test "$(modinfo -F vermagic "$module.ko" | cut -d ' ' -f1)" = '%{kver}'
     test -z "$(modinfo -F alias "$module.ko")"
@@ -68,6 +70,10 @@ done
 %{_prefix}/lib/modprobe.d/pixel6a-gnss.conf
 
 %changelog
+* Tue Dec 29 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-6
+- Reject oversized payload-phase SSI lengths before accepting data.
+- Test the receive function with invalid headers and transfer failures.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-5
 - Enable the three checked GNSS supplies only for manual wake tests.
 - Check supply voltages and restore supply state after each test.

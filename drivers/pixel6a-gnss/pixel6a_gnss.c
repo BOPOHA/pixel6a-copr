@@ -128,7 +128,7 @@ static int read_frame(struct spi_device *spi)
 		goto free_buffers;
 	}
 	status = rx[0];
-	if (status & BIT(6)) {
+	if ((status & BIT(6)) || (rx[1] | (rx[2] << 8)) > 8192 - 3) {
 		transport = false;
 		ret = -EPROTO;
 		goto free_buffers;

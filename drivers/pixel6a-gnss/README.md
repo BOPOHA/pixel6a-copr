@@ -168,3 +168,22 @@ the tested wake and SSI header check at boot. The service removes both
 modules and restores supply and GPIO state. Its normal reboot test passed.
 Firmware startup, the native GNSS interface, and a satellite fix remain
 open. The GNSS RPM still has no device alias or direct automatic loading.
+
+## Release 6 receive checks
+
+Release 6 rejects an oversized length in the second SSI header. The first
+header already had this check. The previous second header could accept an
+invalid length and report only the first 32 bytes. Both headers now reject
+a length above 8189 bytes before data are accepted.
+
+Nine C tests execute the receive function from the driver source. They
+cover both header limits, protocol error bits, SPI failures, empty data,
+and valid bounded data. The oversized second-header test fails with the
+release 5 source and passes with release 6. Both modules compile with
+Clang and `W=1` against kernel release 16.
+
+The candidate module passed the phone test on 29 December 2026. MCU wake
+and SSI transport passed. The header returned status zero and length
+zero. GPIO and supply state were restored. Both test modules were removed.
+Wi-Fi LAN traffic, SSH, Phosh, and protection services remained available.
+This test did not load firmware or produce a satellite fix.
