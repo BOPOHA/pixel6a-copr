@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: MIT
 [Unit]
-Description=Start the Pixel 6a read-only RTC interface
+Description=Start the Pixel 6a RTC and advance the system clock
+DefaultDependencies=no
 ConditionPathExists=/.pixel6a-fedora-root
 ConditionKernelVersion=7.3.0-pixel6a.fc45.aarch64
-Requires=sshd.service pixel6a-cpu-guard.service
-After=sshd.service pixel6a-cpu-guard.service pixel6a-battery-setup.service
+Requires=systemd-modules-load.service
+After=systemd-modules-load.service systemd-remount-fs.service
+Before=time-set.target sysinit.target shutdown.target
+Conflicts=shutdown.target
 
 [Service]
 Type=oneshot
@@ -13,4 +16,4 @@ RemainAfterExit=yes
 TimeoutStartSec=45
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=sysinit.target

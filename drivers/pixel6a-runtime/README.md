@@ -506,3 +506,27 @@ association, small LAN gateway tests, modem registration, Phosh, and
 protection services passed. The CPU guard had no restart. No startup job
 or failed system service remained. Test tracing was removed before reboot.
 The builder requires runtime 1.0-30 for new userdata images.
+
+
+## RTC clock policy, release 31
+
+The existing RTC startup service runs before `time-set.target` and
+`sysinit.target`. It waits for module loading and root remount. It has
+no CPU, SSH, or battery dependency. RTC reads use the native PMIC map.
+The service checks the running kernel, loads RTC release 3 with checked
+calendar writes enabled, and verifies advancing class samples.
+It advances system UTC only when RTC is more than two seconds newer.
+It never moves the system clock backward.
+
+The RTC synchronization timer runs after one minute and then every
+30 minutes. The helper writes hardware UTC only when `timedatectl`
+reports NTP synchronization. It checks write readback. Unsynchronized
+system time leaves RTC unchanged. The RPM owns the early startup and
+timer links. They apply to upgrades and new images. A unit mask can
+stop this policy. Alarms and physical backup retention remain untested.
+
+Thirteen RTC helper tests pass locally. They cover invalid dates, stale
+samples, disagreement, clock rollback, unsynchronized writes, leap dates,
+calendar limits, and write readback. The service order passed verification
+on the phone. The advance policy kept the already correct live system
+clock. Signed RPM installation and normal early boot remain to be tested.

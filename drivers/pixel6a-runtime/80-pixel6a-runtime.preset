@@ -20,3 +20,4 @@ enable pixel6a-wifi-setup.service
 enable pixel6a-mfc.service
 enable pixel6a-rtc-setup.service
 enable pixel6a-vibration-setup.service
+enable pixel6a-rtc-sync.timer

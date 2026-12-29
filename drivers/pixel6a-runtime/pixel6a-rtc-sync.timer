@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Keep the Pixel 6a RTC synchronized after NTP
+ConditionPathExists=/.pixel6a-fedora-root
+ConditionKernelVersion=7.3.0-pixel6a.fc45.aarch64
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=30min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

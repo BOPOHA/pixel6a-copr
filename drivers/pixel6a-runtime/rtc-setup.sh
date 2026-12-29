@@ -27,10 +27,10 @@ trap 'exit 143' TERM
 
 if [[ ! -d /sys/module/pixel6a_rtc ]]; then
     [[ ! -e /dev/rtc0 ]]
-    timeout --kill-after=5 20 modprobe pixel6a_rtc enable=1 latch=1 interface=1
+    timeout --kill-after=5 20 modprobe pixel6a_rtc enable=1 latch=1 interface=1 write_time=1
     loaded=true
 fi
-for field in enable latch interface valid advancing; do
+for field in enable latch interface valid advancing write_time; do
     [[ $(< "/sys/module/pixel6a_rtc/parameters/$field") == Y ]]
 done
 for attempt in {1..20}; do
@@ -40,8 +40,5 @@ done
 [[ -c /dev/rtc0 ]]
 [[ $(basename "$(readlink -f /sys/class/rtc/rtc0/device/driver)") == pixel6a-rtc-readonly ]]
 [[ ! -e /sys/class/rtc/rtc0/wakealarm ]]
-/usr/libexec/pixel6a/rtc-check.py
-for unit in sshd.service pixel6a-cpu-guard.service; do
-    systemctl is-active --quiet "$unit"
-done
-printf 'Pixel 6a read-only RTC startup passed. The module stays loaded.\n'
+/usr/libexec/pixel6a/rtc-check.py --advance-system-time
+printf 'Pixel 6a RTC startup passed. The module stays loaded.\n'
