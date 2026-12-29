@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        32%{?dist}
+Release:        33%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -109,6 +109,7 @@ Source96:       50-pixel6a-hardware
 Source97:       pixel6a-cpu-sleep.service
 Source98:       pixel6a-rtc-sync.service
 Source99:       pixel6a-rtc-sync.timer
+Source100:      test-charge-policy.py
 BuildRequires:  python3
 BuildRequires:  bash
 BuildRequires:  systemd-rpm-macros
@@ -178,11 +179,12 @@ Start the tested S5123 modem after private stock file preparation.
 Keep the file service ready before CP firmware boot.
 Use the separate SIT ModemManager through the standard service.
 Create no mobile data connection profile.
-Start the read-only RTC interface. Do not set the system clock or alarms.
+Start the checked RTC interface and advance system time at boot.
+Synchronize hardware UTC after NTP. Keep RTC alarms disabled.
 Check GNSS wake and one SSI header at boot, then restore power and GPIOs.
 Initialize the stock battery gauge with all model and calibration checks.
 Keep charging inhibited when battery data are missing or invalid.
-Stop charging at 80 percent. Resume below 78 percent when temperature permits.
+Stop charging at 80 percent. Resume at 78 percent when all checked battery readings permit charging.
 Start protected CPU, audio, Bluetooth, native display, GPU, NFC, and camera
 hardware through the existing signed driver RPMs.
 Start the packaged Wi-Fi driver with one station interface.
@@ -322,6 +324,7 @@ python3 test-session.py
 python3 test-audio-config.py
 python3 test-running-kernel.py
 python3 test-rtc-check.py
+python3 test-charge-policy.py
 python3 test-modem-files.py
 python3 test-call-audio.py
 
@@ -419,6 +422,12 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Tue Dec 29 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-33
+- Check battery presence, health, voltage, capacity, and temperature.
+- Request charge inhibit after sensor or control failures.
+- Serialize charge controls and restart charging at 78 percent.
+- Test charge thresholds and failure handling.
+
 * Tue Dec 29 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-32
 - Require both GNSS receive header length checks at startup.
 

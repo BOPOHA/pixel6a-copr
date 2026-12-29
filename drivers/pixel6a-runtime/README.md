@@ -189,7 +189,7 @@ separate 180-second recovery timer.
 Battery startup checks the stock model and learned-state CRC. It checks
 voltage, temperature, charge inhibit, and EEPROM readback. It writes only
 the volatile gauge through the guarded driver. The timer inhibits charge
-at 80 percent and resumes below 78 percent when valid data permit charging.
+at 80 percent and resumes at 78 percent when valid data permit charging.
 Missing or invalid battery data keep charging inhibited.
 
 Release 1-6 adds `pixel6a-firmware.service`. Signed COPR build 11593641 passed.
@@ -548,3 +548,21 @@ Release 32 requires GNSS release 6. This driver checks length limits in
 both SSI receive headers. The normal boot check still reads one header,
 restores GPIO and supply state, and removes both manual modules. It does
 not load GNSS firmware or provide satellite reception.
+
+## Protected charge policy, release 33
+
+The timer now checks battery presence, health, voltage, capacity, and
+temperature on every run. A missing, unreadable, or invalid reading selects
+charge inhibit. Only a present battery with Good health, 3.0 through
+4.45 V, and 10 through less than 40 C can use automatic charging.
+
+Charging stops at 80 percent and restarts at 78 percent. At 79 percent,
+the policy keeps the selected automatic or inhibited state. Decimal values
+with leading zeros are checked without shell arithmetic errors. Manual
+and timer controls use the same lock. If a control write or readback fails,
+the helper requests charge inhibit and reports failure.
+
+Fourteen policy tests cover thresholds, hysteresis, invalid readings,
+sensor read errors, and control failures. Physical USB removal, charge
+current near the thresholds, and temperature limit tests remain open.
+Keep kernel charger protection, calibration, and CPU limits unchanged.

@@ -2,35 +2,92 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 
-action=${1:-apply}
-[[ $action == apply || $action == status || $action == inhibit ]]
-[[ -f /.pixel6a-fedora-root ]]
-grep -aq google,gs101-bluejay /sys/firmware/devicetree/base/compatible
-charger=/sys/class/power_supply/max77759-charger/charge_behaviour
-battery=/sys/class/power_supply/max170xx_battery
-[[ -w $charger ]] || { printf 'The kernel has no charge-behaviour control.\n' >&2; exit 2; }
-capacity=unknown
-temperature=unknown
-[[ ! -r $battery/capacity ]] || capacity=$(< "$battery/capacity")
-[[ ! -r $battery/temp ]] || temperature=$(< "$battery/temp")
-current=$(< "$charger")
-if [[ $action == status ]]; then
-    printf 'Capacity: %s%%. Temperature: %s tenths C. Behaviour: %s.\n' \
-        "$capacity" "$temperature" "$current"
-    exit 0
-fi
-
-behaviour=inhibit-charge
-if [[ $action == apply && $capacity =~ ^[0-9]+$ && $temperature =~ ^-?[0-9]+$ ]] &&
-    (( capacity <= 100 && temperature >= 100 && temperature < 400 )); then
-    if (( capacity < 78 )); then
-        behaviour=auto
-    elif (( capacity < 80 )) && [[ $current == *'[auto]'* ]]; then
-        behaviour=auto
+read_field() {
+    local value
+    if value=$(cat -- "$1" 2>/dev/null); then
+        printf '%s' "$value"
+    else
+        printf 'unknown'
     fi
+}
+
+select_behaviour() {
+    local capacity=$1 temperature=$2 present=$3 health=$4 voltage=$5 current=$6
+    local behaviour=inhibit-charge selected=unknown
+    if [[ $current == *'[auto]'* && $current != *'[inhibit-charge]'* ]]; then
+        selected=auto
+    elif [[ $current == *'[inhibit-charge]'* && $current != *'[auto]'* ]]; then
+        selected=inhibit-charge
+    fi
+    if [[ $capacity =~ ^[0-9]{1,3}$ && $temperature =~ ^[0-9]{1,3}$ &&
+          $present == 1 && $health == Good && $voltage =~ ^[0-9]{7}$ &&
+          $selected != unknown ]]; then
+        capacity=$((10#$capacity))
+        temperature=$((10#$temperature))
+        voltage=$((10#$voltage))
+        if (( capacity <= 100 && temperature >= 100 && temperature < 400 &&
+              voltage >= 3000000 && voltage <= 4450000 )); then
+            if (( capacity <= 78 )); then
+                behaviour=auto
+            elif (( capacity < 80 )) && [[ $selected == auto ]]; then
+                behaviour=auto
+            fi
+        fi
+    fi
+    printf '%s' "$behaviour"
+}
+
+write_behaviour() {
+    local charger=$1 behaviour=$2
+    if printf '%s\n' "$behaviour" > "$charger" &&
+       [[ $(read_field "$charger") == *"[$behaviour]"* ]]; then
+        return 0
+    fi
+    # Request charge inhibit if a write or its readback fails.
+    printf 'inhibit-charge\n' > "$charger" || {
+        printf 'Cannot request charge inhibit after a control failure.\n' >&2
+        return 1
+    }
+    printf 'Charge control failed. Charge inhibit was requested.\n' >&2
+    return 1
+}
+
+main() {
+    local action=${1:-apply}
+    [[ $action == apply || $action == status || $action == inhibit ]]
+    [[ -f /.pixel6a-fedora-root ]]
+    grep -aq google,gs101-bluejay /sys/firmware/devicetree/base/compatible
+    local charger=/sys/class/power_supply/max77759-charger/charge_behaviour
+    local battery=/sys/class/power_supply/max170xx_battery
+    [[ -w $charger ]] || {
+        printf 'The kernel has no charge-behaviour control.\n' >&2
+        return 2
+    }
+    if [[ $action != status ]]; then
+        exec 9>/run/pixel6a-charge-policy.lock
+        flock --wait 2 9
+    fi
+    local capacity temperature present health voltage current behaviour
+    capacity=$(read_field "$battery/capacity")
+    temperature=$(read_field "$battery/temp")
+    present=$(read_field "$battery/present")
+    health=$(read_field "$battery/health")
+    voltage=$(read_field "$battery/voltage_now")
+    current=$(read_field "$charger")
+    if [[ $action == status ]]; then
+        printf 'Capacity: %s%%. Temperature: %s tenths C. Present: %s. Health: %s. Voltage: %s microvolts. Behaviour: %s.\n' \
+            "$capacity" "$temperature" "$present" "$health" "$voltage" "$current"
+        return 0
+    fi
+    behaviour=inhibit-charge
+    if [[ $action == apply ]]; then
+        behaviour=$(select_behaviour "$capacity" "$temperature" "$present" "$health" "$voltage" "$current")
+    fi
+    write_behaviour "$charger" "$behaviour"
+    printf 'Charge limit: 80%%. Resume at 78%%. Capacity: %s%%. Temperature: %s tenths C. Present: %s. Health: %s. Voltage: %s microvolts. Behaviour: %s.\n' \
+        "$capacity" "$temperature" "$present" "$health" "$voltage" "$behaviour"
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+    main "$@"
 fi
-printf '%s\n' "$behaviour" > "$charger"
-[[ $(< "$charger") == *"[$behaviour]"* ]] ||
-    { printf 'The charge behaviour readback failed.\n' >&2; exit 1; }
-printf 'Charge limit: 80%%. Resume below 78%%. Capacity: %s%%. Temperature: %s tenths C. Behaviour: %s.\n' \
-    "$capacity" "$temperature" "$behaviour"
