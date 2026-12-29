@@ -784,6 +784,14 @@ no CPU idle driver, although its Device Tree includes idle-state nodes.
 These functions need a separate kernel test. Keep the tested Wi-Fi D0
 setting and automatic suspend disabled.
 
+A second USB-free whole cycle lasted 1401.790 seconds. The user confirmed
+that the screen stayed off until Power. Wi-Fi D0 resume passed. The CPU
+guard had no restart. The boot ID stayed unchanged, and no system service
+failed. Charge use was 100000 microampere-hours. The coarse whole-cycle
+estimate was 257 mA and 1.06 W. No SIT receive header was recorded during
+sleep. Headers appeared after resume. This does not identify the earlier
+unrequested wake. Temporary tracing and recovery were removed.
+
 The first two measurement helpers started `suspend.target` directly.
 This bypassed logind and its ModemManager sleep notice. Those short
 cycles are invalid for normal-suspend qualification. The corrected helper

@@ -180,6 +180,10 @@ The gauge difference gave a coarse whole-device estimate of 244 mA
 and 1.02 W. A modem wake GPIO request was recorded around the early
 resume. This test does not identify which hardware uses the power.
 
+A second USB-free cycle stayed off until Power for 1401.790 seconds.
+Resume passed. The coarse whole-cycle estimate was 257 mA and 1.06 W.
+This confirms the power gap. It does not identify its hardware source.
+
 Idle tick suppression and PSCI idle states need separate kernel tests.
 Keep the current voltage and frequency limits. Check the kernel ABI and
 rebuild external modules if it changes. Keep automatic suspend disabled

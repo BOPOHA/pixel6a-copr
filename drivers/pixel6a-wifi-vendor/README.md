@@ -226,6 +226,14 @@ This does not identify Wi-Fi power. CPU idle and idle tick suppression
 are disabled in kernel 16. These functions and the later modem wake need
 separate tests. Keep the tested D0 setting and automatic suspend disabled.
 
+A second USB-free whole cycle lasted 1401.790 seconds. The user confirmed
+that the screen stayed off until Power. Wi-Fi D0 resume passed. The CPU
+guard had no restart. The boot ID stayed unchanged, and no system service
+failed. Charge use was 100000 microampere-hours. The coarse whole-cycle
+estimate was 257 mA and 1.06 W. No SIT receive header was recorded during
+sleep. Headers appeared after resume. This does not identify the earlier
+unrequested wake. Temporary tracing and recovery were removed.
+
 A 605.212-second Bluetooth discovery test passed with ten Wi-Fi scans,
 thirty LAN echo replies, and sixty Bluetooth state checks. Wi-Fi remained
 connected at 5200 MHz. Discovery stopped correctly. There was no CPU guard
