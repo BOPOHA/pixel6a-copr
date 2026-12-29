@@ -3,7 +3,8 @@
 This package provides a manual S2MPG10 RTC test for
 `7.3.0-pixel6a.fc45.aarch64`. The driver RPM has no startup service. Runtime release 5 owns the optional
 read-only startup policy.
-It does not set the system clock, hardware time, alarms, or reset controls.
+Release 3 permits checked hardware time setting only with `write_time=1`.
+The default stays read-only. Alarm and reset controls stay disabled.
 
 ## Source
 
@@ -140,3 +141,29 @@ hardware time, or alarms. Boot time policy, time setting, alarms, and
 backup power remain open.
 
 A repeated RTC service start also passed with the existing module loaded.
+
+
+## Checked time setting, release 3
+
+The `write_time=1` option adds calendar writes through `RTC_SET_TIME`.
+It requires `enable=1 latch=1 interface=1`. The default rejects writes.
+The driver checks binary 24-hour mode and the 2000 through 2127 range.
+It computes the weekday from the date. A mutex serializes class reads
+and writes. Only the seven calendar bytes and stock `RTC_UPDATE` bit 1
+are written. Active time or alarm updates return `EBUSY`. Control,
+alarm, oscillator, WTSR, SMPL, and reset registers are not changed.
+The stock sequence is from the pinned `rtc-s2mpg10.c` source above.
+
+The test module compiled with Clang and `W=1` against kernel 16. Device
+checks passed on 29 December 2026. The default rejected a time write.
+With the option enabled, `hwclock --systohc --utc --noadjfile` passed.
+Readback matched system UTC within three seconds and advanced. Invalid
+calendar dates returned `EINVAL`. A year beyond the advertised range
+returned `ERANGE` from the RTC core. The installed read-only module and
+startup service were restored. Protection and desktop services passed.
+
+Use the option only with a trusted system clock. No automatic system
+clock or hardware clock write policy is added by this driver RPM.
+The class driver name retains `pixel6a-rtc-readonly` for compatibility
+with existing runtime checks. Alarms need native PMIC IRQ integration.
+Alarm wake, backup retention, and physical power-off tests remain open.

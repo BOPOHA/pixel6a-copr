@@ -3,8 +3,8 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-rtc
 Version:        7.3.0
-Release:        2%{?dist}
-Summary:        Manual Pixel 6a rtc preparation tests
+Release:        3%{?dist}
+Summary:        S2MPG10 RTC reads and checked time setting for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
 Source0:        pixel6a_rtc.c
@@ -27,7 +27,8 @@ Requires:       kmod
 %description
 Manual S2MPG10 RTC snapshots. A separate option enables the stock read
 latch. Another option registers a read-only RTC class interface.
-Time writes, alarms, reset controls, and automatic startup stay disabled.
+Calendar writes require the explicit write_time option. Alarm and reset
+controls stay disabled. Runtime owns automatic startup.
 
 %prep
 %setup -q -c -T
@@ -64,6 +65,10 @@ done
 %{_prefix}/lib/modprobe.d/pixel6a-rtc.conf
 
 %changelog
+* Tue Dec 29 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-3
+- Add optional checked RTC calendar writes with the stock update sequence.
+- Serialize class reads and writes and retain the default read-only mode.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-2
 - Register a manual read-only RTC class after valid advancing samples.
 - Require RTC class support from kernel release 5.

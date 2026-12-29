@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/* Read the S2MPG10 RTC. Do not set time, alarms, or reset controls. */
+/* Read the S2MPG10 RTC. Allow checked calendar writes only by request. */
 #include <linux/delay.h>
 #include <linux/module.h>
 #include <linux/of.h>
+#include <linux/mutex.h>
 #include <linux/of_platform.h>
 #include <linux/platform_device.h>
 #include <linux/regmap.h>
@@ -12,9 +13,13 @@
 #define RTC_UPDATE 1
 #define RTC_SECONDS 6
 #define RTC_READ_UPDATE BIT(0)
-#define RTC_WRITE_UPDATE (BIT(1) | BIT(4))
+#define RTC_TIME_UPDATE BIT(1)
+#define RTC_WRITE_UPDATE (RTC_TIME_UPDATE | BIT(4))
 
-static bool enable, latch, advancing, valid, interface;
+static bool enable, latch, advancing, valid, interface, write_time;
+static DEFINE_MUTEX(rtc_lock);
+module_param(write_time, bool, 0400);
+MODULE_PARM_DESC(write_time, "Allow checked calendar writes through the RTC class");
 static struct platform_device *rtc_device;
 module_param(enable, bool, 0400);
 module_param(interface, bool, 0400);
@@ -80,15 +85,72 @@ static int pixel6a_read_time(struct device *device, struct rtc_time *time)
 	u8 sample[7];
 	int ret;
 
+	mutex_lock(&rtc_lock);
+	ret = regmap_read(map, RTC_CTRL, &ctrl);
+	if (!ret)
+		ret = read_sample(map, sample);
+	if (!ret)
+		ret = decode_time(ctrl, sample, time);
+	mutex_unlock(&rtc_lock);
+	return ret;
+}
+
+static int pixel6a_set_time(struct device *device, struct rtc_time *time)
+{
+	struct regmap *map = dev_get_drvdata(device);
+	struct rtc_time checked;
+	unsigned int ctrl, update;
+	u8 sample[7];
+	int ret;
+
+	if (!write_time)
+		return -EPERM;
+	if (rtc_valid_tm(time) || time->tm_year < 100 || time->tm_year > 227)
+		return -EINVAL;
+	/* Calculate the weekday from the checked date. */
+	rtc_time64_to_tm(rtc_tm_to_time64(time), &checked);
+	sample[0] = checked.tm_sec;
+	sample[1] = checked.tm_min;
+	sample[2] = checked.tm_hour | (checked.tm_hour >= 12 ? BIT(6) : 0);
+	sample[3] = BIT(checked.tm_wday);
+	sample[4] = checked.tm_mday;
+	sample[5] = checked.tm_mon + 1;
+	sample[6] = checked.tm_year - 100;
+
+	mutex_lock(&rtc_lock);
 	ret = regmap_read(map, RTC_CTRL, &ctrl);
 	if (ret)
-		return ret;
-	ret = read_sample(map, sample);
-	return ret ? ret : decode_time(ctrl, sample, time);
+		goto out;
+	if ((ctrl & 3) != 2) {
+		ret = -EINVAL;
+		goto out;
+	}
+	ret = regmap_read(map, RTC_UPDATE, &update);
+	if (ret)
+		goto out;
+	if (update & RTC_WRITE_UPDATE) {
+		ret = -EBUSY;
+		goto out;
+	}
+	/* Write only the seven calendar bytes and the stock time-update bit. */
+	ret = regmap_bulk_write(map, RTC_SECONDS, sample, sizeof(sample));
+	if (ret)
+		goto out;
+	ret = regmap_write(map, RTC_UPDATE, update & ~RTC_TIME_UPDATE);
+	if (ret)
+		goto out;
+	usleep_range(50, 100);
+	ret = regmap_write(map, RTC_UPDATE, update | RTC_TIME_UPDATE);
+	if (!ret)
+		usleep_range(1000, 1100);
+out:
+	mutex_unlock(&rtc_lock);
+	return ret;
 }
 
 static const struct rtc_class_ops pixel6a_rtc_ops = {
 	.read_time = pixel6a_read_time,
+	.set_time = pixel6a_set_time,
 };
 
 static int pixel6a_rtc_probe(struct platform_device *device)
@@ -159,7 +221,7 @@ static int __init pixel6a_rtc_init(void)
 
 	if (!enable || !of_machine_is_compatible("google,gs101-bluejay"))
 		return -ENODEV;
-	if (interface && !latch)
+	if ((interface && !latch) || (write_time && !interface))
 		return -EINVAL;
 	node = of_find_compatible_node(NULL, NULL, "samsung,s2mpg10-pmic");
 	if (!node)
@@ -212,5 +274,5 @@ static void __exit pixel6a_rtc_exit(void)
 }
 module_init(pixel6a_rtc_init);
 module_exit(pixel6a_rtc_exit);
-MODULE_DESCRIPTION("Manual S2MPG10 RTC snapshots and read-only class interface");
+MODULE_DESCRIPTION("S2MPG10 RTC snapshots and optional checked calendar writes");
 MODULE_LICENSE("GPL");
