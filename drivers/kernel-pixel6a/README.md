@@ -189,6 +189,31 @@ Keep the current voltage and frequency limits. Check the kernel ABI and
 rebuild external modules if it changes. Keep automatic suspend disabled
 until repeated power and wake tests pass.
 
+## Release 17 idle tick suppression
+
+Release 17 selects `CONFIG_NO_HZ_IDLE=y`. The RPM build checks this option
+and its two selected dependencies. CPU idle stays disabled. CPU voltage,
+frequency limits, Wi-Fi D0, and Device Tree settings stay unchanged.
+
+The local kernel, modules, and Bluejay Device Tree compile. All four UFS
+test groups pass. Thirty-five public layout values match kernel 16. No
+old kernel export is removed or changed. RAM boot passes Phosh, modem
+registration, Wi-Fi scans, small LAN transfers, Bluetooth discovery,
+and protection startup.
+
+A USB-free sleep cycle lasted 2667.245 seconds. Modem IRQ 190 caused wake.
+Wi-Fi restored D0 without a timeout. The gauge used 160000
+microampere-hours. The coarse whole-cycle estimate was 216 mA and 0.88 W.
+Timer interrupt counts fell. This single cycle does not qualify low power
+or show which hardware uses the remaining power. CPU idle and the modem
+wake message remain open. Keep automatic suspend disabled.
+
+The two temporary test services failed after resume. Their recovery timer
+had expired during the long sleep. Reboot was refused while suspend was
+still active. The measurement had saved both sleep notices and all gauge
+values before timer cleanup failed. The boot ID stayed unchanged. No
+system service failed after the two test failures were cleared.
+
 ## Build
 
 ```sh
