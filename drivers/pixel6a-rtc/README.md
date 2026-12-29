@@ -167,3 +167,12 @@ clock or hardware clock write policy is added by this driver RPM.
 The class driver name retains `pixel6a-rtc-readonly` for compatibility
 with existing runtime checks. Alarms need native PMIC IRQ integration.
 Alarm wake, backup retention, and physical power-off tests remain open.
+
+## Persistent clock policy, 29 December 2026
+
+The signed RTC release 3 RPM passed installation and normal reboot.
+Runtime release 31 owns the clock policy. It enables checked writes, reads
+RTC before system initialization, and advances system time only. Its timer
+writes hardware UTC after NTP synchronization and checks readback. The
+normal boot log shows RTC startup completing before Wi-Fi startup.
+Alarm IRQ support and backup retention remain open.

@@ -23,3 +23,12 @@ Use a RAM boot to test the signed RPM and start service. The service
 requires stable kernel and a copy of the verified device firmware at
 `/usr/lib/firmware/pixel6a-mfc/mfc_fw.bin`. The kernel argument
 `pixel6a.nomfc` skips the start service during recovery.
+
+## Long decode test, 29 December 2026
+
+The current signed driver and private GStreamer plugin passed a ten-minute
+1080p H.264 hardware decode. The generated stream contained 18000 frames.
+All frames had valid increasing timestamps and the pipeline reached EOS
+without an error. The test used `v4l2h264dec` and a synchronized fake sink.
+CPU, battery, and audio protection stayed active. Other codecs, desktop
+playback, and decoder state across suspend need further tests.

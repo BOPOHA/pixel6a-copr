@@ -10,7 +10,7 @@ The image builder installs signed RPMs. It needs no local firmware.
 The kernel and external drivers use version `7.3.0`.
 Their RPM release starts at `1` and increases for each package update.
 The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
-Boot support uses `1.0-2.fc45`. Runtime uses `1.0-26.fc45`.
+Boot support uses `1.0-2.fc45`. Runtime uses `1.0-32.fc45`.
 Runtime modules use `1.0-2.fc45`.
 Mesa, GTK, and GStreamer keep their upstream versions.
 Package names identify the device and function. They have no kernel
@@ -45,8 +45,8 @@ COPR build [11602438](https://copr.fedorainfracloud.org/coprs/build/11602438)
 published runtime `1.0-20` from commit `baebac4`. The signed RPM passed
 signature and payload checks. The local RPM build passed all 58 runtime
 tests. Upgrade checks preserved unchanged and changed display settings.
-All seven dconf defaults kept their previous values. Image builds and
-phone tests for this configuration move remain open.
+All seven dconf defaults kept their previous values. The 27 December
+image build and flash passed for this configuration move.
 
 Boot support generates the root firmware blacklist and initramfs driver
 exclusions from one module list. It also selects the UFS drivers.
@@ -185,11 +185,11 @@ required.
 
 ## Driver readiness
 
-Status date: 27 December 2026. All 27 source packages under `drivers/`
+Status date: 29 December 2026. All 27 source packages under `drivers/`
 have a row below. Development subpackages are included with their parent.
 
-The latest local checkpoint used normal `make clean`, `make build`, and
-`make flash` commands. Kernel `7.3.0-8` and runtime `1.0-20` started from
+The 27 December image checkpoint used normal `make clean`, `make build`,
+and `make flash` commands. Kernel `7.3.0-8` and runtime `1.0-20` started from
 the new userdata image in slot `a`. Firmware extraction, relabeling,
 filesystem growth, driver startup, and slot confirmation passed.
 System and user service checks showed zero failures. The user confirmed
@@ -205,17 +205,17 @@ It did not repeat every physical test.
 - **Preparation only**: checks pass, but the full hardware function is incomplete.
 
 Use the [fix and test order](https://github.com/BOPOHA/pixel6a-builder/blob/main/docs/driver-support.md#fix-order).
-System suspend is first. Wi-Fi release 6 passed three short cycles.
-Longer sleep, modem power transitions, and UFS resume remain open. Charging
-thresholds need validation. Camera capture and the full GNSS interface
-need implementation. Basic call speech, call volume, ringtone, vibration,
-and SMS have passed.
+Three long Wi-Fi release 9 D0 sleep cycles pass with kernel 16, modem 17,
+and the runtime sleep fixes. Sleep power use and charging thresholds need
+validation. RTC time writes and boot time policy now pass. Camera capture
+and the full GNSS interface need implementation. Basic call speech, call
+volume, ringtone, vibration, and SMS have passed.
 
 | Package | Provides | Readiness and remaining work |
 | --- | --- | --- |
-| [kernel-pixel6a](drivers/kernel-pixel6a/README.md) | Linux kernel, Bluejay Device Tree, storage, USB, touch, thermal interfaces, and module build files. | Partial. Cold boot, touch, USB, and bounded CPU control pass. Full CPU limits, thermal response, and suspend need further work. |
+| [kernel-pixel6a](drivers/kernel-pixel6a/README.md) | Linux kernel, Bluejay Device Tree, storage, USB, touch, thermal interfaces, and module build files. | Partial. Cold boot, touch, USB, and bounded CPU control pass. Full CPU limits, thermal response, and sleep power use need further work. |
 | [pixel6a-boot-support](drivers/pixel6a-boot-support/README.md) | Dracut module for USB networking, initramfs SSH, and userdata root checks. | Device tested. USB SSH and userdata root checks pass. The latest slot a checkpoint passes. |
-| [pixel6a-runtime](drivers/pixel6a-runtime/README.md) | Protected hardware startup, firmware extraction, charge policy, desktop helpers, and boot slot confirmation. | Partial. Firmware extraction, automatic hardware startup, relabeling, and boot confirmation pass with runtime 20. Physical charge threshold tests remain open. |
+| [pixel6a-runtime](drivers/pixel6a-runtime/README.md) | Protected hardware startup, firmware extraction, charge policy, desktop helpers, and boot slot confirmation. | Partial. Firmware extraction, automatic hardware startup, relabeling, and boot confirmation pass. Runtime 31 adds checked RTC boot time and NTP synchronization. Physical charge threshold tests remain open. |
 | [pixel6a-runtime-modules](drivers/pixel6a-runtime-modules/README.md) | Seven thermal, GSA, speaker, Bluetooth, display, and GPU helper modules. Includes a GPU shader check. | Device tested. Hardware node startup and GPU shader checks passed. |
 | [pixel6a-trusty](drivers/pixel6a-trusty/README.md) | Trusty core, IRQ, Virtio, IPC, and module build files. | Device tested. Trusty startup, Virtio, and IPC passed. |
 | [pixel6a-gsa](drivers/pixel6a-gsa/README.md) | GSA authentication, mailbox control, Trusty HWMGR access, and module build files. | Device tested. Authenticated AOC loading passes. The current modem startup also passes through its separate runtime services. |
@@ -223,23 +223,23 @@ and SMS have passed.
 | [pixel6a-amplifiers](drivers/pixel6a-amplifiers/README.md) | CS35L41 speaker drivers, protection DSP controls, and the Bluejay speaker node. | Device tested. Speaker playback, both factory calibration checks, and stock gain passed. Native call playback and capture endpoints pass speech in both directions. |
 | [pixel6a-battery](drivers/pixel6a-battery/README.md) | MAX77759 M5 gauge model setup and EEPROM learned state restore. | Partial. Protected gauge startup and battery percentage pass. The latest image reports 100 percent. Unplugged use, charge thresholds, and temperature limits need tests. |
 | [pixel6a-wifi-vendor](drivers/pixel6a-wifi-vendor/README.md) | BCM4389 Wi-Fi protocol driver and GS101 PCIe transport. | Client operation and repeated resume pass. Three D0 sleep cycles lasted 85.5, 301.2, and 307.7 seconds. No Wi-Fi fault occurred. Runtime 30 selects this setting. Sleep power use and other Wi-Fi modes remain untested. |
-| [pixel6a-bluetooth-input](drivers/pixel6a-bluetooth-input/README.md) | UHID support for Bluetooth mice and keyboards. Controller startup uses the kernel and runtime packages. | Partial. Bluetooth mouse input passes. Controller startup passes on the latest image. Keyboard input needs tests. Headset audio is provided through the audio and Bluetooth stack. |
-| [pixel6a-nfc](drivers/pixel6a-nfc/README.md) | ST21NFC direct NCI transport, mode setup, and idle handling. | Partial. Controller startup, target detection, and read-only ISO-DEP data reading pass. Two tests read a 40-byte card directory response with status `9000`. A repeat scan timed out with neard active. Find the cause and repeat removal, polling, and reading. NDEF and card emulation remain untested. PC/SC is not the driver interface. |
-| [pixel6a-display-native](drivers/pixel6a-display-native/README.md) | GS101 DRM, native DSI, Bluejay panel, and SysMMU drivers. | Partial. Native cold boot and display output pass on the latest image. Earlier brightness and screen wake tests pass. Repeat display wake during suspend tests. |
+| [pixel6a-bluetooth-input](drivers/pixel6a-bluetooth-input/README.md) | UHID support for Bluetooth mice and keyboards. Controller startup uses the kernel and runtime packages. | Partial. Bluetooth mouse input passes. Controller startup and a two-minute discovery test pass. Wi-Fi remains connected. Keyboard input needs tests. Headset audio is provided through the audio and Bluetooth stack. |
+| [pixel6a-nfc](drivers/pixel6a-nfc/README.md) | ST21NFC direct NCI transport, mode setup, and idle handling. | Partial. Controller startup, target detection, and read-only ISO-DEP data reading pass. Two tests read a 40-byte card directory response with status `9000`. Thirty standalone polls pass, including twenty without a power cycle. The earlier timeout with neard active remains unexplained. Repeat physical removal and reading. NDEF and card emulation remain untested. PC/SC is not the driver interface. |
+| [pixel6a-display-native](drivers/pixel6a-display-native/README.md) | GS101 DRM, native DSI, Bluejay panel, and SysMMU drivers. | Partial. Native cold boot and display output pass on the latest image. Earlier brightness and screen wake tests pass. Earlier watched long sleep tests restore the desktop. Repeat physical checks after the next image flash. |
 | [pixel6a-gpu](drivers/pixel6a-gpu/README.md) | Mali-G78 Panfrost driver and a helper for GPU temperature and clock readings. | Partial. Startup passes. Earlier shader checks pass at a fixed 151 MHz. Dynamic clocks and power transitions need implementation and tests. |
 | [pixel6a-mesa-g78](drivers/pixel6a-mesa-g78/pixel6a-mesa-g78.spec) | Private Mesa OpenGL, EGL, and GLES libraries for Mali-G78. | Device tested. Wayland EGL and GPU rendering passed. Vulkan is disabled. Full application coverage remains open. |
-| [pixel6a-phosh-gdk](drivers/pixel6a-phosh-gdk/README.md) | GDK Wayland buffer scale fix and the freeze suspend setting. | Partial. Desktop startup passes. Wi-Fi release 6 passed three short freeze cycles. The modem and UFS have separate power transition faults. Longer system suspend remains unqualified. |
-| [pixel6a-mfc](drivers/pixel6a-mfc/README.md) | GS101 V4L2 H.264 hardware decoder, DMA helpers, power domain, and startup service. | Partial. Generated 1080p H.264 decoding and seeks pass. Automatic startup passes. Longer clips and suspend need tests. Other hardware codecs are untested. |
+| [pixel6a-phosh-gdk](drivers/pixel6a-phosh-gdk/README.md) | GDK Wayland buffer scale fix and the freeze suspend setting. | Partial. Desktop startup passes. Three long sleep cycles pass with the current Wi-Fi, modem, UFS, and runtime fixes. Sleep power use remains unmeasured. |
+| [pixel6a-mfc](drivers/pixel6a-mfc/README.md) | GS101 V4L2 H.264 hardware decoder, DMA helpers, power domain, and startup service. | Partial. Generated 1080p H.264 decoding and seeks pass. Automatic startup passes. A ten-minute 1080p H.264 hardware test passes all 18000 frames. Suspend and other hardware codecs need tests. |
 | [pixel6a-gstreamer-v4l2](drivers/pixel6a-gstreamer-v4l2/README.md) | Private GStreamer V4L2 plugin with a capture buffer deadlock fix during seek. | Device tested. H.264 seeks passed. The plugin supports GStreamer 1.28.10. |
 | [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Automatic GPIO startup passes with all outputs off. Sensor supplies and capture integration need further work. |
 | [pixel6a-camera](drivers/pixel6a-camera/README.md) | Read-only camera clock parent audit and the stock PMIC GPIO sequence. | Preparation only. Clock audit and PMIC restoration pass. All four CIS outputs report 24.576 MHz. Correct stock 24 MHz and 26 MHz clocks, supplies, sensor identification, CSI, ISP, and capture remain open. |
-| [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | S2MPG10 snapshots, stock read latch, and a read-only RTC class interface. | Partial. Read-only class tests pass. Runtime starts the interface automatically, and `/dev/rtc0` is present on the latest image. Time setting, alarms, backup retention, and boot time policy remain open. |
+| [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | S2MPG10 snapshots, stock read latch, and checked UTC writes. | Partial. RTC release 3 passes reads and writes. Runtime 31 advances boot time from RTC and writes hardware time after NTP synchronization. Normal reboot passes. Alarms and backup retention remain open. |
 | [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | CS40L26A identification and bounded force feedback. Runtime owns firmware extraction, startup, and feedback integration. | Partial. The user confirmed the 100 ms pulse and incoming-call vibration. Automatic startup and feedback integration pass. The latest image has the vibration firmware marker and active startup service. Full output gain and vibration suspend need tests. The tested gain limit is ten percent. |
-| [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, supply control, timed MCU handshake, and one SSI receive test. | Preparation only. GPIO checks, MCU wake, and an empty SSI header test pass. Runtime runs the short boot check and removes its test modules. Firmware startup, payload reception, the Linux GNSS interface, gpsd, and a satellite fix remain incomplete. |
+| [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, supply control, timed MCU handshake, and one SSI receive test. | Preparation only. GPIO checks, MCU wake, and an empty SSI header test pass. Release 6 checks both receive header lengths. Runtime runs the short boot check and removes its test modules. Firmware startup, payload reception, the Linux GNSS interface, gpsd, and a satellite fix remain incomplete. |
 | [pixel6a-modem](drivers/pixel6a-modem/README.md) | SPI9, PCIe, CP memory, S5123 firmware boot, SIT communication, and packet queues. | Partial. CP boot, home LTE registration, LTE data, SMS sending and reception, and native call speech in both directions pass. Speaker and earpiece call volume follow the slider. The latest image starts and registers the modem automatically. IMS/VoLTE, 2G data, and long-term operation remain open. |
 | [libsamsung-sit](drivers/libsamsung-sit/README.md) | Public SIT and AIMS codecs with a C interface. | Release 3 passes COPR codec and C interface tests. S5123 SIM padding and flat file metadata fixes pass live identity reads. |
 | [pixel6a-modem-tools](drivers/pixel6a-modem-tools/README.md) | Private SIT ModemManager and mm-sit-tool. | Partial. All 21 COPR tests pass. Detection, enable, carrier selection, LTE registration, data, SMS, call speech, and call volume pass. Runtime selects the private SIT executable through the standard service. IMS/VoLTE and long-term operation remain open. |
-| [pixel6a-modem-daemon](drivers/pixel6a-modem-daemon/README.md) | Public RFS, GEMS, radio extension, and GIPC channel handlers. | Partial. RFS and OEM startup pass. Release 3 adds the GEMS temperature response and passed all 44 package tests. One 85-second sleep cycle passed without early modem wake. Runtime starts the file services before CP boot. Repeat sleep and long-term operation tests. |
+| [pixel6a-modem-daemon](drivers/pixel6a-modem-daemon/README.md) | Public RFS, GEMS, radio extension, and GIPC channel handlers. | Partial. RFS and OEM startup pass. Release 3 adds the GEMS temperature response and passed all 44 package tests. Three long sleep cycles passed without early modem wake. Runtime starts the file services before CP boot. Repeat sleep and long-term operation tests. |
 
 ## Manual driver preparation
 
@@ -300,7 +300,7 @@ remains untested. The user also confirmed NFC target detection with
 Two later read-only tests read raw card directory data. NDEF reading and
 other NFC functions remain untested.
 
-## Current build records
+## Earlier configuration build records
 
 | Package | Release | Successful COPR build |
 | --- | --- | --- |
@@ -517,7 +517,7 @@ image. GNSS startup ran automatically and passed. Phosh, protected audio,
 CPU protection, and charge policy were active. No system services failed.
 No RTC class device, test module, or recovery timer remained.
 
-## Persistent read-only RTC startup
+## Earlier read-only RTC startup
 
 Runtime `1.0-5.fc45` passed signed COPR build
 [11600898](https://copr.fedorainfracloud.org/coprs/build/11600898).
@@ -697,3 +697,46 @@ association, small LAN gateway tests, modem registration, Phosh, and
 protection services passed. The CPU guard had no restart. No startup job
 or failed system service remained. Test tracing was removed before reboot.
 The builder requires runtime 1.0-30 for new userdata images.
+
+## Unattended review, 29 December 2026
+
+RTC release 3 adds checked time writes. Runtime release 31 reads RTC before
+system initialization and never moves system time backward. Its timer
+writes hardware UTC only after NTP synchronization. The signed RPMs and
+normal phone reboot pass. Runtime release 32 also requires GNSS release 6.
+The GNSS receive function now checks length limits in both SSI headers.
+Nine regression cases and the manual device transport test pass.
+
+Thirty standalone NFC polls pass. Twenty keep the controller powered.
+No tag data was read. A generated ten-minute 1080p H.264 stream passes
+all 18000 hardware-decoded frames. Twenty GPU shader checks pass at
+151 MHz. Bluetooth discovery stays active for two minutes, then stops
+cleanly. Wi-Fi LAN traffic and protection services remain available.
+
+Camera PMIC restoration passes on kernel 16. All four sensor clocks remain
+24.576 MHz. No checked parent provides exact 24 or 26 MHz. Stock and Fedora
+Device Tree metadata agree on the external oscillator. Sensor clocks need
+a checked fix before sensor power and identification. GNSS firmware startup
+and satellite reception also remain incomplete.
+
+See the [driver work and remaining tests](https://github.com/BOPOHA/pixel6a-builder/blob/main/docs/unattended-driver-review.md).
+The image files were not rebuilt or flashed during this review. No cellular
+traffic, call, SMS, or audio recording test was run. No private firmware,
+SSH key, phone number, SIM record, or card payload was committed.
+
+| Updated package | Release | Successful COPR build |
+| --- | --- | --- |
+| `pixel6a-rtc` | `7.3.0-3` | [11607044](https://copr.fedorainfracloud.org/coprs/build/11607044) |
+| `pixel6a-gnss` | `7.3.0-6` | [11607126](https://copr.fedorainfracloud.org/coprs/build/11607126) |
+| `pixel6a-runtime` | `1.0-32` | [11607128](https://copr.fedorainfracloud.org/coprs/build/11607128) |
+
+The GNSS build uses source commit `9130c6f`. Runtime uses `5073289`.
+All 65 runtime tests and nine GNSS receive cases pass. RPM signatures
+pass on the host and phone. The kernel ABI remains unchanged.
+
+Runtime 32 and GNSS 6 passed signed installation and normal reboot. RTC
+advanced boot time at 7.13 seconds. GNSS restored state and finished at
+9.29 seconds. RTC synchronization passed after NTP at 61.53 seconds. Both
+SSH paths, Wi-Fi LAN traffic, Phosh, modem registration, and all checked
+hardware services passed. No system service failed. No recovery timer
+remained active.

@@ -148,3 +148,13 @@ protected audio, CPU protection, charge policy, GNSS, and persistent RTC
 checks passed. No system services failed. No recovery timer remained.
 Sensor clock correction, supplies, identification, CSI, ISP, and capture
 remain open. No camera startup policy was added.
+
+## Kernel 16 checks, 29 December 2026
+
+The manual PMIC sequence passed and restored output state. All four CIS
+outputs report 24.576 MHz. The rounded 24 MHz request is 12.288 MHz. The
+rounded 26 MHz request is 24.576 MHz. All exact 24 MHz and 26 MHz parent
+masks are zero. Stock and Fedora Device Tree metadata agree on the
+24.576 MHz external oscillator. Do not retune a shared oscillator to hide
+this mismatch. Sensor clock control still needs implementation before
+supplies, identification, CSI, ISP, and capture tests.

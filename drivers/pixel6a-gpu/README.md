@@ -18,3 +18,10 @@ Git blob and SHA256 source checks pass in the private test record.
 
 Dynamic clocks, full GPU thermal control, power transitions, and suspend
 remain incomplete. Keep the tested fixed point and timed recovery.
+
+## Repeated render checks, 29 December 2026
+
+Twenty signed Mesa shader checks pass on kernel 16. Each check runs three
+offscreen shader and pixel tests. The GPU remains at 151 MHz and the
+desktop stays active. This test makes no clock, voltage, or threshold
+change. Dynamic rates and full GPU power control remain incomplete.

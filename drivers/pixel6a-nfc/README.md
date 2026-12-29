@@ -92,3 +92,12 @@ only on the phone, under `/var/tmp/pixel6a-tests/`, with file mode `0600`.
 No card data was copied to Git. NFC was disabled after each test.
 SSH, Phosh, and protection services passed their checks. The recovery
 timer was stopped. No driver code or startup setting changed.
+
+## Standalone polling, 29 December 2026
+
+The current signed driver passed ten enable, poll, and disable cycles.
+It also passed twenty polling cycles with the controller kept powered.
+No reset or module reload was used between those twenty polls. The tests
+read no tag data. These results do not explain the earlier timeout with
+neard active. Repeat physical tag removal and data reading. Use one owner
+for the NFC controller during that test.
