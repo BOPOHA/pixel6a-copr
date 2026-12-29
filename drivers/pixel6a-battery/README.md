@@ -38,9 +38,9 @@ Its integer conversion is `val >> 8`. The first test incorrectly rejected
 fractional SOC above 100.00 percent. The final check follows Google.
 No stock Android image or partition flash is used for this repair.
 
-## Cold startup correction in release 2
+## Cold startup correction
 
-Physical cold startup failed in release 1 before USB power was online.
+The earlier helper failed at physical cold startup before USB power was online.
 The helper incorrectly required ONLINE=1. The current boot is recovered
 with the same signed helper after USB becomes online. Stock model load,
 learned-state restore, unchanged EEPROM, reporting, and charge inhibit pass.
@@ -52,3 +52,23 @@ checks remain required. The helper never enables charging. This permits
 protected initialization when the phone starts on battery power.
 Physical cold startup qualification remains open until the corrected
 package and automatic service pass a new physical power-on test.
+
+## Charge policy validation
+
+The stable package includes the protected startup correction above.
+Runtime release 33 checks presence, health, voltage, capacity, and
+temperature before it allows automatic charging. A missing, invalid,
+or unreadable value selects charge inhibit. The helper reports control
+failures and requests inhibit. It uses the kernel charge-behaviour interface. Gauge model, learned state,
+EEPROM, and kernel thermal settings remain unchanged.
+
+Fourteen policy tests pass. The candidate passes on the phone at
+98 percent, about 28.5 C, and 4.29 V with charge inhibit active. Physical
+USB removal and current measurement at the 80 and 78 percent thresholds
+remain open.
+
+The installed signed runtime 33 RPM passed verification and normal reboot.
+Four automatic timer runs checked all five readings and selected charge
+inhibit at 98 percent. Both SSH paths, Phosh, modem registration, and
+protection services passed. No system service failed. Physical charge
+current and USB removal tests remain open.

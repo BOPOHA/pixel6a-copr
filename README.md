@@ -10,7 +10,7 @@ The image builder installs signed RPMs. It needs no local firmware.
 The kernel and external drivers use version `7.3.0`.
 Their RPM release starts at `1` and increases for each package update.
 The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
-Boot support uses `1.0-2.fc45`. Runtime uses `1.0-32.fc45`.
+Boot support uses `1.0-2.fc45`. Runtime uses `1.0-33.fc45`.
 Runtime modules use `1.0-2.fc45`.
 Mesa, GTK, and GStreamer keep their upstream versions.
 Package names identify the device and function. They have no kernel
@@ -221,7 +221,7 @@ volume, ringtone, vibration, and SMS have passed.
 | [pixel6a-gsa](drivers/pixel6a-gsa/README.md) | GSA authentication, mailbox control, Trusty HWMGR access, and module build files. | Device tested. Authenticated AOC loading passes. The current modem startup also passes through its separate runtime services. |
 | [pixel6a-aoc](drivers/pixel6a-aoc/README.md) | AOC firmware transport, service drivers, and the Bluejay ALSA card. | Partial. All 69 AOC services are present. Speaker audio, browser microphone input, Bluetooth headset media audio, and native call speech in both directions pass. Speaker and earpiece call volume pass. Headset microphone input and Bluetooth call routing remain untested. |
 | [pixel6a-amplifiers](drivers/pixel6a-amplifiers/README.md) | CS35L41 speaker drivers, protection DSP controls, and the Bluejay speaker node. | Device tested. Speaker playback, both factory calibration checks, and stock gain passed. Native call playback and capture endpoints pass speech in both directions. |
-| [pixel6a-battery](drivers/pixel6a-battery/README.md) | MAX77759 M5 gauge model setup and EEPROM learned state restore. | Partial. Protected gauge startup and battery percentage pass. The latest image reports 100 percent. Unplugged use, charge thresholds, and temperature limits need tests. |
+| [pixel6a-battery](drivers/pixel6a-battery/README.md) | MAX77759 M5 gauge model setup and EEPROM learned state restore. | Partial. Protected gauge startup and battery percentage pass. Earlier image tests reported 100 percent. Runtime 33 checks all five battery readings before charging. Physical USB removal, charge thresholds, and temperature limits need tests. |
 | [pixel6a-wifi-vendor](drivers/pixel6a-wifi-vendor/README.md) | BCM4389 Wi-Fi protocol driver and GS101 PCIe transport. | Client operation and repeated resume pass. Three D0 sleep cycles lasted 85.5, 301.2, and 307.7 seconds. No Wi-Fi fault occurred. Runtime 30 selects this setting. Sleep power use and other Wi-Fi modes remain untested. |
 | [pixel6a-bluetooth-input](drivers/pixel6a-bluetooth-input/README.md) | UHID support for Bluetooth mice and keyboards. Controller startup uses the kernel and runtime packages. | Partial. Bluetooth mouse input passes. Controller startup and a two-minute discovery test pass. Wi-Fi remains connected. Keyboard input needs tests. Headset audio is provided through the audio and Bluetooth stack. |
 | [pixel6a-nfc](drivers/pixel6a-nfc/README.md) | ST21NFC direct NCI transport, mode setup, and idle handling. | Partial. Controller startup, target detection, and read-only ISO-DEP data reading pass. Two tests read a 40-byte card directory response with status `9000`. Thirty standalone polls pass, including twenty without a power cycle. The earlier timeout with neard active remains unexplained. Repeat physical removal and reading. NDEF and card emulation remain untested. PC/SC is not the driver interface. |
@@ -740,3 +740,28 @@ advanced boot time at 7.13 seconds. GNSS restored state and finished at
 SSH paths, Wi-Fi LAN traffic, Phosh, modem registration, and all checked
 hardware services passed. No system service failed. No recovery timer
 remained active.
+
+## Charge policy repair, 29 December 2026
+
+The old timer checked capacity and temperature only. It did not check
+presence, health, or voltage. A sensor read error could stop the helper
+before charge inhibit. Runtime 33 checks all five readings on every run.
+Invalid, missing, or unreadable readings select inhibit. A control write
+or readback failure requests inhibit and reports failure.
+
+The policy stops charging at 80 percent and restarts at 78 percent. It
+keeps the selected state at 79 percent. Manual and timer controls use one
+lock. Fourteen regression tests pass. The candidate passed on the phone
+at 98 percent with charge inhibit active. Physical USB removal, charge
+current at the thresholds, and temperature limit tests remain open.
+
+Signed COPR build [11609055](https://copr.fedorainfracloud.org/coprs/build/11609055)
+uses source commit `3087505` for runtime `1.0-33`. All 79 package tests pass.
+Host and phone signatures pass. The installed RPM passed verification.
+The builder requires runtime 33 for new userdata images.
+
+The installed signed runtime 33 RPM passed verification and normal reboot.
+Four automatic timer runs checked all five readings and selected charge
+inhibit at 98 percent. Both SSH paths, Phosh, modem registration, and
+protection services passed. No system service failed. Physical charge
+current and USB removal tests remain open.
