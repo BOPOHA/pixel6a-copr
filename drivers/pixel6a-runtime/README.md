@@ -608,3 +608,11 @@ python3 drivers/pixel6a-runtime/test-cpu-guard.py
 
 These tests do not heat the phone or change live protection limits.
 Physical thermal response remains open.
+
+## Desktop user directories
+
+Runtime 38 requires `xdg-user-dirs`. Desktop startup runs
+`xdg-user-dirs-update` as the session user. This creates the standard user
+directories and preserves existing user choices. GNOME Camera needs the
+Pictures directory to save a photo. A fresh account previously had no
+XDG Pictures path. No photo or user configuration is included in the RPM.

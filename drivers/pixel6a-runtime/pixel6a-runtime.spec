@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        37%{?dist}
+Release:        38%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -146,6 +146,7 @@ Requires:       alsa-ucm
 Requires:       greetd
 Requires:       pipewire
 Requires:       wireplumber
+Requires:       xdg-user-dirs
 Requires:       bluez
 Requires:       dbus-tools
 Requires:       pipewire-utils

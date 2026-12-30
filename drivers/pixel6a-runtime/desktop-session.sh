@@ -4,6 +4,7 @@ set -euo pipefail
 source /usr/libexec/pixel6a/desktop-environment.sh
 test "$(id -u)" = "$PIXEL6A_SESSION_UID"
 test "$USER" = "$PIXEL6A_SESSION_USER"
+xdg-user-dirs-update
 export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=Phosh:GNOME
 export XDG_SESSION_DESKTOP=phosh
 export WLR_BACKENDS=drm,libinput WLR_RENDERER=pixman
