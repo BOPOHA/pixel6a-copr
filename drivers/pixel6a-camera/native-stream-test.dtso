@@ -84,6 +84,7 @@
         /* The native driver controls the active-high reset line. */
         reset-gpios = <&gpp2 2 0>;
         orientation = <1>;
+        rotation = <270>;
         port {
             rear363_sensor_ep: endpoint {
                 data-lanes = <1 2 3 4>;

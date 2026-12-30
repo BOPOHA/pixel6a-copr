@@ -24,6 +24,8 @@
     #address-cells = <1>;
     #size-cells = <0>;
     rear363_sensor: camera@10 {
+        orientation = <1>;
+        rotation = <270>;
         compatible = "sony,imx363";
         reg = <0x10>;
         clocks = <&cmu_top CLK_GOUT_CMU_CIS_CLK3>;

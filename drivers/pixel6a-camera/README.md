@@ -786,3 +786,13 @@ remain active. No system service has failed.
 The saved Camera app selection did not always select the requested sensor
 in tests. Its switch button passes repeated selection checks. Physical
 main-camera orientation remains open.
+
+## Main-camera orientation
+
+The user confirms main-camera live preview and requests a 90-degree
+clockwise turn. Camera 25 sets main sensor rotation to 270 degrees in all
+three stream overlays. The native driver exposes the read-only rotation
+control. The front setting stays at 270 degrees. The compiled graph checks
+both values. A local main-camera JPEG has EXIF orientation 6 and decodes.
+This value specifies a 90-degree clockwise display turn. Sensor supplies
+turn off after capture. Runtime 47 requires camera 25.

@@ -14,6 +14,17 @@ ports = [f'{name}/__overlay__/ports' for name in fragments if name.startswith('f
 assert len(ports) == 1, ports
 assert set(fdt('-l', str(blob), '/'+ports[0])) == {'port@0', 'port@4'}
 print('The compiled camera graph has one CSI ports node and two sensor links.')
+rotations=0
+for name in fragments:
+    if not name.startswith('fragment@'):
+        continue
+    target=fdt('-t','s',str(blob),'/'+name,'target-path')[0]
+    if target in ('/soc@0/usi@109100c0/i2c@10910000','/soc@0/usi@109000c0/i2c@10900000'):
+        sensor='camera@1a' if '10910000' in target else 'camera@10'
+        assert fdt('-t','u',str(blob),'/'+name+'/__overlay__/'+sensor,'rotation')==['270']
+        rotations+=1
+assert rotations==2
+print('Front and main compiled rotation metadata is 270 degrees.')
 s = root.joinpath('native-graph.h').read_text()
 a=s.index('static int native_graph_stop(')
 b=s.index('static int native_graph_start(',a)
