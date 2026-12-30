@@ -10,10 +10,10 @@ Hardware restoration and automatic front startup pass afterward. All
 three sensors have passed bounded Camera app JPEG capture.
 Use the exact kernel ABI `7.3.0-pixel6a.fc45.aarch64`.
 
-The front sensor supplies location and rotation metadata. PipeWire sends
-`image-orientation=rotate-270`. A new Camera app JPEG has EXIF orientation
-8. Both specify a 90-degree counterclockwise correction. Physical preview
-and photo orientation confirmation is pending. Native rear-camera power,
+Release 22 sets the front sensor rotation to 180 degrees. The previous
+90-degree setting is replaced. Libcamera can use horizontal and vertical
+sensor flips for this turn. Stream metadata can then report no remaining
+rotation. Signed package and device checks of this setting are next. Native rear-camera power,
 autofocus, image tuning, and camera sleep power remain open.
 
 Offline checks passed on 26 December 2026. Both modules compile with
