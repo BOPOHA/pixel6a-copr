@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-camera
 Version:        7.3.0
-Release:        9%{?dist}
+Release:        10%{?dist}
 Summary:        Manual camera sensor and CSI drivers for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -28,6 +28,7 @@ Source17:       csis-test.py
 Source18:       test-csis-restore.py
 Source19:       front-stream-test.dtso
 Source20:       rear386-stream-test.dtso
+Source21:       test-csis-preflight.py
 Patch1:         0001-import-gs101-csi.patch
 Patch2:         0002-import-imx386.patch
 Patch3:         0003-import-imx363.patch
@@ -62,7 +63,7 @@ Rear main capture and automatic startup still need device tests.
 
 %prep
 %setup -q -c -T
-cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE12} %{SOURCE13} %{SOURCE14} %{SOURCE15} %{SOURCE16} %{SOURCE17} %{SOURCE18} %{SOURCE19} %{SOURCE20} .
+cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE12} %{SOURCE13} %{SOURCE14} %{SOURCE15} %{SOURCE16} %{SOURCE17} %{SOURCE18} %{SOURCE19} %{SOURCE20} %{SOURCE21} .
 %autopatch -p1
 
 %build
@@ -84,6 +85,7 @@ install -D -m 0755 csis-test.py \
     %{buildroot}%{_libexecdir}/pixel6a/csis-test.py
 
 %check
+python3 test-csis-preflight.py
 python3 test-csis-restore.py
 python3 test-camera-clocks.py .
 python3 test-front-state.py .

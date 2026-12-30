@@ -234,7 +234,7 @@ volume, ringtone, vibration, and SMS have passed.
 | [pixel6a-mfc](drivers/pixel6a-mfc/README.md) | Native V4L2 H.264, HEVC, VP8, and VP9 decoding, SysMMU, and power control. | Partial. Signed release 3 passes normal reboot. All four codecs pass 900 Full HD frames each, stopped and truncated streams, and full-stream recovery. H.264 and HEVC resolution changes pass. Ten-bit HEVC and VP9 pass native P010 pixel checks. Each codec retains decoder state across RTC-woken sleep and delivers 300 frames after wake. H.264 High and HEVC Main/Main 10 pass 4K checks. Video Player starts in Wayland and uses the native decoder. Physical playback quality and further damaged streams need tests. |
 | [pixel6a-gstreamer-v4l2](drivers/pixel6a-gstreamer-v4l2/README.md) | Private GStreamer V4L2 plugin with a capture buffer deadlock fix during seek. | Device tested. H.264 seeks pass. Release 4 adds native two-plane P010. Ten-bit HEVC and VP9 pass pixel checks. Signed installation and normal reboot pass. The plugin supports GStreamer 1.28.10. |
 | [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Automatic GPIO startup passes with all outputs off. Sensor supplies and capture integration need further work. |
-| [pixel6a-camera](drivers/pixel6a-camera/README.md) | Manual clock, PMIC, and sensor ID checks. Guarded IMX363, IMX386, and GS101 CSI drivers. | Partial. All three sensor IDs pass on kernel 19: IMX355 0x0355, IMX386 0x0386, and IMX363 0x0363. Supply voltage status and saved-state restoration pass. Signed release 6 passes all three packaged sensor ID tests. Release 7 source adds a checked CSI board node. Signed CSI identity and repeat runtime power transitions pass. All 56 context values are restored. Release 9 source passes front and rear wide-angle RAW10 color-bar capture. Each passes 96 Bayer sample checks and hardware restoration. Main rear capture, permanent power control, Camera app capture, ISP, autofocus, and image quality remain open. |
+| [pixel6a-camera](drivers/pixel6a-camera/README.md) | Manual clock, PMIC, and sensor ID checks. Guarded IMX363, IMX386, and GS101 CSI drivers. | Partial. All three sensor IDs pass on kernel 19: IMX355 0x0355, IMX386 0x0386, and IMX363 0x0363. Supply voltage status and saved-state restoration pass. Signed release 6 passes all three packaged sensor ID tests. Release 7 source adds a checked CSI board node. Signed CSI identity and repeat runtime power transitions pass. All 56 context values are restored. Signed release 9 passes front and rear wide-angle RAW10 color-bar capture before and after normal reboot. Each passes 96 Bayer sample checks and hardware restoration. Main rear capture, permanent power control, Camera app capture, ISP, autofocus, and image quality remain open. |
 | [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | S2MPG10 time, checked alarms, and native PMIC alarm IRQ. | Partial. Signed release 4 and runtime 36 pass normal reboot. Nine awake hardware alarms pass on kernel 18. Startup does not set an alarm time. USB-free sleep cycles of 60.3 and 299.9 seconds and four decoder sleep cycles wake from RTC. All test alarms are cancelled. Longer wake cycles and backup retention need validation. |
 | [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | CS40L26A identification and bounded force feedback. Runtime owns firmware extraction, startup, and feedback integration. | Partial. The user confirmed the 100 ms pulse and incoming-call vibration. Automatic startup and feedback integration pass. The latest image has the vibration firmware marker and active startup service. Full output gain and vibration suspend need tests. The tested gain limit is ten percent. |
 | [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO, supply, MCU handshake, SSI receive, and bounded BBD synchronization. | Partial. Signed kernel 19 and GNSS 7 send 45 startup bytes without a SPI transfer timeout. GPIO, supply, and controller state is restored. No valid startup reply arrives in 100 polls. Firmware startup, Linux GNSS, GPS service integration, and a satellite fix remain open. |
@@ -987,3 +987,29 @@ start in Wayland. Camera capture and a satellite fix remain open.
 The latest battery check reports 80 percent, Good health, 30.2 C, and
 charge inhibit. The protected policy timer is active. The 78 percent
 restart threshold and physical temperature limits still need tests.
+
+
+## Signed front and wide-angle capture
+
+Camera `7.3.0-9` passes [COPR build 11621171](https://copr.fedorainfracloud.org/coprs/build/11621171)
+from commit `075d58c`. Host and phone signature checks, RPM installation,
+and file verification pass. Packaged front IMX355 and wide-angle IMX386
+RAW10 color-bar capture pass before and after normal kernel 19 reboot.
+Each passes 96 Bayer sample checks, complete-frame DMA, buffer boundary,
+zero MMU and S2MPU faults, and hardware state restoration.
+
+The RPM owns the manual sensor and CSI test settings. The builder selects
+the signed RPM. No new sensor starts automatically. GNOME Camera is
+installed, but no normal app capture device is ready. Permanent sensor
+power control, libcamera, ISP, autofocus, and image quality remain open.
+The active CSI idle power domain needs a matched sleep power test.
+
+A separate local IMX363 trial starts the sensor but fails with a receiver
+frame-height mismatch and an interrupt flood. Cleanup restores its state.
+The trial is not a published clock or capture fix. No shared PLL changes.
+
+Release 10 checks each protection service before CSI setup and after
+cleanup. A combined systemctl is-active command succeeds if any listed
+service is active. Each required service must pass separately. Five source
+regression cases check one inactive service at each position and complete
+success. The native sensor helper already checks each service separately.

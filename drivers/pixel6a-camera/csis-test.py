@@ -30,6 +30,11 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
+def check_units():
+    for unit in UNITS:
+        run('systemctl', 'is-active', '--quiet', unit)
+
+
 def read(field):
     return PARAMS.joinpath(field).read_text().strip()
 
@@ -62,7 +67,7 @@ def main(capture=None, output=None):
     with open('/run/pixel6a-camera-test.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         run('python3', '/usr/libexec/pixel6a/running-kernel.py')
-        run('systemctl', 'is-active', '--quiet', *UNITS)
+        check_units()
         for name in ('gs101_csis', 'pixel6a_csis_node', 'pixel6a_camera_pmic'):
             require(not Path('/sys/module', name).exists(),
                     f'Remove the existing {name} module first.')
@@ -124,7 +129,7 @@ def main(capture=None, output=None):
                         read('after_status') == '1' and read('test_error') == '0',
                         'The initial CSI power state was not restored.')
                 run('rmmod', 'pixel6a_csis_node')
-            run('systemctl', 'is-active', '--quiet', *UNITS)
+            check_units()
         print('CSI identity, runtime power, and context restoration pass.')
 
 

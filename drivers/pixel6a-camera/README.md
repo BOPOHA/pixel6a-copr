@@ -474,3 +474,21 @@ Correct the sensor timing from documented clock and PLL values before
 stream tests. Do not change the shared PLL to make this table fit.
 Permanent sensor power, Camera app capture, ISP, autofocus, and image
 quality still need implementation and device tests.
+
+
+## Signed release 9 result and service checks
+
+[COPR build 11621171](https://copr.fedorainfracloud.org/coprs/build/11621171)
+builds release 9 from `075d58c`. Host and phone signature checks pass.
+RPM installation and file verification pass. Both packaged capture tests
+pass before and after normal signed-kernel reboot. Each passes all 96
+Bayer samples, DMA completion, buffer boundary, memory fault checks, and
+hardware state restoration. Protected startup completes. No system service
+fails. Main IMX363 capture and normal Camera app capture remain open.
+
+Release 10 checks each required protection service separately before CSI
+setup and after cleanup. The combined systemctl command can succeed when
+only one service is active. Five regression cases check complete success
+and one inactive service at each position. No sensor or receiver register
+setting changes in this update. A local main rear camera trial remains
+outside the RPM. It reports a frame-height mismatch and an interrupt flood.
