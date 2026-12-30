@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        33%{?dist}
+Release:        34%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -170,7 +170,7 @@ Requires:       pixel6a-modem-tools >= 1.25.95-1
 Requires:       libsamsung-sit >= 0.1.0-3
 Requires:       ModemManager
 Requires:       pixel6a-vibration >= 7.3.0-9
-Requires:       pixel6a-rtc >= 7.3.0-3
+Requires:       pixel6a-rtc >= 7.3.0-4
 Requires:       pixel6a-battery >= 7.3.0-1
 Requires:       pixel6a-wifi-vendor >= 7.3.0-9
 
@@ -422,6 +422,11 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-34
+- Start the checked native RTC alarm interface.
+- Require RTC release 4 and verify wake capability.
+- Keep alarm times unset at startup.
+
 * Tue Dec 29 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-33
 - Check battery presence, health, voltage, capacity, and temperature.
 - Request charge inhibit after sensor or control failures.

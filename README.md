@@ -10,7 +10,7 @@ The image builder installs signed RPMs. It needs no local firmware.
 The kernel and external drivers use version `7.3.0`.
 Their RPM release starts at `1` and increases for each package update.
 The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
-Boot support uses `1.0-2.fc45`. Runtime uses `1.0-33.fc45`.
+Boot support uses `1.0-2.fc45`. Runtime uses `1.0-34.fc45`.
 Runtime modules use `1.0-2.fc45`.
 Mesa, GTK, and GStreamer keep their upstream versions.
 Package names identify the device and function. They have no kernel
@@ -235,7 +235,7 @@ volume, ringtone, vibration, and SMS have passed.
 | [pixel6a-gstreamer-v4l2](drivers/pixel6a-gstreamer-v4l2/README.md) | Private GStreamer V4L2 plugin with a capture buffer deadlock fix during seek. | Device tested. H.264 seeks passed. The plugin supports GStreamer 1.28.10. |
 | [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Automatic GPIO startup passes with all outputs off. Sensor supplies and capture integration need further work. |
 | [pixel6a-camera](drivers/pixel6a-camera/README.md) | Read-only camera clock parent audit and the stock PMIC GPIO sequence. | Preparation only. Clock audit and PMIC restoration pass. All four CIS outputs report 24.576 MHz. Correct stock 24 MHz and 26 MHz clocks, supplies, sensor identification, CSI, ISP, and capture remain open. |
-| [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | S2MPG10 snapshots, stock read latch, and checked UTC writes. | Partial. RTC release 3 passes reads and writes. Runtime 31 advances boot time from RTC and writes hardware time after NTP synchronization. Normal reboot passes. Alarms and backup retention remain open. |
+| [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | S2MPG10 time, checked alarms, and native PMIC alarm IRQ. | Partial. Release 4 passes six awake hardware alarms on kernel 18. Runtime 34 enables the native alarm interface without setting an alarm time. Signed installation, sleep wake, and backup retention need validation. |
 | [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | CS40L26A identification and bounded force feedback. Runtime owns firmware extraction, startup, and feedback integration. | Partial. The user confirmed the 100 ms pulse and incoming-call vibration. Automatic startup and feedback integration pass. The latest image has the vibration firmware marker and active startup service. Full output gain and vibration suspend need tests. The tested gain limit is ten percent. |
 | [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, supply control, timed MCU handshake, and one SSI receive test. | Preparation only. GPIO checks, MCU wake, and an empty SSI header test pass. Release 6 checks both receive header lengths. Runtime runs the short boot check and removes its test modules. Firmware startup, payload reception, the Linux GNSS interface, gpsd, and a satellite fix remain incomplete. |
 | [pixel6a-modem](drivers/pixel6a-modem/README.md) | SPI9, PCIe, CP memory, S5123 firmware boot, SIT communication, and packet queues. | Partial. CP boot, home LTE registration, LTE data, SMS sending and reception, and native call speech in both directions pass. Speaker and earpiece call volume follow the slider. The latest image starts and registers the modem automatically. IMS/VoLTE, 2G data, and long-term operation remain open. |
@@ -835,3 +835,16 @@ local stock-latch correction. Its alarm IRQ resource is 128. The persistent
 RTC release 3 and clock policy are restored after the test. Native alarm
 handling and writes remain open. The local native RTC candidate is not
 part of an RPM. No automatic wake alarm was set.
+
+## Checked RTC alarms, 30 December 2026
+
+RTC release 4 uses the existing S2MPG10 MFD child and native alarm IRQ.
+Six awake alarms pass on signed kernel 18. The final three-alarm test
+also passes module removal and clock service restoration. Alarm writes
+check dates, update completion, and hardware readback. C tests cover all
+alarm I/O failures. Reset and oscillator controls are unchanged.
+
+Runtime 34 requires RTC 4. It checks the driver and wake capability. It
+does not set an alarm time. A wake-capable RTC is held by the Linux alarm
+subsystem. Use a normal reboot for driver replacement. Sleep wake and
+backup retention remain open.

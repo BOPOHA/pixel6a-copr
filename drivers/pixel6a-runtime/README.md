@@ -566,3 +566,14 @@ Fourteen policy tests cover thresholds, hysteresis, invalid readings,
 sensor read errors, and control failures. Physical USB removal, charge
 current near the thresholds, and temperature limit tests remain open.
 Keep kernel charger protection, calibration, and CPU limits unchanged.
+
+## Native RTC alarms, release 34
+
+RTC startup requires RTC release 4. It enables the checked alarm and wake
+interfaces on the native MFD child. It verifies the driver, wake attribute,
+and alarm IRQ. Startup does not set an alarm time. Boot clock advancement
+and NTP synchronization keep their existing checks.
+
+Linux holds a wake-capable RTC module. A normal reboot is needed to load
+a replacement module. Do not force module removal. Awake alarm IRQ tests
+pass. Wake from sleep and backup retention remain open.
