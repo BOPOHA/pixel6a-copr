@@ -241,7 +241,18 @@ checks passed after resume. No diagnostic counters were present.
 The coarse whole-cycle estimate was 224 mA and 0.89 W. This is not a
 controlled power comparison. Deep PSCI sleep remains unresolved. The
 message from an earlier modem wake is unidentified. Keep automatic
-suspend disabled. Signed RPM installation and normal boot remain required.
+suspend disabled.
+
+Signed COPR build [11611162](https://copr.fedorainfracloud.org/coprs/build/11611162)
+passed from source `436ef93`. Host and phone RPM signatures passed. The
+normal boot image builder passed header, AVB, LZ4, and kernel content
+checks. The installed RPM and boot_a contain kernel 18. Full partition
+readback passed. Two normal boots passed with the temporary RAM recovery
+guard removed. Slot confirmation, Phosh, protection services, modem
+registration, Wi-Fi, and Bluetooth checks pass. No system service failed.
+Known startup notices match the prior RAM boot. No other checked hardware
+fault occurred. The WFI fallback is persistent. A watched sleep test of
+this signed image remains open.
 
 ## Build
 

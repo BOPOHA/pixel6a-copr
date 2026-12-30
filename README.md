@@ -215,7 +215,7 @@ volume, ringtone, vibration, and SMS have passed.
 
 | Package | Provides | Readiness and remaining work |
 | --- | --- | --- |
-| [kernel-pixel6a](drivers/kernel-pixel6a/README.md) | Linux kernel, Bluejay Device Tree, storage, USB, touch, thermal interfaces, and module build files. | Partial. Cold boot, touch, USB, and bounded CPU control pass. Release 18 adds the tested GS101 sleep fallback. A clean RAM kernel passed 45.5 minutes of sleep with Power wake and desktop return in 1–2 seconds. Signed normal boot remains required. Deep CPU sleep, full CPU limits, thermal response, and lower sleep power remain open. |
+| [kernel-pixel6a](drivers/kernel-pixel6a/README.md) | Linux kernel, Bluejay Device Tree, storage, USB, touch, thermal interfaces, and module build files. | Partial. Cold boot, touch, USB, and bounded CPU control pass. Release 18 adds the tested GS101 sleep fallback. A clean RAM kernel passed 45.5 minutes of sleep with Power wake and desktop return in 1–2 seconds. Signed kernel 18 now passes two normal boots with the temporary recovery guard removed. Deep CPU sleep, full CPU limits, thermal response, and lower sleep power remain open. |
 | [pixel6a-boot-support](drivers/pixel6a-boot-support/README.md) | Dracut module for USB networking, initramfs SSH, and userdata root checks. | Device tested. USB SSH and userdata root checks pass. The latest slot a checkpoint passes. |
 | [pixel6a-runtime](drivers/pixel6a-runtime/README.md) | Protected hardware startup, firmware extraction, charge policy, desktop helpers, and boot slot confirmation. | Partial. Firmware extraction, automatic hardware startup, relabeling, and boot confirmation pass. Runtime 31 adds checked RTC boot time and NTP synchronization. Physical charge threshold tests remain open. |
 | [pixel6a-runtime-modules](drivers/pixel6a-runtime-modules/README.md) | Seven thermal, GSA, speaker, Bluetooth, display, and GPU helper modules. Includes a GPU shader check. | Device tested. Hardware node startup and GPU shader checks passed. |
@@ -811,4 +811,27 @@ A 45.5-minute USB-free RAM test passed Power wake, Wi-Fi, modem registration,
 Bluetooth discovery, and service recovery. The timer retry loop did not
 return. No checked kernel, UFS, PHY, modem PCIe, or Wi-Fi error occurred.
 The coarse power estimate is 224 mA and 0.89 W. Deep PSCI sleep remains
-unresolved. The signed RPM and normal boot test remain required.
+unresolved. Signed COPR build 11611162 and two normal boots now pass.
+
+## Signed kernel 18 device check, 30 December 2026
+
+COPR build [11611162](https://copr.fedorainfracloud.org/coprs/build/11611162)
+passed from source `436ef93`. Host and phone RPM signatures passed. The
+normal builder produced a checked `boot.img`. The installed RPM and boot_a
+contain the same signed kernel. Full partition readback passed. Two normal
+boots passed. The temporary RAM recovery guard is removed.
+
+Slot confirmation, Phosh, protection services, modem registration, Wi-Fi
+scans, small LAN transfers, and Bluetooth discovery pass. No system service
+failed. Known startup notices match the prior RAM boot. No other checked
+kernel, UFS, PHY, modem PCIe, or Wi-Fi fault occurred. Userdata and vendor
+boot were kept. The WFI fallback is persistent. A watched sleep test of the
+signed image remains open. The clean RAM build of the same source fix
+passed the earlier 45.5-minute USB-free sleep test.
+
+Ten NFC polling cycles and 300 generated Full HD H.264 decode frames pass
+on the signed kernel. The RTC native-child read test also passes after a
+local stock-latch correction. Its alarm IRQ resource is 128. The persistent
+RTC release 3 and clock policy are restored after the test. Native alarm
+handling and writes remain open. The local native RTC candidate is not
+part of an RPM. No automatic wake alarm was set.
