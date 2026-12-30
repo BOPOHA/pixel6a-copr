@@ -619,7 +619,7 @@ XDG Pictures path. No photo or user configuration is included in the RPM.
 
 ## Front-camera startup
 
-Runtime 39 requires camera 18. `pixel6a-camera-setup.service` starts after
+Runtime 40 requires camera 19 and private libcamera 0.7.2-4. `pixel6a-camera-setup.service` starts after
 protected CPU, charge, audio, and camera GPIO setup. The helper registers
 the complete front-camera graph. The native sensor controls clock, reset,
 and supplies when the Camera app starts and stops capture. Idle supplies
@@ -631,6 +631,9 @@ Startup rejects an existing manual session. The helper shares preflight
 and restoration checks with the camera package. Its state record stays
 in `/run` on the phone. It contains no firmware or user credentials.
 
-The user confirms normal app reopen and photo capture with the local
-startup module. Signed RPM installation and normal boot tests are next.
+The user confirms normal app reopen, photo capture, video capture, and
+QR scanning with the local startup module. Private libcamera release 4
+fixes request cancellation on stop. Five repeated photo sessions pass
+with one WirePlumber process. Signed RPM installation and normal boot
+tests are next.
 Native rear-camera power and camera sleep power remain open.

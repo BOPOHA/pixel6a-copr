@@ -1,0 +1,52 @@
+--- a/src/libcamera/pipeline/simple/simple.cpp
++++ b/src/libcamera/pipeline/simple/simple.cpp
+@@ -205,7 +205,7 @@
+ public:
+ 	void create(Request *request, bool metadataRequested);
+ 	void destroy(uint32_t frame);
+-	void clear();
++	std::vector<Request *> clear();
+ 
+ 	SimpleFrameInfo *find(uint32_t frame);
+ 
+@@ -225,9 +225,14 @@
+ 	frameInfo_.erase(frame);
+ }
+ 
+-void SimpleFrames::clear()
+-{
++std::vector<Request *> SimpleFrames::clear()
++{
++	std::vector<Request *> requests;
++	requests.reserve(frameInfo_.size());
++	for (const auto &[frame, info] : frameInfo_)
++		requests.push_back(info.request);
+ 	frameInfo_.clear();
++	return requests;
+ }
+ 
+ SimpleFrameInfo *SimpleFrames::find(uint32_t frame)
+@@ -983,10 +988,12 @@
+ 
+ void SimpleCameraData::clearIncompleteRequests()
+ {
+-	while (!conversionQueue_.empty()) {
+-		pipe()->cancelRequest(conversionQueue_.front().request);
++	while (!conversionQueue_.empty())
+ 		conversionQueue_.pop();
+-	}
++
++	/* Metadata can remain pending after all buffers return. */
++	for (Request *request : frameInfo_.clear())
++		pipe()->cancelRequest(request);
+ }
+ 
+ void SimpleCameraData::tryCompleteRequest(Request *request)
+@@ -1733,7 +1740,6 @@
+ 
+ 	video->bufferReady.disconnect(data, &SimpleCameraData::imageBufferReady);
+ 
+-	data->frameInfo_.clear();
+ 	data->clearIncompleteRequests();
+ 	data->conversionBuffers_.clear();
+ 

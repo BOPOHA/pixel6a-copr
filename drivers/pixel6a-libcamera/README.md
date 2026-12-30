@@ -51,3 +51,21 @@ after normal kernel 20 boot. WirePlumber keeps PID 2138 with zero
 restarts. Camera removal and hardware restoration pass with camera 17.
 See the [camera results](../pixel6a-camera/README.md). Automatic sensor power
 and image tuning remain open.
+
+## Complete request shutdown
+
+Release 4 fixes a WirePlumber abort during repeated Camera app close.
+A request can have all its buffers returned while metadata is still
+pending. Earlier shutdown cleared the frame tracker without completing
+that request. The pipeline request queue then failed its empty assertion.
+
+Shutdown now takes all remaining tracked requests before clearing the
+frame state. It clears the conversion queue and cancels each tracked
+request once. Late metadata cannot find a stale tracker. The pipeline
+assertions stay enabled. The test checks metadata wait, mixed queues,
+completed frames, sequence wrap, idle stop, and repeated stop.
+
+Camera 19 requires this correction. Runtime 40 requires camera 19 for
+normal front-camera startup. Five native Camera app photo sessions pass
+with one WirePlumber process. Supplies are off after each stream. Signed
+installation and normal reboot checks are next.

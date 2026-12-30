@@ -5,7 +5,8 @@ Signed release 17 is installed with kernel 20 and private libcamera
 RAW capture, and complete hardware restoration in a RAM boot.
 One WirePlumber process serves all six sessions without a restart.
 Use the exact kernel ABI `7.3.0-pixel6a.fc45.aarch64`.
-Runtime 39 adds front-camera startup with native idle power control.
+Runtime 40 adds front-camera startup with native idle power control.
+Camera 19 requires private libcamera 0.7.2-4 for complete request shutdown.
 Native rear-camera power and image tuning remain open.
 
 Offline checks passed on 26 December 2026. Both modules compile with
@@ -16,7 +17,7 @@ installation paths passed. The RPM spec parsed. No RPM was built locally.
 ## Native front-camera power
 
 Release 18 adds native front-camera power and persistent graph registration.
-Runtime 39 supplies `pixel6a-camera-setup.service`. It starts after CPU,
+Runtime 40 supplies `pixel6a-camera-setup.service`. It starts after CPU,
 charge, audio, and camera GPIO protection. The Camera app can open and
 close normally. No manual or timed capture session is required.
 
@@ -33,9 +34,12 @@ control the supplies. The idle check confirms that I/O, AVDD, DVDD,
 boost, buck, and chip-select are off.
 
 A local module passes startup and idle removal on signed kernel 20.
-The user confirms app close, reopen, live preview, and photo capture.
-RGB, GStreamer, RAW, memory boundaries, and hardware restoration pass.
-WirePlumber keeps one process. Signed package and reboot tests are next.
+The user confirms app close, reopen, live preview, photo capture, video
+capture, and QR scanning. RGB, GStreamer, RAW, memory boundaries, and
+hardware restoration pass. Repeated app close found a metadata request
+left pending in libcamera. Release 4 cancels all tracked requests on stop.
+Five photo sessions pass with one WirePlumber process after the fix.
+Signed package and reboot tests are next.
 
 Stop the service before running the bounded manual tests:
 
