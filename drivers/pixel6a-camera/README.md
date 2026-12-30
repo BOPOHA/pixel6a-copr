@@ -785,7 +785,7 @@ remain active. No system service has failed.
 
 The saved Camera app selection did not always select the requested sensor
 in tests. Its switch button passes repeated selection checks. Physical
-main-camera orientation remains open.
+main-camera orientation is checked in the following update.
 
 ## Main-camera orientation
 
@@ -796,3 +796,8 @@ control. The front setting stays at 270 degrees. The compiled graph checks
 both values. A local main-camera JPEG has EXIF orientation 6 and decodes.
 This value specifies a 90-degree clockwise display turn. Sensor supplies
 turn off after capture. Runtime 47 requires camera 25.
+
+The user confirms that the local main-camera preview is upright with this
+setting. Source commit `8da4dc8` is pushed. Signed camera 25 and runtime 47
+builds and installation remain pending. After checked test removal, the
+phone uses signed camera 24 and runtime 46 again.
