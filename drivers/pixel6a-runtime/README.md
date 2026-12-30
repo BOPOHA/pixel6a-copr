@@ -585,3 +585,26 @@ decoding. No new service or firmware path is added. The existing signed
 GStreamer package selects the native V4L2 decoder. Eight-bit Full HD
 streams pass separate device tests. Other profiles and sleep state need
 further validation.
+
+## Native video capture, release 36
+
+Runtime requires MFC release 3 and GStreamer V4L2 release 4. These packages
+provide four native codecs and the two-plane P010 capture mapping.
+The builder requires runtime 36 and does not repeat the plugin dependency.
+No new hardware service or firmware path is added.
+
+Signed build [11611577](https://copr.fedorainfracloud.org/coprs/build/11611577)
+passes all 79 runtime tests. Host and phone signatures, installation, and
+normal reboot pass on kernel 18. Native RTC alarms, all four codecs, and
+ten-bit capture pass device checks. No system service fails. Protection
+services and the CPU guard stay active.
+
+Eight further thermal policy tests check sensor errors, invalid readings,
+hot values, cool thresholds, and recovery hysteresis. Run them locally:
+
+```sh
+python3 drivers/pixel6a-runtime/test-cpu-guard.py
+```
+
+These tests do not heat the phone or change live protection limits.
+Physical thermal response remains open.

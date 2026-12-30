@@ -44,13 +44,46 @@ The read-only `hevc`, `vp8`, and `vp9` module options default to true.
 Set an option to zero during module load to disable that codec for
 recovery. H.264 stays enabled. Other codecs stay unavailable.
 
-Separate Full HD, eight-bit HEVC, VP8, and VP9 tests pass on kernel 18.
-Each test delivers all 300 frames with valid timestamps. A further HEVC
-test passes three stream starts. H.264 regression checks pass. The signed
-H.264 module is restored after each qualification test. All tests use
-synthetic local files. No cellular traffic is used.
+All four codecs pass three Full HD, eight-bit stream starts on kernel 18.
+Each codec delivers all 900 frames with valid timestamps. H.264 and HEVC
+pass changes from 720p to 1080p and then 360p, with 30 frames at each size.
+All four eight-bit codecs pass pixel comparisons with software decode.
+HEVC and VP9 also pass 300 ten-bit frames each. Their first three native
+P010 frames match software decode. GStreamer release 4 supplies the
+required two-plane capture mapping.
+
+Signed COPR build [11611543](https://copr.fedorainfracloud.org/coprs/build/11611543)
+passes. Host and phone signature checks, installation, and normal reboot
+pass with runtime 36. After reboot, all four codecs pass stopped and
+truncated streams, cleanup, and a further complete 300-frame stream.
+The decoder stays loaded from the signed RPM. Synthetic local files are
+used. No cellular traffic is used.
 
 The format tests compile the actual driver functions. They check all
 eight codec-option combinations and keep capture format limits intact.
-Ten-bit streams, resolution changes, corrupt inputs, desktop playback,
-and decoder state across sleep need further tests.
+More profiles and damaged streams, desktop playback, and decoder state
+across sleep need further tests.
+
+## Repeat the stream recovery check
+
+On a host with FFmpeg and the four encoders, create a directory called
+`streams`. Generate 300-frame, 1080p test files:
+
+```sh
+mkdir -p streams
+ffmpeg -y -f lavfi -i testsrc2=size=1920x1080:rate=30 -frames:v 300 -an -c:v libx264 -preset ultrafast -pix_fmt yuv420p streams/h264-1080p.mkv
+ffmpeg -y -f lavfi -i testsrc2=size=1920x1080:rate=30 -frames:v 300 -an -c:v libx265 -preset ultrafast -x265-params pools=2 -pix_fmt yuv420p streams/hevc-1080p.mkv
+ffmpeg -y -f lavfi -i testsrc2=size=1920x1080:rate=30 -frames:v 300 -an -c:v libvpx -deadline realtime -cpu-used 8 -pix_fmt yuv420p streams/vp8-1080p.mkv
+ffmpeg -y -f lavfi -i testsrc2=size=1920x1080:rate=30 -frames:v 300 -an -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -pix_fmt yuv420p streams/vp9-1080p.mkv
+```
+
+Copy the files and `test-recovery.py` to the phone. Run the check with the
+private plugin. Close other video applications first.
+
+```sh
+GST_PLUGIN_PATH_1_0=/usr/lib64/pixel6a-gstreamer-v4l2 python3 test-recovery.py streams
+```
+
+The check stops each codec early, reads a truncated file, and then reads
+the complete file. It checks timestamps, frame counts, and bounded cleanup.
+It removes its truncated files. It does not replace modules or firmware.

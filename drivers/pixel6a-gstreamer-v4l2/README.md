@@ -35,4 +35,9 @@ The standard plugin knows single-buffer `P010` but has no `PM12` mapping.
 A ten-bit HEVC test stopped with an unsupported pixel format. Release 4
 adds the `PM12` mapping to `P010_10LE` and marks it as a multi-plane format.
 The existing seek correction and standard format mapping are unchanged.
-Signed build and ten-bit device validation are pending.
+Signed COPR build [11611544](https://copr.fedorainfracloud.org/coprs/build/11611544)
+passes. Host and phone signature checks, installation, and normal reboot
+pass. HEVC and VP9 each decode all 300 Full HD ten-bit frames. The first
+three native P010 frames match software decode. Native DMABuf output uses
+`DMA_DRM` with `drm-format=P010`. System-memory output uses `P010_10LE`.
+The test compares native pixels without another format conversion.

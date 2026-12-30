@@ -81,4 +81,6 @@ Signed RTC build [11611487](https://copr.fedorainfracloud.org/coprs/build/116114
 and runtime build [11611499](https://copr.fedorainfracloud.org/coprs/build/11611499)
 pass. Host and device signature checks pass. Both packages are installed.
 Native startup, UTC reads, IRQ 128, and wake capability pass. A normal
-reboot check remains necessary after the full driver update.
+reboot passes with runtime 36. Three further awake alarms pass on the
+installed signed driver. All alarms are cancelled. Sleep wake and backup
+retention remain open.

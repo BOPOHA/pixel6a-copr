@@ -29,7 +29,7 @@ stayed unloaded, and no test recovery timer remained.
 ## Configuration ownership
 
 `pixel6a-runtime` owns hardware settings and startup. Its dependencies
-select boot support, driver modules, the audio stack, the H.264 decoder,
+select boot support, driver modules, the audio stack, the native video decoder,
 and Phosh GDK. The builder selects image and desktop preferences and applies
 the RPM service presets. It does not copy hardware settings over the RPMs.
 See [runtime contents](drivers/pixel6a-runtime/README.md#package-contents).
@@ -217,7 +217,7 @@ volume, ringtone, vibration, and SMS have passed.
 | --- | --- | --- |
 | [kernel-pixel6a](drivers/kernel-pixel6a/README.md) | Linux kernel, Bluejay Device Tree, storage, USB, touch, thermal interfaces, and module build files. | Partial. Cold boot, touch, USB, and bounded CPU control pass. Release 18 adds the tested GS101 sleep fallback. A clean RAM kernel passed 45.5 minutes of sleep with Power wake and desktop return in 1–2 seconds. Signed kernel 18 now passes two normal boots with the temporary recovery guard removed. Deep CPU sleep, full CPU limits, thermal response, and lower sleep power remain open. |
 | [pixel6a-boot-support](drivers/pixel6a-boot-support/README.md) | Dracut module for USB networking, initramfs SSH, and userdata root checks. | Device tested. USB SSH and userdata root checks pass. The latest slot a checkpoint passes. |
-| [pixel6a-runtime](drivers/pixel6a-runtime/README.md) | Protected hardware startup, firmware extraction, charge policy, desktop helpers, and boot slot confirmation. | Partial. Firmware extraction, automatic hardware startup, relabeling, and boot confirmation pass. Runtime 31 adds checked RTC boot time and NTP synchronization. Physical charge threshold tests remain open. |
+| [pixel6a-runtime](drivers/pixel6a-runtime/README.md) | Protected hardware startup, firmware extraction, charge policy, desktop helpers, and boot slot confirmation. | Partial. Firmware extraction, automatic hardware startup, relabeling, and boot confirmation pass. Runtime 36 selects checked RTC alarms and four native video codecs. Signed normal reboot passes. Physical charge threshold tests remain open. |
 | [pixel6a-runtime-modules](drivers/pixel6a-runtime-modules/README.md) | Seven thermal, GSA, speaker, Bluetooth, display, and GPU helper modules. Includes a GPU shader check. | Device tested. Hardware node startup and GPU shader checks passed. |
 | [pixel6a-trusty](drivers/pixel6a-trusty/README.md) | Trusty core, IRQ, Virtio, IPC, and module build files. | Device tested. Trusty startup, Virtio, and IPC passed. |
 | [pixel6a-gsa](drivers/pixel6a-gsa/README.md) | GSA authentication, mailbox control, Trusty HWMGR access, and module build files. | Device tested. Authenticated AOC loading passes. The current modem startup also passes through its separate runtime services. |
@@ -231,11 +231,11 @@ volume, ringtone, vibration, and SMS have passed.
 | [pixel6a-gpu](drivers/pixel6a-gpu/README.md) | Mali-G78 Panfrost driver and a helper for GPU temperature and clock readings. | Partial. Startup passes. Earlier shader checks pass at a fixed 151 MHz. Dynamic clocks and power transitions need implementation and tests. |
 | [pixel6a-mesa-g78](drivers/pixel6a-mesa-g78/pixel6a-mesa-g78.spec) | Private Mesa OpenGL, EGL, and GLES libraries for Mali-G78. | Device tested. Wayland EGL and GPU rendering passed. Vulkan is disabled. Full application coverage remains open. |
 | [pixel6a-phosh-gdk](drivers/pixel6a-phosh-gdk/README.md) | GDK Wayland buffer scale fix and the freeze suspend setting. | Partial. Desktop startup passes. Long sleep cycles pass resume with the current Wi-Fi, modem, UFS, and runtime fixes. Whole-device power reduction remains open. |
-| [pixel6a-mfc](drivers/pixel6a-mfc/README.md) | Native V4L2 H.264, HEVC, VP8, and VP9 decoding, SysMMU, and power control. | Partial. H.264 passed ten-minute Full HD decoding. Separate eight-bit HEVC, VP8, and VP9 tests pass all 300 frames. Release 3 adds these native formats. Signed installation, ten-bit streams, dynamic resolution, desktop playback, and sleep state need tests. |
-| [pixel6a-gstreamer-v4l2](drivers/pixel6a-gstreamer-v4l2/README.md) | Private GStreamer V4L2 plugin with a capture buffer deadlock fix during seek. | Device tested. H.264 seeks passed. The plugin supports GStreamer 1.28.10. |
+| [pixel6a-mfc](drivers/pixel6a-mfc/README.md) | Native V4L2 H.264, HEVC, VP8, and VP9 decoding, SysMMU, and power control. | Partial. Signed release 3 passes normal reboot. All four codecs pass 900 Full HD frames each, stopped and truncated streams, and full-stream recovery. H.264 and HEVC resolution changes pass. Ten-bit HEVC and VP9 pass native P010 pixel checks. Desktop playback, more profiles, and sleep state need tests. |
+| [pixel6a-gstreamer-v4l2](drivers/pixel6a-gstreamer-v4l2/README.md) | Private GStreamer V4L2 plugin with a capture buffer deadlock fix during seek. | Device tested. H.264 seeks pass. Release 4 adds native two-plane P010. Ten-bit HEVC and VP9 pass pixel checks. Signed installation and normal reboot pass. The plugin supports GStreamer 1.28.10. |
 | [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Automatic GPIO startup passes with all outputs off. Sensor supplies and capture integration need further work. |
 | [pixel6a-camera](drivers/pixel6a-camera/README.md) | Read-only camera clock parent audit and the stock PMIC GPIO sequence. | Preparation only. Clock audit and PMIC restoration pass. All four CIS outputs report 24.576 MHz. Correct stock 24 MHz and 26 MHz clocks, supplies, sensor identification, CSI, ISP, and capture remain open. |
-| [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | S2MPG10 time, checked alarms, and native PMIC alarm IRQ. | Partial. Release 4 passes six awake hardware alarms on kernel 18. Runtime 34 enables the native alarm interface without setting an alarm time. Signed installation, sleep wake, and backup retention need validation. |
+| [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | S2MPG10 time, checked alarms, and native PMIC alarm IRQ. | Partial. Signed release 4 and runtime 36 pass normal reboot. Nine awake hardware alarms pass on kernel 18. Startup does not set an alarm time. Sleep wake and backup retention need validation. |
 | [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | CS40L26A identification and bounded force feedback. Runtime owns firmware extraction, startup, and feedback integration. | Partial. The user confirmed the 100 ms pulse and incoming-call vibration. Automatic startup and feedback integration pass. The latest image has the vibration firmware marker and active startup service. Full output gain and vibration suspend need tests. The tested gain limit is ten percent. |
 | [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, supply control, timed MCU handshake, and one SSI receive test. | Preparation only. GPIO checks, MCU wake, and an empty SSI header test pass. Release 6 checks both receive header lengths. Runtime runs the short boot check and removes its test modules. Firmware startup, payload reception, the Linux GNSS interface, gpsd, and a satellite fix remain incomplete. |
 | [pixel6a-modem](drivers/pixel6a-modem/README.md) | SPI9, PCIe, CP memory, S5123 firmware boot, SIT communication, and packet queues. | Partial. CP boot, home LTE registration, LTE data, SMS sending and reception, and native call speech in both directions pass. Speaker and earpiece call volume follow the slider. The latest image starts and registers the modem automatically. IMS/VoLTE, 2G data, and long-term operation remain open. |
@@ -848,3 +848,25 @@ Runtime 34 requires RTC 4. It checks the driver and wake capability. It
 does not set an alarm time. A wake-capable RTC is held by the Linux alarm
 subsystem. Use a normal reboot for driver replacement. Sleep wake and
 backup retention remain open.
+
+## Signed driver checkpoint, 30 December 2026
+
+| Package | Release | COPR build |
+| --- | --- | --- |
+| RTC | `7.3.0-4` | [11611487](https://copr.fedorainfracloud.org/coprs/build/11611487) |
+| MFC | `7.3.0-3` | [11611543](https://copr.fedorainfracloud.org/coprs/build/11611543) |
+| GStreamer V4L2 | `1.28.10-4` | [11611544](https://copr.fedorainfracloud.org/coprs/build/11611544) |
+| Runtime | `1.0-36` | [11611577](https://copr.fedorainfracloud.org/coprs/build/11611577) |
+
+Host and phone signature checks pass. All four packages are installed.
+Normal reboot passes on signed kernel 18. Phosh, RTC startup, boot slot
+confirmation, modem registration, Wi-Fi, Bluetooth, and protection services
+pass. No system service fails. New checked kernel, UFS, PHY, modem PCIe,
+and Wi-Fi fault counts are zero. The runtime build passes 79 tests.
+Eight further CPU guard tests pass locally. No cellular test is used.
+
+RTC alarms, native codecs, P010 capture, resolution changes, and stopped
+or truncated stream recovery have device evidence. RTC sleep wake,
+backup retention, desktop video playback, and codec sleep state remain
+open. GNSS firmware startup, camera clock control, and dynamic GPU rates
+remain implementation work.
