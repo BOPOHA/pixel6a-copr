@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 # Maintainer: Anatolii Vorona <vorona.tolik@gmail.com>
 %global debug_package %{nil}
-%global runtime_units pixel6a-vibration-setup.service pixel6a-modem-setup.service pixel6a-cp-files.service pixel6a-cp-boot.service pixel6a-boot-success.service pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-sleep.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-gnss-check.service pixel6a-rtc-setup.service pixel6a-rtc-sync.service pixel6a-rtc-sync.timer pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
+%global runtime_units pixel6a-camera-setup.service pixel6a-vibration-setup.service pixel6a-modem-setup.service pixel6a-cp-files.service pixel6a-cp-boot.service pixel6a-boot-success.service pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-sleep.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-gnss-check.service pixel6a-rtc-setup.service pixel6a-rtc-sync.service pixel6a-rtc-sync.timer pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        38%{?dist}
+Release:        39%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -110,6 +110,9 @@ Source97:       pixel6a-cpu-sleep.service
 Source98:       pixel6a-rtc-sync.service
 Source99:       pixel6a-rtc-sync.timer
 Source100:      test-charge-policy.py
+Source101:      camera-setup.py
+Source102:      pixel6a-camera-setup.service
+Source103:      test-camera-setup.py
 BuildRequires:  python3
 BuildRequires:  bash
 BuildRequires:  systemd-rpm-macros
@@ -123,6 +126,7 @@ Requires:       grep
 Requires:       iproute
 Requires:       rpm
 Requires:       e2fsprogs
+Requires:       pixel6a-camera >= 7.3.0-18
 Requires:       kmod
 Requires:       NetworkManager
 Requires:       openssh-server
@@ -200,6 +204,8 @@ The RPM contains no firmware, credentials, or device calibration records.
 cp -p %{sources} .
 
 %install
+install -D -m 0755 camera-setup.py "%{buildroot}%{_libexecdir}/pixel6a/camera-setup.py"
+install -D -m 0644 pixel6a-camera-setup.service "%{buildroot}%{_unitdir}/pixel6a-camera-setup.service"
 install -D -m 0644 phoc.ini "%{buildroot}%{_sysconfdir}/phoc/phoc.ini"
 install -D -m 0644 50-pixel6a-hardware "%{buildroot}%{_sysconfdir}/dconf/db/local.d/50-pixel6a-hardware"
 install -D -m 0755 extract-vibration-firmware.py "%{buildroot}%{_libexecdir}/pixel6a/extract-vibration-firmware.py"
@@ -312,6 +318,7 @@ install -D -m 0644 79-pixel6a-modem.rules "%{buildroot}%{_udevrulesdir}/79-pixel
 install -D -m 0644 80-pixel6a-modem.preset "%{buildroot}%{_presetdir}/80-pixel6a-modem.preset"
 
 %check
+python3 test-camera-setup.py
 for script in *.sh charge-policy; do bash -n "$script"; done
 python3 - <<'PYTHON'
 import ast
@@ -346,6 +353,7 @@ python3 test-call-audio.py
 /usr/bin/touch -c /usr/lib/clock-epoch
 
 %files
+%{_unitdir}/pixel6a-camera-setup.service
 %dir %{_sysconfdir}/phoc
 %config(noreplace) %{_sysconfdir}/phoc/phoc.ini
 %config(noreplace) %{_sysconfdir}/dconf/db/local.d/50-pixel6a-hardware
@@ -424,6 +432,11 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-39
+- Register the front camera after protected hardware startup.
+- Keep native sensor supplies off while the camera is idle.
+- Restore graph, supplies, pins, and CSI state on service stop.
+
 * Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-37
 - Add the optional GNSS startup and chip version test.
 - Keep the normal boot check as one SSI header read.

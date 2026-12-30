@@ -5,12 +5,54 @@ Signed release 17 is installed with kernel 20 and private libcamera
 RAW capture, and complete hardware restoration in a RAM boot.
 One WirePlumber process serves all six sessions without a restart.
 Use the exact kernel ABI `7.3.0-pixel6a.fc45.aarch64`.
-Automatic sensor power remains open. No startup service is provided.
+Runtime 39 adds front-camera startup with native idle power control.
+Native rear-camera power and image tuning remain open.
 
 Offline checks passed on 26 December 2026. Both modules compile with
 Clang and `W=1` against the exact kernel development files. Module linking,
 the aarch64 format, kernel version, empty device aliases, and the staged
 installation paths passed. The RPM spec parsed. No RPM was built locally.
+
+## Native front-camera power
+
+Release 18 adds native front-camera power and persistent graph registration.
+Runtime 39 supplies `pixel6a-camera-setup.service`. It starts after CPU,
+charge, audio, and camera GPIO protection. The Camera app can open and
+close normally. No manual or timed capture session is required.
+
+The native IMX355 driver controls reset, clock, AVDD, DVDD, and I/O power.
+The provider keeps factory voltages and the checked output order. Its
+output states are 0, LDO2, and LDO2 plus LDO5. It handles either consumer
+enable order and restores the previous state after an error. All 39
+actual-code supply order and failure cases pass.
+
+Temporary I/O power is required during I2C controller and sensor
+registration. Without it, the first sensor read times out. That setup
+reference is released before app capture. Native sensor references then
+control the supplies. The idle check confirms that I/O, AVDD, DVDD,
+boost, buck, and chip-select are off.
+
+A local module passes startup and idle removal on signed kernel 20.
+The user confirms app close, reopen, live preview, and photo capture.
+RGB, GStreamer, RAW, memory boundaries, and hardware restoration pass.
+WirePlumber keeps one process. Signed package and reboot tests are next.
+
+Stop the service before running the bounded manual tests:
+
+```sh
+systemctl stop pixel6a-camera-setup.service
+python3 /usr/libexec/pixel6a/camera-stream-test.py imx355 --automatic-front
+systemctl start pixel6a-camera-setup.service
+```
+
+Startup keeps the graph registered and all owned handles valid. Checked
+service stop removes the graph before sensor, controller, and pin cleanup.
+A module reference prevents ordinary removal before detach. Failed detach
+keeps that reference and rejects a second cleanup attempt. CSI shutdown
+checks memory faults even when no frame was captured.
+
+Native rear-camera power, autofocus, image tuning, and sleep power remain
+open. No proprietary firmware or calibration is added.
 
 ## Source
 

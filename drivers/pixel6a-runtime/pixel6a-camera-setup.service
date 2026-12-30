@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Register the Pixel 6a front camera with native power control
+ConditionPathExists=/.pixel6a-fedora-root
+ConditionKernelVersion=7.3.0-pixel6a.fc45.aarch64
+Requires=pixel6a-camera-gpio-setup.service pixel6a-audio-ready.service
+Requires=pixel6a-cpu-guard.service pixel6a-charge-policy.timer sshd.service
+After=pixel6a-camera-gpio-setup.service pixel6a-audio-ready.service
+After=pixel6a-cpu-guard.service pixel6a-charge-policy.timer sshd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/pixel6a/camera-setup.py start
+ExecStop=/usr/libexec/pixel6a/camera-setup.py stop
+RemainAfterExit=yes
+TimeoutStartSec=60
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

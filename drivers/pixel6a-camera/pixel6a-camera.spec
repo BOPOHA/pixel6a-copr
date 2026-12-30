@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-camera
 Version:        7.3.0
-Release:        17%{?dist}
+Release:        18%{?dist}
 Summary:        Manual camera sensor and CSI drivers for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -35,6 +35,10 @@ Source24:       camera-stream-test.py
 Source25:       video-buffer-test.py
 Source26:       test-camera-publication.py
 Source27:       test-camera-lifetime.py
+Source28:       front-supply.h
+Source29:       front-auto-stream-test.dtso
+Source30:       test-front-supply.py
+Source31:       test-camera-startup.py
 Patch1:         0001-import-gs101-csi.patch
 Patch2:         0002-import-imx386.patch
 Patch3:         0003-import-imx363.patch
@@ -47,6 +51,7 @@ Patch9:         0009-csis-capture-main-sensor-without-pattern.patch
 Patch10:        0010-csis-check-continuous-video-session.patch
 Patch11:        0011-csis-publish-complete-graph-and-remove-before-power-off.patch
 Patch12:        0012-retain-rear-sensor-state-until-final-subdev-close.patch
+Patch13:        0013-csis-check-idle-camera-shutdown.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  kernel-pixel6a-devel >= 7.3.0-20
@@ -75,11 +80,14 @@ A checked manual script reads IMX355, IMX386, and IMX363 sensor IDs. Its tempora
 changes are removed before the script returns. No startup service, firmware,
 or calibration data is included. One manual test captures and checks front and rear wide-angle RAW10 color bars.
 A separate manual test checks main rear RAW10 frame capture without its
-built-in pattern. Automatic startup remains open. App capture uses a manual power session.
+built-in pattern. Automatic startup remains open. App capture uses a bounded power session.
+An optional front test lets the native sensor control reset, clock, and supplies.
+The supplies turn off when capture ends. A startup mode keeps the graph
+registered and provides checked removal. Runtime supplies its startup service.
 
 %prep
 %setup -q -c -T
-cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE12} %{SOURCE13} %{SOURCE14} %{SOURCE15} %{SOURCE16} %{SOURCE17} %{SOURCE18} %{SOURCE19} %{SOURCE20} %{SOURCE21} %{SOURCE22} %{SOURCE23} %{SOURCE24} %{SOURCE25} %{SOURCE26} %{SOURCE27} .
+cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE12} %{SOURCE13} %{SOURCE14} %{SOURCE15} %{SOURCE16} %{SOURCE17} %{SOURCE18} %{SOURCE19} %{SOURCE20} %{SOURCE21} %{SOURCE22} %{SOURCE23} %{SOURCE24} %{SOURCE25} %{SOURCE26} %{SOURCE27} %{SOURCE28} %{SOURCE29} %{SOURCE30} %{SOURCE31} .
 %autopatch -p1
 
 %build
@@ -112,6 +120,8 @@ python3 test-csis-restore.py
 python3 test-camera-clocks.py .
 python3 test-front-state.py .
 python3 test-camera-power.py .
+python3 test-front-supply.py .
+python3 test-camera-startup.py
 python3 -m py_compile camera-test.py csis-test.py camera-stream-test.py video-buffer-test.py embed-camera-dtb.py
 for module in pixel6a_camera_clock pixel6a_camera_pmic pixel6a_csis_node; do
     test "$(modinfo -F vermagic "$module.ko" | cut -d ' ' -f1)" = '%{kver}'
@@ -140,6 +150,13 @@ done
 %{_libexecdir}/pixel6a/video-buffer-test.py
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-18
+- Add native front-camera supply control for bounded tests.
+- Keep I/O power on during I2C controller and sensor registration.
+- Check supply shutdown after each stream and on failure.
+- Keep the front graph registered with native idle power control.
+- Check idle shutdown without bypassing memory fault checks.
+
 * Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-17
 - Keep rear sensor state until the last subdevice file closes.
 - Defer control and state cleanup after driver removal.

@@ -6,6 +6,7 @@ enable pixel6a-audio-state.service
 enable pixel6a-battery-setup.service
 enable pixel6a-bluetooth-setup.service
 enable pixel6a-camera-gpio-setup.service
+enable pixel6a-camera-setup.service
 enable pixel6a-charge-policy.timer
 enable pixel6a-cpu-guard.service
 enable pixel6a-cpu-setup.service

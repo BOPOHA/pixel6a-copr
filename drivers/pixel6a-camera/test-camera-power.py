@@ -13,8 +13,8 @@ configs = source[a:b]
 a = source.index('static int write_matrix(')
 b = source.index('\n}', a) + 2
 write = source[a:b]
-a = source.index('\tif (io_enabled) {', source.index('cleanup:'))
-b = source.index('\n\tif (reset_changed) {', a)
+a = source.index('\tif (io_enabled && !automatic_front) {', source.index('cleanup:'))
+b = source.index('\n    if (io_enabled && automatic_front) {', a)
 cleanup = source[a:b]
 code = r'''
 #include <assert.h>
@@ -54,7 +54,7 @@ static int cleanup_io(const struct camera_config *cfg,unsigned int powered_steps
  struct i2c_client client={0},*pmic=&client;
  struct regulator regulator={0},*io=&regulator;
  int ret=0,error,io_before=0;
- bool io_enabled=true;
+ bool io_enabled=true,automatic_front=false;
  u8 matrix_after;
 ''' + cleanup + r'''
  return ret;

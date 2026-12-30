@@ -1,0 +1,26 @@
+--- a/gs101_csis_drv.c
++++ b/gs101_csis_drv.c
+@@ -460,12 +460,12 @@
+         ret = -EAGAIN;
+         goto out;
+     }
+-    if (action == 7) {
++    if (action == 7 || action == 8) {
+         mutex_lock(&c->vlock);
+         if (vb2_is_streaming(&c->queue))
+             ret = vb2_streamoff(&c->queue, c->queue.type);
+         mutex_unlock(&c->vlock);
+-        if (!ret && !c->frames_done)
++        if (!ret && action == 7 && !c->frames_done)
+             ret = -ENODATA;
+         goto validate;
+     }
+@@ -506,7 +506,7 @@
+             if (c->src1_bits[bit])
+                 ret = -EIO;
+     }
+-    if (action != 7) {
++    if (action != 7 && action != 8) {
+         cleanup = v4l2_ctrl_s_ctrl(pattern, old);
+         if (!ret)
+             ret = cleanup;

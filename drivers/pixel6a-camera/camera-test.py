@@ -41,6 +41,44 @@ def check_units():
         run('systemctl', 'is-active', '--quiet', unit)
 
 
+def prepare(name):
+    index, _, usi, pins = SENSORS[name]
+    if Path('/sys/module', MODULE).exists():
+        raise RuntimeError('Remove the existing manual camera test module first.')
+    before = read_pins(pins)
+    mux = CONTROLLER.joinpath('pinmux-pins').read_text().splitlines()
+    for pin in pins:
+        row = next(line for line in mux if f'({pin}):' in line)
+        if '(MUX UNCLAIMED) (GPIO UNCLAIMED)' not in row:
+            raise RuntimeError(f'The {pin} pin is in use.')
+    saved = [configs(before[pin]) for pin in pins]
+    if saved[0][0] != [0, 0, 1, 0, 2, 1]:
+        raise RuntimeError('The clock pin has an unsupported initial state.')
+    for values, _ in saved[1:]:
+        if values[0] not in (0, 3) or values[1] != 0 or values[2] not in (0, 1, 3) or values[3:] != [0, 2, 1]:
+            raise RuntimeError('An I2C pin has an unsupported initial state.')
+    supply = next(path for path in Path('/sys/class/regulator').glob('regulator.*')
+                  if path.joinpath('name').read_text().strip() == 'ldo15s')
+    if supply.joinpath('state').read_text().strip() != 'disabled':
+        raise RuntimeError('The camera I/O supply is in use.')
+    base = Path('/sys/firmware/devicetree/base/soc@0', f'usi@{usi}')
+    if base.joinpath('status').read_bytes().rstrip(b'\0') != b'disabled':
+        raise RuntimeError('The camera controller is in use.')
+    command = ['modprobe', MODULE, 'enable=1', 'identify=1', f'sensor={index}']
+    command += [f'{field}={saved[index][1]}' for index, field in enumerate(
+                ('restore_mclk', 'restore_scl', 'restore_sda'))]
+    return command, {'pins': pins, 'before': before, 'supply': str(supply), 'base': str(base)}
+
+
+def check_restored(state):
+    if read_pins(state['pins']) != state['before']:
+        raise RuntimeError('The saved camera pin state was not restored.')
+    if Path(state['supply'], 'state').read_text().strip() != 'disabled':
+        raise RuntimeError('The camera I/O supply was not restored.')
+    if Path(state['base'], 'status').read_bytes().rstrip(b'\0') != b'disabled':
+        raise RuntimeError('The camera controller was not restored.')
+
+
 def main(name='imx355', pattern=None, lock=None):
     index, chip_id, usi, pins = SENSORS[name]
     if pattern and (name not in SENSORS or not Path('/sys/module/gs101_csis').exists()):
@@ -53,33 +91,10 @@ def main(name='imx355', pattern=None, lock=None):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         run('python3', '/usr/libexec/pixel6a/running-kernel.py')
         check_units()
-        if Path('/sys/module', MODULE).exists():
-            raise RuntimeError('Remove the existing manual camera test module first.')
-        before = read_pins(pins)
-        mux = CONTROLLER.joinpath('pinmux-pins').read_text().splitlines()
-        for pin in pins:
-            row = next(line for line in mux if f'({pin}):' in line)
-            if '(MUX UNCLAIMED) (GPIO UNCLAIMED)' not in row:
-                raise RuntimeError(f'The {pin} pin is in use.')
-        saved = [configs(before[pin]) for pin in pins]
-        if saved[0][0] != [0, 0, 1, 0, 2, 1]:
-            raise RuntimeError('The clock pin has an unsupported initial state.')
-        for values, _ in saved[1:]:
-            if values[0] not in (0, 3) or values[1] != 0 or values[2] not in (0, 1, 3) or values[3:] != [0, 2, 1]:
-                raise RuntimeError('An I2C pin has an unsupported initial state.')
-        supply = next(path for path in Path('/sys/class/regulator').glob('regulator.*')
-                      if path.joinpath('name').read_text().strip() == 'ldo15s')
-        if supply.joinpath('state').read_text().strip() != 'disabled':
-            raise RuntimeError('The camera I/O supply is in use.')
-        base = Path('/sys/firmware/devicetree/base/soc@0', f'usi@{usi}')
-        if base.joinpath('status').read_bytes().rstrip(b'\0') != b'disabled':
-            raise RuntimeError('The camera controller is in use.')
+        command, state = prepare(name)
         try:
-            command = ['modprobe', MODULE, 'enable=1', 'identify=1', f'sensor={index}']
             if pattern:
                 command += [f'pattern_test={3 if pattern == "frame" else 1 if pattern == "stream" else 2}']
-            command += [f'{name}={saved[index][1]}' for index, name in enumerate(
-                        ('restore_mclk', 'restore_scl', 'restore_sda'))]
             result = run(*command)
             if result.stderr:
                 print(result.stderr, end='')
@@ -92,12 +107,7 @@ def main(name='imx355', pattern=None, lock=None):
         finally:
             if Path('/sys/module', MODULE).exists():
                 run('rmmod', MODULE)
-            if read_pins(pins) != before:
-                raise RuntimeError('The saved camera pin state was not restored.')
-            if supply.joinpath('state').read_text().strip() != 'disabled':
-                raise RuntimeError('The camera I/O supply was not restored.')
-            if base.joinpath('status').read_bytes().rstrip(b'\0') != b'disabled':
-                raise RuntimeError('The camera controller was not restored.')
+            check_restored(state)
             check_units()
             print('Camera supply, pin, controller, and service restoration pass.')
 

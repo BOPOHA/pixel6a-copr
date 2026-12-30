@@ -616,3 +616,21 @@ Runtime 38 requires `xdg-user-dirs`. Desktop startup runs
 directories and preserves existing user choices. GNOME Camera needs the
 Pictures directory to save a photo. A fresh account previously had no
 XDG Pictures path. No photo or user configuration is included in the RPM.
+
+## Front-camera startup
+
+Runtime 39 requires camera 18. `pixel6a-camera-setup.service` starts after
+protected CPU, charge, audio, and camera GPIO setup. The helper registers
+the complete front-camera graph. The native sensor controls clock, reset,
+and supplies when the Camera app starts and stops capture. Idle supplies
+are off. There is no capture timer or always-powered sensor.
+
+Service stop removes the graph and restores the saved PMIC, sensor, pin,
+controller, and CSI state. A failed detach keeps the module loaded.
+Startup rejects an existing manual session. The helper shares preflight
+and restoration checks with the camera package. Its state record stays
+in `/run` on the phone. It contains no firmware or user credentials.
+
+The user confirms normal app reopen and photo capture with the local
+startup module. Signed RPM installation and normal boot tests are next.
+Native rear-camera power and camera sleep power remain open.

@@ -24,7 +24,9 @@ def sensor_run(*command):
     if command[:2] != ('modprobe', sensor.MODULE):
         return original_run(*command)
     args = [arg for arg in command[2:] if not arg.startswith('pattern_test=')]
-    args += [f'pattern_test={4 if NAME == "imx363" else 5}']
+    args += [f'pattern_test={4 if NAME == "imx363" or AUTOMATIC else 5}']
+    if AUTOMATIC:
+        args += ["automatic_front=1"]
     proc = subprocess.Popen(['insmod', csis.run('modinfo', '-n', sensor.MODULE), *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     params = Path('/sys/module', sensor.MODULE, 'parameters')
     ready = params / 'session_ready'
@@ -36,6 +38,21 @@ def sensor_run(*command):
             if time.monotonic() > deadline:
                 raise RuntimeError('The camera session did not become ready.')
             time.sleep(0.1)
+        def wait_idle(label):
+            if not AUTOMATIC:
+                return
+            supply = next(path for path in Path('/sys/class/regulator').glob('regulator.*')
+                          if path.joinpath('name').read_text().strip() == 'ldo15s')
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                state = {name: int(params.joinpath(name).read_text()) for name in
+                         ('front_requested', 'front_matrix', 'front_gpio_count', 'front_fault')}
+                if all(value == 0 for value in state.values()) and supply.joinpath('state').read_text().strip() == 'disabled':
+                    print(label + ': front supplies and PMIC control lines are off.', flush=True)
+                    return
+                time.sleep(0.1)
+            raise RuntimeError((label, state, supply.joinpath('state').read_text()))
+        wait_idle('Before capture')
         media = [path for path in Path('/dev').glob('media*') if path.name[5:].isdigit()]
         assert len(media) == 1, media
         topology = csis.run('media-ctl', '-d', str(media[0]), '-p')
@@ -59,17 +76,23 @@ def sensor_run(*command):
             raise
         print(result.stdout, result.stderr, flush=True)
         assert result.returncode == 0, result.returncode
+        wait_idle('After libcamera capture')
         gst_env = {**os.environ, 'LD_LIBRARY_PATH': '/usr/lib64/pixel6a-libcamera'}
         result = subprocess.run(['gst-launch-1.0', '-q', 'libcamerasrc', '!', 'video/x-raw,width=640,height=480', '!', 'identity', 'eos-after=3', '!', 'fakesink'], env=gst_env, capture_output=True, text=True, timeout=12)
         print(result.stdout, result.stderr, flush=True)
         assert result.returncode == 0, result.returncode
         print(f'{NAME.upper()}: three GStreamer preview buffers pass.', flush=True)
+        wait_idle('After GStreamer capture')
         if NAME == 'imx363':
             subdev = next(path for path in Path('/sys/class/video4linux').glob('v4l-subdev*') if NAME in path.joinpath('name').read_text())
             csis.run('v4l2-ctl', '-d', '/dev/' + subdev.name, '--set-ctrl=horizontal_flip=1,vertical_flip=1')
         csis.run('media-ctl', '-d', str(media[0]), '-V', setting)
         csis.run('v4l2-ctl', '-d', device, f'--set-fmt-video=width={width},height={height},pixelformat={fourcc},bytesperline={pitch}')
-        video.capture(device, NAME, csis.CAPTURE[NAME], csis.check_frame)
+        def check_scene(frame, name):
+            _, _, height, pitch = csis.CAPTURE[name]
+            assert len(frame) == pitch * height and any(frame)
+        video.capture(device, NAME, csis.CAPTURE[NAME], check_scene if AUTOMATIC else csis.check_frame)
+        wait_idle('After RAW capture')
         print(Path('/sys/kernel/debug/gs101-csis/video').read_text(), flush=True)
     finally:
         if ready.exists() and ready.read_text().strip() == 'Y':
@@ -77,6 +100,12 @@ def sensor_run(*command):
         stdout, stderr = proc.communicate(timeout=35)
     if proc.returncode:
         raise RuntimeError(stderr)
+    if AUTOMATIC:
+        fields = {name: int(params.joinpath(name).read_text()) for name in
+                  ('front_requested', 'front_matrix', 'front_gpio_count', 'front_fault', 'front_on_count', 'front_off_count')}
+        print('Native front power counters:', fields, flush=True)
+        assert all(fields[name] == 0 for name in ('front_requested', 'front_matrix', 'front_gpio_count', 'front_fault'))
+        assert fields['front_on_count'] >= 4 and fields['front_off_count'] == fields['front_on_count'] + 1
     counters = Path('/sys/kernel/debug/gs101-csis/dma_counters').read_text()
     print(counters, flush=True)
     assert 'MMU_INT_STATUS=0x00000000' in counters and 'S2MPU_FAULT_STATUS=0x00000000' in counters
@@ -122,5 +151,10 @@ def main():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('sensor', choices=csis.CAPTURE)
-    NAME = parser.parse_args().sensor
+    parser.add_argument('--automatic-front', action='store_true',
+                        help='Test native front-camera power and shutdown after each stream.')
+    args = parser.parse_args()
+    NAME, AUTOMATIC = args.sensor, args.automatic_front
+    if AUTOMATIC and NAME != 'imx355':
+        parser.error('--automatic-front requires imx355')
     main()
