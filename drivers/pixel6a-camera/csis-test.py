@@ -12,7 +12,8 @@ import time
 PARAMS = Path('/sys/module/pixel6a_csis_node/parameters')
 DEBUG = Path('/sys/kernel/debug/gs101-csis')
 CAPTURE = {'imx355': (4, 3280, 2464, 4112),
-           'imx386': (1, 4032, 3016, 5040)}
+           'imx386': (1, 4032, 3016, 5040),
+           'imx363': (0, 4032, 3024, 5040)}
 UNITS = ('pixel6a-cpu-guard', 'pixel6a-charge-policy.timer',
          'pixel6a-audio-ready', 'sshd')
 
@@ -42,6 +43,10 @@ def read(field):
 def check_frame(frame, sensor):
     _, width, height, stride = CAPTURE[sensor]
     require(len(frame) == stride * height, 'The RAW10 frame size differs.')
+    if sensor == 'imx363':
+        require(any(frame), 'The main rear frame buffer is empty.')
+        print('IMX363 RAW10 frame size and nonempty buffer pass. Image quality is not checked.', flush=True)
+        return
     expected = ((1023, 1023, 0, 0, 1023, 1023, 0, 0),
                 (1023, 1023, 1023, 1023, 0, 0, 0, 0),
                 (1023, 1023, 1023, 1023, 0, 0, 0, 0),
@@ -84,12 +89,12 @@ def main(capture=None, output=None):
             require(not DEBUG.joinpath('regw').exists(),
                     'The receiver has an unsupported register write interface.')
             if capture:
-                run('modprobe', capture, *(['allow_probe=1'] if capture == 'imx386' else []))
+                run('modprobe', capture, *(['allow_probe=1'] if capture != 'imx355' else []))
                 spec = importlib.util.spec_from_file_location(
                     'pixel6a_camera_test', Path(__file__).with_name('camera-test.py'))
                 sensor_test = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(sensor_test)
-                sensor_test.main(capture, pattern='capture', lock=lock)
+                sensor_test.main(capture, pattern='frame' if capture == 'imx363' else 'capture', lock=lock)
                 counters = DEBUG.joinpath('dma_counters').read_text()
                 print(counters, end='', flush=True)
                 require('MMU_INT_STATUS=0x00000000' in counters and

@@ -27,9 +27,11 @@ struct i2c_client {struct device dev;};
 struct clk {unsigned long rate;};
 static struct clk clock_value;
 static bool fail_clock;
-struct imx363 {struct clk *clk;const void *link_freq_configs,*link_freq_menu_items;};
+struct imx363 {unsigned int num_modes,num_link_freqs;struct clk *clk;const void *link_freq_configs,*link_freq_menu_items;};
 struct imx386 {struct clk *clk;};
-static const int link_freq_configs_24[]={1},link_freq_menu_items_24[]={2};
+static const int link_freq_configs_24[]={1},link_freq_menu_items_24[]={2,3},link_freq_menu_items_24_576[]={4};
+const int supported_modes[]={1,2};
+#define ARRAY_SIZE(a) (sizeof(a)/sizeof((a)[0]))
 static struct clk *devm_v4l2_sensor_clk_get(struct device *dev,const char *id) {
  (void)dev;(void)id;return fail_clock ? NULL : &clock_value;
 }
@@ -52,11 +54,15 @@ int main(void) {
  const unsigned long rates[]={0,19200000,24000000,24576000,26000000};
  for(unsigned i=0;i<sizeof(rates)/sizeof(rates[0]);i++) {
   clock_value.rate=rates[i];
-  assert(check_rear(&client,&rear)==(rates[i]==24000000 ? 0 : -EINVAL));
+  assert(check_rear(&client,&rear)==((rates[i]==24000000 || rates[i]==24576000) ? 0 : -EINVAL));
+  if (rates[i]==24000000 || rates[i]==24576000) {
+   assert(rear.num_modes==(rates[i]==24576000 ? 1u : 2u));
+   assert(rear.num_link_freqs==rear.num_modes);
+  }
   assert(check_wide(&client.dev,&wide)==(rates[i]==24576000 ? 0 : -EINVAL));
  }
  fail_clock=true;assert(check_rear(&client,&rear)==-EIO);assert(check_wide(&client.dev,&wide)==-EIO);
- puts("Twelve camera clock cases passed.");
+ puts("Sixteen camera clock and mode cases passed.");
 }
 '''
 with tempfile.TemporaryDirectory(prefix='pixel6a-camera-clock-') as td:

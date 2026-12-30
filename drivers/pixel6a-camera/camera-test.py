@@ -43,8 +43,10 @@ def check_units():
 
 def main(name='imx355', pattern=None, lock=None):
     index, chip_id, usi, pins = SENSORS[name]
-    if pattern and (name not in ('imx355', 'imx386') or not Path('/sys/module/gs101_csis').exists()):
+    if pattern and (name not in SENSORS or not Path('/sys/module/gs101_csis').exists()):
         raise RuntimeError('The sensor pattern test needs the manual CSI receiver.')
+    if pattern and (name == 'imx363') != (pattern == 'frame'):
+        raise RuntimeError('IMX363 supports the manual frame test only.')
     if os.geteuid() != 0 or not Path('/.pixel6a-fedora-root').is_file():
         raise RuntimeError('Run this test on the Pixel 6a Fedora root filesystem.')
     with (open('/run/pixel6a-camera-test.lock', 'w') if lock is None else nullcontext(lock)) as lock:
@@ -75,7 +77,7 @@ def main(name='imx355', pattern=None, lock=None):
         try:
             command = ['modprobe', MODULE, 'enable=1', 'identify=1', f'sensor={index}']
             if pattern:
-                command += [f'pattern_test={1 if pattern == "stream" else 2}']
+                command += [f'pattern_test={3 if pattern == "frame" else 1 if pattern == "stream" else 2}']
             command += [f'{name}={saved[index][1]}' for index, name in enumerate(
                         ('restore_mclk', 'restore_scl', 'restore_sda'))]
             result = run(*command)
@@ -103,6 +105,6 @@ def main(name='imx355', pattern=None, lock=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sensor', choices=SENSORS, default='imx355')
-    parser.add_argument('--pattern', choices=('stream', 'capture'))
+    parser.add_argument('--pattern', choices=('stream', 'capture', 'frame'))
     args = parser.parse_args()
     main(args.sensor, args.pattern)

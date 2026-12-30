@@ -1,0 +1,146 @@
+Subject: [PATCH] Check the IMX363 full mode at 24.576 MHz
+
+Use the actual input clock and existing full-mode OP PLL. Limit this clock
+to the checked four-lane full-resolution mode. Fix the link configuration
+index used for initial pixel-rate metadata. Do not change the shared PLL.
+
+--- a/imx363.c
++++ b/imx363.c
+@@ -511,10 +511,13 @@
+ // static const s64 link_freq_menu_items_19_2[] = {
+ // 	633600000ULL,
+ // 	320000000ULL,
+ // };
+ 
++/* The full-mode OP PLL uses INCK / 4 * 223, with DDR transmission. */
++static const s64 link_freq_menu_items_24_576[] = { 685056000ULL };
++
+ static const s64 link_freq_menu_items_24[] = {
+ 	636000000ULL, // NOT SURE HOW TO FIND THIS VALUE
+ 	321000000ULL,
+ };
+ 
+@@ -606,10 +609,11 @@
+ 	const struct imx363_mode *cur_mode;
+ 
+ 	unsigned long link_freq_bitmap;
+ 	const struct imx363_link_freq_config *link_freq_configs;
+ 	const s64 *link_freq_menu_items;
++	unsigned int num_modes, num_link_freqs;
+ 	unsigned int lane_mode_idx;
+ 	unsigned int csi2_flags;
+ 
+ 	struct gpio_desc *reset_gpio;
+ 
+@@ -788,11 +792,11 @@
+ static int imx363_enum_frame_size(struct v4l2_subdev *sd,
+ 				  struct v4l2_subdev_state *sd_state,
+ 				  struct v4l2_subdev_frame_size_enum *fse)
+ {
+ 	struct imx363 *imx363 = to_imx363(sd);
+-	if (fse->index >= ARRAY_SIZE(supported_modes))
++	if (fse->index >= imx363->num_modes)
+ 		return -EINVAL;
+ 
+ 	if (fse->code != imx363_get_format_code(imx363))
+ 		return -EINVAL;
+ 
+@@ -859,11 +863,11 @@
+ 	mutex_lock(&imx363->mutex);
+ 
+ 	fmt->format.code = imx363_get_format_code(imx363);
+ 
+ 	mode = v4l2_find_nearest_size(supported_modes,
+-		ARRAY_SIZE(supported_modes), width, height,
++		imx363->num_modes, width, height,
+ 		fmt->format.width, fmt->format.height);
+ 	imx363_update_pad_format(imx363, mode, fmt);
+ 	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY) {
+ 		framefmt = v4l2_subdev_state_get_format(sd_state, fmt->pad);
+ 		*framefmt = fmt->format;
+@@ -1002,10 +1006,17 @@
+ 	if (ret) {
+ 		dev_err(&client->dev, "%s failed to set mode\n", __func__);
+ 		return ret;
+ 	}
+ 
++	/* Report the actual INCK in the Sony 8.8 register format. */
++	if (clk_get_rate(imx363->clk) == 24576000) {
++		ret = cci_write(imx363->regmap, IMX363_REG_EXCK_FREQ, 0x1893, NULL);
++		if (ret)
++			return ret;
++	}
++
+ 	/* Apply customized values from user */
+ 	ret =  __v4l2_ctrl_handler_setup(imx363->sd.ctrl_handler);
+ 	if (ret)
+ 		return ret;
+ 
+@@ -1179,11 +1190,11 @@
+ 	mutex_init(&imx363->mutex);
+ 	ctrl_hdlr->lock = &imx363->mutex;
+ 	imx363->link_freq = v4l2_ctrl_new_int_menu(ctrl_hdlr,
+ 				&imx363_ctrl_ops,
+ 				V4L2_CID_LINK_FREQ,
+-				ARRAY_SIZE(link_freq_menu_items_24) - 1,
++				imx363->num_link_freqs - 1,
+ 				0,
+ 				imx363->link_freq_menu_items);
+ 
+ 	if (imx363->link_freq)
+ 		imx363->link_freq->flags |= V4L2_CTRL_FLAG_READ_ONLY;
+@@ -1197,11 +1208,11 @@
+ 					  V4L2_CID_VFLIP, 0, 1, 1, 1);
+ 	if (imx363->vflip)
+ 		imx363->vflip->flags |= V4L2_CTRL_FLAG_MODIFY_LAYOUT;
+ 
+ 	link_freq_cfgs = &imx363->link_freq_configs[0];
+-	link_cfg = link_freq_cfgs[imx363->lane_mode_idx].link_cfg;
++	link_cfg = &link_freq_cfgs->link_cfg[imx363->lane_mode_idx];
+ 	pixel_rate = link_freq_to_pixel_rate(imx363->link_freq_menu_items[0],
+ 					     link_cfg);
+ 	printk(KERN_INFO "imx363: pixel_rate: %lld\n", pixel_rate);
+ 
+ 	/* By default, PIXEL_RATE is read only */
+@@ -1339,11 +1350,19 @@
+ 	switch (val) {
+ 	// case 19200000:
+ 	// 	imx363->link_freq_configs = link_freq_configs_19_2;
+ 	// 	imx363->link_freq_menu_items = link_freq_menu_items_19_2;
+ 	// 	break;
++	case 24576000:
++		imx363->link_freq_configs = link_freq_configs_24;
++		imx363->link_freq_menu_items = link_freq_menu_items_24_576;
++		imx363->num_modes = 1;
++		imx363->num_link_freqs = 1;
++		break;
+ 	case 24000000:
++		imx363->num_modes = ARRAY_SIZE(supported_modes);
++		imx363->num_link_freqs = ARRAY_SIZE(link_freq_menu_items_24);
+ 		imx363->link_freq_configs = link_freq_configs_24;
+ 		imx363->link_freq_menu_items = link_freq_menu_items_24;
+ 		break;
+ 	default:
+ 		dev_err(&client->dev, "input clock frequency of %u not supported\n",
+@@ -1366,14 +1385,20 @@
+ 
+ 	ret = v4l2_link_freq_to_bitmap(&client->dev,
+ 				       ep.link_frequencies,
+ 				       ep.nr_of_link_frequencies,
+ 				       imx363->link_freq_menu_items,
+-				       ARRAY_SIZE(link_freq_menu_items_24),
++				       imx363->num_link_freqs,
+ 				       &imx363->link_freq_bitmap);
+ 	if (ret) {
+ 		dev_err(&client->dev, "Link frequency not supported\n");
++		goto error_endpoint_free;
++	}
++
++	/* Only full-resolution four-lane operation is checked at 24.576 MHz. */
++	if (val == 24576000 && ep.bus.mipi_csi2.num_data_lanes != 4) {
++		ret = -EINVAL;
+ 		goto error_endpoint_free;
+ 	}
+ 
+ 	/* Get number of data lanes */
+ 	switch (ep.bus.mipi_csi2.num_data_lanes) {

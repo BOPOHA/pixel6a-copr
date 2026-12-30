@@ -492,3 +492,38 @@ only one service is active. Five regression cases check complete success
 and one inactive service at each position. No sensor or receiver register
 setting changes in this update. A local main rear camera trial remains
 outside the RPM. It reports a frame-height mismatch and an interrupt flood.
+
+
+## Main IMX363 manual frame capture
+
+Release 11 accepts the actual 24.576 MHz INCK for IMX363. The existing
+full-mode OP PLL uses INCK divided by 4, multiplier 223, and divider 1.
+The DDR link frequency is 685.056 MHz. The Sony 8.8 INCK field is written
+after the existing mode table. The new clock exposes only the checked
+4032 by 3024 mode with four lanes. The initial pixel-rate lookup now uses
+the correct lane configuration. No shared PLL is changed.
+
+The manual power owner holds the five checked SLG51000 outputs and the
+S2MPG11 I/O supply. Native providers report the held LDO3 and LDO6 rails.
+The main sensor uses CSI link 0. No voltage or OTP register is changed.
+
+The built-in main color-bar pattern causes VRESOL_MISMATCH and an
+interrupt flood. Its DMA buffer is empty. Disabling the pattern through
+the native V4L2 control delivers a nonempty RAW10 frame. The fault remains
+open. No error interrupt or DMA fault check is bypassed.
+
+The exact release 11 source passes the main frame test and both existing
+color-bar tests on signed kernel 19. The main frame has 4032 by 3024 pixels,
+a 5040-byte pitch, and 15240960 bytes. DMA completion, buffer boundary,
+MMU and S2MPU checks, and full hardware restoration pass. Image quality is
+not checked. Front and wide-angle tests still pass all 96 Bayer samples.
+
+```sh
+python3 /usr/libexec/pixel6a/csis-test.py --capture imx363
+```
+
+This command captures a scene with the main sensor pattern disabled.
+Add an absolute output path only to keep the frame. It must not exist.
+The file mode is 0600. Keep scene frames and device logs private.
+Permanent power control, continuous capture, Camera app integration,
+ISP, autofocus, and image quality remain open. No sensor starts at boot.

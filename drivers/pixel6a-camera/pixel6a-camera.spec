@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-camera
 Version:        7.3.0
-Release:        10%{?dist}
+Release:        11%{?dist}
 Summary:        Manual camera sensor and CSI drivers for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -29,6 +29,8 @@ Source18:       test-csis-restore.py
 Source19:       front-stream-test.dtso
 Source20:       rear386-stream-test.dtso
 Source21:       test-csis-preflight.py
+Source22:       rear363-stream-test.dtso
+Source23:       test-imx363-timing.py
 Patch1:         0001-import-gs101-csi.patch
 Patch2:         0002-import-imx386.patch
 Patch3:         0003-import-imx363.patch
@@ -36,6 +38,8 @@ Patch4:         0004-gate-bluejay-camera-probes.patch
 Patch5:         0005-csis-check-identity-and-remove-raw-writes.patch
 Patch6:         0006-csis-test-front-pattern-and-dma-bypass.patch
 Patch7:         0007-csis-share-sensor-pattern-test.patch
+Patch8:         0008-imx363-check-full-mode-at-24-576mhz.patch
+Patch9:         0009-csis-capture-main-sensor-without-pattern.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  kernel-pixel6a-devel >= 7.3.0-19
@@ -59,11 +63,12 @@ allow_probe=1 and the Bluejay board. They stay disabled by default.
 A checked manual script reads IMX355, IMX386, and IMX363 sensor IDs. Its temporary controller
 changes are removed before the script returns. No startup service, firmware,
 or calibration data is included. One manual test captures and checks front and rear wide-angle RAW10 color bars.
-Rear main capture and automatic startup still need device tests.
+A separate manual test checks main rear RAW10 frame capture without its
+built-in pattern. Automatic startup and app capture remain open.
 
 %prep
 %setup -q -c -T
-cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE12} %{SOURCE13} %{SOURCE14} %{SOURCE15} %{SOURCE16} %{SOURCE17} %{SOURCE18} %{SOURCE19} %{SOURCE20} %{SOURCE21} .
+cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE12} %{SOURCE13} %{SOURCE14} %{SOURCE15} %{SOURCE16} %{SOURCE17} %{SOURCE18} %{SOURCE19} %{SOURCE20} %{SOURCE21} %{SOURCE22} %{SOURCE23} .
 %autopatch -p1
 
 %build
@@ -86,6 +91,7 @@ install -D -m 0755 csis-test.py \
 
 %check
 python3 test-csis-preflight.py
+python3 test-imx363-timing.py
 python3 test-csis-restore.py
 python3 test-camera-clocks.py .
 python3 test-front-state.py .

@@ -1,0 +1,36 @@
+Subject: [PATCH] Capture the main sensor without its test pattern
+
+Keep the color-bar tests for front and wide-angle sensors. Add one bounded
+main sensor capture with its test pattern disabled. Keep all receiver,
+DMA, buffer boundary, and cleanup checks. The main pattern path remains open.
+
+--- a/gs101_csis_drv.c
++++ b/gs101_csis_drv.c
+@@ -437,24 +437,24 @@
+     }
+     if (!c->sensor) {
+         ret = -EAGAIN;
+         goto out;
+     }
+-    if (action > 2) {
++    if (action > 4) {
+         ret = -EINVAL;
+         goto out;
+     }
+     pattern = v4l2_ctrl_find(c->sensor->ctrl_handler, V4L2_CID_TEST_PATTERN);
+     if (!pattern) {
+         ret = -ENODEV;
+         goto out;
+     }
+     old = v4l2_ctrl_g_ctrl(pattern);
+-    ret = v4l2_ctrl_s_ctrl(pattern, 2);
++    ret = v4l2_ctrl_s_ctrl(pattern, action == 4 ? 0 : 2);
+     if (ret)
+         goto out;
+-    if (action == 2) {
++    if (action == 2 || action == 4) {
+         ret = gs101_csis_capture(c);
+     } else {
+         ret = gs101_csis_stream(c, true);
+         if (!ret) {
+             msleep(200);
