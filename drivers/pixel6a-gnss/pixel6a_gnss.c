@@ -231,26 +231,26 @@ static void consume_reply(void)
 		if (!decoder.escaped) {
 			if (byte == 0xb0) {
 				decoder.escaped = true;
-    			continue;
+			continue;
 			}
 			if (!decoder.started)
-    			continue;
+			continue;
 		} else {
 			decoder.escaped = false;
 			if (!byte) {
 				decoder.started = true;
 				decoder.count = 0;
-    			continue;
+			continue;
 			}
 			if (byte == 1) {
 				if (decoder.started)
 					decode_reply();
 				decoder.started = false;
 				decoder.count = 0;
-    			continue;
+			continue;
 			}
 			if (!decoder.started)
-    			continue;
+			continue;
 			if (byte == 3)
 				byte = 0xb0;
 			else if (byte == 4)
@@ -260,14 +260,14 @@ static void consume_reply(void)
 			else {
 				decoder.started = false;
 				decoder.count = 0;
-    			continue;
+			continue;
 			}
-    	}
+	}
 		if (decoder.count >= sizeof(decoder.frame)) {
 			decoder.started = false;
 			decoder.count = 0;
 			continue;
-    	}
+	}
 		decoder.frame[decoder.count++] = byte;
 	}
 }
@@ -380,7 +380,7 @@ static int read_version(struct spi_device *spi)
 			encoded[length++] = byte == 0xb0 ? 3 : byte == 0x11 ? 4 : 5;
 		} else {
 			encoded[length++] = byte;
-    	}
+	}
 	}
 	encoded[length++] = 0xb0;
 	encoded[length++] = 1;
@@ -392,7 +392,7 @@ static int read_version(struct spi_device *spi)
 		msleep(10);
 		received = 0;
 		ret = read_frame(spi);
-    	if (ret)
+	if (ret)
 			return ret;
 		version_response = version_reply();
 	}
