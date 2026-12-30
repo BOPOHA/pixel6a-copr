@@ -1,0 +1,12 @@
+--- a/src/libcamera/pipeline/simple/simple.cpp
++++ b/src/libcamera/pipeline/simple/simple.cpp
+@@ -2042,6 +2042,9 @@
+ 			 * successfully match one (or run out).
+ 			 */
+ 			if (matchDevice(media, inf, enumerator)) {
++				/* GS101 manual sessions remove the sensor graph. */
++				if (media->driver() == "gs101-csis")
++					hotplugMediaDevice(media);
+ 				LOG(SimplePipeline, Debug)
+ 					<< "Matched on device: "
+ 					<< media->deviceNode();

@@ -21,3 +21,15 @@ portal detects the temporary device. Image color, exposure, focus, and
 automatic app discovery remain to be checked. Controlled Camera app
 JPEG capture and decode pass on all three sensors after monitor restart.
 No proprietary data is included. Sensor power remains manual.
+
+## GS101 camera removal
+
+Release 3 enables the standard camera removal handler for GS101.
+The simple pipeline previously retained its camera and open device nodes
+after the manual sensor graph was removed. The new handler notifies the
+camera manager. WirePlumber then releases the camera references.
+
+The local compile passes Camera app JPEG capture and decode on all three
+sensors with one WirePlumber process. Sensor and CSI module cleanup pass
+without a monitor stop. Signed installation and reboot remain to be
+checked. Sensor power remains manual. No test image is published.

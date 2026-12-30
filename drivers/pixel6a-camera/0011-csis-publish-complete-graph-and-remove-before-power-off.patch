@@ -1,0 +1,98 @@
+--- a/gs101_csis.h
++++ b/gs101_csis.h
+@@ -90,6 +90,7 @@
+ 	struct v4l2_subdev sd;
+ 	struct media_pad pads[GS101_CSIS_PADS];	/* Senke Sensor, Quelle Video */
+ 	struct v4l2_async_notifier notifier;
++	bool media_registered;
+ 	struct v4l2_subdev *sensor;		/* aktiver Sensor, NULL: keiner */
+ 	unsigned int dt_lanes;			/* data-lanes des aktiven Sensors */
+ 	bool dt_cphy;				/* aktiver Sensor sendet C-PHY */
+--- a/gs101_csis_drv.c
++++ b/gs101_csis_drv.c
+@@ -347,19 +347,36 @@
+ 	return 0;
+ }
+ 
++/* Publish only the complete sensor graph. Remove it before sensor detach. */
++static void gs101_csis_media_unpublish(struct gs101_csis *c)
++{
++	if (c->media_registered) {
++		media_device_unregister(&c->mdev);
++		c->media_registered = false;
++	}
++}
++
+ static void gs101_csis_unbind(struct v4l2_async_notifier *nf, struct v4l2_subdev *sd,
+ 			      struct v4l2_async_connection *asc)
+ {
+ 	struct gs101_csis *c = container_of(nf, struct gs101_csis, notifier);
+ 
++	gs101_csis_media_unpublish(c);
+ 	gs101_csis_detach_sensor(c, sd);
+ }
+ 
+ static int gs101_csis_complete(struct v4l2_async_notifier *nf)
+ {
+ 	struct gs101_csis *c = container_of(nf, struct gs101_csis, notifier);
+-
+-	return v4l2_device_register_subdev_nodes(&c->v4l2_dev);
++	int ret;
++
++	ret = v4l2_device_register_subdev_nodes(&c->v4l2_dev);
++	if (ret || c->media_registered)
++		return ret;
++	ret = media_device_register(&c->mdev);
++	if (!ret)
++		c->media_registered = true;
++	return ret;
+ }
+ 
+ static const struct v4l2_async_notifier_operations gs101_csis_nf_ops = {
+@@ -428,6 +445,9 @@
+         goto out;
+     }
+     if (action == 0 || action == 3) {
++        gs101_csis_media_unpublish(c);
++        if (action == 3)
++            gs101_csis_video_unregister(c);
+         v4l2_async_nf_unregister(&c->notifier);
+         v4l2_async_nf_cleanup(&c->notifier);
+         if (action == 0)
+@@ -523,14 +543,8 @@
+ 	ret = gs101_csis_async(c);
+ 	if (ret)
+ 		goto err_video;
+-	ret = media_device_register(&c->mdev);
+-	if (ret)
+-		goto err_nf;
+-	return 0;
+-
+-err_nf:
+-	v4l2_async_nf_unregister(&c->notifier);
+-	v4l2_async_nf_cleanup(&c->notifier);
++	return 0;
++
+ err_video:
+ 	gs101_csis_video_unregister(c);
+ err_sd:
+@@ -546,7 +560,7 @@
+ 
+ static void gs101_csis_media_cleanup(struct gs101_csis *c)
+ {
+-	media_device_unregister(&c->mdev);
++	gs101_csis_media_unpublish(c);
+ 	gs101_csis_video_unregister(c);		/* stoppt einen laufenden Strom */
+ 	v4l2_async_nf_unregister(&c->notifier);
+ 	v4l2_async_nf_cleanup(&c->notifier);
+--- a/gs101_csis_video.c
++++ b/gs101_csis_video.c
+@@ -559,6 +559,8 @@
+ 
+ void gs101_csis_video_unregister(struct gs101_csis *c)
+ {
++	if (!video_is_registered(&c->vdev))
++		return;
+ 	/* stops a running stream and frees the buffers */
+ 	vb2_video_unregister_device(&c->vdev);
+ 	media_entity_cleanup(&c->vdev.entity);

@@ -102,7 +102,14 @@ def main():
             sensor.main(NAME, pattern='frame' if NAME == 'imx363' else 'capture', lock=lock)
         finally:
             if Path('/sys/module/gs101_csis').exists():
-                csis.run('rmmod', 'gs101_csis')
+                for attempt in range(30):
+                    try:
+                        csis.run('rmmod', 'gs101_csis')
+                        break
+                    except subprocess.CalledProcessError:
+                        if attempt == 29:
+                            raise
+                        time.sleep(0.1)
             if csis.PARAMS.exists():
                 csis.PARAMS.joinpath('detach').write_text('Y')
                 for field in ('restored', 'context_match', 'after_status', 'test_error'):

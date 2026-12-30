@@ -593,3 +593,29 @@ Automatic sensor power and graph discovery remain open. A monitor started
 before graph completion does not provide a ready app viewfinder. Inspect
 graph publication and hotplug handling before automatic camera startup.
 Image tuning, autofocus, and camera sleep power need further validation.
+
+## Complete graph publication and removal
+
+Camera 16 publishes the media device only after the sensor links and
+subdevice nodes are ready. It removes the media device and RAW video node
+before the manual sensor session ends. The script waits at most three
+seconds for asynchronous monitor cleanup before module removal.
+
+Private libcamera 0.7.2-3 registers GS101 camera removal with its camera
+manager. This closes references held by the WirePlumber camera monitor.
+The other simple pipeline devices keep their existing behavior.
+
+The locally compiled pair passes Camera app JPEG capture and decode on
+IMX355, IMX386, and IMX363 without a WirePlumber restart between sessions.
+Each session also passes 20 RAW buffers, memory fault checks, module
+removal, and complete hardware restoration. One WirePlumber process
+serves all three sessions. All test photos are deleted. Signed package
+installation and normal reboot are the next checks.
+
+Automatic sensor power remains open. The current PMIC module holds the
+selected supplies for a bounded manual session. Its supply provider has
+no enable or disable operation. It cannot support normal app startup.
+The next implementation needs a native SLG51000 regulator provider,
+checked boost, buck, and chip-select ownership, sensor reset and clock
+control, and complete power-off after the last sensor stops. Keep factory
+voltages fixed. Test failure cleanup and idle power before startup.

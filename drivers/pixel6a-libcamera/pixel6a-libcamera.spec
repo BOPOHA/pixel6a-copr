@@ -5,7 +5,7 @@
 %global __provides_exclude_from ^%{private_libdir}/.*$
 Name:           pixel6a-libcamera
 Version:        0.7.2
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Private GS101 camera pipeline and software image processing
 License:        LGPL-2.1-or-later AND GPL-2.0-or-later AND BSD-2-Clause
 URL:            https://libcamera.org/
@@ -14,6 +14,7 @@ Source1:        README.md
 Source2:        80-pixel6a-camera-heap.rules
 Source3:        pixel6a-libcamera.conf
 Patch1:         0001-simple-add-tested-gs101-full-sensor-modes.patch
+Patch2:         0002-simple-handle-gs101-camera-removal.patch
 ExclusiveArch:  aarch64
 BuildRequires:  gcc-c++
 BuildRequires:  meson
@@ -78,6 +79,10 @@ install -Dpm 0644 %{SOURCE3} %{buildroot}%{_userunitdir}/wireplumber.service.d/p
 %{_userunitdir}/wireplumber.service.d/pixel6a-libcamera.conf
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 0.7.2-3
+- Notify the camera manager when a GS101 sensor graph is removed.
+- Release camera references after each manual power session.
+
 * Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 0.7.2-2
 - Select private camera libraries in the WirePlumber camera monitor.
 
