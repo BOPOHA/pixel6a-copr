@@ -770,3 +770,19 @@ cases, six CSI power handoff cases, and fifteen graph removal cases. The compile
 ports node and two sensor endpoints. Native wide-angle power, autofocus,
 image tuning, and camera sleep power remain open. No calibration data or
 proprietary firmware is included.
+
+## Signed native startup checkpoint
+
+Signed camera build [11622598](https://copr.fedorainfracloud.org/coprs/build/11622598)
+and runtime build [11622599](https://copr.fedorainfracloud.org/coprs/build/11622599)
+pass. Host and phone signature checks pass. Both RPMs are installed.
+Normal reboot starts both sensors on kernel 20. The service is enabled
+and active. Three app JPEG captures and decodes and four further switches
+pass on this boot. Sensor power owner and CSI link match the active sensor.
+Supplies turn off after every test. Package files and the running kernel
+image pass verification. WirePlumber has no restart. Protection services
+remain active. No system service has failed.
+
+The saved Camera app selection did not always select the requested sensor
+in tests. Its switch button passes repeated selection checks. Physical
+main-camera orientation remains open.

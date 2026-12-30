@@ -664,7 +664,8 @@ capture and decode pass. Sensor supplies are off after the test.
 
 Runtime 46 requires camera 24. It enables the startup service for front
 IMX355 and main IMX363. The helper saves both pin states and uses automatic
-CSI link selection. Sensor supplies turn off between captures.
+CSI link selection. Sensor supplies turn off between captures. Signed installation, normal
+reboot, photo capture, and repeated app switching pass.
 
 See the [camera package](../pixel6a-camera/README.md#native-front-and-main-camera-startup)
 for power handoff, device tests, and remaining checks.
