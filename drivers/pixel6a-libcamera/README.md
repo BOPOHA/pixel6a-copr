@@ -16,5 +16,8 @@ the libcamera device monitor.
 The camera heap rule permits access by the `video` group.
 
 All three sensors passed three 640 by 480 RGB preview frames on the phone.
-Image color, exposure, focus, and the Camera app remain to be checked.
+The normal user receives GStreamer preview frames. The desktop camera
+portal detects the temporary device. Image color, exposure, focus, and
+automatic app discovery remain to be checked. Controlled Camera app
+JPEG capture and decode pass on all three sensors after monitor restart.
 No proprietary data is included. Sensor power remains manual.

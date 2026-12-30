@@ -552,7 +552,7 @@ No scene frame, proprietary blob, or device key is published.
 
 ## Continuous capture and processed preview
 
-Camera release 12 adds a manual 30-second session. It holds only the
+Camera release 15 adds a manual 30-second session. It holds only the
 selected sensor supplies. The session stops video before it removes the
 sensor graph and restores pins, supplies, and the CSI context. No sensor
 starts automatically.
@@ -578,3 +578,18 @@ uses the full sensor mode to produce a smaller preview.
 
 These tests pass on the phone. Automatic sensor power, normal Camera app
 capture, focus, color, exposure tuning, and sleep power remain open.
+
+## Controlled Camera app capture
+
+All three sensors pass Camera app JPEG capture and GStreamer decode
+with signed camera 15, libcamera 0.7.2-2, and runtime 38. The normal user
+runs Camera with the existing desktop Mesa and Cairo settings. The test
+restarts WirePlumber after the complete sensor graph is present. It stops
+WirePlumber before temporary module removal and restarts it after cleanup.
+Each session also passes 20 RAW buffers and complete state restoration.
+All test photos are removed.
+
+Automatic sensor power and graph discovery remain open. A monitor started
+before graph completion does not provide a ready app viewfinder. Inspect
+graph publication and hotplug handling before automatic camera startup.
+Image tuning, autofocus, and camera sleep power need further validation.

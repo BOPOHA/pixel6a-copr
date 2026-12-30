@@ -217,7 +217,7 @@ volume, ringtone, vibration, and SMS have passed.
 | --- | --- | --- |
 | [kernel-pixel6a](drivers/kernel-pixel6a/README.md) | Linux kernel, Bluejay Device Tree, storage, USB, touch, thermal interfaces, and module build files. | Partial. Cold boot, touch, USB, and bounded CPU control pass. Release 18 adds the tested GS101 sleep fallback. A clean RAM kernel passed 45.5 minutes of sleep with Power wake and desktop return in 1–2 seconds. Signed kernel 19 now passes normal boots with the temporary recovery guard removed. Release 19 adds camera I/O and the GNSS SPI polling correction. Deep CPU sleep, full CPU limits, thermal response, and lower sleep power remain open. |
 | [pixel6a-boot-support](drivers/pixel6a-boot-support/README.md) | Dracut module for USB networking, initramfs SSH, and userdata root checks. | Device tested. USB SSH and userdata root checks pass. The latest slot a checkpoint passes. |
-| [pixel6a-runtime](drivers/pixel6a-runtime/README.md) | Protected hardware startup, firmware extraction, charge policy, desktop helpers, and boot slot confirmation. | Partial. Firmware extraction, automatic hardware startup, relabeling, and boot confirmation pass. Runtime 36 selects checked RTC alarms and four native video codecs. Signed normal reboot passes. Physical charge threshold tests remain open. |
+| [pixel6a-runtime](drivers/pixel6a-runtime/README.md) | Protected hardware startup, firmware extraction, charge policy, desktop helpers, and boot slot confirmation. | Partial. Firmware extraction, automatic hardware startup, relabeling, and boot confirmation pass. Runtime 38 selects checked RTC alarms, four native video codecs, GNSS 8, and standard user directories. Its separate GNSS startup option checks the chip version. Signed normal reboot passes. Physical charge threshold tests remain open. |
 | [pixel6a-runtime-modules](drivers/pixel6a-runtime-modules/README.md) | Seven thermal, GSA, speaker, Bluetooth, display, and GPU helper modules. Includes a GPU shader check. | Device tested. Hardware node startup and GPU shader checks passed. |
 | [pixel6a-trusty](drivers/pixel6a-trusty/README.md) | Trusty core, IRQ, Virtio, IPC, and module build files. | Device tested. Trusty startup, Virtio, and IPC passed. |
 | [pixel6a-gsa](drivers/pixel6a-gsa/README.md) | GSA authentication, mailbox control, Trusty HWMGR access, and module build files. | Device tested. Authenticated AOC loading passes. The current modem startup also passes through its separate runtime services. |
@@ -234,10 +234,11 @@ volume, ringtone, vibration, and SMS have passed.
 | [pixel6a-mfc](drivers/pixel6a-mfc/README.md) | Native V4L2 H.264, HEVC, VP8, and VP9 decoding, SysMMU, and power control. | Partial. Signed release 3 passes normal reboot. All four codecs pass 900 Full HD frames each, stopped and truncated streams, and full-stream recovery. H.264 and HEVC resolution changes pass. Ten-bit HEVC and VP9 pass native P010 pixel checks. Each codec retains decoder state across RTC-woken sleep and delivers 300 frames after wake. H.264 High and HEVC Main/Main 10 pass 4K checks. Video Player starts in Wayland and uses the native decoder. Physical playback quality and further damaged streams need tests. |
 | [pixel6a-gstreamer-v4l2](drivers/pixel6a-gstreamer-v4l2/README.md) | Private GStreamer V4L2 plugin with a capture buffer deadlock fix during seek. | Device tested. H.264 seeks pass. Release 4 adds native two-plane P010. Ten-bit HEVC and VP9 pass pixel checks. Signed installation and normal reboot pass. The plugin supports GStreamer 1.28.10. |
 | [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Automatic GPIO startup passes with all outputs off. Sensor supplies and capture integration need further work. |
-| [pixel6a-camera](drivers/pixel6a-camera/README.md) | Manual clock, PMIC, and sensor ID checks. Guarded IMX363, IMX386, and GS101 CSI drivers. | Partial. All three sensor IDs pass on kernel 19: IMX355 0x0355, IMX386 0x0386, and IMX363 0x0363. Supply voltage status and saved-state restoration pass. Signed release 6 passes all three packaged sensor ID tests. Release 7 source adds a checked CSI board node. Signed CSI identity and repeat runtime power transitions pass. All 56 context values are restored. Signed release 9 passes front and rear wide-angle RAW10 color-bar capture before and after normal reboot. Each passes 96 Bayer sample checks and hardware restoration. Signed release 11 passes all three packaged capture tests before and after normal reboot. The main rear RAW10 test uses the sensor with its pattern disabled. Permanent power control, Camera app capture, ISP, autofocus, and image quality remain open. |
+| [pixel6a-camera](drivers/pixel6a-camera/README.md) | Guarded IMX355, IMX363, IMX386, GS101 CSI, and bounded camera power tests. | Partial. All three sensors pass 20 full-size RAW buffers, three RGB frames, and three GStreamer previews per test. Memory and hardware restoration checks pass. Camera 15 supplies the continuous test. Controlled Camera app JPEG capture and decode pass on all three sensors. Automatic sensor power and discovery, autofocus, image quality, and sleep power remain open. |
+| [pixel6a-libcamera](drivers/pixel6a-libcamera/README.md) | Private libcamera 0.7.2 with GS101 support and software image processing. | Partial. All three sensors pass processed preview tests. PipeWire and WirePlumber use the private libraries. Normal-user preview access and camera portal discovery pass. App capture, image tuning, and automatic power remain open. |
 | [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | S2MPG10 time, checked alarms, and native PMIC alarm IRQ. | Partial. Signed release 4 and runtime 36 pass normal reboot. Nine awake hardware alarms pass on kernel 18. Startup does not set an alarm time. USB-free sleep cycles of 60.3 and 299.9 seconds and four decoder sleep cycles wake from RTC. All test alarms are cancelled. Longer wake cycles and backup retention need validation. |
 | [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | CS40L26A identification and bounded force feedback. Runtime owns firmware extraction, startup, and feedback integration. | Partial. The user confirmed the 100 ms pulse and incoming-call vibration. Automatic startup and feedback integration pass. The latest image has the vibration firmware marker and active startup service. Full output gain and vibration suspend need tests. The tested gain limit is ten percent. |
-| [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO, supply, MCU handshake, SSI receive, and bounded BBD synchronization. | Partial. Signed kernel 19 and GNSS 7 send 45 startup bytes without a SPI transfer timeout. GPIO, supply, and controller state is restored. No valid startup reply arrives in 100 polls. Firmware startup, Linux GNSS, GPS service integration, and a satellite fix remain open. |
+| [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | SPI5 node, GPIO and supply checks, MCU wake, SSI transport, and BBD startup tests. | Partial. Signed GNSS 8 and runtime 37 pass startup and chip-version reads. The decoder handles split frames and ACKs. CRC checks and hardware restoration pass. Firmware loading, Linux GNSS, GPS service integration, and a satellite fix remain open. |
 | [pixel6a-modem](drivers/pixel6a-modem/README.md) | SPI9, PCIe, CP memory, S5123 firmware boot, SIT communication, and packet queues. | Partial. CP boot, home LTE registration, LTE data, SMS sending and reception, and native call speech in both directions pass. Speaker and earpiece call volume follow the slider. The latest image starts and registers the modem automatically. IMS/VoLTE, 2G data, and long-term operation remain open. |
 | [libsamsung-sit](drivers/libsamsung-sit/README.md) | Public SIT and AIMS codecs with a C interface. | Release 3 passes COPR codec and C interface tests. S5123 SIM padding and flat file metadata fixes pass live identity reads. |
 | [pixel6a-modem-tools](drivers/pixel6a-modem-tools/README.md) | Private SIT ModemManager and mm-sit-tool. | Partial. All 21 COPR tests pass. Detection, enable, carrier selection, LTE registration, data, SMS, call speech, and call volume pass. Runtime selects the private SIT executable through the standard service. IMS/VoLTE and long-term operation remain open. |
@@ -1050,16 +1051,56 @@ startup bytes are sent, but one hundred polls still receive no BBD reply.
 GPIO, supply, and controller state are restored. The comparison stays
 outside the RPM. Firmware startup and satellite positioning remain open.
 
-## Camera preview checkpoint
+## Camera preview and GNSS startup checkpoint
 
-Camera release 12 adds a manual continuous capture test. All three sensors
-pass 20 full-size RAW buffers, three libcamera RGB frames, and three
-GStreamer preview buffers. All memory and hardware restoration checks pass.
-The new `pixel6a-libcamera` package provides private software image
-processing and the tested GS101 full sensor modes. Smaller front sensor
-modes produced a CSI frame error. No fault check is disabled.
+Camera 15 adds a bounded continuous capture test. All three sensors pass
+20 full-size RAW buffers, three libcamera RGB frames, and three GStreamer
+preview buffers. Memory checks and hardware restoration pass. Front and
+wide-angle tests use sensor color bars. Main rear uses scene data because
+its built-in pattern causes a frame-height mismatch.
 
-Normal Camera app capture, automatic power control, focus, image tuning,
-and camera sleep power still need validation. GPS startup still has no
-valid BBD reply. Read-only GPS status registers respond. This is transport
-evidence and does not prove a position fix.
+`pixel6a-libcamera` 0.7.2-2 supplies private software image processing
+and the tested GS101 full sensor modes. PipeWire and WirePlumber both
+select the patched libraries. The normal user receives preview frames.
+The desktop portal detects the temporary device. Automatic power control,
+normal Camera app capture, focus, image tuning, and sleep power remain open.
+
+Signed GNSS 8 and runtime 37 pass the bounded synchronization and chip
+version test. The parser preserves state across SSI reads and handles an
+ACK before a reply. Public ASIC and ROM values are `0x4776a00c` and
+`0x063c3b05`. All hardware settings are restored. No firmware is uploaded.
+Linux GNSS, GPS service integration, and a satellite fix remain open.
+
+Signed COPR camera build [11621481](https://copr.fedorainfracloud.org/coprs/build/11621481)
+and private libcamera build [11621458](https://copr.fedorainfracloud.org/coprs/build/11621458)
+pass installation and file verification. All three installed camera tests
+pass. A further normal-user preview and portal test passes. Signed GNSS
+build [11621451](https://copr.fedorainfracloud.org/coprs/build/11621451)
+and runtime build [11621453](https://copr.fedorainfracloud.org/coprs/build/11621453)
+pass repeated startup and version tests. Hardware state is restored.
+The builder requires these updates for future userdata images.
+
+Normal reboot passes with signed kernel 19 and these four updates. All
+three camera capture tests, normal-user portal discovery, and GNSS startup
+and version tests pass again. Desktop, modem, SSH, slot confirmation, and
+protection services are active. No system service fails. Test modules and
+power settings are restored.
+
+Runtime 38 passes signed build
+[11621495](https://copr.fedorainfracloud.org/coprs/build/11621495),
+installation, file verification, and the GNSS startup/version test.
+It requires `xdg-user-dirs` and initializes standard user directories at
+desktop startup. This corrects the missing XDG Pictures path for Camera.
+Existing user directory choices are kept.
+
+A controlled front Camera app test saves a photo after WirePlumber is
+restarted with the complete sensor graph present. This indicates a graph
+discovery timing problem. Normal automatic camera power and discovery
+remain open. The test image is removed and is not published.
+
+All three shortened Camera app tests pass JPEG capture and decode.
+Each then passes 20 RAW buffers and complete hardware restoration.
+The monitor starts after the complete sensor graph is present. It stops
+before module removal and restarts after cleanup. This is a controlled
+test procedure. Automatic sensor power and graph discovery remain open.
+All test images are removed. No always-powered camera service is added.
