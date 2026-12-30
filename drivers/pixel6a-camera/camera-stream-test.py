@@ -49,10 +49,10 @@ def sensor_run(*command):
         node = next(path for path in Path('/sys/class/video4linux').glob('video*') if path.joinpath('name').read_text().strip() == 'gs101-csis-video')
         device = '/dev/' + node.name
         csis.run('v4l2-ctl', '-d', device, f'--set-fmt-video=width={width},height={height},pixelformat={fourcc},bytesperline={pitch}')
-        result = subprocess.run(['/usr/libexec/pixel6a-libcamera/cam', '-l'], text=True, capture_output=True, timeout=10)
+        result = subprocess.run(['/usr/libexec/pixel6a-libcamera/cam', '-l'], env={**os.environ, 'LD_LIBRARY_PATH': '/usr/lib64/pixel6a-libcamera'}, text=True, capture_output=True, timeout=10)
         print(result.stdout, result.stderr, flush=True)
         try:
-            result = subprocess.run(['/usr/libexec/pixel6a-libcamera/cam', '-c', '1', '-C3', '-s', 'role=viewfinder,width=640,height=480'], env={**os.environ, 'LIBCAMERA_LOG_LEVELS': '*:DEBUG'}, text=True, capture_output=True, timeout=12)
+            result = subprocess.run(['/usr/libexec/pixel6a-libcamera/cam', '-c', '1', '-C3', '-s', 'role=viewfinder,width=640,height=480'], env={**os.environ, 'LD_LIBRARY_PATH': '/usr/lib64/pixel6a-libcamera'}, text=True, capture_output=True, timeout=12)
         except subprocess.TimeoutExpired as error:
             print(error.stdout, error.stderr, flush=True)
             print(Path('/sys/kernel/debug/gs101-csis/video').read_text(), flush=True)
