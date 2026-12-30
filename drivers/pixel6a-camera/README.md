@@ -619,3 +619,22 @@ The next implementation needs a native SLG51000 regulator provider,
 checked boost, buck, and chip-select ownership, sensor reset and clock
 control, and complete power-off after the last sensor stops. Keep factory
 voltages fixed. Test failure cleanup and idle power before startup.
+
+## Sensor file lifetime fault
+
+The signed camera 16 repeat test finds a kernel use-after-free during
+IMX386 subdevice close. The driver frees its sensor state when the I2C
+client is removed. The camera monitor can close its subdevice file later.
+A further close then faults in `subdev_close`. The normal reboot restores
+both SSH paths. Protection services stay active during recovery.
+
+Camera 17 gives IMX363 and IMX386 one driver reference and one registered
+subdevice reference. Final state and control cleanup occurs after both
+references are released. Kernel 20 adds the same fix for IMX355. It also
+clears the V4L2 device-node pointer before the release callback, which can
+free the containing sensor. This change prevents a write after release.
+
+The three drivers compile. Source tests pass both release orders,
+registration retries, failed probe cleanup, and V4L2 final-release order.
+Signed builds and device repeat tests are the next checks. Camera 16 is
+not a completed cleanup checkpoint. Automatic sensor power remains open.

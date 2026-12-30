@@ -323,3 +323,16 @@ On signed kernel 19, the camera I/O supply enables at 1.8 V and returns
 to disabled state. Four front IMX355 sensor ID checks pass. The manual
 camera test requires the native controller clock request. These checks
 do not prove capture. Shared PLL rates stay unchanged.
+
+## Camera subdevice lifetime
+
+Release 20 keeps IMX355 state until the driver and the last subdevice file
+release it. Control and subdevice state cleanup is deferred to final
+release. The V4L2 core clears the device-node pointer before it calls the
+release callback. That callback can free the sensor object.
+
+The signed camera 16 repeat test finds this lifetime fault in IMX386.
+Camera 17 fixes the rear sensors and requires kernel 20. Source tests
+check both reference-release orders, failed probe cleanup, and no device
+node write after final release. Native driver compilation passes. Signed
+build and device validation are pending. No power sequence is changed.

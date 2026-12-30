@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-camera
 Version:        7.3.0
-Release:        16%{?dist}
+Release:        17%{?dist}
 Summary:        Manual camera sensor and CSI drivers for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -34,6 +34,7 @@ Source23:       test-imx363-timing.py
 Source24:       camera-stream-test.py
 Source25:       video-buffer-test.py
 Source26:       test-camera-publication.py
+Source27:       test-camera-lifetime.py
 Patch1:         0001-import-gs101-csi.patch
 Patch2:         0002-import-imx386.patch
 Patch3:         0003-import-imx363.patch
@@ -45,9 +46,10 @@ Patch8:         0008-imx363-check-full-mode-at-24-576mhz.patch
 Patch9:         0009-csis-capture-main-sensor-without-pattern.patch
 Patch10:        0010-csis-check-continuous-video-session.patch
 Patch11:        0011-csis-publish-complete-graph-and-remove-before-power-off.patch
+Patch12:        0012-retain-rear-sensor-state-until-final-subdev-close.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
-BuildRequires:  kernel-pixel6a-devel >= 7.3.0-19
+BuildRequires:  kernel-pixel6a-devel >= 7.3.0-20
 BuildRequires:  clang
 BuildRequires:  llvm
 BuildRequires:  lld
@@ -56,7 +58,7 @@ BuildRequires:  kmod
 BuildRequires:  python3
 BuildRequires:  dtc
 Requires:       kernel-pixel6a-uname-r = %{kver}
-Requires:       kernel-pixel6a >= 7.3.0-19
+Requires:       kernel-pixel6a >= 7.3.0-20
 Requires:       pixel6a-camera-gpio = 7.3.0-1%{?dist}
 Requires:       kmod
 Requires:       python3
@@ -77,7 +79,7 @@ built-in pattern. Automatic startup remains open. App capture uses a manual powe
 
 %prep
 %setup -q -c -T
-cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE12} %{SOURCE13} %{SOURCE14} %{SOURCE15} %{SOURCE16} %{SOURCE17} %{SOURCE18} %{SOURCE19} %{SOURCE20} %{SOURCE21} %{SOURCE22} %{SOURCE23} %{SOURCE24} %{SOURCE25} %{SOURCE26} .
+cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE12} %{SOURCE13} %{SOURCE14} %{SOURCE15} %{SOURCE16} %{SOURCE17} %{SOURCE18} %{SOURCE19} %{SOURCE20} %{SOURCE21} %{SOURCE22} %{SOURCE23} %{SOURCE24} %{SOURCE25} %{SOURCE26} %{SOURCE27} .
 %autopatch -p1
 
 %build
@@ -102,6 +104,7 @@ install -D -m 0755 camera-stream-test.py %{buildroot}%{_libexecdir}/pixel6a/came
 install -D -m 0755 video-buffer-test.py %{buildroot}%{_libexecdir}/pixel6a/video-buffer-test.py
 
 %check
+python3 test-camera-lifetime.py
 python3 test-camera-publication.py
 python3 test-csis-preflight.py
 python3 test-imx363-timing.py
@@ -137,6 +140,11 @@ done
 %{_libexecdir}/pixel6a/video-buffer-test.py
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-17
+- Keep rear sensor state until the last subdevice file closes.
+- Defer control and state cleanup after driver removal.
+- Require kernel 20 for IMX355 and V4L2 release fixes.
+
 * Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-16
 - Publish the media device after sensor graph completion.
 - Remove the graph and RAW node before sensor power-off.

@@ -1,0 +1,231 @@
+--- a/imx363.c
++++ b/imx363.c
+@@ -6,6 +6,8 @@
+ #include <linux/delay.h>
+ #include <linux/i2c.h>
+ #include <linux/module.h>
++#include <linux/kref.h>
++#include <linux/slab.h>
+ #include <linux/pm_runtime.h>
+ #include <linux/regulator/consumer.h>
+ #include <media/v4l2-cci.h>
+@@ -591,6 +593,8 @@
+ };
+ 
+ struct imx363 {
++	struct kref ref;
++	bool cleanup_ready;
+ 	struct v4l2_subdev sd;
+ 	struct media_pad pad;
+ 	struct regmap *regmap;
+@@ -1165,7 +1169,44 @@
+ 	.pad = &imx363_pad_ops,
+ };
+ 
++/* Keep sensor state until the driver and the last subdevice file release it. */
++static void imx363_free(struct kref *ref)
++{
++	struct imx363 *sensor = container_of(ref, struct imx363, ref);
++
++	if (sensor->cleanup_ready) {
++		media_entity_cleanup(&sensor->sd.entity);
++		v4l2_ctrl_handler_free(sensor->sd.ctrl_handler);
++		mutex_destroy(&sensor->mutex);
++	}
++	kfree(sensor);
++}
++
++static void imx363_driver_release(void *data)
++{
++	struct imx363 *sensor = data;
++
++	kref_put(&sensor->ref, imx363_free);
++}
++
++static int imx363_subdev_registered(struct v4l2_subdev *sd)
++{
++	struct imx363 *sensor = to_imx363(sd);
++
++	kref_get(&sensor->ref);
++	return 0;
++}
++
++static void imx363_subdev_release(struct v4l2_subdev *sd)
++{
++	struct imx363 *sensor = to_imx363(sd);
++
++	kref_put(&sensor->ref, imx363_free);
++}
++
+ static const struct v4l2_subdev_internal_ops imx363_internal_ops = {
++	.registered = imx363_subdev_registered,
++	.release = imx363_subdev_release,
+ 	.open = imx363_open,
+ };
+ 
+@@ -1324,9 +1365,13 @@
+ 	if (!allow_probe || !of_machine_is_compatible("google,gs101-bluejay"))
+ 		return -ENODEV;
+ 
+-	imx363 = devm_kzalloc(&client->dev, sizeof(*imx363), GFP_KERNEL);
++	imx363 = kzalloc(sizeof(*imx363), GFP_KERNEL);
+ 	if (!imx363)
+ 		return -ENOMEM;
++	kref_init(&imx363->ref);
++	ret = devm_add_action_or_reset(&client->dev, imx363_driver_release, imx363);
++	if (ret)
++		return ret;
+ 
+ 	imx363->regmap = devm_cci_regmap_init_i2c(client, 16);
+ 	if (IS_ERR(imx363->regmap)) {
+@@ -1456,6 +1501,7 @@
+ 	if (ret)
+ 		goto error_handler_free;
+ 
++	imx363->cleanup_ready = true;
+ 	ret = v4l2_async_register_subdev_sensor(&imx363->sd);
+ 	if (ret < 0)
+ 		goto error_media_entity;
+@@ -1468,10 +1514,12 @@
+ 	return 0;
+ 
+ error_media_entity:
+-	media_entity_cleanup(&imx363->sd.entity);
++	if (!imx363->cleanup_ready)
++		media_entity_cleanup(&imx363->sd.entity);
+ 
+ error_handler_free:
+-	imx363_free_controls(imx363);
++	if (!imx363->cleanup_ready)
++		imx363_free_controls(imx363);
+ 
+ error_identify:
+ 	imx363_power_off(&client->dev);
+@@ -1485,11 +1533,8 @@
+ static void imx363_remove(struct i2c_client *client)
+ {
+ 	struct v4l2_subdev *sd = i2c_get_clientdata(client);
+-	struct imx363 *imx363 = to_imx363(sd);
+ 
+ 	v4l2_async_unregister_subdev(sd);
+-	media_entity_cleanup(&sd->entity);
+-	imx363_free_controls(imx363);
+ 
+ 	pm_runtime_disable(&client->dev);
+ 	if (!pm_runtime_status_suspended(&client->dev))
+--- a/imx386.c
++++ b/imx386.c
+@@ -13,6 +13,8 @@
+ #include <linux/gpio/consumer.h>
+ #include <linux/i2c.h>
+ #include <linux/module.h>
++#include <linux/kref.h>
++#include <linux/slab.h>
+ #include <linux/of.h>
+ #include <linux/pinctrl/consumer.h>
+ #include <linux/pm_runtime.h>
+@@ -447,6 +449,8 @@
+ };
+ 
+ struct imx386 {
++	struct kref ref;
++	bool cleanup_ready;
+ 	struct device *dev;
+ 	struct clk *clk;
+ 	struct regmap *regmap;
+@@ -741,7 +745,44 @@
+ 	.link_validate = v4l2_subdev_link_validate,
+ };
+ 
++/* Keep sensor state until the driver and the last subdevice file release it. */
++static void imx386_free(struct kref *ref)
++{
++	struct imx386 *sensor = container_of(ref, struct imx386, ref);
++
++	if (sensor->cleanup_ready) {
++		v4l2_subdev_cleanup(&sensor->sd);
++		media_entity_cleanup(&sensor->sd.entity);
++		v4l2_ctrl_handler_free(sensor->sd.ctrl_handler);
++	}
++	kfree(sensor);
++}
++
++static void imx386_driver_release(void *data)
++{
++	struct imx386 *sensor = data;
++
++	kref_put(&sensor->ref, imx386_free);
++}
++
++static int imx386_subdev_registered(struct v4l2_subdev *sd)
++{
++	struct imx386 *sensor = to_imx386(sd);
++
++	kref_get(&sensor->ref);
++	return 0;
++}
++
++static void imx386_subdev_release(struct v4l2_subdev *sd)
++{
++	struct imx386 *sensor = to_imx386(sd);
++
++	kref_put(&sensor->ref, imx386_free);
++}
++
+ static const struct v4l2_subdev_internal_ops imx386_internal_ops = {
++	.registered = imx386_subdev_registered,
++	.release = imx386_subdev_release,
+ 	.init_state = imx386_init_state,
+ };
+ 
+@@ -933,9 +974,13 @@
+ 	if (!allow_probe || !of_machine_is_compatible("google,gs101-bluejay"))
+ 		return -ENODEV;
+ 
+-	imx386 = devm_kzalloc(dev, sizeof(*imx386), GFP_KERNEL);
++	imx386 = kzalloc(sizeof(*imx386), GFP_KERNEL);
+ 	if (!imx386)
+ 		return -ENOMEM;
++	kref_init(&imx386->ref);
++	ret = devm_add_action_or_reset(&client->dev, imx386_driver_release, imx386);
++	if (ret)
++		return ret;
+ 
+ 	imx386->dev = dev;
+ 
+@@ -992,6 +1037,7 @@
+ 	if (ret)
+ 		goto err_entity;
+ 
++	imx386->cleanup_ready = true;
+ 	pm_runtime_set_active(dev);
+ 	pm_runtime_enable(dev);
+ 	pm_runtime_set_autosuspend_delay(dev, 1000);
+@@ -1008,11 +1054,14 @@
+ 	pm_runtime_disable(dev);
+ 	pm_runtime_set_suspended(dev);
+ 	pm_runtime_dont_use_autosuspend(dev);
+-	v4l2_subdev_cleanup(&imx386->sd);
++	if (!imx386->cleanup_ready)
++		v4l2_subdev_cleanup(&imx386->sd);
+ err_entity:
+-	media_entity_cleanup(&imx386->sd.entity);
++	if (!imx386->cleanup_ready)
++		media_entity_cleanup(&imx386->sd.entity);
+ err_ctrls:
+-	v4l2_ctrl_handler_free(&imx386->ctrl_handler);
++	if (!imx386->cleanup_ready)
++		v4l2_ctrl_handler_free(&imx386->ctrl_handler);
+ err_power_off:
+ 	imx386_power_off(dev);
+ 	return ret;
+@@ -1024,9 +1073,6 @@
+ 	struct imx386 *imx386 = to_imx386(sd);
+ 
+ 	v4l2_async_unregister_subdev(sd);
+-	v4l2_subdev_cleanup(sd);
+-	media_entity_cleanup(&sd->entity);
+-	v4l2_ctrl_handler_free(sd->ctrl_handler);
+ 
+ 	pm_runtime_disable(imx386->dev);
+ 	if (!pm_runtime_status_suspended(imx386->dev)) {

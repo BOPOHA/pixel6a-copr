@@ -1,0 +1,130 @@
+--- a/drivers/media/v4l2-core/v4l2-device.c
++++ b/drivers/media/v4l2-core/v4l2-device.c
+@@ -176,9 +176,9 @@
+ {
+ 	struct module *owner = !sd->owner_v4l2_dev ? sd->owner : NULL;
+ 
++	sd->devnode = NULL;
+ 	if (sd->internal_ops && sd->internal_ops->release)
+ 		sd->internal_ops->release(sd);
+-	sd->devnode = NULL;
+ 	module_put(owner);
+ }
+ 
+--- a/drivers/media/i2c/imx355.c
++++ b/drivers/media/i2c/imx355.c
+@@ -7,6 +7,8 @@
+ #include <linux/gpio/consumer.h>
+ #include <linux/i2c.h>
+ #include <linux/module.h>
++#include <linux/kref.h>
++#include <linux/slab.h>
+ #include <linux/of.h>
+ #include <linux/pm_runtime.h>
+ #include <linux/regmap.h>
+@@ -164,6 +166,8 @@
+ };
+ 
+ struct imx355 {
++	struct kref ref;
++	bool cleanup_ready;
+ 	struct device *dev;
+ 	struct clk *clk;
+ 	struct regmap *regmap;
+@@ -982,7 +986,44 @@
+ 	.link_validate = v4l2_subdev_link_validate,
+ };
+ 
++/* Keep sensor state until the driver and the last subdevice file release it. */
++static void imx355_free(struct kref *ref)
++{
++	struct imx355 *sensor = container_of(ref, struct imx355, ref);
++
++	if (sensor->cleanup_ready) {
++		v4l2_subdev_cleanup(&sensor->sd);
++		media_entity_cleanup(&sensor->sd.entity);
++		v4l2_ctrl_handler_free(sensor->sd.ctrl_handler);
++	}
++	kfree(sensor);
++}
++
++static void imx355_driver_release(void *data)
++{
++	struct imx355 *sensor = data;
++
++	kref_put(&sensor->ref, imx355_free);
++}
++
++static int imx355_subdev_registered(struct v4l2_subdev *sd)
++{
++	struct imx355 *sensor = to_imx355(sd);
++
++	kref_get(&sensor->ref);
++	return 0;
++}
++
++static void imx355_subdev_release(struct v4l2_subdev *sd)
++{
++	struct imx355 *sensor = to_imx355(sd);
++
++	kref_put(&sensor->ref, imx355_free);
++}
++
+ static const struct v4l2_subdev_internal_ops imx355_internal_ops = {
++	.registered = imx355_subdev_registered,
++	.release = imx355_subdev_release,
+ 	.init_state = imx355_entity_init_state,
+ };
+ 
+@@ -1190,9 +1231,13 @@
+ 	unsigned long freq;
+ 	int ret;
+ 
+-	imx355 = devm_kzalloc(&client->dev, sizeof(*imx355), GFP_KERNEL);
++	imx355 = kzalloc(sizeof(*imx355), GFP_KERNEL);
+ 	if (!imx355)
+ 		return -ENOMEM;
++	kref_init(&imx355->ref);
++	ret = devm_add_action_or_reset(&client->dev, imx355_driver_release, imx355);
++	if (ret)
++		return ret;
+ 
+ 	imx355->dev = &client->dev;
+ 
+@@ -1287,6 +1332,7 @@
+ 	 * Device is already turned on by i2c-core with ACPI domain PM.
+ 	 * Enable runtime PM and turn off the device.
+ 	 */
++	imx355->cleanup_ready = true;
+ 	pm_runtime_set_active(imx355->dev);
+ 	pm_runtime_enable(imx355->dev);
+ 	pm_runtime_set_autosuspend_delay(imx355->dev, 1000);
+@@ -1304,12 +1350,15 @@
+ 	pm_runtime_disable(imx355->dev);
+ 	pm_runtime_set_suspended(imx355->dev);
+ 	pm_runtime_dont_use_autosuspend(imx355->dev);
+-	v4l2_subdev_cleanup(&imx355->sd);
++	if (!imx355->cleanup_ready)
++		v4l2_subdev_cleanup(&imx355->sd);
+ error_media_entity_free:
+-	media_entity_cleanup(&imx355->sd.entity);
++	if (!imx355->cleanup_ready)
++		media_entity_cleanup(&imx355->sd.entity);
+ 
+ error_handler_free:
+-	v4l2_ctrl_handler_free(imx355->sd.ctrl_handler);
++	if (!imx355->cleanup_ready)
++		v4l2_ctrl_handler_free(imx355->sd.ctrl_handler);
+ 
+ error_power_off:
+ 	imx355_power_off(imx355->dev);
+@@ -1323,9 +1372,6 @@
+ 	struct imx355 *imx355 = to_imx355(sd);
+ 
+ 	v4l2_async_unregister_subdev(sd);
+-	v4l2_subdev_cleanup(sd);
+-	media_entity_cleanup(&sd->entity);
+-	v4l2_ctrl_handler_free(sd->ctrl_handler);
+ 
+ 	pm_runtime_disable(imx355->dev);
+ 
