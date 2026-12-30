@@ -1,0 +1,133 @@
+Subject: [PATCH] Add a bounded front pattern test and check DMA bypass
+
+Use the native sensor, receiver, and DMA paths for one manual test.
+The camera power helper holds the actual sensor rails and reset.
+Reject active MMU translation before DMA.
+
+--- a/gs101_csis_drv.c
++++ b/gs101_csis_drv.c
+@@ -29,6 +29,10 @@
+ #include <media/v4l2-mc.h>
+ 
+ #include "gs101_csis.h"
++#include <media/v4l2-ctrls.h>
++static DEFINE_MUTEX(manual_lock);
++static struct gs101_csis *manual_receiver;
++int pixel6a_csis_front_test(unsigned int action);
+ #include "gs101_csis_hw.h"
+ 
+ unsigned int gs101_csis_link_param = UINT_MAX;
+@@ -407,6 +411,80 @@
+ 		v4l2_async_nf_cleanup(&c->notifier);
+ 	return ret;
+ }
++
++/* One bounded test holds the receiver while the sensor power owner runs. */
++int pixel6a_csis_front_test(unsigned int action)
++{
++    struct gs101_csis *c;
++    struct v4l2_ctrl *pattern;
++    int ret = 0, old, cleanup;
++    unsigned int bit;
++
++    mutex_lock(&manual_lock);
++    c = manual_receiver;
++    if (!c) {
++        ret = -ENODEV;
++        goto out;
++    }
++    if (action == 0 || action == 3) {
++        v4l2_async_nf_unregister(&c->notifier);
++        v4l2_async_nf_cleanup(&c->notifier);
++        if (action == 0)
++            ret = gs101_csis_async(c);
++        else
++            v4l2_async_nf_init(&c->notifier, &c->v4l2_dev);
++        goto out;
++    }
++    if (!c->sensor) {
++        ret = -EAGAIN;
++        goto out;
++    }
++    if (action > 2) {
++        ret = -EINVAL;
++        goto out;
++    }
++    pattern = v4l2_ctrl_find(c->sensor->ctrl_handler, V4L2_CID_TEST_PATTERN);
++    if (!pattern) {
++        ret = -ENODEV;
++        goto out;
++    }
++    old = v4l2_ctrl_g_ctrl(pattern);
++    ret = v4l2_ctrl_s_ctrl(pattern, 2);
++    if (ret)
++        goto out;
++    if (action == 2) {
++        ret = gs101_csis_capture(c);
++    } else {
++        ret = gs101_csis_stream(c, true);
++        if (!ret) {
++            msleep(200);
++            cleanup = gs101_csis_stream(c, false);
++            if (cleanup)
++                ret = cleanup;
++            else if (!c->fs || !c->fe)
++                ret = -ENODATA;
++        }
++    }
++    if (!ret) {
++        if (c->canary_off || c->dma_storm || c->storm || c->storm_all || c->dma_fault)
++            ret = -EIO;
++        for (bit = 0; bit < 32; bit++)
++            if (bit != 3 && c->src0_bits[bit])
++                ret = -EIO;
++        for (bit = 3; bit <= 6; bit++)
++            if (c->src1_bits[bit])
++                ret = -EIO;
++    }
++    cleanup = v4l2_ctrl_s_ctrl(pattern, old);
++    if (!ret)
++        ret = cleanup;
++    dev_info(c->dev, "Front pattern test: action=%u FS=%llu FE=%llu result=%d\n",
++             action, c->fs, c->fe, ret);
++out:
++    mutex_unlock(&manual_lock);
++    return ret;
++}
++EXPORT_SYMBOL_GPL(pixel6a_csis_front_test);
+ 
+ static int gs101_csis_media_init(struct gs101_csis *c)
+ {
+@@ -596,6 +674,9 @@
+ 
+ 	dev_info(dev, "CSIS: 8 Links, benutzt Link %u (IRQ %d), Domäne aus\n",
+ 		 c->link_id, c->irq[c->link_id]);
++	mutex_lock(&manual_lock);
++	manual_receiver = c;
++	mutex_unlock(&manual_lock);
+ 	return 0;
+ }
+ 
+@@ -603,6 +684,9 @@
+ {
+ 	struct gs101_csis *c = platform_get_drvdata(pdev);
+ 
++	mutex_lock(&manual_lock);
++	manual_receiver = NULL;
++	mutex_unlock(&manual_lock);
+ 	unregister_pm_notifier(&c->pm_nb);
+ 	gs101_csis_stream(c, false);
+ 	debugfs_remove_recursive(c->dbg);
+--- a/gs101_csis_dma.c
++++ b/gs101_csis_dma.c
+@@ -270,6 +270,10 @@
+ int gs101_csis_dma_arm(struct gs101_csis *c, u32 width, u32 height)
+ {
+ 	size_t fsize = (size_t)gs101_csis_dma_stride(width) * height;
++
++	/* This manual path requires the native reset-state MMU bypass. */
++	if (readl(c->sysmmu) & BIT(0))
++		return -EOPNOTSUPP;
+ 
+ 	if (!c->buf) {
+ 		c->buf = dmam_alloc_coherent(c->dev, GS101_CSIS_BUF_SIZE, &c->buf_dma,

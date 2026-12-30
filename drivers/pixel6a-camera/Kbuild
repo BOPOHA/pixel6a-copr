@@ -20,3 +20,6 @@ $(obj)/pixel6a_camera_pmic.o: $(obj)/front-fdt.h $(obj)/rear386-fdt.h $(obj)/rea
 
 $(obj)/pixel6a_csis_node.o: $(obj)/csis-fdt.h
 targets += csis-test.dtbo csis-fdt.h
+
+$(obj)/pixel6a_camera_pmic.o: $(obj)/front-stream-fdt.h
+targets += front-stream-test.dtbo front-stream-fdt.h

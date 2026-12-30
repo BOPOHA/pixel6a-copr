@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Check a camera sensor ID and restore its recorded hardware state."""
 import argparse
+from contextlib import nullcontext
 import fcntl
 import os
 import re
@@ -40,11 +41,13 @@ def check_units():
         run('systemctl', 'is-active', '--quiet', unit)
 
 
-def main(name='imx355'):
+def main(name='imx355', pattern=None, lock=None):
     index, chip_id, usi, pins = SENSORS[name]
+    if pattern and (name != 'imx355' or not Path('/sys/module/gs101_csis').exists()):
+        raise RuntimeError('The front pattern test needs the manual CSI receiver.')
     if os.geteuid() != 0 or not Path('/.pixel6a-fedora-root').is_file():
         raise RuntimeError('Run this test on the Pixel 6a Fedora root filesystem.')
-    with open('/run/pixel6a-camera-test.lock', 'w') as lock:
+    with (open('/run/pixel6a-camera-test.lock', 'w') if lock is None else nullcontext(lock)) as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         run('python3', '/usr/libexec/pixel6a/running-kernel.py')
         check_units()
@@ -71,6 +74,8 @@ def main(name='imx355'):
             raise RuntimeError('The camera controller is in use.')
         try:
             command = ['modprobe', MODULE, 'enable=1', 'identify=1', f'sensor={index}']
+            if pattern:
+                command += [f'pattern_test={1 if pattern == "stream" else 2}']
             command += [f'{name}={saved[index][1]}' for index, name in enumerate(
                         ('restore_mclk', 'restore_scl', 'restore_sda'))]
             result = run(*command)
@@ -98,4 +103,6 @@ def main(name='imx355'):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sensor', choices=SENSORS, default='imx355')
-    main(parser.parse_args().sensor)
+    parser.add_argument('--pattern', choices=('stream', 'capture'))
+    args = parser.parse_args()
+    main(args.sensor, args.pattern)

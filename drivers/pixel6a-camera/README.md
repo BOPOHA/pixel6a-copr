@@ -382,3 +382,58 @@ The CSI domain is active at normal idle with no camera driver bound.
 This may add to sleep power use. Its effect needs a matched power test.
 The manual test restores this baseline. It adds no startup power policy.
 Sensor stream, raw capture, ISP, autofocus, and image quality remain open.
+
+
+## Signed CSI test and front raw capture
+
+Signed release 7 passes [COPR build 11621107](https://copr.fedorainfracloud.org/coprs/build/11621107)
+from commit `d22fdce`. Host and phone signature checks pass.
+RPM installation and file verification pass. Its packaged CSI test and
+all three packaged sensor ID tests pass on signed kernel 19.
+
+Release 8 adds one bounded front RAW10 pattern test. The manual power
+owner keeps the checked physical AVDD and DVDD rails enabled. Temporary
+native regulator providers report those real rails to IMX355. The power
+owner also holds reset. These providers are limited to the manual test.
+They do not qualify an automatic sensor power policy.
+
+The first native sensor probe waits for an unbound supply provider.
+Registration of both native provider drivers resolves that dependency.
+IMX355 then binds, and the CSI media graph selects link 4 with four lanes.
+The native oscillator is 24.576 MHz. The link is 368.64 MHz.
+ACPM selects the 134 MHz CAM level. No shared PLL is changed.
+
+Two repeat capture tests pass. Each frame has 3280 by 2464 pixels,
+a 4112-byte line pitch, and 10131968 bytes. All 96 Bayer color-bar sample
+checks pass. The captured file has the expected eight color bars.
+DMA reports a complete frame. The buffer boundary is unchanged.
+The MMU interrupt and S2MPU fault status are zero. The MMU translation
+bit must be clear before this manual DMA path starts.
+
+The receiver counts WRONG_CONFIG from packets without an image channel.
+Its imported driver documents this for embedded data packets. CRC, ECC,
+frame size, overflow, and DMA faults stay zero in the quad-pixel tests.
+A separate dual-pixel comparison causes overflow and an interrupt flood.
+The test rejects this result. Keep the default quad-pixel mode.
+Embedded metadata still needs qualification.
+
+After capture, the test unregisters the sensor and its temporary providers.
+It removes the sensor graph and controller overlay. It restores reset,
+pins, clock references, all sensor outputs, the I/O supply, and the initial
+CSI power state and 56 context values. Protection services remain active.
+No system service fails.
+
+Run the manual capture test:
+
+```sh
+python3 /usr/libexec/pixel6a/csis-test.py --capture-front
+```
+
+To keep the test frame, add `--output /absolute/path/front-pattern.raw`.
+The path must not exist. The helper writes it with mode 0600.
+The frame uses built-in color bars. It does not capture a scene.
+Keep generated frames and hardware logs out of Git and COPR.
+
+Rear capture, permanent sensor power control, libcamera processing, ISP,
+autofocus, and image quality remain open. GNOME Camera is installed.
+It still has no normal capture device. No camera starts automatically.

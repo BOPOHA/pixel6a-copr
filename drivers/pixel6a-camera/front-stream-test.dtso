@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/clock/google,gs101.h>
+
+&{/} {
+    front_avdd: pixel6a-front-held-avdd {
+        compatible = "google,pixel6a-front-held-supply";
+        regulator-name = "pixel6a-front-held-avdd";
+        regulator-min-microvolt = <3050000>;
+        regulator-max-microvolt = <3050000>;
+        regulator-always-on;
+    };
+    front_dvdd: pixel6a-front-held-dvdd {
+        compatible = "google,pixel6a-front-held-supply";
+        regulator-name = "pixel6a-front-held-dvdd";
+        regulator-min-microvolt = <1100000>;
+        regulator-max-microvolt = <1100000>;
+        regulator-always-on;
+    };
+};
+
+&{/soc@0/usi@109100c0/i2c@10910000} {
+    #address-cells = <1>;
+    #size-cells = <0>;
+    front_sensor: camera@1a {
+        compatible = "sony,imx355";
+        reg = <0x1a>;
+        clocks = <&cmu_top CLK_GOUT_CMU_CIS_CLK1>;
+        avdd-supply = <&front_avdd>;
+        dvdd-supply = <&front_dvdd>;
+        dovdd-supply = <&s2mpg11_ldo15s>;
+        /* The manual power owner holds reset for the bounded test. */
+        port {
+            front_sensor_ep: endpoint {
+                data-lanes = <1 2 3 4>;
+                link-frequencies = /bits/ 64 <368640000>;
+                remote-endpoint = <&front_csis_ep>;
+            };
+        };
+    };
+};
+
+&{/soc@0/csis@1a440000} {
+    ports {
+        #address-cells = <1>;
+        #size-cells = <0>;
+        port@4 {
+            reg = <4>;
+            front_csis_ep: endpoint {
+                data-lanes = <1 2 3 4>;
+                remote-endpoint = <&front_sensor_ep>;
+            };
+        };
+    };
+};

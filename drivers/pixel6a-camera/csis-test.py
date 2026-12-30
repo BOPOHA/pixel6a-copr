@@ -1,6 +1,8 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: MIT
 """Test CSI identity and restore the initial power state."""
+import argparse
+import importlib.util
 import fcntl
 import os
 from pathlib import Path
@@ -30,7 +32,27 @@ def read(field):
     return PARAMS.joinpath(field).read_text().strip()
 
 
-def main():
+def check_front_frame(frame):
+    require(len(frame) == 4112 * 2464, 'The front RAW10 frame size differs.')
+    expected = ((1023, 1023, 0, 0, 1023, 1023, 0, 0),
+                (1023, 1023, 1023, 1023, 0, 0, 0, 0),
+                (1023, 1023, 1023, 1023, 0, 0, 0, 0),
+                (1023, 0, 1023, 0, 1023, 0, 1023, 0))
+    for row in (0, 1, 1232, 1233, 2462, 2463):
+        for phase in range(2):
+            for bar in range(8):
+                column = bar * 410 + 200 + phase
+                offset = row * 4112 + (column // 4) * 5
+                pixel = ((frame[offset + column % 4] << 2) |
+                         ((frame[offset + 4] >> (2 * (column % 4))) & 3))
+                require(pixel == expected[(row % 2) * 2 + phase][bar],
+                        'A front color-bar pixel differs.')
+    print('Front RAW10 size and 96 Bayer color-bar samples pass.', flush=True)
+
+
+def main(capture_front=False, output=None):
+    require(output is None or capture_front, 'The output option needs front capture.')
+    require(output is None or output.is_absolute(), 'Use an absolute output path.')
     require(os.geteuid() == 0 and Path('/.pixel6a-fedora-root').is_file(),
             'Run this test on the Pixel 6a Fedora root filesystem.')
     with open('/run/pixel6a-camera-test.lock', 'w') as lock:
@@ -52,6 +74,28 @@ def main():
                     'The CSI receiver did not bind.')
             require(not DEBUG.joinpath('regw').exists(),
                     'The receiver has an unsupported register write interface.')
+            if capture_front:
+                run('modprobe', 'imx355')
+                spec = importlib.util.spec_from_file_location(
+                    'pixel6a_camera_test', Path(__file__).with_name('camera-test.py'))
+                sensor_test = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(sensor_test)
+                sensor_test.main('imx355', pattern='capture', lock=lock)
+                counters = DEBUG.joinpath('dma_counters').read_text()
+                print(counters, end='', flush=True)
+                require('MMU_INT_STATUS=0x00000000' in counters and
+                        'S2MPU_FAULT_STATUS=0x00000000' in counters and
+                        'FRAME_END0' in counters and
+                        'unvollständig' not in counters and 'ÜBERLAUF' not in counters and
+                        'Sturm' not in counters,
+                        'The DMA frame or memory checks did not pass.')
+                frame = DEBUG.joinpath('frame').read_bytes()
+                check_front_frame(frame)
+                if output is not None:
+                    with open(output, 'xb') as target:
+                        os.fchmod(target.fileno(), 0o600)
+                        target.write(frame)
+                    print(f'Wrote the test frame to {output}.', flush=True)
             for attempt in range(2):
                 identity = DEBUG.joinpath('identity').read_text().strip()
                 print(identity, flush=True)
@@ -81,4 +125,8 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--capture-front', action='store_true')
+    parser.add_argument('--output', type=Path)
+    args = parser.parse_args()
+    main(args.capture_front, args.output)
