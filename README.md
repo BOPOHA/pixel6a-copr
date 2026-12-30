@@ -224,20 +224,20 @@ volume, ringtone, vibration, and SMS have passed.
 | [pixel6a-aoc](drivers/pixel6a-aoc/README.md) | AOC firmware transport, service drivers, and the Bluejay ALSA card. | Partial. All 69 AOC services are present. Speaker audio, browser microphone input, Bluetooth headset media audio, and native call speech in both directions pass. Speaker and earpiece call volume pass. Headset microphone input and Bluetooth call routing remain untested. |
 | [pixel6a-amplifiers](drivers/pixel6a-amplifiers/README.md) | CS35L41 speaker drivers, protection DSP controls, and the Bluejay speaker node. | Device tested. Speaker playback, both factory calibration checks, and stock gain passed. Native call playback and capture endpoints pass speech in both directions. |
 | [pixel6a-battery](drivers/pixel6a-battery/README.md) | MAX77759 M5 gauge model setup and EEPROM learned state restore. | Partial. Protected gauge startup and battery percentage pass. Earlier image tests reported 100 percent. Runtime 33 checks all five battery readings before charging. Physical USB removal, charge thresholds, and temperature limits need tests. |
-| [pixel6a-wifi-vendor](drivers/pixel6a-wifi-vendor/README.md) | BCM4389 Wi-Fi protocol driver and GS101 PCIe transport. | Client operation and repeated resume pass. Three D0 sleep cycles lasted 85.5, 301.2, and 307.7 seconds. No Wi-Fi fault occurred. Runtime 30 selects this setting. A 708.6-second USB-free cycle passed resume. Ten-minute Bluetooth discovery with ten Wi-Fi scans and thirty LAN echoes passes at 5 GHz. Whole-device power reduction, later modem wake, and other Wi-Fi modes remain open. |
+| [pixel6a-wifi-vendor](drivers/pixel6a-wifi-vendor/README.md) | BCM4389 Wi-Fi protocol driver and GS101 PCIe transport. | Client operation and repeated resume pass. Three D0 sleep cycles lasted 85.5, 301.2, and 307.7 seconds. No Wi-Fi fault occurred. Runtime 30 selects this setting. A 708.6-second USB-free cycle passed resume. Ten-minute Bluetooth discovery with ten Wi-Fi scans and thirty LAN echoes passes at 5 GHz. Short signed-kernel RTC sleep cycles pass with D0 retention. An immediate repeat is blocked by the scan wake lock. The scan and suspend collision, whole-device power reduction, later modem wake, and other Wi-Fi modes remain open. |
 | [pixel6a-bluetooth-input](drivers/pixel6a-bluetooth-input/README.md) | UHID support for Bluetooth mice and keyboards. Controller startup uses the kernel and runtime packages. | Partial. Bluetooth mouse input passes. Controller startup and ten-minute discovery with Wi-Fi scans and LAN echoes pass. Wi-Fi remains connected at 5 GHz. Keyboard input needs tests. Headset audio is provided through the audio and Bluetooth stack. |
 | [pixel6a-nfc](drivers/pixel6a-nfc/README.md) | ST21NFC direct NCI transport, mode setup, and idle handling. | Partial. Controller startup, target detection, and read-only ISO-DEP data reading pass. Two tests read a 40-byte card directory response with status `9000`. Thirty standalone polls pass, including twenty without a power cycle. The earlier timeout with neard active remains unexplained. Repeat physical removal and reading. NDEF and card emulation remain untested. PC/SC is not the driver interface. |
 | [pixel6a-display-native](drivers/pixel6a-display-native/README.md) | GS101 DRM, native DSI, Bluejay panel, and SysMMU drivers. | Partial. Native cold boot and display output pass on the latest image. Earlier brightness and screen wake tests pass. Earlier watched long sleep tests restore the desktop. Repeat physical checks after the next image flash. |
-| [pixel6a-gpu](drivers/pixel6a-gpu/README.md) | Mali-G78 Panfrost driver and a helper for GPU temperature and clock readings. | Partial. Startup passes. Earlier shader checks pass at a fixed 151 MHz. Dynamic clocks and power transitions need implementation and tests. |
+| [pixel6a-gpu](drivers/pixel6a-gpu/README.md) | Mali-G78 Panfrost driver and a helper for GPU temperature and clock readings. | Partial. Startup passes. Fifty further signed runs pass all 150 shader and pixel checks at a fixed 151 MHz. Dynamic clocks and power transitions need implementation and tests. |
 | [pixel6a-mesa-g78](drivers/pixel6a-mesa-g78/pixel6a-mesa-g78.spec) | Private Mesa OpenGL, EGL, and GLES libraries for Mali-G78. | Device tested. Wayland EGL and GPU rendering passed. Vulkan is disabled. Full application coverage remains open. |
 | [pixel6a-phosh-gdk](drivers/pixel6a-phosh-gdk/README.md) | GDK Wayland buffer scale fix and the freeze suspend setting. | Partial. Desktop startup passes. Long sleep cycles pass resume with the current Wi-Fi, modem, UFS, and runtime fixes. Whole-device power reduction remains open. |
-| [pixel6a-mfc](drivers/pixel6a-mfc/README.md) | Native V4L2 H.264, HEVC, VP8, and VP9 decoding, SysMMU, and power control. | Partial. Signed release 3 passes normal reboot. All four codecs pass 900 Full HD frames each, stopped and truncated streams, and full-stream recovery. H.264 and HEVC resolution changes pass. Ten-bit HEVC and VP9 pass native P010 pixel checks. Desktop playback, more profiles, and sleep state need tests. |
+| [pixel6a-mfc](drivers/pixel6a-mfc/README.md) | Native V4L2 H.264, HEVC, VP8, and VP9 decoding, SysMMU, and power control. | Partial. Signed release 3 passes normal reboot. All four codecs pass 900 Full HD frames each, stopped and truncated streams, and full-stream recovery. H.264 and HEVC resolution changes pass. Ten-bit HEVC and VP9 pass native P010 pixel checks. Each codec retains decoder state across RTC-woken sleep and delivers 300 frames after wake. H.264 High and HEVC Main/Main 10 pass 4K checks. Video Player starts in Wayland and uses the native decoder. Physical playback quality and further damaged streams need tests. |
 | [pixel6a-gstreamer-v4l2](drivers/pixel6a-gstreamer-v4l2/README.md) | Private GStreamer V4L2 plugin with a capture buffer deadlock fix during seek. | Device tested. H.264 seeks pass. Release 4 adds native two-plane P010. Ten-bit HEVC and VP9 pass pixel checks. Signed installation and normal reboot pass. The plugin supports GStreamer 1.28.10. |
 | [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Automatic GPIO startup passes with all outputs off. Sensor supplies and capture integration need further work. |
-| [pixel6a-camera](drivers/pixel6a-camera/README.md) | Read-only camera clock parent audit and the stock PMIC GPIO sequence. | Preparation only. Clock audit and PMIC restoration pass. All four CIS outputs report 24.576 MHz. Correct stock 24 MHz and 26 MHz clocks, supplies, sensor identification, CSI, ISP, and capture remain open. |
-| [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | S2MPG10 time, checked alarms, and native PMIC alarm IRQ. | Partial. Signed release 4 and runtime 36 pass normal reboot. Nine awake hardware alarms pass on kernel 18. Startup does not set an alarm time. Sleep wake and backup retention need validation. |
+| [pixel6a-camera](drivers/pixel6a-camera/README.md) | Manual camera clock and PMIC checks. Release 4 source adds guarded IMX363, IMX386, and GS101 CSI drivers. | Preparation only. All five modules compile for kernel 18. Twelve sensor clock tests pass. Seven PMIC voltage and limit reads pass on the phone. Kernel 19 source adds the IMX355 oscillator entry and missing camera I/O supply. The front ID trial stops at regulator enable on kernel 18. No sensor ID or frame has passed. Supply, reset, clock pins, CSI, ISP, and capture remain open. |
+| [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | S2MPG10 time, checked alarms, and native PMIC alarm IRQ. | Partial. Signed release 4 and runtime 36 pass normal reboot. Nine awake hardware alarms pass on kernel 18. Startup does not set an alarm time. USB-free sleep cycles of 60.3 and 299.9 seconds and four decoder sleep cycles wake from RTC. All test alarms are cancelled. Longer wake cycles and backup retention need validation. |
 | [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | CS40L26A identification and bounded force feedback. Runtime owns firmware extraction, startup, and feedback integration. | Partial. The user confirmed the 100 ms pulse and incoming-call vibration. Automatic startup and feedback integration pass. The latest image has the vibration firmware marker and active startup service. Full output gain and vibration suspend need tests. The tested gain limit is ten percent. |
-| [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, supply control, timed MCU handshake, and one SSI receive test. | Preparation only. GPIO checks, MCU wake, and an empty SSI header test pass. Release 6 checks both receive header lengths. Runtime runs the short boot check and removes its test modules. Firmware startup, payload reception, the Linux GNSS interface, gpsd, and a satellite fix remain incomplete. |
+| [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO checks, supply control, MCU handshake, SSI receive, and bounded BBD synchronization source. | Preparation only. Wake and the empty SSI test pass. Nine receive and fourteen synchronization tests pass. Short device writes send 45 bytes without a valid reply. Kernel 19 source corrects the measured long-transfer fault by honoring polling mode. The 35-byte comparison then completes. GPIO, supply, and controller state are restored. Firmware startup, Linux GNSS, GPS service integration, and a satellite fix remain open. |
 | [pixel6a-modem](drivers/pixel6a-modem/README.md) | SPI9, PCIe, CP memory, S5123 firmware boot, SIT communication, and packet queues. | Partial. CP boot, home LTE registration, LTE data, SMS sending and reception, and native call speech in both directions pass. Speaker and earpiece call volume follow the slider. The latest image starts and registers the modem automatically. IMS/VoLTE, 2G data, and long-term operation remain open. |
 | [libsamsung-sit](drivers/libsamsung-sit/README.md) | Public SIT and AIMS codecs with a C interface. | Release 3 passes COPR codec and C interface tests. S5123 SIM padding and flat file metadata fixes pass live identity reads. |
 | [pixel6a-modem-tools](drivers/pixel6a-modem-tools/README.md) | Private SIT ModemManager and mm-sit-tool. | Partial. All 21 COPR tests pass. Detection, enable, carrier selection, LTE registration, data, SMS, call speech, and call volume pass. Runtime selects the private SIT executable through the standard service. IMS/VoLTE and long-term operation remain open. |
@@ -876,3 +876,66 @@ update. Five Wi-Fi scans, fifteen LAN echo replies, and thirty Bluetooth
 state checks pass. Discovery stops correctly. The desktop user has no
 failed services. Settings, Calls, Chatty, Video Player, and Terminal are
 installed. The test uses only the local network.
+
+
+## Sleep power and incomplete drivers, 30 December 2026
+
+Sleep power remains open. A five-minute USB-free cycle on signed kernel 18
+uses 22000 microampere-hours. The coarse whole-cycle estimate is 264 mA
+and 1.08 W. This is one sample. It includes preparation and resume.
+Automatic suspend remains disabled.
+
+Partial driver support can affect power and wake. This is a possible cause,
+not a confirmed cause for each driver. Record loaded modules, active
+services, regulator state, and wake sources in each power test. Check power
+again after each new driver becomes active.
+
+The front IMX355 clock change is in kernel release 19 source. It accepts
+24.576 MHz and gives a 368.64 MHz link with four lanes. It uses the public
+GS101 clock entry. It keeps the shared PLL rates unchanged. The module
+compiles against the exact kernel 18 development files with Clang and W=1.
+This is a source and build check. Sensor power, identification, CSI, and
+capture still need device tests. Rear IMX363 and IMX386 need separate clock
+and power checks. No camera startup service was added.
+
+
+Kernel 19 source also defines the missing S2MPG11 camera I/O supply at
+1.8 V. The front ID trial stops because kernel 18 has no constraints for
+this regulator. The new supply stays off at boot. The fragment passes
+checks against the signed Device Tree. The complete patched Device Tree
+compiles. A new kernel boot is required to test power enable.
+
+The camera and GNSS source changes remain unpublished. The installed
+signed checkpoint stays in use. New sensor and CSI probes stay manual.
+No camera or GNSS firmware startup service is added. Remove manual test
+modules and check restored supplies before each sleep power baseline.
+
+
+The GNSS SPI comparison found a separate transfer bug. The driver sets
+polling when DMA channels are absent, but ignored it above 32 bytes.
+The correction completes the measured 35-byte transfer. Sixty-four source
+regression cases pass. The old source fails the polling check. Normal
+interrupt mode, DMA, and error IRQ handling stay available. No wake IRQ
+is masked. No valid GNSS startup reply arrives after this correction.
+The signed kernel build and firmware startup remain required.
+
+
+## Other driver coverage gaps
+
+The 30 December device inventory exposes no Linux IIO device.
+iio-sensor-proxy is installed but inactive. Motion, compass, automatic
+brightness, and proximity support need a stock transport audit and Linux
+interfaces. The missing interface does not prove that sensors are powered
+off. Include their state in the sleep power review.
+
+fprintd and libfprint are absent. No fingerprint hardware driver or secure
+authentication path is qualified. Check the stock transport and secure
+service requirements before adding packages or startup.
+
+
+Read-only stock inspection identifies sensors.usf.so, libsensorsuez.so,
+the sensor multihal service, generic context-hub service, and Goodix
+fingerprint service. USF references display_info, hall_effect_service,
+magcc, and uinput device paths. Goodix startup references goodix_fp and
+fth_fd. These are integration leads. No Android service or physical
+sensor test was run. Private stock inputs stay outside Git and COPR.

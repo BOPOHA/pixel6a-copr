@@ -3,8 +3,8 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-camera
 Version:        7.3.0
-Release:        3%{?dist}
-Summary:        Manual camera clock and PMIC tests for Pixel 6a
+Release:        4%{?dist}
+Summary:        Manual camera sensor and CSI drivers for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
 Source0:        pixel6a_camera_clock.c
@@ -13,29 +13,36 @@ Source2:        Kbuild
 Source3:        README.md
 Source4:        GPL-2.0-only.txt
 Source5:        MIT-LICENSE
+Source6:        test-camera-clocks.py
+Patch1:         0001-import-gs101-csi.patch
+Patch2:         0002-import-imx386.patch
+Patch3:         0003-import-imx363.patch
+Patch4:         0004-gate-bluejay-camera-probes.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
-BuildRequires:  kernel-pixel6a-devel >= 7.3.0-5
+BuildRequires:  kernel-pixel6a-devel >= 7.3.0-19
 BuildRequires:  clang
 BuildRequires:  llvm
 BuildRequires:  lld
 BuildRequires:  make
 BuildRequires:  kmod
+BuildRequires:  python3
 Requires:       kernel-pixel6a-uname-r = %{kver}
-Requires:       kernel-pixel6a >= 7.3.0-5
+Requires:       kernel-pixel6a >= 7.3.0-19
 Requires:       pixel6a-camera-gpio = 7.3.0-1%{?dist}
 Requires:       kmod
 
 %description
-Manual Bluejay camera preparation modules. The clock module reads four
-camera clocks and their parents. The PMIC module uses the stock GPIO
-sequence, reads PMIC registers, and switches PMIC power off before it
-returns. It does not write sensor, LDO, or OTP registers. Neither module
-starts automatically. Camera capture is not provided.
+Manual Bluejay camera clock and PMIC checks, rear IMX363 and IMX386 sensor
+drivers, and the GS101 CSI receiver. The new device probes require explicit
+allow_probe=1 and the Bluejay board. They stay disabled by default.
+No startup service, firmware, calibration data, or board overlay is included.
+Sensor identification and capture still need device tests.
 
 %prep
 %setup -q -c -T
-cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} .
+cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} .
+%autopatch -p1
 
 %build
 %make_build -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 W=1 M="$PWD" modules
@@ -47,13 +54,19 @@ make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$PWD" \
     DEPMOD=/usr/bin/true modules_install
 find %{buildroot} \( -name modules.order -o -name modules.builtin \) -delete
 install -d %{buildroot}%{_prefix}/lib/modprobe.d
-printf 'blacklist pixel6a_camera_clock\nblacklist pixel6a_camera_pmic\n' \
+printf 'blacklist pixel6a_camera_clock\nblacklist pixel6a_camera_pmic\nblacklist imx363\nblacklist imx386\nblacklist gs101_csis\n' \
     > %{buildroot}%{_prefix}/lib/modprobe.d/pixel6a-camera.conf
 
 %check
+python3 test-camera-clocks.py .
 for module in pixel6a_camera_clock pixel6a_camera_pmic; do
     test "$(modinfo -F vermagic "$module.ko" | cut -d ' ' -f1)" = '%{kver}'
     test -z "$(modinfo -F alias "$module.ko")"
+done
+
+for module in imx363 imx386 gs101-csis; do
+    test "$(modinfo -F vermagic "$module.ko" | cut -d ' ' -f1)" = '%{kver}'
+    modinfo -F parm "$module.ko" | grep -q '^allow_probe:'
 done
 
 %post
@@ -69,6 +82,13 @@ done
 %{_prefix}/lib/modprobe.d/pixel6a-camera.conf
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-4
+- Import the public IMX363, IMX386, and GS101 CSI drivers.
+- Keep new camera device probes manual and limited to Bluejay.
+- Check actual sensor clocks without a shared PLL change.
+- Test accepted rates and clock acquisition failures.
+- Read all seven PMIC factory voltage and limit settings.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-3
 - Include CIS_CLK3 and the rear IMX363 26 MHz requirement.
 - Keep the audit read-only and sensor power off.

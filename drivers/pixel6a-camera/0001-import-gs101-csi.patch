@@ -1,0 +1,3528 @@
+Subject: [PATCH] Import public GS101 CSI source
+
+Source: https://github.com/Rocho-EL-Locho/linux-gs101
+Commit: aa3faa189b75408646eec0577bb38f0eaab7cc2e
+Preserve the original source and license text.
+
+--- /dev/null
++++ b/gs101_csis.h
+@@ -0,0 +1,201 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * CSIS receiver of the gs101 (camera K.2): shared structure.
++ *
++ * Local for the Pixel 6, not for upstream.
++ */
++#ifndef __GS101_CSIS_H__
++#define __GS101_CSIS_H__
++
++#include <linux/completion.h>
++#include <linux/debugfs.h>
++#include <linux/mutex.h>
++#include <linux/notifier.h>
++#include <linux/spinlock.h>
++#include <linux/types.h>
++#include <media/media-device.h>
++#include <media/v4l2-async.h>
++#include <media/v4l2-device.h>
++#include <media/v4l2-subdev.h>
++#include <media/videobuf2-v4l2.h>
++
++#include "gs101_csis_hw.h"
++#include "gs101_csis_regs.h"
++
++struct clk;
++struct dentry;
++struct device;
++struct regmap;
++struct seq_file;
++
++enum {
++	GS101_CSIS_PAD_SINK,
++	GS101_CSIS_PAD_SOURCE,
++	GS101_CSIS_PADS,
++};
++
++/*
++ * One sensor on the CSIS (K.6): DT port = CSIS link, lanes from the endpoint.
++ * All sensors hang off the same sink; the enabled link selects the
++ * sensor (Android uses the cameras one at a time).
++ */
++struct gs101_csis_input {
++	struct v4l2_subdev *sd;
++	unsigned int link;
++	unsigned int lanes;	/* bei C-PHY: Trios */
++	bool cphy;
++};
++
++struct gs101_csis_asc {
++	struct v4l2_async_connection asc;
++	unsigned int link;
++	unsigned int lanes;
++	bool cphy;
++};
++
++struct gs101_csis_buffer {
++	struct vb2_v4l2_buffer vb;
++	struct list_head list;
++};
++
++struct gs101_csis {
++	struct device *dev;
++	void __iomem *link[GS101_CSIS_LINKS];	/* je 0x1000 */
++	void __iomem *phy;			/* CSIS-PHY-Block, 0x10000 */
++	void __iomem *sysreg;			/* SYSREG_CSIS, 0x1000 */
++	void __iomem *ebuf;			/* CSIS-EBUF, 0x100 (K.3) */
++	void __iomem *dma;			/* CSIS-DMA, 0x10000 (K.3) */
++	void __iomem *cmu;			/* CMU_CSIS, 0x2000 (K.3) */
++	void __iomem *sysmmu;			/* SYSMMU_CSIS0, nur lesen */
++	void __iomem *s2mpu;			/* S2MPU_CSIS0, nur lesen */
++	size_t canary_off;			/* 0 = canary area unchanged */
++	u32 mmu_snap[29];			/* read after capture */
++	u32 cmu_mux_seen;			/* BUS_USER beim letzten Einschalten */
++	struct regmap *pmu;			/* PHY isolation via SMC */
++	struct clk *bus_clk;			/* CMU_TOP CSIS_BUS */
++	struct clk *bus_mux, *bus_div;		/* Stufenwahl, NULL: fester Takt */
++	struct clk *bus_parent[8];		/* mux inputs of the CAM levels */
++	struct clk *dvfs;			/* ACPM DVFS domain CAM, NULL: mux/divider by hand */
++	int irq[GS101_CSIS_LINKS];
++	unsigned int link_id;			/* benutzter Link */
++
++	struct mutex lock;			/* domain, stream, debugfs */
++	unsigned int pwr_refs;			/* > 0: domain on, registers accessible */
++	bool dbg_power;				/* reference held by debugfs "power" */
++	struct dentry *dbg;
++
++	/* V4L2/Media (Task 3) */
++	struct media_device mdev;
++	struct v4l2_device v4l2_dev;
++	struct v4l2_subdev sd;
++	struct media_pad pads[GS101_CSIS_PADS];	/* Senke Sensor, Quelle Video */
++	struct v4l2_async_notifier notifier;
++	struct v4l2_subdev *sensor;		/* aktiver Sensor, NULL: keiner */
++	unsigned int dt_lanes;			/* data-lanes des aktiven Sensors */
++	bool dt_cphy;				/* aktiver Sensor sendet C-PHY */
++	struct gs101_csis_input inputs[GS101_CSIS_LINKS];
++	unsigned int n_inputs;
++
++	/* Stream (Task 3) */
++	bool streaming;
++	unsigned int stream_link;
++	unsigned int stream_lanes;
++	bool stream_cphy;
++	unsigned int stream_ebuf;	/* EBUF-Kanal des Streams */
++	u32 stream_mbps, stream_settle;
++	u32 stream_bus_khz;		/* CAM-Stufe des CSIS-Bustakts */
++
++	/* Counters, written in the interrupt */
++	spinlock_t cnt_lock;
++	u64 fs, fe, irqs;
++	u64 src0_bits[32], src1_bits[32];
++	unsigned long win_start;		/* Sturmerkennung: Fenster 1 s */
++	u32 win_irqs;
++	bool storm;
++	bool storm_all;			/* zweite Stufe: Interrupt gesperrt */
++
++	struct notifier_block pm_nb;		/* Stream vor System-Suspend stoppen */
++
++	/* CSIS-WDMA, Einzelbild (K.3) */
++	int irq_dma[GS101_CSIS_WDMAS];
++	void *buf;				/* coherent, 16 MiB, < 4 GiB */
++	dma_addr_t buf_dma;
++	struct debugfs_blob_wrapper blob;	/* debugfs "frame" */
++	struct completion dma_done;
++	bool capture_req, dma_armed, dma_storm, frame_complete;
++	bool dma_stream;			/* WDMA im Dauerbetrieb (Videoknoten) */
++	bool dma_fault;				/* nach Bildfehler angehalten (buf_lock) */
++	bool sleeping;				/* suspend running, start no stream (lock) */
++
++	/* K.4 Videoknoten (gs101_csis_video.c) */
++	struct video_device vdev;
++	struct media_pad vpad;
++	struct vb2_queue queue;
++	struct mutex vlock;			/* vb2- und ioctl-Sperre */
++	struct v4l2_pix_format vfmt;
++	struct media_pipeline pipe;
++	spinlock_t buf_lock;			/* buf_list, ring, frame counters, dma_stream */
++	struct list_head buf_list;
++	struct gs101_csis_ring ring;		/* struct gs101_csis_buffer * */
++	u32 sequence;
++	u64 frames_done, frames_dropped;
++	bool video_on;				/* vb2 is streaming (also during suspend) */
++	struct v4l2_mbus_framefmt video_mfmt;
++	unsigned int dma_inst;
++	u32 frame_stride, frame_width, frame_height;
++
++	/* K.6e: PD data of the sensor (GN1) on link/EBUF/DMA channel 1 */
++	u32 vfmt_pd_w, vfmt_pd_h;		/* im Videoformat eingeplant */
++	u32 pd_w, pd_h, pd_stride;		/* laufender Stream, 0 = ohne PD */
++	u32 pd_offset;				/* PD im Videopuffer ab hier */
++	bool pd_capture;			/* DMA-Kanal 1 schreibt mit */
++	void *pdbuf;				/* debugfs single frame, coherent */
++	dma_addr_t pdbuf_dma;
++	struct debugfs_blob_wrapper pdblob;	/* debugfs "pdframe" */
++	u64 dma_irqs, dma_bits[32];
++	u32 dma_reset[6];		/* reset values before arming */
++	unsigned long dma_win_start;
++	u32 dma_win_irqs;
++};
++
++int gs101_csis_power(struct gs101_csis *c, bool on);
++void gs101_csis_sensor_pd(struct gs101_csis *c, u32 width, u32 height, u32 *pd_w, u32 *pd_h);
++bool gs101_csis_powered(struct gs101_csis *c);
++
++/* Module parameter "link" (gs101_csis_drv.c), changeable at runtime */
++extern unsigned int gs101_csis_link_param;
++
++/* gs101_csis_stream.c */
++int gs101_csis_stream(struct gs101_csis *c, bool on);	/* nimmt c->lock */
++void gs101_csis_reset_counters(struct gs101_csis *c);
++void gs101_csis_show_counters(struct gs101_csis *c, struct seq_file *s);
++int gs101_csis_reg_write(struct gs101_csis *c, u32 off, u32 val);
++int gs101_csis_capture(struct gs101_csis *c);
++int gs101_csis_stream_video(struct gs101_csis *c, const struct v4l2_mbus_framefmt *mf);
++void gs101_csis_sleep(struct gs101_csis *c);
++void gs101_csis_video_resume(struct gs101_csis *c);
++void gs101_csis_attach_sensor(struct gs101_csis *c, struct v4l2_subdev *sd,
++			      unsigned int link, unsigned int lanes, bool cphy);
++void gs101_csis_detach_sensor(struct gs101_csis *c, struct v4l2_subdev *sd);
++int gs101_csis_select_sensor(struct gs101_csis *c, struct v4l2_subdev *sd, bool on);
++
++/* gs101_csis_video.c */
++int gs101_csis_subdev_init(struct gs101_csis *c);
++void gs101_csis_subdev_cleanup(struct gs101_csis *c);
++int gs101_csis_video_register(struct gs101_csis *c);
++void gs101_csis_video_unregister(struct gs101_csis *c);
++dma_addr_t gs101_csis_video_arm_addr(struct gs101_csis *c);
++void gs101_csis_video_frame_start(struct gs101_csis *c, u64 ts);
++void gs101_csis_show_video_counters(struct gs101_csis *c, struct seq_file *s);
++
++/* gs101_csis_dma.c - caller holds c->lock */
++int gs101_csis_dma_arm(struct gs101_csis *c, u32 width, u32 height);
++int gs101_csis_dma_arm_stream(struct gs101_csis *c, u32 width, u32 height, dma_addr_t addr);
++void gs101_csis_dma_disarm(struct gs101_csis *c);
++void gs101_csis_mmu_snapshot(struct gs101_csis *c);
++void gs101_csis_dma_check_canary(struct gs101_csis *c);
++void gs101_csis_dma_fault(struct gs101_csis *c);
++void gs101_csis_dma_next(struct gs101_csis *c, dma_addr_t addr);	/* holds buf_lock */
++void gs101_csis_show_dma_counters(struct gs101_csis *c, struct seq_file *s);
++
++#endif /* __GS101_CSIS_H__ */
+--- /dev/null
++++ b/gs101_csis_dma.c
+@@ -0,0 +1,414 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * CSIS WDMA (camera K.3): one frame via DMA into a coherent buffer.
++ * Register layout and values via REA from Google's HAL (docs/kamera/
++ * 2026-10-20-k3-rea-hal.md). The CSIS SysMMU is in reset (bypass) after
++ * power-on, hence a buffer below 4 GiB (32-bit DMA mask).
++ *
++ * Local for the Pixel 6, not for upstream.
++ */
++
++#include <linux/array_size.h>
++#include <linux/bitfield.h>
++#include <linux/bitops.h>
++#include <linux/delay.h>
++#include <linux/dma-mapping.h>
++#include <linux/interrupt.h>
++#include <linux/io.h>
++#include <linux/jiffies.h>
++#include <linux/module.h>
++#include <linux/seq_file.h>
++#include <linux/sizes.h>
++#include <linux/string.h>
++
++#include "gs101_csis.h"
++#include "gs101_csis_hw.h"
++
++static unsigned int wdma;
++module_param(wdma, uint, 0644);
++MODULE_PARM_DESC(wdma, "CSIS-WDMA-Instanz 0..3 für die Aufnahme");
++
++static unsigned int dbg_resol_h;
++module_param(dbg_resol_h, uint, 0644);
++MODULE_PARM_DESC(dbg_resol_h, "Diagnose: Zeilen in RESOL[29:16] (0 = wie die HAL)");
++
++#define GS101_CSIS_BUF_SIZE	SZ_16M
++#define GS101_CSIS_DMA_STORM	10000		/* IRQs je Sekunde */
++#define GS101_CSIS_CANARY	0xa5		/* hinter dem Bild, Review K.3 I1 */
++
++static const char * const gs101_csis_dma_int_name[32] = {
++	[0] = "LINE_END0", [1] = "LINE_END1", [2] = "LINE_END2", [3] = "LINE_END3",
++	[4] = "FRAME_START0", [5] = "FRAME_START1", [6] = "FRAME_START2",
++	[7] = "FRAME_START3", [8] = "FRAME_END0", [9] = "FRAME_END1",
++	[10] = "FRAME_END2", [11] = "FRAME_END3", [12] = "FIFO_FULL", [13] = "QREQN_P",
++	[14] = "LASTDATA_ERROR", [15] = "LASTADDR_ERROR", [16] = "ABORT_DONE",
++	[17] = "FSTART_IN_FLUSH_CH0", [18] = "FSTART_IN_FLUSH_CH1",
++	[20] = "OVERLAP0", [21] = "OVERLAP1", [22] = "OVERLAP2", [23] = "OVERLAP3",
++	[24] = "FRAME_DROP0", [25] = "FRAME_DROP1", [26] = "FRAME_DROP2",
++	[27] = "FRAME_DROP3", [28] = "C2COM_LOST_FLUSH_CH0",
++	[29] = "C2COM_LOST_FLUSH_CH1", [30] = "C2COM_SLOW_RING",
++};
++
++/* Beim Scharfschalten gesicherte Register (Diagnose, dma_counters) */
++static const u16 gs101_csis_dma_dump[] = {
++	DMA_CH_CTRL, DMA_CH_FMT, DMA_DATA_CTRL, DMA_SBWC_CTRL,
++	DMA_BW_LIMIT(0), DMA_BW_LIMIT(1),
++};
++static_assert(ARRAY_SIZE(gs101_csis_dma_dump) ==
++	      ARRAY_SIZE(((struct gs101_csis *)0)->dma_reset));
++
++/*
++ * Snapshot after capture (domain still on): EBUF status, the WDMA/DMA/
++ * SYSREG values actually set and SysMMU/S2MPU. For SysMMU/S2MPU only
++ * registers that Android's error handling reads too; never S2MPU
++ * STATUS (+0x68) - it hung the device on HSI2 (C.1).
++ */
++enum { SN_EBUF, SN_WDMA, SN_DMA, SN_SYSREG, SN_SYSMMU, SN_S2MPU };
++
++static const struct {
++	u8 region;
++	u16 off;
++	const char *name;
++} gs101_csis_snap_regs[] = {
++	{ SN_EBUF, EBUF_CTRL, "EBUF_CTRL" }, { SN_EBUF, EBUF_NUM_OF_CAMERAS, "EBUF_NUM" },
++	{ SN_EBUF, EBUF_CTRL_EN(0), "EBUF0_EN" }, { SN_EBUF, EBUF_OUT_SYNC_CTRL(0), "EBUF0_SYNC" },
++	{ SN_EBUF, EBUF_BUF_LEVEL_THRESHOLD(0), "EBUF0_THR" }, { SN_EBUF, EBUF_CHID0_SIZE(0), "EBUF0_SIZE" },
++	{ SN_EBUF, EBUF_INT_SRC, "EBUF_INT_SRC" }, { SN_EBUF, EBUF_INT_MSK, "EBUF_INT_MSK" },
++	{ SN_WDMA, DMA_CH_CTRL, "CTRL" }, { SN_WDMA, DMA_CH_FMT, "FMT" },
++	{ SN_WDMA, DMA_CH_SKIP, "SKIP" }, { SN_WDMA, DMA_CH_SKIP_SEQ, "SKIP_SEQ" },
++	{ SN_WDMA, DMA_CH_ADDR(0), "ADDR1" }, { SN_WDMA, DMA_CH_RESOL, "RESOL" },
++	{ SN_WDMA, DMA_CH_STRIDE, "STRIDE" }, { SN_WDMA, DMA_CH_FCNTSEQ, "FCNTSEQ" },
++	{ SN_WDMA, DMA_DATA_CTRL, "DATA_CTRL" }, { SN_WDMA, DMA_INT_SRC, "INT_SRC" },
++	{ SN_WDMA, DMA_FRO_INT_FRAME_NUM, "FRO" },
++	{ SN_DMA, DMA_CMN_CTRL, "CMN_CTRL" }, { SN_DMA, DMA_CMN_CLK_CTRL, "CMN_CLK" },
++	{ SN_DMA, DMA_CMN_CFG_CSIS1, "CMN_CFG_CSIS1" }, { SN_DMA, DMA_CMN_QURGENT_EN, "CMN_QURGENT" },
++	{ SN_SYSREG, SYSREG_CSIS_WDMA_IN(0), "SYS_WDMA_IN0" }, { SN_SYSREG, SYSREG_CSIS_EBUF_IN(0), "SYS_EBUF_IN0" },
++	{ SN_SYSMMU, 0x0000, "MMU_CTRL" }, { SN_SYSMMU, 0x0060, "MMU_INT_STATUS" },
++	{ SN_S2MPU, 0x0000, "S2MPU_CTRL0" }, { SN_S2MPU, 0x2000, "S2MPU_FAULT_STATUS" },
++};
++static_assert(ARRAY_SIZE(gs101_csis_snap_regs) ==
++	      ARRAY_SIZE(((struct gs101_csis *)0)->mmu_snap));
++
++/* Caller holds c->lock, domain on */
++void gs101_csis_mmu_snapshot(struct gs101_csis *c)
++{
++	void __iomem *base[] = {
++		[SN_EBUF] = c->ebuf, [SN_WDMA] = c->dma + DMA_CSIS_WDMA(c->dma_inst),
++		[SN_DMA] = c->dma, [SN_SYSREG] = c->sysreg,
++		[SN_SYSMMU] = c->sysmmu, [SN_S2MPU] = c->s2mpu,
++	};
++	unsigned int i;
++
++	for (i = 0; i < ARRAY_SIZE(gs101_csis_snap_regs); i++)
++		c->mmu_snap[i] = readl(base[gs101_csis_snap_regs[i].region] +
++				       gs101_csis_snap_regs[i].off);
++}
++
++static void __iomem *gs101_csis_wdma_base(struct gs101_csis *c)
++{
++	return c->dma + DMA_CSIS_WDMA(c->dma_inst);
++}
++
++/* Load the buffer address into all slots and pointers (UPDT_PTR_EN) */
++static void gs101_csis_dma_load_ch(void __iomem *ch, dma_addr_t addr)
++{
++	unsigned int i;
++
++	/* All slots to the buffer: a slot switch never writes to 0 */
++	for (i = 0; i < DMA_CH_ADDRS; i++)
++		writel(lower_32_bits(addr), ch + DMA_CH_ADDR(i));
++	writel(gs101_csis_dma_ctrl(true), ch + DMA_CH_CTRL);
++}
++
++/* Frame on channel 0, in continuous mode the PD lines after it on channel 1 (K.6e) */
++static void gs101_csis_dma_load(struct gs101_csis *c, void __iomem *b, dma_addr_t addr)
++{
++	gs101_csis_dma_load_ch(b, addr);
++	if (c->pd_capture && c->dma_stream)
++		gs101_csis_dma_load_ch(b + DMA_CH1, addr + c->pd_offset);
++}
++
++static void gs101_csis_dma_stop(struct gs101_csis *c, void __iomem *b)
++{
++	writel(gs101_csis_dma_ctrl(false), b + DMA_CH_CTRL);
++	writel(gs101_csis_dma_ctrl(false), b + DMA_CH1 + DMA_CH_CTRL);
++}
++
++static irqreturn_t gs101_csis_dma_irq(int irq, void *data)
++{
++	struct gs101_csis *c = data;
++	void __iomem *b = gs101_csis_wdma_base(c);
++	bool storm = false;
++	unsigned long bits;
++	unsigned int n;
++	u32 src;
++
++	src = readl(b + DMA_INT_SRC);
++	if (!src)
++		return IRQ_NONE;
++	writel(src, b + DMA_INT_SRC);			/* W1C */
++
++	spin_lock(&c->cnt_lock);
++	c->dma_irqs++;
++	bits = src;
++	for_each_set_bit(n, &bits, 32)
++		c->dma_bits[n]++;
++	if (time_after(jiffies, c->dma_win_start + HZ)) {
++		c->dma_win_start = jiffies;
++		c->dma_win_irqs = 0;
++	}
++	if (++c->dma_win_irqs > GS101_CSIS_DMA_STORM && !c->dma_storm) {
++		c->dma_storm = true;
++		storm = true;
++		/* Without IRQ there would be no FRAME_END stop: channels off immediately */
++		gs101_csis_dma_stop(c, b);
++		writel(0, b + DMA_INT_MSK);
++		disable_irq_nosync(irq);
++	}
++	spin_unlock(&c->cnt_lock);
++
++	/* Otherwise the next frame start loads and re-enables the channels (M2) */
++	if (storm)
++		gs101_csis_dma_fault(c);
++
++	/*
++	 * Continuous mode (video node): the link IRQ loads the address at frame
++	 * start (gs101_csis_video_frame_start). FRAME_START0 is also pending at
++	 * every FRAME_END (r136) - apparently the WDMA then takes over the
++	 * address for the next frame (r139); only count here.
++	 */
++	if (READ_ONCE(c->dma_stream))
++		return IRQ_HANDLED;
++	if (src & DMA_INT_FRAME_END1)
++		writel(gs101_csis_dma_ctrl(false), b + DMA_CH1 + DMA_CH_CTRL);
++	if (src & DMA_INT_FRAME_END0) {
++		/* Single frame: channel off immediately, else the next frame overwrites */
++		writel(gs101_csis_dma_ctrl(false), b + DMA_CH_CTRL);
++		complete(&c->dma_done);
++	}
++	return IRQ_HANDLED;
++}
++
++/* Error and frame-boundary IRQs for continuous mode (without LINE_END) */
++#define GS101_CSIS_DMA_STREAM_IRQS	(DMA_INT_FRAME_START0 | DMA_INT_FRAME_END0 | \
++					 BIT(12) | BIT(14) | BIT(15) | BIT(20) | BIT(24))
++
++/* Caller holds c->lock, domain on. Set up and arm the channel. */
++static int gs101_csis_dma_program(struct gs101_csis *c, u32 width, u32 height,
++				  u32 stride, dma_addr_t addr)
++{
++	unsigned int inst = READ_ONCE(wdma);	/* einmal lesen (Review K.3 M1) */
++	struct gs101_csis_wr route[2];
++	void __iomem *b;
++	unsigned long flags;
++	int i, n, ret;
++
++	n = gs101_csis_route(route, ARRAY_SIZE(route), c->stream_link,
++			     c->stream_ebuf, inst);
++	if (n < 0)
++		return n;
++
++	c->dma_inst = inst;
++	b = gs101_csis_wdma_base(c);
++	for (i = 0; i < ARRAY_SIZE(gs101_csis_dma_dump); i++)
++		c->dma_reset[i] = readl(b + gs101_csis_dma_dump[i]);
++	c->frame_stride = stride;
++	c->frame_width = width;
++	c->frame_height = height;
++
++	spin_lock_irqsave(&c->cnt_lock, flags);
++	c->dma_irqs = 0;
++	memset(c->dma_bits, 0, sizeof(c->dma_bits));
++	c->dma_win_start = jiffies;
++	c->dma_win_irqs = 0;
++	c->dma_storm = false;
++	spin_unlock_irqrestore(&c->cnt_lock, flags);
++	reinit_completion(&c->dma_done);
++	c->dma_fault = false;
++
++	/* Base state as in the HAL without bandwidth setting (csi_wdma.cc) */
++	writel(0, b + DMA_DATA_CTRL);
++	writel(0, b + DMA_SBWC_CTRL);
++	for (i = 0; i < 3; i++)
++		writel(0, b + DMA_BW_LIMIT(i));
++	writel(stride, b + DMA_CH_STRIDE);
++	/* skip/skip_seq as in the HAL for one buffer (csi_wdma.cc) */
++	writel(DMA_CH_SKIP_EN, b + DMA_CH_SKIP);
++	writel(DMA_CH_SKIP_SEQ_ONE, b + DMA_CH_SKIP_SEQ);
++	writel(DMA_FMT_RAW10, b + DMA_CH_FMT);
++	/* Width, not lines (PN9 test r133); the HAL leaves [29:16] at 0 */
++	writel(width | FIELD_PREP(GENMASK(29, 16), dbg_resol_h), b + DMA_CH_RESOL);
++	writel(BIT(0), b + DMA_CH_FCNTSEQ);
++	if (c->pd_w) {
++		/* HAL base state with PD on channel 1: format and width always (K.6e) */
++		writel(DMA_FMT_RAW10, b + DMA_CH1 + DMA_CH_FMT);
++		writel(c->pd_w, b + DMA_CH1 + DMA_CH_RESOL);
++	}
++	if (c->pd_capture) {
++		writel(c->pd_stride, b + DMA_CH1 + DMA_CH_STRIDE);
++		writel(DMA_CH_SKIP_EN, b + DMA_CH1 + DMA_CH_SKIP);
++		writel(DMA_CH_SKIP_SEQ_ONE, b + DMA_CH1 + DMA_CH_SKIP_SEQ);
++		writel(BIT(0), b + DMA_CH1 + DMA_CH_FCNTSEQ);
++	}
++	writel(c->dma_stream ? GS101_CSIS_DMA_STREAM_IRQS : ~0u, b + DMA_INT_MSK);
++	writel(~0u, b + DMA_INT_SRC);
++	for (i = 0; i < n; i++)
++		writel(route[i].val, c->sysreg + route[i].off);
++
++	ret = request_irq(c->irq_dma[c->dma_inst], gs101_csis_dma_irq, 0,
++			  dev_name(c->dev), c);
++	if (ret)
++		return ret;
++	gs101_csis_dma_load(c, b, addr);
++	if (c->pd_capture && !c->dma_stream)
++		gs101_csis_dma_load_ch(b + DMA_CH1, c->pdbuf_dma);
++	c->dma_armed = true;
++	return 0;
++}
++
++/* Single frame into the debugfs buffer. Caller holds c->lock, domain on. */
++int gs101_csis_dma_arm(struct gs101_csis *c, u32 width, u32 height)
++{
++	size_t fsize = (size_t)gs101_csis_dma_stride(width) * height;
++
++	if (!c->buf) {
++		c->buf = dmam_alloc_coherent(c->dev, GS101_CSIS_BUF_SIZE, &c->buf_dma,
++					     GFP_KERNEL);
++		if (!c->buf)
++			return -ENOMEM;
++		c->blob.data = c->buf;
++	}
++	if (fsize > GS101_CSIS_BUF_SIZE)
++		return -EINVAL;
++	if (c->pd_capture) {
++		size_t pdsize = (size_t)c->pd_stride * c->pd_h;
++
++		if (pdsize > SZ_4M)
++			return -EINVAL;
++		if (!c->pdbuf) {
++			c->pdbuf = dmam_alloc_coherent(c->dev, SZ_4M, &c->pdbuf_dma, GFP_KERNEL);
++			if (!c->pdbuf)
++				return -ENOMEM;
++			c->pdblob.data = c->pdbuf;
++		}
++		memset(c->pdbuf, 0, SZ_4M);
++		c->pdblob.size = 0;
++	}
++	memset(c->buf, 0, fsize);
++	memset(c->buf + fsize, GS101_CSIS_CANARY, GS101_CSIS_BUF_SIZE - fsize);
++	c->blob.size = 0;
++	c->dma_stream = false;
++	return gs101_csis_dma_program(c, width, height, gs101_csis_dma_stride(width), c->buf_dma);
++}
++
++/* Continuous mode into vb2 buffers from addr. Caller holds c->lock, domain on. */
++int gs101_csis_dma_arm_stream(struct gs101_csis *c, u32 width, u32 height, dma_addr_t addr)
++{
++	c->dma_stream = true;
++	return gs101_csis_dma_program(c, width, height, c->vfmt.bytesperline, addr);
++}
++
++/*
++ * Caller holds c->lock, domain on. Channel off, wait one frame (a
++ * running burst must not go into a buffer that is free afterwards).
++ */
++void gs101_csis_dma_disarm(struct gs101_csis *c)
++{
++	void __iomem *b;
++	unsigned long flags;
++
++	if (!c->dma_armed)
++		return;
++	b = gs101_csis_wdma_base(c);
++	/* Under buf_lock: the link IRQ loads nothing afterwards (does not re-enable) */
++	spin_lock_irqsave(&c->buf_lock, flags);
++	c->dma_stream = false;
++	gs101_csis_dma_stop(c, b);
++	spin_unlock_irqrestore(&c->buf_lock, flags);
++	writel(0, b + DMA_INT_MSK);
++	msleep(50);					/* > 1 Bild bei 30 fps */
++	free_irq(c->irq_dma[c->dma_inst], c);
++	c->dma_armed = false;
++}
++
++/* From the link IRQ at frame start, caller holds buf_lock: buffer for the next frame */
++void gs101_csis_dma_next(struct gs101_csis *c, dma_addr_t addr)
++{
++	gs101_csis_dma_load(c, gs101_csis_wdma_base(c), addr);
++}
++
++/*
++ * From the link IRQ on a frame error or the DMA IRQ on a storm:
++ * channel off immediately, vb2 reports the error. Until the stop the DMA
++ * writes nothing more. Under buf_lock, so that a simultaneous frame start
++ * on another core does not re-enable it.
++ */
++void gs101_csis_dma_fault(struct gs101_csis *c)
++{
++	unsigned long flags;
++
++	spin_lock_irqsave(&c->buf_lock, flags);
++	if (!c->dma_armed || !c->dma_stream || c->dma_fault) {
++		spin_unlock_irqrestore(&c->buf_lock, flags);
++		return;
++	}
++	gs101_csis_dma_stop(c, gs101_csis_wdma_base(c));
++	c->dma_fault = true;
++	spin_unlock_irqrestore(&c->buf_lock, flags);
++
++	vb2_queue_error(&c->queue);
++	dev_err(c->dev, "Bildfehler oder Interrupt-Sturm: DMA angehalten\n");
++}
++
++/*
++ * After disarm (DMA stopped): did the DMA write past the frame? Without
++ * a line limit in the WDMA that would be an overflow into foreign memory
++ * as soon as the buffer is tightly sized (review K.3 I1).
++ */
++void gs101_csis_dma_check_canary(struct gs101_csis *c)
++{
++	size_t fsize = (size_t)c->frame_stride * c->frame_height;
++	u8 *bad;
++
++	if (!c->buf || fsize >= GS101_CSIS_BUF_SIZE)
++		return;
++	bad = memchr_inv(c->buf + fsize, GS101_CSIS_CANARY, GS101_CSIS_BUF_SIZE - fsize);
++	c->canary_off = bad ? bad - (u8 *)c->buf : 0;
++	if (bad)
++		dev_err(c->dev, "WDMA schrieb hinter das Bild: ab Byte %zu (Bild %zu Byte)\n",
++			c->canary_off, fsize);
++}
++
++void gs101_csis_show_dma_counters(struct gs101_csis *c, struct seq_file *s)
++{
++	unsigned long flags;
++	unsigned int n;
++
++	mutex_lock(&c->lock);
++	seq_printf(s, "Link %u -> EBUF %u -> WDMA %u, Puffer %pad, %ux%u, Stride %u, Bild %zu Byte%s%s\n",
++		   c->stream_link, c->stream_ebuf, c->dma_inst, &c->buf_dma,
++		   c->frame_width, c->frame_height, c->frame_stride, c->blob.size,
++		   c->blob.size && !c->frame_complete ? " (unvollständig)" : "",
++		   c->dma_armed ? ", scharf" : "");
++	if (c->canary_off)
++		seq_printf(s, "ÜBERLAUF: Schreibzugriff hinter dem Bild ab Byte %zu\n", c->canary_off);
++	else
++		seq_puts(s, "Kanarienbereich hinter dem Bild unverändert\n");
++	seq_puts(s, "Reset-Werte:");
++	for (n = 0; n < ARRAY_SIZE(gs101_csis_dma_dump); n++)
++		seq_printf(s, " +0x%03x=0x%08x", gs101_csis_dma_dump[n], c->dma_reset[n]);
++	seq_putc(s, '\n');
++	seq_puts(s, "Nach der Aufnahme:");
++	for (n = 0; n < ARRAY_SIZE(gs101_csis_snap_regs); n++)
++		seq_printf(s, " %s=0x%08x", gs101_csis_snap_regs[n].name, c->mmu_snap[n]);
++	seq_putc(s, '\n');
++	spin_lock_irqsave(&c->cnt_lock, flags);
++	seq_printf(s, "DMA-IRQs %llu%s\n", c->dma_irqs,
++		   c->dma_storm ? " (Sturm: gesperrt)" : "");
++	for (n = 0; n < 32; n++)
++		if (c->dma_bits[n])
++			seq_printf(s, "DMA %-22s %llu\n",
++				   gs101_csis_dma_int_name[n] ?: "?", c->dma_bits[n]);
++	spin_unlock_irqrestore(&c->cnt_lock, flags);
++	mutex_unlock(&c->lock);
++}
+--- /dev/null
++++ b/gs101_csis_drv.c
+@@ -0,0 +1,634 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * CSIS receiver and DC-PHY of the Google gs101 (Pixel 6), camera K.2.
++ *
++ * The registers lie in the power domain pd_csis; any access with the
++ * domain off hangs the device. Hence accesses only with
++ * gs101_csis_power(c, true) (runtime PM) and under c->lock.
++ *
++ * Local for the Pixel 6, not for upstream.
++ */
++
++#include <linux/clk.h>
++#include <linux/debugfs.h>
++#include <linux/dma-mapping.h>
++#include <linux/io.h>
++#include <linux/iopoll.h>
++#include <linux/kstrtox.h>
++#include <linux/lockdep.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/suspend.h>
++#include <linux/pm_runtime.h>
++#include <linux/regmap.h>
++#include <linux/seq_file.h>
++#include <linux/uaccess.h>
++#include <linux/soc/samsung/exynos-pmu.h>
++#include <media/v4l2-fwnode.h>
++#include <media/v4l2-mc.h>
++
++#include "gs101_csis.h"
++#include "gs101_csis_hw.h"
++
++unsigned int gs101_csis_link_param = UINT_MAX;
++module_param_named(link, gs101_csis_link_param, uint, 0644);
++MODULE_PARM_DESC(link, "benutzter CSIS-Link 0..7 (Vorgabe: DT google,csis-link, sonst 0)");
++
++/* Caller holds c->lock. Reference counted: every "on" needs an "off". */
++/*
++ * CMU_CSIS lies in pd_csis and starts with OSCCLK as bus clock after every
++ * power-on - too slow for the link (K.3: ~39 % of every line). First set the
++ * APB divider to /2 (else BUSP would run at the full 399 MHz), then switch to
++ * CLKCMU_CSIS_BUS. Only on the first power-on (review K.3 M2).
++ */
++static int gs101_csis_cmu_setup(struct gs101_csis *c)
++{
++	u32 v;
++	int ret;
++
++	c->cmu_mux_seen = readl(c->cmu + CMU_CSIS_BUS_USER);
++	writel(gs101_csis_cmu_busp_div(readl(c->cmu + CMU_CSIS_DIV_BUSP)),
++	       c->cmu + CMU_CSIS_DIV_BUSP);
++	ret = readl_poll_timeout(c->cmu + CMU_CSIS_DIV_BUSP, v,
++				 !(v & CMU_CSIS_DIV_BUSP_BUSY), 1, 1000);
++	if (!ret) {
++		writel(gs101_csis_cmu_user_mux(c->cmu_mux_seen), c->cmu + CMU_CSIS_BUS_USER);
++		ret = readl_poll_timeout(c->cmu + CMU_CSIS_BUS_USER, v,
++					 !(v & CMU_CSIS_BUS_USER_BUSY), 1, 1000);
++	}
++	if (ret)
++		dev_err(c->dev, "CMU_CSIS: Teiler/Mux bleibt beschäftigt (0x%08x)\n", v);
++	return ret;
++}
++
++/*
++ * Back to OSCCLK before turning off the bus clock, so that the block is not
++ * left without a clock when the domain powers off (review K.3 I2, like
++ * clk-exynos5433 *_suspend_regs).
++ */
++static void gs101_csis_cmu_release(struct gs101_csis *c)
++{
++	u32 v;
++
++	writel(gs101_csis_cmu_user_mux_osc(readl(c->cmu + CMU_CSIS_BUS_USER)),
++	       c->cmu + CMU_CSIS_BUS_USER);
++	if (readl_poll_timeout(c->cmu + CMU_CSIS_BUS_USER, v,
++			       !(v & CMU_CSIS_BUS_USER_BUSY), 1, 1000))
++		dev_warn(c->dev, "CMU_CSIS: Mux-Rückstellung beschäftigt (0x%08x)\n", v);
++}
++
++/*
++ * Clocks for selecting the CSIS bus level (K.6c). If they are missing in
++ * the DT, the clock stays fixed (assigned-clock-rates).
++ */
++static int gs101_csis_get_bus_clks(struct gs101_csis *c)
++{
++	static const struct {
++		const char *name;
++		unsigned int idx;
++	} parents[] = {
++		{ "shared3", GS101_CSIS_BUS_SHARED3 },
++		{ "shared0_div4", GS101_CSIS_BUS_SHARED0_DIV4 },
++		{ "shared1_div4", GS101_CSIS_BUS_SHARED1_DIV4 },
++		{ "shared2_div2", GS101_CSIS_BUS_SHARED2_DIV2 },
++	};
++	unsigned int i;
++
++	/*
++	 * Android sets the CAM level via the ACPM firmware (PM QoS CAM):
++	 * it sets voltage and CLKCMU_CSIS_BUS together. Mux and divider
++	 * alone leave the voltage at the 67 MHz level - with DISP
++	 * unpowered it is not enough for 465 MHz (external abort, 2026-11-12).
++	 */
++	c->dvfs = devm_clk_get_optional(c->dev, "dvfs");
++	if (IS_ERR(c->dvfs))
++		return dev_err_probe(c->dev, PTR_ERR(c->dvfs), "Takt dvfs\n");
++	c->bus_mux = devm_clk_get_optional(c->dev, "bus_mux");
++	if (IS_ERR(c->bus_mux))
++		return dev_err_probe(c->dev, PTR_ERR(c->bus_mux), "Takt bus_mux\n");
++	if (!c->bus_mux)
++		return 0;
++	c->bus_div = devm_clk_get(c->dev, "bus_div");
++	if (IS_ERR(c->bus_div))
++		return dev_err_probe(c->dev, PTR_ERR(c->bus_div), "Takt bus_div\n");
++	for (i = 0; i < ARRAY_SIZE(parents); i++) {
++		struct clk *p = devm_clk_get(c->dev, parents[i].name);
++
++		if (IS_ERR(p))
++			return dev_err_probe(c->dev, PTR_ERR(p), "Takt %s\n", parents[i].name);
++		c->bus_parent[parents[i].idx] = p;
++	}
++	return 0;
++}
++
++int gs101_csis_power(struct gs101_csis *c, bool on)
++{
++	int ret;
++
++	lockdep_assert_held(&c->lock);
++
++	if (!on) {
++		if (WARN_ON(!c->pwr_refs))
++			return -EINVAL;
++		if (!--c->pwr_refs)
++			gs101_csis_cmu_release(c);
++		clk_disable_unprepare(c->bus_clk);
++		pm_runtime_put_sync(c->dev);
++		return 0;
++	}
++
++	ret = pm_runtime_resume_and_get(c->dev);
++	if (ret)
++		return ret;
++	ret = clk_prepare_enable(c->bus_clk);
++	if (ret) {
++		pm_runtime_put_sync(c->dev);
++		return ret;
++	}
++	if (!c->pwr_refs) {
++		ret = gs101_csis_cmu_setup(c);
++		if (ret) {
++			clk_disable_unprepare(c->bus_clk);
++			pm_runtime_put_sync(c->dev);
++			return ret;
++		}
++	}
++	c->pwr_refs++;
++	return 0;
++}
++
++bool gs101_csis_powered(struct gs101_csis *c)
++{
++	lockdep_assert_held(&c->lock);
++	return c->pwr_refs > 0;
++}
++
++static int gs101_csis_status_show(struct seq_file *s, void *data)
++{
++	struct gs101_csis *c = s->private;
++	unsigned int n, pmu = 0;
++
++	mutex_lock(&c->lock);
++	seq_printf(s, "Link %u, Domäne %s (Referenzen %u, debugfs %s)\n",
++		   c->link_id, c->pwr_refs ? "an" : "aus", c->pwr_refs,
++		   c->dbg_power ? "an" : "aus");
++	if (!regmap_read(c->pmu, GS101_PMU_PHY_CTRL_MIPI_CSIS, &pmu))
++		seq_printf(s, "PMU 0x%04x: 0x%08x\n", GS101_PMU_PHY_CTRL_MIPI_CSIS, pmu);
++	if (!gs101_csis_powered(c)) {
++		seq_puts(s, "Domäne aus – keine Registerzugriffe\n");
++		goto out;
++	}
++	for (n = 0; n < GS101_CSIS_LINKS; n++)
++		seq_printf(s, "link%u VERSION 0x%08x CMN_CTRL 0x%08x PHY_STATUS 0x%08x PHY_CMN_CTRL 0x%08x\n",
++			   n, readl(c->link[n] + CSIS_VERSION),
++			   readl(c->link[n] + CSIS_CMN_CTRL),
++			   readl(c->link[n] + CSIS_PHY_STATUS),
++			   readl(c->link[n] + CSIS_PHY_CMN_CTRL));
++	seq_printf(s, "SYSREG +0x%03x: 0x%08x +0x%03x: 0x%08x\n",
++		   SYSREG_CSIS_PHY_RESET, readl(c->sysreg + SYSREG_CSIS_PHY_RESET),
++		   SYSREG_CSIS_PHY_RESET + 4, readl(c->sysreg + SYSREG_CSIS_PHY_RESET + 4));
++	for (n = 0; n < 3; n++)
++		seq_printf(s, "SYSREG +0x%03x (SC_CON%u): 0x%08x\n", SYSREG_CSIS_SC_CON(n),
++			   n, readl(c->sysreg + SYSREG_CSIS_SC_CON(n)));
++	seq_printf(s, "CMU_CSIS BUS_USER 0x%08x (beim Einschalten 0x%08x) DIV_BUSP 0x%08x\n",
++		   readl(c->cmu + CMU_CSIS_BUS_USER), c->cmu_mux_seen,
++		   readl(c->cmu + CMU_CSIS_DIV_BUSP));
++out:
++	mutex_unlock(&c->lock);
++	return 0;
++}
++DEFINE_SHOW_ATTRIBUTE(gs101_csis_status);
++
++static ssize_t gs101_csis_power_write(struct file *f, const char __user *buf,
++				      size_t len, loff_t *ppos)
++{
++	struct gs101_csis *c = f->private_data;
++	bool on;
++	int ret;
++
++	ret = kstrtobool_from_user(buf, len, &on);
++	if (ret)
++		return ret;
++
++	mutex_lock(&c->lock);
++	if (on != c->dbg_power) {
++		ret = gs101_csis_power(c, on);
++		if (!ret)
++			c->dbg_power = on;
++	}
++	mutex_unlock(&c->lock);
++	return ret ?: len;
++}
++
++static const struct file_operations gs101_csis_power_fops = {
++	.owner = THIS_MODULE,
++	.open = simple_open,
++	.write = gs101_csis_power_write,
++	.llseek = noop_llseek,
++};
++
++static ssize_t gs101_csis_stream_write(struct file *f, const char __user *buf,
++				       size_t len, loff_t *ppos)
++{
++	struct gs101_csis *c = f->private_data;
++	bool on;
++	int ret;
++
++	ret = kstrtobool_from_user(buf, len, &on);
++	if (ret)
++		return ret;
++	ret = gs101_csis_stream(c, on);
++	return ret ?: len;
++}
++
++static const struct file_operations gs101_csis_stream_fops = {
++	.owner = THIS_MODULE,
++	.open = simple_open,
++	.write = gs101_csis_stream_write,
++	.llseek = noop_llseek,
++};
++
++static ssize_t gs101_csis_reset_write(struct file *f, const char __user *buf,
++				      size_t len, loff_t *ppos)
++{
++	gs101_csis_reset_counters(f->private_data);
++	return len;
++}
++
++static const struct file_operations gs101_csis_reset_fops = {
++	.owner = THIS_MODULE,
++	.open = simple_open,
++	.write = gs101_csis_reset_write,
++	.llseek = noop_llseek,
++};
++
++static ssize_t gs101_csis_regw_write(struct file *f, const char __user *ubuf,
++				     size_t len, loff_t *ppos)
++{
++	char buf[32];
++	u32 off, val;
++	int ret;
++
++	if (len >= sizeof(buf))
++		return -EINVAL;
++	if (copy_from_user(buf, ubuf, len))
++		return -EFAULT;
++	buf[len] = 0;
++	if (sscanf(buf, "%x %x", &off, &val) != 2)
++		return -EINVAL;
++	ret = gs101_csis_reg_write(f->private_data, off, val);
++	return ret ?: len;
++}
++
++static const struct file_operations gs101_csis_regw_fops = {
++	.owner = THIS_MODULE,
++	.open = simple_open,
++	.write = gs101_csis_regw_write,
++	.llseek = noop_llseek,
++};
++
++static ssize_t gs101_csis_capture_write(struct file *f, const char __user *buf,
++					size_t len, loff_t *ppos)
++{
++	int ret = gs101_csis_capture(f->private_data);
++
++	return ret ?: len;
++}
++
++static const struct file_operations gs101_csis_capture_fops = {
++	.owner = THIS_MODULE,
++	.open = simple_open,
++	.write = gs101_csis_capture_write,
++	.llseek = noop_llseek,
++};
++
++static int gs101_csis_dma_counters_show(struct seq_file *s, void *data)
++{
++	gs101_csis_show_dma_counters(s->private, s);
++	return 0;
++}
++DEFINE_SHOW_ATTRIBUTE(gs101_csis_dma_counters);
++
++static int gs101_csis_counters_show(struct seq_file *s, void *data)
++{
++	gs101_csis_show_counters(s->private, s);
++	return 0;
++}
++DEFINE_SHOW_ATTRIBUTE(gs101_csis_counters);
++
++static int gs101_csis_video_show(struct seq_file *s, void *data)
++{
++	gs101_csis_show_video_counters(s->private, s);
++	return 0;
++}
++DEFINE_SHOW_ATTRIBUTE(gs101_csis_video);
++
++static int gs101_csis_bound(struct v4l2_async_notifier *nf, struct v4l2_subdev *sd,
++			    struct v4l2_async_connection *asc)
++{
++	struct gs101_csis *c = container_of(nf, struct gs101_csis, notifier);
++	struct gs101_csis_asc *in = container_of(asc, struct gs101_csis_asc, asc);
++	int ret;
++
++	/*
++	 * All sensors to the same sink, only the first enabled; libcamera
++	 * disables the other links of this sink when switching. Only remember
++	 * after successful link creation: on error v4l2-async calls no
++	 * unbind, otherwise the pointer would dangle.
++	 */
++	ret = v4l2_create_fwnode_links_to_pad(sd, &c->pads[GS101_CSIS_PAD_SINK],
++					      c->sensor ? 0 : MEDIA_LNK_FL_ENABLED);
++	if (ret)
++		return ret;
++	gs101_csis_attach_sensor(c, sd, in->link, in->lanes, in->cphy);
++	dev_info(c->dev, "Sensor %s gebunden (Link %u, %u %s)\n", sd->name,
++		 in->link, in->lanes, in->cphy ? "Trios C-PHY" : "Lanes");
++	return 0;
++}
++
++static void gs101_csis_unbind(struct v4l2_async_notifier *nf, struct v4l2_subdev *sd,
++			      struct v4l2_async_connection *asc)
++{
++	struct gs101_csis *c = container_of(nf, struct gs101_csis, notifier);
++
++	gs101_csis_detach_sensor(c, sd);
++}
++
++static int gs101_csis_complete(struct v4l2_async_notifier *nf)
++{
++	struct gs101_csis *c = container_of(nf, struct gs101_csis, notifier);
++
++	return v4l2_device_register_subdev_nodes(&c->v4l2_dev);
++}
++
++static const struct v4l2_async_notifier_operations gs101_csis_nf_ops = {
++	.bound = gs101_csis_bound,
++	.unbind = gs101_csis_unbind,
++	.complete = gs101_csis_complete,
++};
++
++/*
++ * Bind sensors via the DT graph: one sensor per endpoint, the port
++ * number is the CSIS link (K.6). No endpoint, no sensor.
++ */
++static int gs101_csis_async(struct gs101_csis *c)
++{
++	struct fwnode_handle *ep;
++	unsigned int n = 0;
++	int ret;
++
++	v4l2_async_nf_init(&c->notifier, &c->v4l2_dev);
++	fwnode_graph_for_each_endpoint(dev_fwnode(c->dev), ep) {
++		struct v4l2_fwnode_endpoint vep = { .bus_type = V4L2_MBUS_UNKNOWN };
++		struct fwnode_endpoint fep;
++		struct gs101_csis_asc *asc;
++
++		if (fwnode_graph_parse_endpoint(ep, &fep) || fep.port >= GS101_CSIS_LINKS) {
++			dev_warn(c->dev, "Endpunkt ohne gültigen Link übersprungen\n");
++			continue;
++		}
++		if (v4l2_fwnode_endpoint_parse(ep, &vep))
++			vep.bus.mipi_csi2.num_data_lanes = 0;
++		asc = v4l2_async_nf_add_fwnode_remote(&c->notifier, ep,
++						      struct gs101_csis_asc);
++		if (IS_ERR(asc)) {
++			fwnode_handle_put(ep);
++			v4l2_async_nf_cleanup(&c->notifier);
++			return PTR_ERR(asc);
++		}
++		asc->link = fep.port;
++		asc->lanes = vep.bus.mipi_csi2.num_data_lanes;
++		asc->cphy = vep.bus_type == V4L2_MBUS_CSI2_CPHY;
++		n++;
++	}
++	if (!n) {
++		dev_info(c->dev, "kein Sensor im DT-Graph\n");
++		return 0;
++	}
++	c->notifier.ops = &gs101_csis_nf_ops;
++	ret = v4l2_async_nf_register(&c->notifier);
++	if (ret)
++		v4l2_async_nf_cleanup(&c->notifier);
++	return ret;
++}
++
++static int gs101_csis_media_init(struct gs101_csis *c)
++{
++	int ret;
++
++	c->mdev.dev = c->dev;
++	strscpy(c->mdev.model, "gs101-csis", sizeof(c->mdev.model));
++	media_device_init(&c->mdev);
++	c->v4l2_dev.mdev = &c->mdev;
++	ret = v4l2_device_register(c->dev, &c->v4l2_dev);
++	if (ret)
++		goto err_media;
++
++	ret = gs101_csis_subdev_init(c);
++	if (ret)
++		goto err_v4l2;
++	ret = v4l2_device_register_subdev(&c->v4l2_dev, &c->sd);
++	if (ret)
++		goto err_entity;
++	ret = gs101_csis_video_register(c);
++	if (ret)
++		goto err_sd;
++	ret = gs101_csis_async(c);
++	if (ret)
++		goto err_video;
++	ret = media_device_register(&c->mdev);
++	if (ret)
++		goto err_nf;
++	return 0;
++
++err_nf:
++	v4l2_async_nf_unregister(&c->notifier);
++	v4l2_async_nf_cleanup(&c->notifier);
++err_video:
++	gs101_csis_video_unregister(c);
++err_sd:
++	v4l2_device_unregister_subdev(&c->sd);
++err_entity:
++	gs101_csis_subdev_cleanup(c);
++err_v4l2:
++	v4l2_device_unregister(&c->v4l2_dev);
++err_media:
++	media_device_cleanup(&c->mdev);
++	return ret;
++}
++
++static void gs101_csis_media_cleanup(struct gs101_csis *c)
++{
++	media_device_unregister(&c->mdev);
++	gs101_csis_video_unregister(c);		/* stoppt einen laufenden Strom */
++	v4l2_async_nf_unregister(&c->notifier);
++	v4l2_async_nf_cleanup(&c->notifier);
++	v4l2_device_unregister_subdev(&c->sd);
++	gs101_csis_subdev_cleanup(c);
++	v4l2_device_unregister(&c->v4l2_dev);
++	media_device_cleanup(&c->mdev);
++}
++
++/*
++ * Stop the stream before system suspend: PM_SUSPEND_PREPARE comes before
++ * freezing and before all device suspends, the sensor is then still
++ * reachable (pattern like the GPS PM notifier). No automatic
++ * resume in K.2.
++ */
++static int gs101_csis_pm_notify(struct notifier_block *nb, unsigned long action,
++				void *data)
++{
++	struct gs101_csis *c = container_of(nb, struct gs101_csis, pm_nb);
++
++	if (action == PM_SUSPEND_PREPARE || action == PM_HIBERNATION_PREPARE)
++		gs101_csis_sleep(c);		/* Videoknoten bleibt an (video_on) */
++	else if (action == PM_POST_SUSPEND || action == PM_POST_HIBERNATION)
++		gs101_csis_video_resume(c);
++	return NOTIFY_DONE;
++}
++
++static int gs101_csis_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct gs101_csis *c;
++	char name[8];
++	unsigned int n;
++	u32 dt_link = 0;
++	int ret;
++
++	c = devm_kzalloc(dev, sizeof(*c), GFP_KERNEL);
++	if (!c)
++		return -ENOMEM;
++	c->dev = dev;
++	platform_set_drvdata(pdev, c);
++	ret = devm_mutex_init(dev, &c->lock);
++	if (ret)
++		return ret;
++	spin_lock_init(&c->cnt_lock);
++
++	for (n = 0; n < GS101_CSIS_LINKS; n++) {
++		snprintf(name, sizeof(name), "link%u", n);
++		c->link[n] = devm_platform_ioremap_resource_byname(pdev, name);
++		if (IS_ERR(c->link[n]))
++			return dev_err_probe(dev, PTR_ERR(c->link[n]), "%s\n", name);
++		c->irq[n] = platform_get_irq(pdev, n);
++		if (c->irq[n] < 0)
++			return c->irq[n];
++	}
++	for (n = 0; n < GS101_CSIS_WDMAS; n++) {
++		c->irq_dma[n] = platform_get_irq(pdev, GS101_CSIS_LINKS + n);
++		if (c->irq_dma[n] < 0)
++			return c->irq_dma[n];
++	}
++	init_completion(&c->dma_done);
++	ret = dma_set_mask_and_coherent(dev, DMA_BIT_MASK(32));
++	if (ret)
++		return dev_err_probe(dev, ret, "DMA-Maske\n");
++	c->phy = devm_platform_ioremap_resource_byname(pdev, "phy");
++	if (IS_ERR(c->phy))
++		return dev_err_probe(dev, PTR_ERR(c->phy), "phy\n");
++	c->sysreg = devm_platform_ioremap_resource_byname(pdev, "sysreg");
++	if (IS_ERR(c->sysreg))
++		return dev_err_probe(dev, PTR_ERR(c->sysreg), "sysreg\n");
++	c->ebuf = devm_platform_ioremap_resource_byname(pdev, "ebuf");
++	if (IS_ERR(c->ebuf))
++		return dev_err_probe(dev, PTR_ERR(c->ebuf), "ebuf\n");
++	c->dma = devm_platform_ioremap_resource_byname(pdev, "dma");
++	if (IS_ERR(c->dma))
++		return dev_err_probe(dev, PTR_ERR(c->dma), "dma\n");
++	c->cmu = devm_platform_ioremap_resource_byname(pdev, "cmu");
++	if (IS_ERR(c->cmu))
++		return dev_err_probe(dev, PTR_ERR(c->cmu), "cmu\n");
++	c->sysmmu = devm_platform_ioremap_resource_byname(pdev, "sysmmu");
++	if (IS_ERR(c->sysmmu))
++		return dev_err_probe(dev, PTR_ERR(c->sysmmu), "sysmmu\n");
++	c->s2mpu = devm_platform_ioremap_resource_byname(pdev, "s2mpu");
++	if (IS_ERR(c->s2mpu))
++		return dev_err_probe(dev, PTR_ERR(c->s2mpu), "s2mpu\n");
++
++	c->bus_clk = devm_clk_get(dev, "bus");
++	if (IS_ERR(c->bus_clk))
++		return dev_err_probe(dev, PTR_ERR(c->bus_clk), "Takt bus\n");
++	ret = gs101_csis_get_bus_clks(c);
++	if (ret)
++		return ret;
++	c->pmu = exynos_get_pmu_regmap_by_phandle(dev->of_node, "samsung,pmu-syscon");
++	if (IS_ERR(c->pmu))
++		return dev_err_probe(dev, PTR_ERR(c->pmu), "PMU\n");
++
++	of_property_read_u32(dev->of_node, "google,csis-link", &dt_link);
++	c->link_id = gs101_csis_link_param < GS101_CSIS_LINKS ?
++		     gs101_csis_link_param : dt_link;
++	if (c->link_id >= GS101_CSIS_LINKS)
++		return dev_err_probe(dev, -EINVAL, "Link %u gibt es nicht\n", c->link_id);
++
++	ret = devm_pm_runtime_enable(dev);
++	if (ret)
++		return ret;
++
++	ret = gs101_csis_media_init(c);
++	if (ret)
++		return dev_err_probe(dev, ret, "V4L2/Media\n");
++
++	c->pm_nb.notifier_call = gs101_csis_pm_notify;
++	ret = register_pm_notifier(&c->pm_nb);
++	if (ret) {
++		gs101_csis_media_cleanup(c);
++		return dev_err_probe(dev, ret, "PM-Notifier\n");
++	}
++
++	c->dbg = debugfs_create_dir("gs101-csis", NULL);
++	debugfs_create_file("status", 0400, c->dbg, c, &gs101_csis_status_fops);
++	debugfs_create_file("power", 0200, c->dbg, c, &gs101_csis_power_fops);
++	debugfs_create_file("stream", 0200, c->dbg, c, &gs101_csis_stream_fops);
++	debugfs_create_file("counters", 0400, c->dbg, c, &gs101_csis_counters_fops);
++	debugfs_create_file("reset_counters", 0200, c->dbg, c, &gs101_csis_reset_fops);
++	/* Versuchszugang: "<offset> <wert>" hexadezimal, Link-Register */
++	debugfs_create_file("regw", 0200, c->dbg, c, &gs101_csis_regw_fops);
++	/* K.3: Einzelbild per DMA */
++	debugfs_create_file("capture", 0200, c->dbg, c, &gs101_csis_capture_fops);
++	debugfs_create_file("dma_counters", 0400, c->dbg, c, &gs101_csis_dma_counters_fops);
++	debugfs_create_file("video", 0400, c->dbg, c, &gs101_csis_video_fops);
++	debugfs_create_blob("frame", 0400, c->dbg, &c->blob);
++	debugfs_create_blob("pdframe", 0400, c->dbg, &c->pdblob);
++
++	dev_info(dev, "CSIS: 8 Links, benutzt Link %u (IRQ %d), Domäne aus\n",
++		 c->link_id, c->irq[c->link_id]);
++	return 0;
++}
++
++static void gs101_csis_remove(struct platform_device *pdev)
++{
++	struct gs101_csis *c = platform_get_drvdata(pdev);
++
++	unregister_pm_notifier(&c->pm_nb);
++	gs101_csis_stream(c, false);
++	debugfs_remove_recursive(c->dbg);
++	gs101_csis_media_cleanup(c);
++	mutex_lock(&c->lock);
++	if (c->dbg_power) {
++		gs101_csis_power(c, false);
++		c->dbg_power = false;
++	}
++	mutex_unlock(&c->lock);
++}
++
++static const struct of_device_id gs101_csis_of_match[] = {
++	{ .compatible = "google,gs101-csis" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, gs101_csis_of_match);
++
++static struct platform_driver gs101_csis_driver = {
++	.probe = gs101_csis_probe,
++	.remove = gs101_csis_remove,
++	.driver = {
++		.name = "gs101-csis",
++		.of_match_table = gs101_csis_of_match,
++	},
++};
++module_platform_driver(gs101_csis_driver);
++
++MODULE_DESCRIPTION("CSIS-Empfänger Google gs101 (lokal, Pixel 6)");
++MODULE_LICENSE("GPL");
+--- /dev/null
++++ b/gs101_csis_hw.c
+@@ -0,0 +1,508 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Pure register logic of the gs101 CSIS (camera K.2): values for CSIS registers
++ * (bit fields per Samsung's CSIS v5.2) and the DC-PHY sequence after Google's
++ * __set_phy_cfg_0504_0000_dcphy (phy-exynos-mipi.c) as data.
++ *
++ * Local for the Pixel 6, not for upstream.
++ */
++
++#include <linux/align.h>
++#include <linux/array_size.h>
++#include <linux/bitfield.h>
++#include <linux/errno.h>
++#include <linux/math.h>
++#include <linux/math64.h>
++#include <linux/minmax.h>
++
++#include "gs101_csis_hw.h"
++#include "gs101_csis_regs.h"
++
++/* Samsung fimc-is-hw-settle-8nm-lpp.h (GPL): settle per 10 Mbit/s from 80 to 6500 */
++#define GS101_CSIS_SETTLE_MIN_MBPS	80
++#define GS101_CSIS_SETTLE_MAX_MBPS	6500
++static const u8 gs101_csis_settle_tab[] = {
++	5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13,
++	13, 14, 14, 14, 15, 15, 16, 16, 17, 17, 18, 18, 19, 19, 20, 20,
++	21, 21, 22, 22, 23, 23, 24, 24, 25, 25, 26, 26, 27, 27, 27, 28,
++	28, 29, 29, 30, 30, 31, 31, 32, 32, 33, 33, 34, 34, 35, 35, 36,
++	36, 37, 37, 38, 38, 39, 39, 39, 40, 40, 41, 41, 42, 42, 43, 43,
++	44, 44, 45, 45, 46, 46, 47, 47, 48, 48, 49, 49, 50, 50, 51, 51,
++	52, 52, 52, 53, 53, 54, 54, 55, 55, 56, 56, 57, 57, 58, 58, 59,
++	59, 60, 60, 61, 61, 62, 62, 63, 63, 64, 64, 64, 65, 65, 66, 66,
++	67, 67, 68, 68, 69, 69, 70, 70, 71, 71, 72, 72, 73, 73, 7, 7,
++	7, 7, 7, 7, 7, 7, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8,
++	8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9, 9, 9, 9,
++	9, 9, 9, 9, 9, 9, 9, 9, 10, 10, 10, 10, 10, 10, 10, 10,
++	10, 10, 10, 10, 10, 10, 10, 10, 11, 11, 11, 11, 11, 11, 11, 11,
++	11, 11, 11, 11, 11, 11, 11, 11, 11, 12, 12, 12, 12, 12, 12, 12,
++	12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 13, 13, 13, 13, 13, 13,
++	13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 14, 14, 14, 14, 14, 14,
++	14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 15, 15, 15, 15, 15,
++	15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 16, 16, 16, 16,
++	16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 17, 17, 17, 17,
++	17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 18, 18, 18,
++	18, 18, 18, 18, 18, 18, 18, 18, 18, 18, 18, 18, 18, 18, 19, 19,
++	19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 20, 20,
++	20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 21,
++	21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 22,
++	22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22,
++	23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
++	23, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24,
++	24, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25,
++	25, 25, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26,
++	26, 26, 26, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27,
++	27, 27, 27, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,
++	28, 28, 28, 28, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29,
++	29, 29, 29, 29, 29, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30,
++	30, 30, 30, 30, 30, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31,
++	31, 31, 31, 31, 31, 31, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32,
++	32, 32, 32, 32, 32, 32, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33,
++	33, 33, 33, 33, 33, 33, 33, 34, 34, 34, 34, 34, 34, 34, 34, 34,
++	34, 34, 34, 34, 34, 34, 34, 34, 35, 35, 35, 35, 35, 35, 35, 35,
++	35, 35, 35, 35, 35, 35, 35, 35, 36, 36, 36, 36, 36, 36, 36, 36,
++	36, 36, 36, 36, 36, 36, 36, 36, 36, 37, 37, 37, 37, 37, 37, 37,
++	37, 37, 37,
++};
++
++/* settle_override != 0 wins; else table, bit rate rounded up to 10 Mbit/s */
++u32 gs101_csis_settle(u32 mbps, u32 settle_override)
++{
++	u32 idx;
++
++	if (settle_override)
++		return settle_override;
++	mbps = clamp_t(u32, ALIGN(mbps, 10), GS101_CSIS_SETTLE_MIN_MBPS,
++		       GS101_CSIS_SETTLE_MAX_MBPS);
++	idx = (mbps - GS101_CSIS_SETTLE_MIN_MBPS) / 10;
++	return gs101_csis_settle_tab[idx];
++}
++
++/*
++ * Values as in Google's HAL (REA K.3): interleave 3 (VC and DT), deskew 2; for
++ * C-PHY PHY_SEL and trios - 1 as lane count (REA K.6b).
++ */
++u32 gs101_csis_cmn_ctrl(u32 old, unsigned int lanes, bool cphy, bool enable)
++{
++	u32 v = old & ~(CSIS_CMN_CTRL_LANE_NUMBER | CSIS_CMN_CTRL_PHY_SEL |
++			CSIS_CMN_CTRL_CSI_EN | CSIS_CMN_CTRL_INTERLEAVE |
++			CSIS_CMN_CTRL_DESKEW_LEVEL);
++
++	v |= FIELD_PREP(CSIS_CMN_CTRL_LANE_NUMBER, lanes - 1) |
++	     FIELD_PREP(CSIS_CMN_CTRL_INTERLEAVE, 3) |
++	     FIELD_PREP(CSIS_CMN_CTRL_DESKEW_LEVEL, 2);
++	if (cphy)
++		v |= CSIS_CMN_CTRL_PHY_SEL;
++	if (enable)
++		v |= FIELD_PREP(CSIS_CMN_CTRL_UPDATE_SHADOW, 0xf) | CSIS_CMN_CTRL_CSI_EN;
++	return v;
++}
++
++/* Ascending; Android picks the smallest level >= request (PM QoS CAM) */
++static const struct gs101_csis_bus_level gs101_csis_bus_levels[] = {
++	{  67000, GS101_CSIS_BUS_SHARED2_DIV2, 5 },
++	{ 134000, GS101_CSIS_BUS_SHARED2_DIV2, 2 },
++	{ 233000, GS101_CSIS_BUS_SHARED1_DIV4, 1 },
++	{ 332000, GS101_CSIS_BUS_SHARED3, 1 },
++	{ 465000, GS101_CSIS_BUS_SHARED1_DIV4, 0 },
++	{ 533000, GS101_CSIS_BUS_SHARED0_DIV4, 0 },
++	{ 664000, GS101_CSIS_BUS_SHARED3, 0 },
++};
++
++const struct gs101_csis_bus_level *gs101_csis_bus_level(u64 need_hz)
++{
++	unsigned int i;
++
++	for (i = 0; i < ARRAY_SIZE(gs101_csis_bus_levels) - 1; i++)
++		if ((u64)gs101_csis_bus_levels[i].khz * 1000 >= need_hz)
++			break;
++	return &gs101_csis_bus_levels[i];
++}
++
++/*
++ * Bus clock request at 4 pixels per clock (quad). Android (HAL
++ * dpm_bandwidth_controller_v1, PPC fixed 4): (width + HBlank) x (height +
++ * VBlank) x fps / 4 = pixel rate / 4; the PD lines of the HAL formula are
++ * missing here (no PD channel). Deviation: on Android the CAM domain has
++ * further votes (PDP/ISP), so additionally the line burst rate at the
++ * link as lower bound (output rate / 4, 0.5 % margin for the link FIFO;
++ * device test K.6c: IMX386 overflows at 134 MHz, GN1 with 0.13 % deficit
++ * error-free at 465 MHz).
++ */
++u64 gs101_csis_bus_need(u64 pixel_rate, u64 link_freq, unsigned int lanes, bool cphy, u32 bpp)
++{
++	u64 bits = 2 * link_freq * lanes;	/* D-PHY: DDR; C-PHY: Symbole/s */
++	u64 burst;
++
++	if (cphy)
++		bits = div_u64(bits * 16, 7);	/* 16 Bit je 7 Symbole */
++	burst = div_u64(div_u64(bits, bpp ?: 10) * 199, 4 * 200);
++	return max(div_u64(pixel_rate + 3, 4), burst);
++}
++
++u32 gs101_csis_isp_config(u32 old, u32 vc, u32 dataformat)
++{
++	u32 v = old & ~(CSIS_ISP_CONFIG_VC | CSIS_ISP_CONFIG_DATAFORMAT |
++			CSIS_ISP_CONFIG_DECOMP_EN | CSIS_ISP_CONFIG_DECOMP_PREDICT |
++			CSIS_ISP_CONFIG_RGB_SWAP | CSIS_ISP_CONFIG_PIXEL_MODE |
++			CSIS_ISP_CONFIG_BIT15_14);
++
++	return v | FIELD_PREP(CSIS_ISP_CONFIG_VC, vc) |
++	       FIELD_PREP(CSIS_ISP_CONFIG_DATAFORMAT, dataformat) |
++	       FIELD_PREP(CSIS_ISP_CONFIG_PIXEL_MODE, CSIS_PIXEL_MODE_QUAD);
++}
++
++u32 gs101_csis_isp_resol(u32 width, u32 height)
++{
++	return FIELD_PREP(CSIS_ISP_RESOL_VRESOL, height) |
++	       FIELD_PREP(CSIS_ISP_RESOL_HRESOL, width);
++}
++
++/* EBUF chid0_size: width in quad pixels | height << 16 (HAL) */
++u32 gs101_csis_ebuf_size(u32 width, u32 height)
++{
++	return (width / 4) | (height << 16);
++}
++
++/* Gepacktes RAW10: 4 Pixel in 5 Byte; Zeilen auf 16 Byte ausgerichtet */
++u32 gs101_csis_dma_stride(u32 width)
++{
++	return ALIGN(DIV_ROUND_UP(width * 10, 8), 16);
++}
++
++/*
++ * Line pitch for a video format: what user space asks for in bytesperline, for
++ * example because the GPU can only read lines aligned to 64 bytes in place. At
++ * least the packed line, at most a page more.
++ */
++u32 gs101_csis_video_stride(u32 width, u32 wanted)
++{
++	const u32 shortest = gs101_csis_dma_stride(width);
++
++	return ALIGN(clamp_t(u32, wanted, shortest, shortest + SZ_4K), 16);
++}
++
++u32 gs101_csis_dma_ctrl(bool enable)
++{
++	if (!enable)
++		return 0;
++	return DMA_CH_CTRL_ENABLE | DMA_CH_CTRL_UPDT_PTR_EN |
++	       FIELD_PREP(DMA_CH_CTRL_UPDT_FRAMEPTR, 0) |
++	       FIELD_PREP(DMA_CH_CTRL_UPDT_SKIPPTR, 0x1f);
++}
++
++u32 gs101_csis_phy_cmn_ctrl(unsigned int lanes, bool on)
++{
++	if (!on)
++		return 0;
++	return FIELD_PREP(CSIS_PHY_CMN_ENABLE_DAT, (1 << lanes) - 1) |
++	       CSIS_PHY_CMN_ENABLE_CLK;
++}
++
++/* User mux to CLKCMU_CSIS_BUS (CMU_TOP) instead of OSCCLK; BUSY is read-only */
++u32 gs101_csis_cmu_user_mux(u32 old)
++{
++	return (old & ~CMU_CSIS_BUS_USER_BUSY) | CMU_CSIS_BUS_USER_MUX_SEL;
++}
++
++/* Back to OSCCLK before power-off (review K.3 I2) */
++u32 gs101_csis_cmu_user_mux_osc(u32 old)
++{
++	return old & ~(CMU_CSIS_BUS_USER_MUX_SEL | CMU_CSIS_BUS_USER_BUSY);
++}
++
++/* APB clock BUSP = BUSD / 2 as on Android (cal-if blk_csis), set before the mux */
++u32 gs101_csis_cmu_busp_div(u32 old)
++{
++	return (old & ~(CMU_CSIS_DIV_BUSP_RATIO | CMU_CSIS_DIV_BUSP_BUSY)) |
++	       FIELD_PREP(CMU_CSIS_DIV_BUSP_RATIO, 1);
++}
++
++/* Bus-Code des Sensors <-> gepacktes RAW10 (MIPI-Packung, WDMA fmt 7) */
++static const struct {
++	u32 code;
++	u32 pixfmt;
++} gs101_csis_fmts[] = {
++	{ MEDIA_BUS_FMT_SRGGB10_1X10, V4L2_PIX_FMT_SRGGB10P },
++	{ MEDIA_BUS_FMT_SGRBG10_1X10, V4L2_PIX_FMT_SGRBG10P },
++	{ MEDIA_BUS_FMT_SGBRG10_1X10, V4L2_PIX_FMT_SGBRG10P },
++	{ MEDIA_BUS_FMT_SBGGR10_1X10, V4L2_PIX_FMT_SBGGR10P },
++};
++
++/* 0 for a supported code (pixfmt may be NULL), else -EINVAL */
++int gs101_csis_fmt_info(u32 mbus_code, u32 *pixfmt)
++{
++	unsigned int i;
++
++	for (i = 0; i < ARRAY_SIZE(gs101_csis_fmts); i++) {
++		if (gs101_csis_fmts[i].code != mbus_code)
++			continue;
++		if (pixfmt)
++			*pixfmt = gs101_csis_fmts[i].pixfmt;
++		return 0;
++	}
++	return -EINVAL;
++}
++
++/* Pixel format for the bus code, 0 if not supported */
++u32 gs101_csis_fmt_code(u32 pixfmt)
++{
++	unsigned int i;
++
++	for (i = 0; i < ARRAY_SIZE(gs101_csis_fmts); i++)
++		if (gs101_csis_fmts[i].pixfmt == pixfmt)
++			return gs101_csis_fmts[i].code;
++	return 0;
++}
++
++/* Bus code number index, 0 after the last */
++u32 gs101_csis_fmt_enum(unsigned int index)
++{
++	return index < ARRAY_SIZE(gs101_csis_fmts) ? gs101_csis_fmts[index].code : 0;
++}
++
++/*
++ * Adjust the format to what is supported: RAW10 Bayer (else RGGB), width
++ * a multiple of 4 (EBUF counts width/4), both dimensions 64...8192.
++ */
++void gs101_csis_fmt_adjust(u32 *code, u32 *width, u32 *height)
++{
++	if (gs101_csis_fmt_info(*code, NULL))
++		*code = MEDIA_BUS_FMT_SRGGB10_1X10;
++	*width = ALIGN_DOWN(clamp(*width, GS101_CSIS_MIN_SIZE, GS101_CSIS_MAX_SIZE), 4);
++	*height = clamp(*height, GS101_CSIS_MIN_SIZE, GS101_CSIS_MAX_SIZE);
++}
++
++/*
++ * Frame start: the previous frame is complete in r->active unless the
++ * DMA keeps writing there (no free buffer at the last FS). A free
++ * buffer is loaded for the frame after next. After arming, the first
++ * buffer stays one frame longer: when the WDMA takes over the start
++ * address is unknown (costs one frame).
++ */
++struct gs101_csis_ring_step gs101_csis_ring_fs(struct gs101_csis_ring *r, void *free)
++{
++	struct gs101_csis_ring_step s = {};
++
++	if (r->active && r->active != r->next)
++		s.done = r->active;
++	else if (r->active)
++		s.dropped = true;
++	r->active = r->next;
++	if (!r->first && free) {
++		r->next = free;
++		s.take = true;
++	}
++	r->first = false;
++	return s;
++}
++
++/* Minimum size of every video buffer: frame plus guard zone */
++u32 gs101_csis_buf_size(const struct v4l2_pix_format *pix)
++{
++	return pix->sizeimage + GS101_CSIS_GUARD_LINES * pix->bytesperline;
++}
++
++/*
++ * PD lines (K.6e) after the frame in the same buffer: densely packed RAW10
++ * as in the HAL (ch1_stride 5080 at 4064 pixels), start aligned to 256 bytes.
++ */
++u32 gs101_csis_pd_stride(u32 pd_width)
++{
++	return pd_width * 10 / 8;
++}
++
++u32 gs101_csis_pd_offset(const struct v4l2_pix_format *pix)
++{
++	return ALIGN(pix->bytesperline * pix->height, 256);
++}
++
++/* sizeimage with PD area; without PD (pd_width 0) only the frame */
++u32 gs101_csis_pd_sizeimage(const struct v4l2_pix_format *pix, u32 pd_width, u32 pd_height)
++{
++	if (!pd_width || !pd_height)
++		return pix->bytesperline * pix->height;
++	return gs101_csis_pd_offset(pix) + gs101_csis_pd_stride(pd_width) * pd_height;
++}
++
++/*
++ * Does the bus format the DMA is programmed with match the video format
++ * the buffers are sized for? 0 or -EPIPE.
++ */
++int gs101_csis_video_fmt_check(const struct v4l2_mbus_framefmt *mf,
++			       const struct v4l2_pix_format *pix)
++{
++	u32 pixfmt;
++
++	/* The DMA writes at the pitch of the video format, see gs101_csis_video_stride() */
++	if (gs101_csis_fmt_info(mf->code, &pixfmt) || pixfmt != pix->pixelformat ||
++	    mf->width != pix->width || mf->height != pix->height ||
++	    pix->bytesperline != gs101_csis_video_stride(mf->width, pix->bytesperline) ||
++	    (u64)pix->bytesperline * mf->height > pix->sizeimage)
++		return -EPIPE;
++	return 0;
++}
++
++/* Same frame dimensions and same bus code (sensor vs. stored format) */
++bool gs101_csis_mbus_same(const struct v4l2_mbus_framefmt *a,
++			  const struct v4l2_mbus_framefmt *b)
++{
++	return a->width == b->width && a->height == b->height && a->code == b->code;
++}
++
++struct gs101_csis_wr_list {
++	struct gs101_csis_wr *out;
++	int max, n;
++};
++
++static void wr(struct gs101_csis_wr_list *l, u8 region, u16 off, u32 mask, u32 val)
++{
++	if (l->n < l->max)
++		l->out[l->n] = (struct gs101_csis_wr){ region, off, mask, val };
++	l->n++;
++}
++
++/*
++ * DC-PHY in D-PHY mode, clock lane at the window start, data lanes at
++ * +0x100 * i (Google's 0504_0000, extended by the values of the camera HAL,
++ * csi_context.cc FUN_01035a10, REA K.3). For 4 lanes on links 2/4/6 the
++ * window is the pair starting at the even half. Returns: number of steps or
++ * -ENOSPC if max is too small.
++ */
++int gs101_csis_dcphy_seq(struct gs101_csis_wr *out, int max, unsigned int lanes,
++			 u32 mbps, u32 settle)
++{
++	struct gs101_csis_wr_list l = { .out = out, .max = max };
++	u32 skew_delay_sel, settle_clk_sel = mbps >= 1500 ? 0 : 1;
++	unsigned int i;
++
++	if (mbps >= 4000 && mbps <= 6500)
++		skew_delay_sel = 0;
++	else if (mbps >= 3000 && mbps < 4000)
++		skew_delay_sel = 1;
++	else if (mbps >= 2000 && mbps < 3000)
++		skew_delay_sel = 2;
++	else if (mbps >= 1500 && mbps < 2000)
++		skew_delay_sel = 3;
++	else
++		skew_delay_sel = 0;
++
++	/* Turn off the PHY for the analog reset */
++	wr(&l, GS101_CSIS_RG_PHY, 0x0000, 0, 0);			/* SC_GNR_CON0 */
++	for (i = 1; i <= lanes; i++)
++		wr(&l, GS101_CSIS_RG_PHY, i * 0x100, 0, 0);		/* SD_GNR_CON0 */
++	wr(&l, GS101_CSIS_RG_PAUSE, 0, 0, 0);
++
++	wr(&l, GS101_CSIS_RG_BIAS, 0x0000, 0, 0x10);			/* M_BIAS_CON0 */
++	wr(&l, GS101_CSIS_RG_BIAS, 0x0004, 0, 0x110);			/* M_BIAS_CON1 */
++	wr(&l, GS101_CSIS_RG_BIAS, 0x0008, 0, 0x3223);			/* M_BIAS_CON2 */
++	wr(&l, GS101_CSIS_RG_BIAS, 0x000c, 0, 0);			/* M_BIAS_CON3 */
++	wr(&l, GS101_CSIS_RG_BIAS, 0x0010, 0, 0x200);			/* M_BIAS_CON4 */
++
++	/* Takt-Lane */
++	wr(&l, GS101_CSIS_RG_PHY, 0x0004, 0, 0x1450);			/* SC_GNR_CON1 */
++	wr(&l, GS101_CSIS_RG_PHY, 0x0008, 0, 0x9);			/* SC_ANA_CON0 */
++	wr(&l, GS101_CSIS_RG_PHY, 0x000c, 0, 0xea40);			/* SC_ANA_CON1 */
++	wr(&l, GS101_CSIS_RG_PHY, 0x0010, 0, 0x2);			/* SC_ANA_CON2 */
++	wr(&l, GS101_CSIS_RG_PHY, 0x0014, 0, 0x8600);			/* SC_ANA_CON3 */
++	wr(&l, GS101_CSIS_RG_PHY, 0x0018, 0, 0x4000);			/* SC_ANA_CON4 */
++	wr(&l, GS101_CSIS_RG_PHY, 0x001c, 0, 0);			/* SC_ANA_CON5 */
++	wr(&l, GS101_CSIS_RG_PHY, 0x0030, 0, 0x301);			/* SC_TIME_CON0 */
++	wr(&l, GS101_CSIS_RG_PHY, 0x0040, 0, 0x1);			/* SC_DATA_CON0 */
++	wr(&l, GS101_CSIS_RG_PHY, 0x0000, 0, 0x1);			/* SC_GNR_CON0: an */
++
++	/* Daten-Lanes */
++	for (i = 1; i <= lanes; i++) {
++		u16 b = i * 0x100;
++
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x00, 0, 0);		/* SD_GNR_CON0: aus */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x04, 0, 0x1450);		/* SD_GNR_CON1 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x08, 0, 0x9);		/* SD_ANA_CON0 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x0c, 0, 0xea40);		/* SD_ANA_CON1 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x10, 0, 0x2);		/* SD_ANA_CON2 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x10, 0x300, skew_delay_sel << 8);
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x14, 0, 0x8600);		/* SD_ANA_CON3 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x18, 0, 0x4000);		/* SD_ANA_CON4 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x1c, 0, 0);		/* SD_ANA_CON5 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x20, 0, 0);		/* SD_ANA_CON6 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x24, 0, 0x40);		/* SD_ANA_CON7 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x30, 0xff, settle);	/* SD_TIME_CON0 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x30, 0x100, settle_clk_sel << 8);
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x34, 0, 0x3);		/* SD_TIME_CON1 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x40, 0x1, 0x1);		/* SD_DESKEW_CON0 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x50, 0, 0x81a);		/* SD_DESKEW_CON4 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x00, 0, 0x1);		/* SD_GNR_CON0: an */
++	}
++	wr(&l, GS101_CSIS_RG_PAUSE, 0, 0, 0);
++
++	return l.n <= max ? l.n : -ENOSPC;
++}
++
++/* C-PHY settle as in the camera HAL: 7 from 1000 Msps, else 9 */
++u32 gs101_csis_cphy_settle(u32 msps, u32 settle_override)
++{
++	if (settle_override)
++		return settle_override;
++	return ((msps + 9) & ~9u) > 999 ? 7 : 9;
++}
++
++/*
++ * DC-PHY in C-PHY mode (camera HAL csi_context.cc FUN_01035a10, branch
++ * use_cphy, REA K.6b): bias with I_MUX 530 mV, per trio t the window
++ * +0x100 * t (like the data lanes in D-PHY), no clock lane, no
++ * deskew. The HAL turns nothing off beforehand and enables the trio first.
++ */
++int gs101_csis_cphy_seq(struct gs101_csis_wr *out, int max, unsigned int trios,
++			u32 msps, u32 settle)
++{
++	struct gs101_csis_wr_list l = { .out = out, .max = max };
++	unsigned int i;
++
++	wr(&l, GS101_CSIS_RG_BIAS, 0x0000, 0, 0x10);			/* M_BIAS_CON0 */
++	wr(&l, GS101_CSIS_RG_BIAS, 0x0004, 0, 0x110);			/* M_BIAS_CON1 */
++	wr(&l, GS101_CSIS_RG_BIAS, 0x0008, 0, 0x3223);			/* M_BIAS_CON2 */
++	wr(&l, GS101_CSIS_RG_BIAS, 0x000c, 0, 0);			/* M_BIAS_CON3 */
++	wr(&l, GS101_CSIS_RG_BIAS, 0x0010, 0, 0x40);			/* M_BIAS_CON4 */
++
++	for (i = 1; i <= trios; i++) {
++		u16 b = i * 0x100;
++
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x00, 0, 0x1);		/* SD_GNR_CON0: an */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x04, 0, 0x1450);		/* SD_GNR_CON1 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x08, 0, 0x9);		/* SD_ANA_CON0 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x0c, 0, 0x82b8);		/* SD_ANA_CON1 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x10, 0, 0x1);		/* SD_ANA_CON2 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x14, 0, 0x8600);		/* SD_ANA_CON3 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x18, 0, 0x4000);		/* SD_ANA_CON4 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x1c, 0, 0x200);		/* SD_ANA_CON5 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x20, 0, 0x638);		/* SD_ANA_CON6 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x24, 0, 0x40);		/* SD_ANA_CON7 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x30, 0xff, settle);	/* SD_TIME_CON0 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x30, 0x100, (msps <= 499) << 8);
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x34, 0, 0x32);		/* SD_TIME_CON1 */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x64, 0, 0x1503);		/* nur C-PHY */
++		wr(&l, GS101_CSIS_RG_PHY, b + 0x68, 0, 0x32);		/* nur C-PHY */
++	}
++
++	return l.n <= max ? l.n : -ENOSPC;
++}
++
++/*
++ * Data path link -> EBUF channel -> CSIS WDMA in SYSREG_CSIS (REA K.3,
++ * csi_context.cc: start writes 0x430 + 4 * EBUF channel = link, the
++ * context setup 0x414 + 4 * WDMA = EBUF channel). Returns: number of
++ * steps, -EINVAL for an invalid number, -ENOSPC if max is too small.
++ */
++int gs101_csis_route(struct gs101_csis_wr *out, int max, unsigned int link,
++		     unsigned int ebuf_ch, unsigned int wdma)
++{
++	struct gs101_csis_wr_list l = { .out = out, .max = max };
++
++	if (link >= GS101_CSIS_LINKS || ebuf_ch >= GS101_CSIS_EBUFS ||
++	    wdma >= GS101_CSIS_WDMAS)
++		return -EINVAL;
++	wr(&l, GS101_CSIS_RG_SYSREG, SYSREG_CSIS_EBUF_IN(ebuf_ch), 0, link);
++	wr(&l, GS101_CSIS_RG_SYSREG, SYSREG_CSIS_WDMA_IN(wdma), 0, ebuf_ch);
++
++	return l.n <= max ? l.n : -ENOSPC;
++}
+--- /dev/null
++++ b/gs101_csis_hw.h
+@@ -0,0 +1,117 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Pure register logic of the gs101 CSIS (camera K.2): values for CSIS registers
++ * and the DC-PHY sequence as data. No MMIO, runs in KUnit.
++ *
++ * Local for the Pixel 6, not for upstream.
++ */
++#ifndef __GS101_CSIS_HW_H__
++#define __GS101_CSIS_HW_H__
++
++#include <linux/media-bus-format.h>
++#include <linux/types.h>
++#include <linux/v4l2-mediabus.h>
++#include <linux/videodev2.h>
++
++#include "gs101_csis_regs.h"
++
++enum gs101_csis_wr_region {
++	GS101_CSIS_RG_PHY = 0,		/* PHY-Fenster des Links (S0 0x1300, S1 0x1B00, …) */
++	GS101_CSIS_RG_BIAS = 1,		/* Bias, CSIS-PHY-Block + 0x1000 */
++	GS101_CSIS_RG_SYSREG = 2,	/* SYSREG_CSIS */
++	GS101_CSIS_RG_PAUSE = 0xff,	/* usleep_range(200, 201) */
++};
++
++/* One step: mask == 0 writes the whole register, else RMW with mask. */
++struct gs101_csis_wr {
++	u8 region;
++	u16 off;
++	u32 mask;
++	u32 val;
++};
++
++#define GS101_CSIS_DCPHY_MAX_WR	96
++
++u32 gs101_csis_settle(u32 mbps, u32 settle_override);
++
++/*
++ * CSIS bus clock (CMU_TOP CLKCMU_CSIS_BUS): levels of the DVFS domain CAM from
++ * the bootloader's ECT (tools/ect/ect_dvfs.py), mux input and divider - 1.
++ */
++enum gs101_csis_bus_parent {
++	GS101_CSIS_BUS_SHARED3 = 1,		/* fout_shared3_pll 663,552 MHz */
++	GS101_CSIS_BUS_SHARED0_DIV4 = 3,	/* 532,992 MHz */
++	GS101_CSIS_BUS_SHARED1_DIV4 = 4,	/* 464,896 MHz */
++	GS101_CSIS_BUS_SHARED2_DIV2 = 5,	/* 399,36 MHz */
++};
++
++struct gs101_csis_bus_level {
++	u32 khz;		/* Nennwert der Stufe */
++	u8 parent;		/* enum gs101_csis_bus_parent */
++	u8 div;			/* Teiler - 1 */
++};
++
++/* Idle level of the DVFS domain CAM (Android devfreq CAM: minimum) */
++#define GS101_CSIS_BUS_IDLE_KHZ	67000
++
++const struct gs101_csis_bus_level *gs101_csis_bus_level(u64 need_hz);
++u64 gs101_csis_bus_need(u64 pixel_rate, u64 link_freq, unsigned int lanes, bool cphy, u32 bpp);
++u32 gs101_csis_cmn_ctrl(u32 old, unsigned int lanes, bool cphy, bool enable);
++u32 gs101_csis_isp_config(u32 old, u32 vc, u32 dataformat);
++u32 gs101_csis_isp_resol(u32 width, u32 height);
++u32 gs101_csis_ebuf_size(u32 width, u32 height);
++u32 gs101_csis_dma_stride(u32 width);
++u32 gs101_csis_video_stride(u32 width, u32 wanted);
++u32 gs101_csis_dma_ctrl(bool enable);
++u32 gs101_csis_phy_cmn_ctrl(unsigned int lanes, bool on);
++u32 gs101_csis_cmu_user_mux(u32 old);
++u32 gs101_csis_cmu_user_mux_osc(u32 old);
++u32 gs101_csis_cmu_busp_div(u32 old);
++int gs101_csis_fmt_info(u32 mbus_code, u32 *pixfmt);
++u32 gs101_csis_fmt_code(u32 pixfmt);
++u32 gs101_csis_fmt_enum(unsigned int index);
++void gs101_csis_fmt_adjust(u32 *code, u32 *width, u32 *height);
++
++/*
++ * Buffer ring of the video node: the WDMA takes over the loaded address at
++ * frame end, so we advance at frame start (far away from it).
++ */
++struct gs101_csis_ring {
++	void *active;		/* schreibt die DMA in diesem Bild */
++	void *next;		/* loaded, from the next frame on */
++	bool first;		/* first FS after arming */
++};
++
++struct gs101_csis_ring_step {
++	void *done;		/* complete, hand to vb2 */
++	bool take;		/* free buffer taken: load address */
++	bool dropped;		/* frame overwritten (no free buffer) */
++};
++
++struct gs101_csis_ring_step gs101_csis_ring_fs(struct gs101_csis_ring *r, void *free);
++
++/*
++ * The WDMA has no line limit (SysMMU in bypass): buffers carry a guard
++ * zone after the frame, the DMA dimensions must match the video format.
++ */
++#define GS101_CSIS_GUARD_LINES	64
++u32 gs101_csis_buf_size(const struct v4l2_pix_format *pix);
++u32 gs101_csis_pd_stride(u32 pd_width);
++u32 gs101_csis_pd_offset(const struct v4l2_pix_format *pix);
++u32 gs101_csis_pd_sizeimage(const struct v4l2_pix_format *pix, u32 pd_width, u32 pd_height);
++int gs101_csis_video_fmt_check(const struct v4l2_mbus_framefmt *mf,
++			       const struct v4l2_pix_format *pix);
++bool gs101_csis_mbus_same(const struct v4l2_mbus_framefmt *a,
++			  const struct v4l2_mbus_framefmt *b);
++
++#define GS101_CSIS_MIN_SIZE	64
++#define GS101_CSIS_MAX_SIZE	8192
++int gs101_csis_dcphy_seq(struct gs101_csis_wr *out, int max, unsigned int lanes,
++			 u32 mbps, u32 settle);
++u32 gs101_csis_cphy_settle(u32 msps, u32 settle_override);
++int gs101_csis_cphy_seq(struct gs101_csis_wr *out, int max, unsigned int trios,
++			u32 msps, u32 settle);
++int gs101_csis_route(struct gs101_csis_wr *out, int max, unsigned int link,
++		     unsigned int ebuf_ch, unsigned int wdma);
++
++#endif /* __GS101_CSIS_HW_H__ */
+--- /dev/null
++++ b/gs101_csis_regs.h
+@@ -0,0 +1,168 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Registers of the CSIS receiver and the DC-PHY in the gs101 (camera K.2).
++ * Offsets from Google's camera HAL (register tables in liblyric_hwl.so,
++ * docs/kamera/2026-10-20-k2-hal-csis-register.txt), bit fields from
++ * Samsung's CSIS v5.2 (fimc-is-hw-csi-v5_2.h, GPL).
++ *
++ * Local for the Pixel 6, not for upstream.
++ */
++#ifndef __GS101_CSIS_REGS_H__
++#define __GS101_CSIS_REGS_H__
++
++#include <linux/bits.h>
++
++#define GS101_CSIS_LINKS		8
++
++/* CSIS-Link (je 0x1000 ab 0x1A440000 + n * 0x10000) */
++#define CSIS_VERSION			0x0000
++#define CSIS_CMN_CTRL			0x0004
++#define  CSIS_CMN_CTRL_CSI_EN		BIT(0)
++#define  CSIS_CMN_CTRL_SW_RESET		BIT(1)
++#define  CSIS_CMN_CTRL_UPD_SDW_CTRL	BIT(2)
++#define  CSIS_CMN_CTRL_LANE_NUMBER	GENMASK(9, 8)	/* Lanes - 1 */
++#define  CSIS_CMN_CTRL_INTERLEAVE	GENMASK(11, 10)	/* HAL: 3 (VC und DT) */
++#define  CSIS_CMN_CTRL_DESKEW_LEVEL	GENMASK(15, 13)	/* HAL: 2 */
++#define  CSIS_CMN_CTRL_UPDATE_SHADOW	GENMASK(19, 16)
++#define  CSIS_CMN_CTRL_QCHANNEL_EN	BIT(20)		/* HAL after reset */
++#define  CSIS_CMN_CTRL_PHY_SEL		BIT(21)		/* 0 = D-PHY */
++#define CSIS_UPD_SDW			0x000c		/* gs101, nicht in v5.2 */
++/*
++ * Interrupts (gs101, CSIS v5.4): Bitlage aus Androids DT (csi-event-info,
++ * vendor_boot) und Googles dt-bindings/lwis/platform/gs101/csi.h – weicht
++ * von v5.2 ab. Quelle W1C, Maske 1 = Interrupt an.
++ */
++#define CSIS_INT_MSK0			0x0010
++#define CSIS_INT_SRC0			0x0014		/* Fehler: Bits siehe gs101_csis_int0_name */
++#define  CSIS_INT0_ERRORS		(GENMASK(6, 0) | GENMASK(23, 12))
++#define  CSIS_INT0_WRONG_CONFIG		BIT(3)
++/*
++ * Error interrupt mask: without WRONG_CONFIG. Packets without a matching channel
++ * (embedded data DT 0x12, GN1 PD on VC 1) raise it on every line; the bit
++ * latches anyway and is counted along at the next interrupt (K.6c).
++ */
++#define  CSIS_INT0_IRQ_ERRORS		(CSIS_INT0_ERRORS & ~CSIS_INT0_WRONG_CONFIG)
++/*
++ * VC of unused channels: no sensor sends VC 31. With VC = channel number
++ * (HAL) channel 1 accepts the GN1's PD lines (VC 1); without a PDP behind it
++ * the CSIS then delivers only 8 bits per pixel to EBUF/WDMA (K.6c).
++ */
++#define CSIS_VC_UNUSED			31
++#define CSIS_INT_MSK1			0x0018
++#define CSIS_INT_SRC1			0x001c
++#define  CSIS_INT1_LINE_END		BIT(0)
++#define  CSIS_INT1_FRAME_END		BIT(1)
++#define  CSIS_INT1_FRAME_START		BIT(2)
++#define  CSIS_INT1_ERRORS		GENMASK(6, 3)	/* LOST_FE/FS, H/VRESOL_MISMATCH */
++#define CSIS_FS_INT_MSK			0x0020		/* Bit n = Frame-Start Kanal n */
++#define CSIS_FS_INT_SRC			0x0024
++#define CSIS_FE_INT_MSK			0x0028		/* Bit n = Frame-Ende Kanal n */
++#define CSIS_FE_INT_SRC			0x002c
++#define CSIS_ISP_CONFIG_CH(n)		(0x0040 + (n) * 0x10)
++/* v5.4 laut HAL-Settern: VC in [20:16] (Resetwerte CH1..3 = VC 1..3) */
++#define  CSIS_ISP_CONFIG_DATAFORMAT	GENMASK(7, 2)
++#define  CSIS_ISP_CONFIG_DECOMP_EN	BIT(8)
++#define  CSIS_ISP_CONFIG_DECOMP_PREDICT	BIT(9)
++#define  CSIS_ISP_CONFIG_RGB_SWAP	BIT(10)
++#define  CSIS_ISP_CONFIG_PIXEL_MODE	GENMASK(13, 12)
++#define  CSIS_ISP_CONFIG_BIT15_14	GENMASK(15, 14)	/* HAL: 0, Bedeutung unbekannt */
++#define  CSIS_ISP_CONFIG_VC		GENMASK(20, 16)
++#define CSIS_ISP_RESOL_CH(n)		(0x0044 + (n) * 0x10)
++#define  CSIS_ISP_RESOL_HRESOL		GENMASK(15, 0)
++#define  CSIS_ISP_RESOL_VRESOL		GENMASK(31, 16)
++#define CSIS_FRM_CNT_CH0		0x0500		/* gs101 (v5.2: 0x0100) */
++#define CSIS_PHY_STATUS			0x0700		/* v5.2 */
++#define  CSIS_PHY_STATUS_STOP_CLK	BIT(0)
++#define  CSIS_PHY_STATUS_ULPS_CLK	BIT(1)
++#define  CSIS_PHY_STATUS_STOP_DAT	GENMASK(7, 4)
++#define  CSIS_PHY_STATUS_ULPS_DAT	GENMASK(11, 8)
++#define CSIS_PHY_CMN_CTRL		0x0704
++#define  CSIS_PHY_CMN_ENABLE_CLK	BIT(0)
++#define  CSIS_PHY_CMN_ENABLE_DAT	GENMASK(4, 1)
++
++#define CSIS_LRTE_CONFIG		0x0600		/* HAL: 0x7FFF7FFF (EPD aus) */
++#define CSIS_DBG_OPTION_SUITE		0x0690		/* HAL: Bit 23 setzen */
++#define  CSIS_DBG_OPTION_BIT23		BIT(23)
++
++#define CSIS_DATAFORMAT_RAW10		0x2b
++#define CSIS_DATAFORMAT_UNUSED		0x3f
++#define CSIS_PIXEL_MODE_DUAL		1
++#define CSIS_PIXEL_MODE_QUAD		2
++
++/* CSIS-EBUF (0x1A4C0000), Kamera i ab i * 0x20 (REA K.3) */
++#define EBUF_CTRL			0x0000
++#define  EBUF_CTRL_QACTIVE		BIT(1)		/* HAL "EBUF Qactive" */
++#define EBUF_NUM_OF_CAMERAS		0x0004
++#define EBUF_CTRL_EN(i)			(0x0014 + (i) * 0x20)
++#define EBUF_OUT_SYNC_CTRL(i)		(0x0018 + (i) * 0x20)
++#define EBUF_BUF_LEVEL_THRESHOLD(i)	(0x001c + (i) * 0x20)
++#define EBUF_GEN_FAKE_SIGNAL(i)		(0x0020 + (i) * 0x20)
++#define EBUF_CHID0_SIZE(i)		(0x0024 + (i) * 0x20)
++#define EBUF_CHID1_SIZE(i)		(0x0028 + (i) * 0x20)
++#define EBUF_INT_SRC			0x00d0		/* Bit i FULL, Bit 4+i FAKE_FRAME_DONE */
++#define EBUF_INT_MSK			0x00d4
++
++/* CSIS-DMA (0x1A4D0000): gemeinsamer Teil (REA K.3) */
++#define DMA_CMN_CTRL			0x0008		/* Bit 0 SW-Reset, Bit 1 IP_PROCESSING */
++#define DMA_CMN_CLK_CTRL		0x0014
++#define DMA_CMN_CFG_CSIS1		0x0048		/* HAL: 0x100 */
++#define DMA_CMN_QURGENT_EN		0x00a0		/* HAL: 3 */
++
++/*
++ * CSIS-DMA-Instanzen: ZSL 0..2 = 0x1000..0x3000, STRP 0..2 = 0x4000..0x6000,
++ * CSIS-WDMA 0..3 = 0x7000..0xA000 (HAL-Offsettabelle + DT-IRQ-Namen).
++ */
++#define GS101_CSIS_WDMAS		4
++#define GS101_CSIS_EBUFS		4
++#define DMA_CSIS_WDMA(n)		(0x7000 + (n) * 0x1000)
++#define DMA_CH_CTRL			0x0000
++#define  DMA_CH_CTRL_ENABLE		BIT(0)
++#define  DMA_CH_CTRL_UPDT_PTR_EN	BIT(1)
++#define  DMA_CH_CTRL_UPDT_FRAMEPTR	GENMASK(6, 2)
++#define  DMA_CH_CTRL_UPDT_SKIPPTR	GENMASK(11, 7)	/* HAL with one buffer: 0x1f */
++#define DMA_CH_FMT			0x0004		/* [4:0] Datentyp, RAW10 = 7 */
++#define  DMA_FMT_RAW10			7
++#define DMA_CH_SKIP			0x0008
++#define  DMA_CH_SKIP_EN			BIT(31)
++#define DMA_CH_SKIP_SEQ			0x000c		/* buffer mask, 16-bit halves swapped */
++#define  DMA_CH_SKIP_SEQ_ONE		0x00010000	/* HAL with one buffer */
++#define DMA_CH_ADDR(n)			(0x0010 + (n) * 4)	/* ADDR1..32 */
++#define DMA_CH_ADDRS			32
++#define DMA_CH_RESOL			0x00a4		/* [14:0] width in pixels (device test r133) */
++#define DMA_CH_STRIDE			0x00a8
++#define DMA_CH_FCNTSEQ			0x00b0		/* bit n = buffer n valid */
++/* Logical DMA channel 1 (PD of the GN1, HAL FUN_0104e2f0): registers of channel 0 + 0x100 */
++#define DMA_CH1				0x0100
++#define DMA_DATA_CTRL			0x0400
++#define DMA_SBWC_CTRL			0x0440
++#define DMA_BW_LIMIT(n)			(0x0560 + (n) * 4)	/* HAL ConfigureDmaBwLimiter, 0 = aus */
++#define DMA_INT_MSK			0x0404		/* Android-DT csi-event-info */
++#define DMA_INT_SRC			0x0408
++#define DMA_FRO_INT_FRAME_NUM		0x0420
++#define  DMA_INT_FRAME_START0		BIT(4)
++#define  DMA_INT_FRAME_END0		BIT(8)
++#define  DMA_INT_FRAME_END1		BIT(9)
++
++/*
++ * CMU_CSIS (0x1A400000, in pd_csis): user mux of the bus clock. After the
++ * domain powers on it is at OSCCLK (24.576 MHz); Android switches to
++ * CLKCMU_CSIS_BUS from CMU_TOP (cal-if gs101 cmucal-sfr.c).
++ */
++#define CMU_CSIS_BUS_USER		0x0600		/* PLL_CON0_MUX_CLKCMU_CSIS_BUS_USER */
++#define  CMU_CSIS_BUS_USER_MUX_SEL	BIT(4)
++#define  CMU_CSIS_BUS_USER_BUSY		BIT(16)
++#define CMU_CSIS_DIV_BUSP		0x1800		/* CLK_CON_DIV_DIV_CLK_CSIS_BUSP */
++#define  CMU_CSIS_DIV_BUSP_RATIO	GENMASK(2, 0)	/* Android: 1 (/2) */
++#define  CMU_CSIS_DIV_BUSP_BUSY		BIT(16)
++
++/* SYSREG_CSIS (0x1A420000) */
++#define SYSREG_CSIS_PHY_RESET		0x0500		/* bit n = link n, polarity see ledger */
++#define SYSREG_CSIS_SC_CON(n)		(0x0408 + (n) * 4)	/* HAL "CSIS_SC_CON0..2", value 7 */
++#define SYSREG_CSIS_WDMA_IN(n)		(0x0414 + (n) * 4)	/* CSIS-WDMA n <- EBUF-Kanal */
++#define SYSREG_CSIS_EBUF_IN(n)		(0x0430 + (n) * 4)	/* EBUF-Kanal n <- Link */
++
++/* PMU: Isolation der CSIS-DC-PHYs, Bit 0 = Bypass (Isolation aufgehoben) */
++#define GS101_PMU_PHY_CTRL_MIPI_CSIS	0x3ebc
++#define GS101_PMU_MIPI_PHY_ISO_BYPASS	BIT(0)
++
++#endif /* __GS101_CSIS_REGS_H__ */
+--- /dev/null
++++ b/gs101_csis_stream.c
+@@ -0,0 +1,891 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Streaming over a CSIS link (camera K.2 task 3): domain on, take the
++ * DC-PHY out of isolation and configure it, set up the CSIS link,
++ * count interrupts, start the sensor. Stop in reverse order.
++ *
++ * Local for the Pixel 6, not for upstream.
++ */
++
++#include <linux/bitfield.h>
++#include <linux/bitops.h>
++#include <linux/clk.h>
++#include <linux/delay.h>
++#include <linux/interrupt.h>
++#include <linux/io.h>
++#include <linux/iopoll.h>
++#include <linux/jiffies.h>
++#include <linux/ktime.h>
++#include <linux/math64.h>
++#include <linux/module.h>
++#include <linux/regmap.h>
++#include <linux/seq_file.h>
++#include <media/mipi-csi2.h>
++#include <media/v4l2-common.h>
++#include <media/v4l2-ctrls.h>
++
++#include "gs101_csis.h"
++#include "gs101_csis_hw.h"
++
++static unsigned int settle;
++module_param(settle, uint, 0644);
++MODULE_PARM_DESC(settle, "Settle der DC-PHY (0 = aus der Tabelle)");
++
++static unsigned int lanes;
++module_param(lanes, uint, 0644);
++MODULE_PARM_DESC(lanes, "MIPI-Lanes (0 = aus dem DT, sonst 4)");
++
++/* Experiment switches for debugging (K.2), default = normal operation */
++static unsigned int pixel_mode = CSIS_PIXEL_MODE_QUAD;
++module_param(pixel_mode, uint, 0644);
++MODULE_PARM_DESC(pixel_mode, "ISP_CONFIG PIXEL_MODE (0 einfach, 1 dual, 2 quad)");
++static unsigned int dbg_ebuf_h;
++module_param(dbg_ebuf_h, uint, 0644);
++MODULE_PARM_DESC(dbg_ebuf_h, "Diagnose: EBUF-Höhe statt Bildhöhe (0 = Bildhöhe)");
++
++static unsigned int ebuf;
++module_param(ebuf, uint, 0644);
++MODULE_PARM_DESC(ebuf, "EBUF-Kamera-Index 0..3");
++static unsigned int hresol, vresol;
++module_param(hresol, uint, 0644);
++MODULE_PARM_DESC(hresol, "ISP_RESOL Breite (0 = Sensorformat)");
++module_param(vresol, uint, 0644);
++MODULE_PARM_DESC(vresol, "ISP_RESOL Höhe (0 = Sensorformat)");
++
++#define GS101_CSIS_STORM_IRQS	10000	/* je Sekunde */
++
++/* Bitnamen nach Googles csi.h (gs101) */
++static const char * const gs101_csis_int0_name[32] = {
++	[0] = "ERR_ID", [1] = "ERR_CRC", [2] = "ERR_ECC", [3] = "ERR_WRONG_CONFIG",
++	[4] = "ERR_OVER", [5] = "ERR_CRC_PH", [6] = "MAL_CRC",
++	[12] = "RX_INVALID_CODE_HS_LANE0", [13] = "RX_INVALID_CODE_HS_LANE1",
++	[14] = "RX_INVALID_CODE_HS_LANE2", [15] = "RX_INVALID_CODE_HS_LANE3",
++	[16] = "ERR_SOT_HS_LANE0", [17] = "ERR_SOT_HS_LANE1",
++	[18] = "ERR_SOT_HS_LANE2", [19] = "ERR_SOT_HS_LANE3",
++	[20] = "ERR_SOT_SYNC_HS_LANE0", [21] = "ERR_SOT_SYNC_HS_LANE1",
++	[22] = "ERR_SOT_SYNC_HS_LANE2", [23] = "ERR_SOT_SYNC_HS_LANE3",
++};
++
++static const char * const gs101_csis_int1_name[32] = {
++	[0] = "LINE_END", [1] = "FRAME_END", [2] = "FRAME_START", [3] = "ERR_LOST_FE",
++	[4] = "ERR_LOST_FS", [5] = "HRESOL_MISMATCH", [6] = "VRESOL_MISMATCH",
++};
++
++/* PHY-Fenster je Link im CSIS-PHY-Block (HAL m1_dphy_sNc_gnr_con0) */
++static const u16 gs101_csis_phy_off[GS101_CSIS_LINKS] = {
++	0x1300, 0x1b00, 0x2300, 0x2800, 0x2b00, 0x3000, 0x3300, 0x3800,
++};
++#define GS101_CSIS_BIAS_OFF	0x1000
++
++static void gs101_csis_apply(struct gs101_csis *c, unsigned int link,
++			     const struct gs101_csis_wr *w, int n)
++{
++	void __iomem *phy = c->phy + gs101_csis_phy_off[link];
++	void __iomem *bias = c->phy + GS101_CSIS_BIAS_OFF;
++	void __iomem *reg;
++	int i;
++
++	for (i = 0; i < n; i++) {
++		if (w[i].region == GS101_CSIS_RG_PAUSE) {
++			usleep_range(200, 201);
++			continue;
++		}
++		reg = (w[i].region == GS101_CSIS_RG_BIAS ? bias : phy) + w[i].off;
++		if (w[i].mask)
++			writel((readl(reg) & ~w[i].mask) | (w[i].val & w[i].mask), reg);
++		else
++			writel(w[i].val, reg);
++	}
++}
++
++/* Reset bits of the used PHY halves: 4 lanes on 2/4/6 occupy the pair */
++static u32 gs101_csis_reset_bits(unsigned int link, unsigned int nlanes)
++{
++	u32 bits = BIT(link);
++
++	if (nlanes > 2 && link >= 2 && !(link & 1))
++		bits |= BIT(link + 1);
++	return bits;
++}
++
++static irqreturn_t gs101_csis_irq(int irq, void *data)
++{
++	struct gs101_csis *c = data;
++	void __iomem *base = c->link[c->stream_link];
++	u32 src0, src1, fs, fe;
++	unsigned long bits;
++	unsigned int b;
++	int warn = 0;
++
++	src0 = readl(base + CSIS_INT_SRC0);
++	src1 = readl(base + CSIS_INT_SRC1);
++	fs = readl(base + CSIS_FS_INT_SRC);
++	fe = readl(base + CSIS_FE_INT_SRC);
++	if (!src0 && !src1 && !fs && !fe)
++		return IRQ_NONE;
++	writel(src0, base + CSIS_INT_SRC0);		/* W1C */
++	writel(src1, base + CSIS_INT_SRC1);
++	writel(fs, base + CSIS_FS_INT_SRC);
++	writel(fe, base + CSIS_FE_INT_SRC);
++
++	/*
++	 * Frame error in continuous mode: the WDMA has no line limit, a lost
++	 * FS/FE could write beyond the buffer - stop immediately (review K.3
++	 * I1, experiment r135: no hardware limit). Evaluate before the frame
++	 * start: if both arrive in the same interrupt, the error belongs to
++	 * the previous frame, which must not count as completed (M1).
++	 */
++	if (src1 & CSIS_INT1_ERRORS)
++		gs101_csis_dma_fault(c);
++	if ((fs & BIT(0)) && READ_ONCE(c->dma_stream))	/* Zeitstempel = SOE */
++		gs101_csis_video_frame_start(c, ktime_get_ns());
++
++	spin_lock(&c->cnt_lock);
++	c->irqs++;
++	c->fs += fs & BIT(0);				/* Kanal 0 */
++	c->fe += fe & BIT(0);
++	bits = src0;
++	for_each_set_bit(b, &bits, 32)
++		c->src0_bits[b]++;
++	bits = src1;
++	for_each_set_bit(b, &bits, 32)
++		c->src1_bits[b]++;
++	if (time_after(jiffies, c->win_start + HZ)) {
++		c->win_start = jiffies;
++		c->win_irqs = 0;
++	}
++	if (++c->win_irqs > GS101_CSIS_STORM_IRQS && !c->storm) {
++		/*
++		 * Error flood: errors off, frame start/end stay. The FS/FE
++		 * registers only raise an interrupt with these INT1 bits
++		 * (device test r119).
++		 */
++		c->storm = true;
++		warn = 1;
++		writel(0, base + CSIS_INT_MSK0);
++		writel(CSIS_INT1_FRAME_START | CSIS_INT1_FRAME_END, base + CSIS_INT_MSK1);
++	} else if (c->win_irqs > 2 * GS101_CSIS_STORM_IRQS && !c->storm_all) {
++		/*
++		 * Second stage: still a flood despite reduced masks (e.g. a
++		 * stuck source) - mask everything and disable the line, otherwise
++		 * a hardirq livelock threatens. Released on stop (free_irq).
++		 */
++		c->storm_all = true;
++		warn = 2;
++		writel(0, base + CSIS_INT_MSK1);
++		writel(0, base + CSIS_FS_INT_MSK);
++		writel(0, base + CSIS_FE_INT_MSK);
++		disable_irq_nosync(irq);
++	}
++	spin_unlock(&c->cnt_lock);
++
++	/*
++	 * Without error IRQs there is no stop on frame errors any more, the WDMA
++	 * has no line limit: stop in video mode (review K.4 I2).
++	 */
++	if (warn)
++		gs101_csis_dma_fault(c);
++
++	if (warn == 1)
++		dev_warn(c->dev, "Interrupt-Sturm auf Link %u: Fehlermasken aus\n",
++			 c->stream_link);
++	else if (warn == 2)
++		dev_err(c->dev, "Interrupt-Sturm auf Link %u hält an: Interrupt gesperrt\n",
++			c->stream_link);
++	return IRQ_HANDLED;
++}
++
++void gs101_csis_reset_counters(struct gs101_csis *c)
++{
++	unsigned long flags;
++
++	spin_lock_irqsave(&c->cnt_lock, flags);
++	c->fs = c->fe = c->irqs = 0;
++	memset(c->src0_bits, 0, sizeof(c->src0_bits));
++	memset(c->src1_bits, 0, sizeof(c->src1_bits));
++	c->win_irqs = 0;
++	c->storm = false;
++	c->storm_all = false;
++	spin_unlock_irqrestore(&c->cnt_lock, flags);
++}
++
++void gs101_csis_show_counters(struct gs101_csis *c, struct seq_file *s)
++{
++	void __iomem *base;
++	unsigned long flags;
++	unsigned int b;
++
++	mutex_lock(&c->lock);
++	seq_printf(s, "Stream %s, Link %u, Lanes %u, %u Mbit/s je Lane, Settle %u, Bus %u kHz, Sensor %s\n",
++		   c->streaming ? "an" : "aus", c->stream_link, c->stream_lanes,
++		   c->stream_mbps, c->stream_settle, c->stream_bus_khz,
++		   c->sensor ? c->sensor->name : "-");
++	spin_lock_irqsave(&c->cnt_lock, flags);
++	seq_printf(s, "FS %llu FE %llu IRQs %llu%s\n", c->fs, c->fe, c->irqs,
++		   c->storm ? " (Sturm: Fehlermasken aus)" : "");
++	for (b = 0; b < 32; b++)
++		if (c->src0_bits[b])
++			seq_printf(s, "INT0 %-26s %llu\n", gs101_csis_int0_name[b] ?: "?", c->src0_bits[b]);
++	for (b = 0; b < 32; b++)
++		if (c->src1_bits[b])
++			seq_printf(s, "INT1 %-26s %llu\n", gs101_csis_int1_name[b] ?: "?", c->src1_bits[b]);
++	spin_unlock_irqrestore(&c->cnt_lock, flags);
++	if (gs101_csis_powered(c)) {
++		base = c->link[c->stream_link];
++		seq_printf(s, "FRM_CNT_CH0 %u PHY_STATUS 0x%08x CMN_CTRL 0x%08x PHY_CMN_CTRL 0x%08x\n",
++			   readl(base + CSIS_FRM_CNT_CH0), readl(base + CSIS_PHY_STATUS),
++			   readl(base + CSIS_CMN_CTRL), readl(base + CSIS_PHY_CMN_CTRL));
++		for (b = 0; b < 4; b++)
++			seq_printf(s, "CH%u ISP_CONFIG 0x%08x ISP_RESOL 0x%08x\n", b,
++				   readl(base + CSIS_ISP_CONFIG_CH(b)),
++				   readl(base + CSIS_ISP_RESOL_CH(b)));
++	} else {
++		seq_puts(s, "Domäne aus – keine Registerzugriffe\n");
++	}
++	mutex_unlock(&c->lock);
++}
++
++static int gs101_csis_sw_reset(void __iomem *base)
++{
++	int i;
++
++	writel(readl(base + CSIS_CMN_CTRL) | CSIS_CMN_CTRL_SW_RESET, base + CSIS_CMN_CTRL);
++	for (i = 0; i < 10; i++) {
++		udelay(10);
++		if (!(readl(base + CSIS_CMN_CTRL) & CSIS_CMN_CTRL_SW_RESET))
++			return 0;
++	}
++	return -ETIMEDOUT;
++}
++
++/*
++ * Power-up sequence as in Google's HAL (REA K.3, "CsiDriver-PowerUpLocked"):
++ * reset all links and the DMA, SYSREG SC_CON0..2 = 7, then set up the
++ * shared DMA part.
++ */
++static int gs101_csis_hal_power_up(struct gs101_csis *c)
++{
++	unsigned int n;
++	u32 v;
++	int ret;
++
++	for (n = 0; n < GS101_CSIS_LINKS; n++) {
++		writel(CSIS_CMN_CTRL_SW_RESET, c->link[n] + CSIS_CMN_CTRL);
++		ret = readl_poll_timeout(c->link[n] + CSIS_CMN_CTRL, v,
++					 !(v & CSIS_CMN_CTRL_SW_RESET), 10, 20000);
++		if (ret) {
++			dev_err(c->dev, "Link %u: SW-Reset hängt\n", n);
++			return ret;
++		}
++	}
++	for (n = 0; n < GS101_CSIS_LINKS; n++)
++		writel(CSIS_CMN_CTRL_QCHANNEL_EN, c->link[n] + CSIS_CMN_CTRL);
++	writel(BIT(0), c->dma + DMA_CMN_CTRL);
++	ret = readl_poll_timeout(c->dma + DMA_CMN_CTRL, v, !(v & BIT(0)), 10, 20000);
++	if (ret) {
++		dev_err(c->dev, "DMA: SW-Reset hängt\n");
++		return ret;
++	}
++	for (n = 0; n < 3; n++)
++		writel(7, c->sysreg + SYSREG_CSIS_SC_CON(n));
++	writel(0, c->ebuf + EBUF_CTRL);
++
++	writel(1, c->dma + DMA_CMN_CLK_CTRL);
++	writel(BIT(1), c->dma + DMA_CMN_CTRL);		/* IP_PROCESSING */
++	writel(0x100, c->dma + DMA_CMN_CFG_CSIS1);
++	writel(3, c->dma + DMA_CMN_QURGENT_EN);
++	return 0;
++}
++
++/* Link registers as in the HAL (csi_context.cc): all four channels, LRTE, debug */
++static void gs101_csis_link_config(struct gs101_csis *c, void __iomem *base,
++				   u32 width, u32 height)
++{
++	unsigned int ch;
++	u32 cfg;
++
++	writel(readl(base + CSIS_DBG_OPTION_SUITE) | CSIS_DBG_OPTION_BIT23,
++	       base + CSIS_DBG_OPTION_SUITE);
++	writel(0, base + CSIS_INT_SRC0);
++	writel(0, base + CSIS_INT_SRC1);
++	cfg = gs101_csis_isp_config(readl(base + CSIS_ISP_CONFIG_CH(0)), 0,
++				    CSIS_DATAFORMAT_RAW10);
++	cfg = (cfg & ~CSIS_ISP_CONFIG_PIXEL_MODE) |
++	      FIELD_PREP(CSIS_ISP_CONFIG_PIXEL_MODE, pixel_mode);
++	writel(cfg, base + CSIS_ISP_CONFIG_CH(0));
++	for (ch = 1; ch < 4; ch++)
++		writel(gs101_csis_isp_config(readl(base + CSIS_ISP_CONFIG_CH(ch)), CSIS_VC_UNUSED,
++					     CSIS_DATAFORMAT_UNUSED),
++		       base + CSIS_ISP_CONFIG_CH(ch));
++	writel(gs101_csis_isp_resol(width, height), base + CSIS_ISP_RESOL_CH(0));
++	if (c->pd_w) {
++		/* PD as in the HAL: channel 1 like channel 0, but VC 1 (0x000120AC) */
++		writel((cfg & ~CSIS_ISP_CONFIG_VC) | FIELD_PREP(CSIS_ISP_CONFIG_VC, 1),
++		       base + CSIS_ISP_CONFIG_CH(1));
++		writel(gs101_csis_isp_resol(c->pd_w, c->pd_h), base + CSIS_ISP_RESOL_CH(1));
++	}
++	writel(0x7fff7fff, base + CSIS_LRTE_CONFIG);
++	writel(0xf, base + CSIS_UPD_SDW);
++}
++
++/*
++ * EBUF channel as in the HAL (FUN_0102fa60/FUN_01036dc0): Qactive, one active
++ * channel (num_of_cameras = count - 1), channel via module parameter. The
++ * link -> channel mapping is in SYSREG (gs101_csis_route).
++ */
++static void gs101_csis_ebuf_config(struct gs101_csis *c, u32 width, u32 height)
++{
++	unsigned int i = ebuf & 3;
++
++	c->stream_ebuf = i;
++	writel(EBUF_CTRL_QACTIVE, c->ebuf + EBUF_CTRL);
++	writel(0, c->ebuf + EBUF_NUM_OF_CAMERAS);
++	writel(gs101_csis_ebuf_size(width, dbg_ebuf_h ?: height), c->ebuf + EBUF_CHID0_SIZE(i));
++	writel(c->pd_w ? gs101_csis_ebuf_size(c->pd_w, c->pd_h) : 0, c->ebuf + EBUF_CHID1_SIZE(i));
++	writel(0x2c, c->ebuf + EBUF_OUT_SYNC_CTRL(i));
++	writel(1, c->ebuf + EBUF_CTRL_EN(i));
++	writel(0x42, c->ebuf + EBUF_BUF_LEVEL_THRESHOLD(i));
++	writel(0, c->ebuf + EBUF_GEN_FAKE_SIGNAL(i));
++}
++
++static void gs101_csis_hw_stop(struct gs101_csis *c)
++{
++	void __iomem *base = c->link[c->stream_link];
++	u32 rst = gs101_csis_reset_bits(c->stream_link, c->stream_lanes);
++
++	writel(gs101_csis_cmn_ctrl(readl(base + CSIS_CMN_CTRL), c->stream_lanes,
++				   c->stream_cphy, false),
++	       base + CSIS_CMN_CTRL);
++	writel(gs101_csis_phy_cmn_ctrl(c->stream_lanes, false), base + CSIS_PHY_CMN_CTRL);
++	writel(0, base + CSIS_INT_MSK0);
++	writel(0, base + CSIS_INT_MSK1);
++	writel(0, base + CSIS_FS_INT_MSK);
++	writel(0, base + CSIS_FE_INT_MSK);
++	writel(readl(c->sysreg + SYSREG_CSIS_PHY_RESET) & ~rst,
++	       c->sysreg + SYSREG_CSIS_PHY_RESET);
++	regmap_update_bits(c->pmu, GS101_PMU_PHY_CTRL_MIPI_CSIS,
++			   GS101_PMU_MIPI_PHY_ISO_BYPASS, 0);
++}
++
++/*
++ * Teardown as in Google's HAL ("CsiDriver-Stop", REA S.3): reset all
++ * links and leave only QCHANNEL_EN set, then DMA clock, DMA control
++ * (IP_PROCESSING) and EBUF to 0. If IP_PROCESSING stays set, the block
++ * counts as busy and the CSIS domain does not power off
++ * (PMU STATUS stays 1).
++ */
++static void gs101_csis_hal_stop(struct gs101_csis *c)
++{
++	unsigned int n;
++	u32 v;
++
++	for (n = 0; n < GS101_CSIS_LINKS; n++) {
++		writel(CSIS_CMN_CTRL_SW_RESET, c->link[n] + CSIS_CMN_CTRL);
++		if (readl_poll_timeout(c->link[n] + CSIS_CMN_CTRL, v,
++				       !(v & CSIS_CMN_CTRL_SW_RESET), 10, 20000))
++			dev_warn(c->dev, "Link %u: SW-Reset beim Stopp hängt\n", n);
++	}
++	for (n = 0; n < GS101_CSIS_LINKS; n++)
++		writel(CSIS_CMN_CTRL_QCHANNEL_EN, c->link[n] + CSIS_CMN_CTRL);
++	writel(0, c->dma + DMA_CMN_CLK_CTRL);
++	writel(0, c->dma + DMA_CMN_CTRL);
++	writel(0, c->ebuf + EBUF_CTRL);
++}
++
++/*
++ * CSIS bus clock to the stream's CAM level (Android: DVFS domain CAM via
++ * PM QoS, K.6c). Without level clocks in the DT the fixed clock stays.
++ */
++static int gs101_csis_set_bus(struct gs101_csis *c, s64 freq)
++{
++	const struct gs101_csis_bus_level *lv;
++	struct v4l2_ctrl *ctrl;
++	struct clk *parent;
++	u64 pixel_rate = 0;
++	int ret;
++
++	c->stream_bus_khz = 0;
++	if (!c->dvfs && !c->bus_mux)
++		return 0;
++	ctrl = v4l2_ctrl_find(c->sensor->ctrl_handler, V4L2_CID_PIXEL_RATE);
++	if (ctrl)
++		pixel_rate = v4l2_ctrl_g_ctrl_int64(ctrl);
++	lv = gs101_csis_bus_level(gs101_csis_bus_need(pixel_rate, freq, c->stream_lanes,
++						      c->stream_cphy, 10));
++	if (c->dvfs) {
++		/* Firmware sets voltage, mux and divider (as on Android) */
++		ret = clk_set_rate(c->dvfs, (unsigned long)lv->khz * 1000);
++	} else {
++		parent = c->bus_parent[lv->parent];
++		ret = clk_set_parent(c->bus_mux, parent);
++		if (!ret)
++			ret = clk_set_rate(c->bus_div,
++					   clk_get_rate(parent) / (lv->div + 1));
++	}
++	if (ret) {
++		dev_err(c->dev, "CSIS-Bustakt %u kHz: %d\n", lv->khz, ret);
++		return ret;
++	}
++	c->stream_bus_khz = lv->khz;
++	return 0;
++}
++
++/*
++ * After the stream back to Android's idle level of the CAM domain
++ * (devfreq CAM: freq_info minimum 67000 kHz). Only call after powering
++ * off the block: 67 MHz is too slow for the data path (K.3 r125).
++ */
++static void gs101_csis_bus_idle(struct gs101_csis *c)
++{
++	int ret;
++
++	if (!c->dvfs)
++		return;
++	ret = clk_set_rate(c->dvfs, GS101_CSIS_BUS_IDLE_KHZ * 1000UL);
++	if (ret)
++		dev_warn(c->dev, "CAM-Ruhestufe: %d\n", ret);
++}
++
++/*
++ * PD stream of the active sensor for the frame format width x height (K.6e):
++ * entry on VC 1 with RAW10 in the frame descriptor, size as width | height
++ * << 16 in length (agreed with s5kgn1). Only if the sensor is currently in
++ * this format. Otherwise 0.
++ */
++void gs101_csis_sensor_pd(struct gs101_csis *c, u32 width, u32 height, u32 *pd_w, u32 *pd_h)
++{
++	struct v4l2_subdev_format fmt = { .which = V4L2_SUBDEV_FORMAT_ACTIVE };
++	struct v4l2_mbus_frame_desc fd;
++	struct media_pad *src;
++	unsigned int i;
++
++	*pd_w = *pd_h = 0;
++	if (!c->sensor)
++		return;
++	src = media_pad_remote_pad_first(&c->pads[GS101_CSIS_PAD_SINK]);
++	if (!src)
++		return;
++	fmt.pad = src->index;
++	if (v4l2_subdev_call_state_active(c->sensor, pad, get_fmt, &fmt) ||
++	    fmt.format.width != width || fmt.format.height != height)
++		return;
++	if (v4l2_subdev_call(c->sensor, pad, get_frame_desc, src->index, &fd) ||
++	    fd.type != V4L2_MBUS_FRAME_DESC_TYPE_CSI2)
++		return;
++	for (i = 0; i < fd.num_entries; i++) {
++		const struct v4l2_mbus_frame_desc_entry *e = &fd.entry[i];
++		u32 w = e->length & 0xffff, h = e->length >> 16;
++
++		if (e->bus.csi2.vc != 1 || e->bus.csi2.dt != MIPI_CSI2_DT_RAW10 ||
++		    !w || !h || w > width || h > height)
++			continue;
++		*pd_w = w;
++		*pd_h = h;
++		return;
++	}
++}
++
++/*
++ * Start the stream. mf = format of the video node (sink pad, equal to the
++ * sensor via link_validate); NULL = debugfs, format from the sensor.
++ */
++static int gs101_csis_stream_on(struct gs101_csis *c, const struct v4l2_mbus_framefmt *mf)
++{
++	struct gs101_csis_wr seq[GS101_CSIS_DCPHY_MAX_WR];
++	struct v4l2_subdev_format fmt = {
++		.which = V4L2_SUBDEV_FORMAT_ACTIVE,
++	};
++	void __iomem *base;
++	struct media_pad *src;
++	s64 freq;
++	int n, ret;
++
++	if (!c->sensor)
++		return -ENODEV;
++
++	c->stream_link = gs101_csis_link_param < GS101_CSIS_LINKS ?
++			 gs101_csis_link_param : c->link_id;
++	c->stream_lanes = lanes ?: (c->dt_lanes ?: 4);
++	c->stream_cphy = c->dt_cphy;
++	if (c->stream_cphy ? c->stream_lanes != 3 :
++	    c->stream_lanes != 4 && c->stream_lanes != 2)
++		return -EINVAL;
++
++	src = media_pad_remote_pad_first(&c->pads[GS101_CSIS_PAD_SINK]);
++	if (!src)
++		return -ENOLINK;
++	if (mf) {
++		/*
++		 * The WDMA writes without limit until FRAME_END: the dimensions must
++		 * match the buffers, and the sensor must deliver exactly this format
++		 * (also after suspend, security review K.4).
++		 */
++		if (gs101_csis_video_fmt_check(mf, &c->vfmt))
++			return -EPIPE;
++		fmt.pad = src->index;
++		ret = v4l2_subdev_call_state_active(c->sensor, pad, get_fmt, &fmt);
++		if (ret)
++			return ret;
++		if (!gs101_csis_mbus_same(&fmt.format, mf)) {
++			dev_err(c->dev, "Sensor liefert %ux%u/0x%x statt %ux%u/0x%x\n",
++				fmt.format.width, fmt.format.height, fmt.format.code,
++				mf->width, mf->height, mf->code);
++			return -EPIPE;
++		}
++		fmt.format = *mf;
++	} else {
++		ret = v4l2_subdev_call_state_active(c->sensor, pad, get_fmt, &fmt);
++		if (ret)
++			return ret;
++	}
++	freq = v4l2_get_link_freq(src, 10, 2 * c->stream_lanes);
++	if (freq <= 0)
++		return freq ? freq : -EINVAL;
++	c->stream_mbps = div_u64(2 * freq, 1000000);
++	if (c->stream_cphy) {
++		c->stream_settle = gs101_csis_cphy_settle(c->stream_mbps, settle);
++		n = gs101_csis_cphy_seq(seq, ARRAY_SIZE(seq), c->stream_lanes,
++					c->stream_mbps, c->stream_settle);
++	} else {
++		c->stream_settle = gs101_csis_settle(c->stream_mbps, settle);
++		n = gs101_csis_dcphy_seq(seq, ARRAY_SIZE(seq), c->stream_lanes,
++					 c->stream_mbps, c->stream_settle);
++	}
++	if (n < 0)
++		return n;
++	ret = gs101_csis_set_bus(c, freq);
++	if (ret)
++		return ret;
++
++	ret = gs101_csis_power(c, true);
++	if (ret) {
++		gs101_csis_bus_idle(c);
++		return ret;
++	}
++	base = c->link[c->stream_link];
++
++	ret = gs101_csis_hal_power_up(c);
++	if (ret)
++		goto err_power;
++	ret = regmap_update_bits(c->pmu, GS101_PMU_PHY_CTRL_MIPI_CSIS,
++				 GS101_PMU_MIPI_PHY_ISO_BYPASS,
++				 GS101_PMU_MIPI_PHY_ISO_BYPASS);
++	if (ret)
++		goto err_power;
++	writel(readl(c->sysreg + SYSREG_CSIS_PHY_RESET) |
++	       gs101_csis_reset_bits(c->stream_link, c->stream_lanes),
++	       c->sysreg + SYSREG_CSIS_PHY_RESET);
++	gs101_csis_apply(c, c->stream_link, seq, n);
++
++	ret = gs101_csis_sw_reset(base);
++	if (ret) {
++		dev_err(c->dev, "Link %u: SW-Reset hängt\n", c->stream_link);
++		goto err_hw;
++	}
++	/*
++	 * PD (K.6e): always set up channel 1 like the HAL as soon as the sensor
++	 * sends PD - without ch1_fmt/ch1_resol image and PD arrive with 8 bits
++	 * only (K.6c). Only capture it if the buffer has room for it.
++	 */
++	gs101_csis_sensor_pd(c, fmt.format.width, fmt.format.height, &c->pd_w, &c->pd_h);
++	c->pd_stride = gs101_csis_pd_stride(c->pd_w);
++	c->pd_capture = c->pd_w && (mf ? c->vfmt_pd_w == c->pd_w && c->vfmt_pd_h == c->pd_h
++				       : c->capture_req);
++	c->pd_offset = mf ? gs101_csis_pd_offset(&c->vfmt) : 0;
++	gs101_csis_link_config(c, base, hresol ?: fmt.format.width,
++			       vresol ?: fmt.format.height);
++	gs101_csis_ebuf_config(c, fmt.format.width, fmt.format.height);
++	if (c->capture_req)
++		ret = gs101_csis_dma_arm(c, fmt.format.width, fmt.format.height);
++	else if (c->video_on)
++		ret = gs101_csis_dma_arm_stream(c, fmt.format.width, fmt.format.height,
++						gs101_csis_video_arm_addr(c));
++	if (ret)
++		goto err_hw;
++	writel(CSIS_INT0_IRQ_ERRORS, base + CSIS_INT_MSK0);
++	writel(CSIS_INT1_ERRORS | CSIS_INT1_FRAME_START | CSIS_INT1_FRAME_END,
++	       base + CSIS_INT_MSK1);
++	writel(BIT(0), base + CSIS_FS_INT_MSK);
++	writel(BIT(0), base + CSIS_FE_INT_MSK);
++	/* For C-PHY fixed 0x1F as in the HAL */
++	writel(gs101_csis_phy_cmn_ctrl(c->stream_cphy ? 4 : c->stream_lanes, true),
++	       base + CSIS_PHY_CMN_CTRL);
++	writel(gs101_csis_cmn_ctrl(readl(base + CSIS_CMN_CTRL), c->stream_lanes,
++				   c->stream_cphy, true),
++	       base + CSIS_CMN_CTRL);
++	writel(0xf, base + CSIS_UPD_SDW);
++
++	gs101_csis_reset_counters(c);
++	c->win_start = jiffies;
++	ret = request_irq(c->irq[c->stream_link], gs101_csis_irq, 0,
++			  dev_name(c->dev), c);
++	if (ret)
++		goto err_hw;
++
++	ret = v4l2_subdev_call(c->sensor, video, s_stream, 1);
++	if (ret) {
++		dev_err(c->dev, "Sensor startet nicht: %d\n", ret);
++		goto err_irq;
++	}
++	c->streaming = true;
++	dev_info(c->dev, "Stream an: Link %u, %u Lanes, %ux%u, %u Mbit/s je Lane, Settle %u, Bus %u kHz\n",
++		 c->stream_link, c->stream_lanes, fmt.format.width, fmt.format.height,
++		 c->stream_mbps, c->stream_settle, c->stream_bus_khz);
++	return 0;
++
++err_irq:
++	free_irq(c->irq[c->stream_link], c);
++err_hw:
++	gs101_csis_dma_disarm(c);
++	gs101_csis_hw_stop(c);
++err_power:
++	gs101_csis_hal_stop(c);
++	gs101_csis_power(c, false);
++	gs101_csis_bus_idle(c);
++	return ret;
++}
++
++/*
++ * After the stop the sensor still finishes the current frame and stays
++ * in HS that long. If the receiver restarts in this window, it misses
++ * the LP-11 -> HS transition and never synchronises (device test K.2:
++ * without a pause almost every second start failed). So wait until the
++ * clock and all used data lanes are in the stop state.
++ */
++static void gs101_csis_wait_lp11(struct gs101_csis *c)
++{
++	void __iomem *base = c->link[c->stream_link];
++	u32 want = CSIS_PHY_STATUS_STOP_CLK |
++		   FIELD_PREP(CSIS_PHY_STATUS_STOP_DAT, (1 << c->stream_lanes) - 1);
++	u32 st;
++
++	if (readl_poll_timeout(base + CSIS_PHY_STATUS, st, (st & want) == want,
++			       1000, 200000))
++		dev_warn(c->dev, "Link %u: Sensor nicht in LP-11 (PHY_STATUS 0x%08x)\n",
++			 c->stream_link, st);
++}
++
++static void gs101_csis_stream_off(struct gs101_csis *c)
++{
++	/* Stop the DMA first: it has no line limit (review K.3 I1) */
++	gs101_csis_dma_disarm(c);
++	if (c->sensor)
++		v4l2_subdev_call(c->sensor, video, s_stream, 0);
++	gs101_csis_wait_lp11(c);
++	free_irq(c->irq[c->stream_link], c);
++	gs101_csis_hw_stop(c);
++	gs101_csis_hal_stop(c);
++	gs101_csis_power(c, false);
++	gs101_csis_bus_idle(c);
++	c->streaming = false;
++	dev_info(c->dev, "Stream aus: FS %llu FE %llu IRQs %llu\n", c->fs, c->fe, c->irqs);
++}
++
++/*
++ * Experiment access (K.2): write registers of the used link, only with
++ * the domain on, aligned and within the 4 KiB window.
++ */
++int gs101_csis_reg_write(struct gs101_csis *c, u32 off, u32 val)
++{
++	int ret = 0;
++
++	if (off >= 0x1000 || off & 3)
++		return -EINVAL;
++	mutex_lock(&c->lock);
++	if (!gs101_csis_powered(c))
++		ret = -EIO;
++	else
++		writel(val, c->link[c->streaming ? c->stream_link : c->link_id] + off);
++	mutex_unlock(&c->lock);
++	return ret;
++}
++
++/*
++ * Capture one frame: start the stream with armed DMA, wait for the DMA's
++ * FRAME_END (≤ 1 s), stop the stream. The frame is then in debugfs
++ * "frame" (packed RAW10, lines at a pitch of frame_stride).
++ */
++int gs101_csis_capture(struct gs101_csis *c)
++{
++	unsigned long left;
++	int ret;
++
++	mutex_lock(&c->lock);
++	if (c->streaming || c->video_on || c->sleeping) {
++		ret = -EBUSY;
++		goto out;
++	}
++	c->capture_req = true;
++	ret = gs101_csis_stream_on(c, NULL);
++	c->capture_req = false;
++	if (ret)
++		goto out;
++	left = wait_for_completion_timeout(&c->dma_done, HZ);
++	if (c->pd_capture)
++		msleep(40);				/* PD-Kanal fertig schreiben lassen */
++	gs101_csis_mmu_snapshot(c);			/* before power-off */
++	gs101_csis_stream_off(c);
++	/* Keep an aborted frame readable too (diagnosis), the DMA is stopped now */
++	c->frame_complete = left;
++	c->blob.size = (size_t)c->frame_stride * c->frame_height;
++	c->pdblob.size = c->pd_capture ? (size_t)c->pd_stride * c->pd_h : 0;
++	gs101_csis_dma_check_canary(c);
++	ret = left ? 0 : -ETIMEDOUT;
++	dev_info(c->dev, "Aufnahme WDMA %u: %s\n", c->dma_inst,
++		 left ? "Bild fertig" : "kein FRAME_END der DMA");
++out:
++	mutex_unlock(&c->lock);
++	return ret;
++}
++
++static struct gs101_csis_input *gs101_csis_find_input(struct gs101_csis *c,
++						      struct v4l2_subdev *sd)
++{
++	for (unsigned int i = 0; i < c->n_inputs; i++)
++		if (c->inputs[i].sd == sd)
++			return &c->inputs[i];
++	return NULL;
++}
++
++static void gs101_csis_activate(struct gs101_csis *c, const struct gs101_csis_input *in)
++{
++	c->sensor = in->sd;
++	c->link_id = in->link;
++	c->dt_lanes = in->lanes;
++	c->dt_cphy = in->cphy;
++}
++
++/* Sensor unbind: stop and release in one critical section */
++void gs101_csis_detach_sensor(struct gs101_csis *c, struct v4l2_subdev *sd)
++{
++	struct gs101_csis_input *in;
++
++	mutex_lock(&c->lock);
++	if (c->sensor == sd) {
++		if (c->streaming)
++			gs101_csis_stream_off(c);
++		c->sensor = NULL;
++	}
++	in = gs101_csis_find_input(c, sd);
++	if (in) {
++		*in = c->inputs[--c->n_inputs];
++		c->inputs[c->n_inputs] = (struct gs101_csis_input){ };
++	}
++	mutex_unlock(&c->lock);
++}
++
++/* The first bound sensor becomes active */
++void gs101_csis_attach_sensor(struct gs101_csis *c, struct v4l2_subdev *sd,
++			      unsigned int link, unsigned int lanes, bool cphy)
++{
++	mutex_lock(&c->lock);
++	if (c->n_inputs < ARRAY_SIZE(c->inputs)) {
++		struct gs101_csis_input *in = &c->inputs[c->n_inputs++];
++
++		*in = (struct gs101_csis_input){ sd, link, lanes, cphy };
++		if (!c->sensor)
++			gs101_csis_activate(c, in);
++	}
++	mutex_unlock(&c->lock);
++}
++
++/*
++ * Link from sensor to sink on/off (media link_setup): the most recently
++ * enabled sensor is the active one. Not during a stream.
++ */
++int gs101_csis_select_sensor(struct gs101_csis *c, struct v4l2_subdev *sd, bool on)
++{
++	struct gs101_csis_input *in;
++	int ret = 0;
++
++	mutex_lock(&c->lock);
++	in = gs101_csis_find_input(c, sd);
++	if (!in) {
++		ret = -ENODEV;
++	} else if (c->streaming || c->video_on) {
++		ret = c->sensor == sd && on ? 0 : -EBUSY;
++	} else if (on) {
++		gs101_csis_activate(c, in);
++	} else if (c->sensor == sd) {
++		c->sensor = NULL;
++	}
++	mutex_unlock(&c->lock);
++
++	return ret;
++}
++
++int gs101_csis_stream(struct gs101_csis *c, bool on)
++{
++	int ret = 0;
++
++	mutex_lock(&c->lock);
++	if (on && (c->video_on || c->sleeping))
++		ret = -EBUSY;
++	else if (on && !c->streaming)
++		ret = gs101_csis_stream_on(c, NULL);
++	else if (!on && c->streaming)
++		gs101_csis_stream_off(c);
++	mutex_unlock(&c->lock);
++	return ret;
++}
++
++/*
++ * Video node (vb2 start/stop_streaming). On stop the DMA is halted before
++ * the caller returns the buffers to vb2 (stream_off stops it first).
++ */
++int gs101_csis_stream_video(struct gs101_csis *c, const struct v4l2_mbus_framefmt *mf)
++{
++	int ret = 0;
++
++	mutex_lock(&c->lock);
++	if (mf) {
++		if (c->streaming || c->video_on) {
++			ret = -EBUSY;
++		} else {
++			c->video_mfmt = *mf;
++			c->video_on = true;
++			c->dma_fault = false;
++			/*
++			 * STREAMON between suspend begin and freezing: only start
++			 * after resume (M3, gs101_csis_video_resume)
++			 */
++			if (!c->sleeping)
++				ret = gs101_csis_stream_on(c, &c->video_mfmt);
++			if (ret)
++				c->video_on = false;
++		}
++	} else {
++		c->video_on = false;
++		if (c->streaming)
++			gs101_csis_stream_off(c);
++	}
++	mutex_unlock(&c->lock);
++	return ret;
++}
++
++/* Before system suspend: stop the stream, start no new one until resume */
++void gs101_csis_sleep(struct gs101_csis *c)
++{
++	mutex_lock(&c->lock);
++	c->sleeping = true;
++	if (c->streaming)
++		gs101_csis_stream_off(c);
++	mutex_unlock(&c->lock);
++}
++
++/*
++ * After system suspend: resume the video stream (PM notifier). Not
++ * after a frame error: vb2 has already reported it, the application must
++ * restart (M6).
++ */
++void gs101_csis_video_resume(struct gs101_csis *c)
++{
++	mutex_lock(&c->lock);
++	c->sleeping = false;
++	if (c->video_on && !c->streaming && !c->dma_fault &&
++	    gs101_csis_stream_on(c, &c->video_mfmt)) {
++		dev_err(c->dev, "Videostrom nach dem Aufwachen nicht wieder gestartet\n");
++		vb2_queue_error(&c->queue);		/* DQBUF meldet -EIO */
++	}
++	mutex_unlock(&c->lock);
++}
+--- /dev/null
++++ b/gs101_csis_video.c
+@@ -0,0 +1,565 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * V4L2 layer of the gs101 CSIS (camera K.4): subdev with sink (sensor) and
++ * source (video node), formats via the subdev state API. The source always
++ * follows the sink; the receiver does not convert, it writes packed RAW10.
++ * Plus the video node (MC-centric, vb2-dma-contig) in continuous mode: after
++ * every DMA FRAME_END the active buffer goes to vb2 and the next one is
++ * loaded; without a free buffer the active one stays (frame dropped), so that
++ * a returned buffer is never written to.
++ *
++ * Local for the Pixel 6, not for upstream.
++ */
++
++#include <linux/media-bus-format.h>
++#include <linux/seq_file.h>
++#include <media/v4l2-ioctl.h>
++#include <media/v4l2-mc.h>
++#include <media/v4l2-subdev.h>
++#include <media/videobuf2-dma-contig.h>
++
++#include "gs101_csis.h"
++#include "gs101_csis_hw.h"
++
++static const struct v4l2_mbus_framefmt gs101_csis_default_fmt = {
++	.width = 3280,
++	.height = 2464,
++	.code = MEDIA_BUS_FMT_SRGGB10_1X10,
++	.field = V4L2_FIELD_NONE,
++	.colorspace = V4L2_COLORSPACE_RAW,
++	.ycbcr_enc = V4L2_YCBCR_ENC_601,
++	.quantization = V4L2_QUANTIZATION_FULL_RANGE,
++	.xfer_func = V4L2_XFER_FUNC_NONE,
++};
++
++static int gs101_csis_init_state(struct v4l2_subdev *sd, struct v4l2_subdev_state *state)
++{
++	*v4l2_subdev_state_get_format(state, GS101_CSIS_PAD_SINK) = gs101_csis_default_fmt;
++	*v4l2_subdev_state_get_format(state, GS101_CSIS_PAD_SOURCE) = gs101_csis_default_fmt;
++	return 0;
++}
++
++static int gs101_csis_enum_mbus_code(struct v4l2_subdev *sd, struct v4l2_subdev_state *state,
++				     struct v4l2_subdev_mbus_code_enum *code)
++{
++	if (code->pad == GS101_CSIS_PAD_SOURCE) {
++		if (code->index)
++			return -EINVAL;
++		code->code = v4l2_subdev_state_get_format(state, GS101_CSIS_PAD_SINK)->code;
++		return 0;
++	}
++	code->code = gs101_csis_fmt_enum(code->index);
++	return code->code ? 0 : -EINVAL;
++}
++
++static int gs101_csis_set_fmt(struct v4l2_subdev *sd, struct v4l2_subdev_state *state,
++			      struct v4l2_subdev_format *fmt)
++{
++	struct gs101_csis *c = v4l2_get_subdevdata(sd);
++	struct v4l2_mbus_framefmt *f = &fmt->format;
++
++	/* The source follows the sink */
++	if (fmt->pad == GS101_CSIS_PAD_SOURCE)
++		return v4l2_subdev_get_fmt(sd, state, fmt);
++	/* stream_on checks the dimensions again against buffers and sensor */
++	if (fmt->which == V4L2_SUBDEV_FORMAT_ACTIVE &&
++	    (READ_ONCE(c->streaming) || READ_ONCE(c->video_on)))
++		return -EBUSY;
++
++	gs101_csis_fmt_adjust(&f->code, &f->width, &f->height);
++	f->field = V4L2_FIELD_NONE;
++	f->colorspace = V4L2_COLORSPACE_RAW;
++	f->ycbcr_enc = V4L2_YCBCR_ENC_601;
++	f->quantization = V4L2_QUANTIZATION_FULL_RANGE;
++	f->xfer_func = V4L2_XFER_FUNC_NONE;
++	*v4l2_subdev_state_get_format(state, GS101_CSIS_PAD_SINK) = *f;
++	*v4l2_subdev_state_get_format(state, GS101_CSIS_PAD_SOURCE) = *f;
++	return 0;
++}
++
++static const struct v4l2_subdev_pad_ops gs101_csis_pad_ops = {
++	.enum_mbus_code = gs101_csis_enum_mbus_code,
++	.get_fmt = v4l2_subdev_get_fmt,
++	.set_fmt = gs101_csis_set_fmt,
++	.link_validate = v4l2_subdev_link_validate_default,
++};
++
++static const struct v4l2_subdev_ops gs101_csis_sd_ops = {
++	.pad = &gs101_csis_pad_ops,
++};
++
++static const struct v4l2_subdev_internal_ops gs101_csis_internal_ops = {
++	.init_state = gs101_csis_init_state,
++};
++
++/* Aktivierter Sensor-Link an der Senke = aktiver Sensor (K.6) */
++static int gs101_csis_link_setup(struct media_entity *entity,
++				 const struct media_pad *local,
++				 const struct media_pad *remote, u32 flags)
++{
++	struct gs101_csis *c = v4l2_get_subdevdata(media_entity_to_v4l2_subdev(entity));
++
++	if (local->index != GS101_CSIS_PAD_SINK ||
++	    !is_media_entity_v4l2_subdev(remote->entity))
++		return 0;
++
++	return gs101_csis_select_sensor(c, media_entity_to_v4l2_subdev(remote->entity),
++					flags & MEDIA_LNK_FL_ENABLED);
++}
++
++static const struct media_entity_operations gs101_csis_entity_ops = {
++	.link_setup = gs101_csis_link_setup,
++	.link_validate = v4l2_subdev_link_validate,
++};
++
++/* Create the subdev with both pads (before v4l2_device_register_subdev) */
++int gs101_csis_subdev_init(struct gs101_csis *c)
++{
++	int ret;
++
++	v4l2_subdev_init(&c->sd, &gs101_csis_sd_ops);
++	c->sd.internal_ops = &gs101_csis_internal_ops;
++	c->sd.owner = THIS_MODULE;
++	c->sd.dev = c->dev;
++	strscpy(c->sd.name, "gs101-csis", sizeof(c->sd.name));
++	c->sd.flags |= V4L2_SUBDEV_FL_HAS_DEVNODE;
++	c->sd.entity.function = MEDIA_ENT_F_VID_IF_BRIDGE;
++	c->sd.entity.ops = &gs101_csis_entity_ops;
++	v4l2_set_subdevdata(&c->sd, c);
++	c->pads[GS101_CSIS_PAD_SINK].flags = MEDIA_PAD_FL_SINK;
++	c->pads[GS101_CSIS_PAD_SOURCE].flags = MEDIA_PAD_FL_SOURCE;
++	ret = media_entity_pads_init(&c->sd.entity, GS101_CSIS_PADS, c->pads);
++	if (ret)
++		return ret;
++	ret = v4l2_subdev_init_finalize(&c->sd);
++	if (ret)
++		media_entity_cleanup(&c->sd.entity);
++	return ret;
++}
++
++void gs101_csis_subdev_cleanup(struct gs101_csis *c)
++{
++	v4l2_subdev_cleanup(&c->sd);
++	media_entity_cleanup(&c->sd.entity);
++}
++
++/* ------------------------------------------------------------------ */
++/* Videoknoten                                                         */
++
++
++static struct gs101_csis_buffer *to_csis_buf(struct vb2_buffer *vb)
++{
++	return container_of(to_vb2_v4l2_buffer(vb), struct gs101_csis_buffer, vb);
++}
++
++/*
++ * Adjust the pixel format to what is supported, fill bytesperline/sizeimage.
++ * If the active sensor sends PD lines in this format (GN1, K.6e), they are in
++ * the same buffer after the frame: sizeimage > bytesperline * height.
++ */
++static void gs101_csis_video_adjust(struct gs101_csis *c, struct v4l2_pix_format *pix,
++				    u32 *pd_w, u32 *pd_h)
++{
++	u32 code = gs101_csis_fmt_code(pix->pixelformat);
++
++	gs101_csis_fmt_adjust(&code, &pix->width, &pix->height);
++	gs101_csis_fmt_info(code, &pix->pixelformat);
++	pix->bytesperline = gs101_csis_video_stride(pix->width, pix->bytesperline);
++	mutex_lock(&c->lock);
++	gs101_csis_sensor_pd(c, pix->width, pix->height, pd_w, pd_h);
++	mutex_unlock(&c->lock);
++	pix->sizeimage = gs101_csis_pd_sizeimage(pix, *pd_w, *pd_h);
++	pix->field = V4L2_FIELD_NONE;
++	pix->colorspace = V4L2_COLORSPACE_RAW;
++	pix->ycbcr_enc = V4L2_YCBCR_ENC_601;
++	pix->quantization = V4L2_QUANTIZATION_FULL_RANGE;
++	pix->xfer_func = V4L2_XFER_FUNC_NONE;
++}
++
++static int gs101_csis_queue_setup(struct vb2_queue *q, unsigned int *nbuffers,
++				  unsigned int *nplanes, unsigned int sizes[],
++				  struct device *alloc_devs[])
++{
++	struct gs101_csis *c = vb2_get_drv_priv(q);
++
++	/*
++	 * Cached CPU mapping, vb2 maintains the cache on QBUF/DQBUF: libcamera's
++	 * software ISP reads the raw frame with the CPU; from uncached memory
++	 * its statistics needed 116 ms per frame (r140, GPU debayer only
++	 * ~20 fps). Without an IOMMU the buffer stays one block
++	 * (dma_alloc_noncontiguous). vb2 thus rejects CREATE_BUFS without the
++	 * NON_COHERENT flag on top of existing buffers (libcamera uses REQBUFS).
++	 */
++	if (q->memory == VB2_MEMORY_MMAP)
++		q->non_coherent_mem = 1;
++
++	/* Guard zone: small overflows stay in the own buffer (review K.3 I1) */
++	if (*nplanes) {
++		/* CREATE_BUFS with sizeimage from G_FMT: add the guard zone ourselves (M5) */
++		if (*nplanes != 1 || sizes[0] < c->vfmt.sizeimage)
++			return -EINVAL;
++		sizes[0] = max(sizes[0], gs101_csis_buf_size(&c->vfmt));
++		return 0;
++	}
++	*nplanes = 1;
++	sizes[0] = gs101_csis_buf_size(&c->vfmt);
++	return 0;
++}
++
++static int gs101_csis_buf_prepare(struct vb2_buffer *vb)
++{
++	struct gs101_csis *c = vb2_get_drv_priv(vb->vb2_queue);
++
++	/* DMABUF/CREATE_BUFS also only with guard zone (security review K.4) */
++	if (vb2_plane_size(vb, 0) < gs101_csis_buf_size(&c->vfmt))
++		return -EINVAL;
++	/* Die WDMA adressiert 32 Bit (SysMMU im Durchlass) */
++	if (upper_32_bits(vb2_dma_contig_plane_dma_addr(vb, 0)))
++		return -EINVAL;
++	vb2_set_plane_payload(vb, 0, c->vfmt.sizeimage);
++	return 0;
++}
++
++static void gs101_csis_buf_queue(struct vb2_buffer *vb)
++{
++	struct gs101_csis *c = vb2_get_drv_priv(vb->vb2_queue);
++	unsigned long flags;
++
++	spin_lock_irqsave(&c->buf_lock, flags);
++	list_add_tail(&to_csis_buf(vb)->list, &c->buf_list);
++	spin_unlock_irqrestore(&c->buf_lock, flags);
++}
++
++/* Return all buffers to vb2 (DMA stopped) */
++static void gs101_csis_return_buffers(struct gs101_csis *c, enum vb2_buffer_state state)
++{
++	struct gs101_csis_buffer *buf, *tmp;
++	unsigned long flags;
++
++	spin_lock_irqsave(&c->buf_lock, flags);
++	buf = c->ring.active;
++	if (buf && buf != c->ring.next)
++		list_add(&buf->list, &c->buf_list);
++	buf = c->ring.next;
++	if (buf)
++		list_add(&buf->list, &c->buf_list);
++	c->ring = (struct gs101_csis_ring){};
++	list_for_each_entry_safe(buf, tmp, &c->buf_list, list) {
++		list_del(&buf->list);
++		vb2_buffer_done(&buf->vb.vb2_buf, state);
++	}
++	spin_unlock_irqrestore(&c->buf_lock, flags);
++}
++
++static int gs101_csis_start_streaming(struct vb2_queue *q, unsigned int count)
++{
++	struct gs101_csis *c = vb2_get_drv_priv(q);
++	struct gs101_csis_buffer *buf;
++	struct v4l2_subdev_state *state;
++	struct v4l2_mbus_framefmt mf;
++	unsigned long flags;
++	int ret;
++
++	ret = video_device_pipeline_start(&c->vdev, &c->pipe);
++	if (ret)
++		goto err_return;
++	state = v4l2_subdev_lock_and_get_active_state(&c->sd);
++	mf = *v4l2_subdev_state_get_format(state, GS101_CSIS_PAD_SINK);
++	v4l2_subdev_unlock_state(state);
++
++	spin_lock_irqsave(&c->buf_lock, flags);
++	buf = list_first_entry(&c->buf_list, struct gs101_csis_buffer, list);
++	list_del(&buf->list);
++	c->ring.next = buf;
++	c->sequence = 0;
++	c->frames_done = 0;
++	c->frames_dropped = 0;
++	spin_unlock_irqrestore(&c->buf_lock, flags);
++
++	ret = gs101_csis_stream_video(c, &mf);
++	if (ret)
++		goto err_pipe;
++	return 0;
++
++err_pipe:
++	video_device_pipeline_stop(&c->vdev);
++err_return:
++	gs101_csis_return_buffers(c, VB2_BUF_STATE_QUEUED);
++	return ret;
++}
++
++static void gs101_csis_stop_streaming(struct vb2_queue *q)
++{
++	struct gs101_csis *c = vb2_get_drv_priv(q);
++
++	gs101_csis_stream_video(c, NULL);		/* DMA stopped afterwards */
++	gs101_csis_return_buffers(c, VB2_BUF_STATE_ERROR);
++	video_device_pipeline_stop(&c->vdev);
++}
++
++static const struct vb2_ops gs101_csis_vb2_ops = {
++	.queue_setup = gs101_csis_queue_setup,
++	.buf_prepare = gs101_csis_buf_prepare,
++	.buf_queue = gs101_csis_buf_queue,
++	.start_streaming = gs101_csis_start_streaming,
++	.stop_streaming = gs101_csis_stop_streaming,
++};
++
++/*
++ * From the link IRQ at FRAME_START, ts = timestamp of the FS. The WDMA
++ * takes over the loaded address at frame end: loaded at FRAME_END it came
++ * too late in 10-25 % of cases, a whole frame went into the already returned
++ * buffer (r139, scripts/v4l2-luecke.py). At frame start the frame end is
++ * a full frame time away, the previous frame is complete in the buffer.
++ */
++void gs101_csis_video_frame_start(struct gs101_csis *c, u64 ts)
++{
++	struct gs101_csis_buffer *free, *active;
++	struct gs101_csis_ring_step s;
++
++	spin_lock(&c->buf_lock);
++	if (!c->dma_stream || c->dma_fault || !c->ring.next) {
++		spin_unlock(&c->buf_lock);
++		return;
++	}
++	free = list_first_entry_or_null(&c->buf_list, struct gs101_csis_buffer, list);
++	s = gs101_csis_ring_fs(&c->ring, free);
++	if (s.take) {
++		list_del(&free->list);
++		gs101_csis_dma_next(c, vb2_dma_contig_plane_dma_addr(&free->vb.vb2_buf, 0));
++	}
++	active = c->ring.active;
++	active->vb.vb2_buf.timestamp = ts;
++	active->vb.sequence = c->sequence++;
++	c->frames_done += !!s.done;
++	c->frames_dropped += s.dropped;
++	spin_unlock(&c->buf_lock);
++
++	if (s.done) {
++		struct gs101_csis_buffer *done = s.done;
++
++		done->vb.field = V4L2_FIELD_NONE;
++		vb2_buffer_done(&done->vb.vb2_buf, VB2_BUF_STATE_DONE);
++	}
++}
++
++/*
++ * Start address for stream_on (c->lock held, ring.next set). After
++ * suspend the frame in ring.active is incomplete: back into the list.
++ */
++dma_addr_t gs101_csis_video_arm_addr(struct gs101_csis *c)
++{
++	struct gs101_csis_buffer *active, *next;
++	unsigned long flags;
++
++	spin_lock_irqsave(&c->buf_lock, flags);
++	active = c->ring.active;
++	next = c->ring.next;
++	if (active && active != next)
++		list_add(&active->list, &c->buf_list);
++	c->ring.active = NULL;
++	c->ring.first = true;
++	spin_unlock_irqrestore(&c->buf_lock, flags);
++	return vb2_dma_contig_plane_dma_addr(&next->vb.vb2_buf, 0);
++}
++
++void gs101_csis_show_video_counters(struct gs101_csis *c, struct seq_file *s)
++{
++	unsigned long flags;
++
++	spin_lock_irqsave(&c->buf_lock, flags);
++	seq_printf(s, "Video %s: %ux%u %p4cc, Bilder %u, fertig %llu, verworfen %llu%s\n",
++		   c->video_on ? "an" : "aus", c->vfmt.width, c->vfmt.height,
++		   &c->vfmt.pixelformat, c->sequence, c->frames_done,
++		   c->frames_dropped, c->dma_fault ? ", DMA nach Bildfehler angehalten" : "");
++	spin_unlock_irqrestore(&c->buf_lock, flags);
++}
++
++static int gs101_csis_querycap(struct file *file, void *fh, struct v4l2_capability *cap)
++{
++	strscpy(cap->driver, "gs101-csis", sizeof(cap->driver));
++	strscpy(cap->card, "gs101-csis", sizeof(cap->card));
++	return 0;
++}
++
++static int gs101_csis_enum_fmt(struct file *file, void *fh, struct v4l2_fmtdesc *f)
++{
++	u32 code = f->mbus_code;
++
++	if (code) {
++		if (f->index || gs101_csis_fmt_info(code, &f->pixelformat))
++			return -EINVAL;
++		return 0;
++	}
++	code = gs101_csis_fmt_enum(f->index);
++	return code ? gs101_csis_fmt_info(code, &f->pixelformat) : -EINVAL;
++}
++
++static int gs101_csis_g_fmt(struct file *file, void *fh, struct v4l2_format *f)
++{
++	struct gs101_csis *c = video_drvdata(file);
++
++	f->fmt.pix = c->vfmt;
++	return 0;
++}
++
++static int gs101_csis_try_fmt(struct file *file, void *fh, struct v4l2_format *f)
++{
++	struct gs101_csis *c = video_drvdata(file);
++	u32 pd_w, pd_h;
++
++	gs101_csis_video_adjust(c, &f->fmt.pix, &pd_w, &pd_h);
++	return 0;
++}
++
++static int gs101_csis_s_fmt(struct file *file, void *fh, struct v4l2_format *f)
++{
++	struct gs101_csis *c = video_drvdata(file);
++
++	if (vb2_is_busy(&c->queue))
++		return -EBUSY;
++	gs101_csis_video_adjust(c, &f->fmt.pix, &c->vfmt_pd_w, &c->vfmt_pd_h);
++	c->vfmt = f->fmt.pix;
++	return 0;
++}
++
++static int gs101_csis_enum_framesizes(struct file *file, void *fh,
++				      struct v4l2_frmsizeenum *fsize)
++{
++	if (fsize->index || !gs101_csis_fmt_code(fsize->pixel_format))
++		return -EINVAL;
++	fsize->type = V4L2_FRMSIZE_TYPE_STEPWISE;
++	fsize->stepwise.min_width = GS101_CSIS_MIN_SIZE;
++	fsize->stepwise.max_width = GS101_CSIS_MAX_SIZE;
++	fsize->stepwise.step_width = 4;
++	fsize->stepwise.min_height = GS101_CSIS_MIN_SIZE;
++	fsize->stepwise.max_height = GS101_CSIS_MAX_SIZE;
++	fsize->stepwise.step_height = 1;
++	return 0;
++}
++
++static const struct v4l2_ioctl_ops gs101_csis_ioctl_ops = {
++	.vidioc_querycap = gs101_csis_querycap,
++	.vidioc_enum_fmt_vid_cap = gs101_csis_enum_fmt,
++	.vidioc_g_fmt_vid_cap = gs101_csis_g_fmt,
++	.vidioc_try_fmt_vid_cap = gs101_csis_try_fmt,
++	.vidioc_s_fmt_vid_cap = gs101_csis_s_fmt,
++	.vidioc_enum_framesizes = gs101_csis_enum_framesizes,
++	.vidioc_reqbufs = vb2_ioctl_reqbufs,
++	.vidioc_create_bufs = vb2_ioctl_create_bufs,
++	.vidioc_prepare_buf = vb2_ioctl_prepare_buf,
++	.vidioc_querybuf = vb2_ioctl_querybuf,
++	.vidioc_qbuf = vb2_ioctl_qbuf,
++	.vidioc_dqbuf = vb2_ioctl_dqbuf,
++	.vidioc_expbuf = vb2_ioctl_expbuf,
++	.vidioc_streamon = vb2_ioctl_streamon,
++	.vidioc_streamoff = vb2_ioctl_streamoff,
++};
++
++static const struct v4l2_file_operations gs101_csis_fops = {
++	.owner = THIS_MODULE,
++	.open = v4l2_fh_open,
++	.release = vb2_fop_release,
++	.unlocked_ioctl = video_ioctl2,
++	.poll = vb2_fop_poll,
++	.mmap = vb2_fop_mmap,
++};
++
++/* The subdev's source must match the video node's format (else -EPIPE) */
++static int gs101_csis_video_link_validate(struct media_link *link)
++{
++	struct video_device *vdev = media_entity_to_video_device(link->sink->entity);
++	struct gs101_csis *c = video_get_drvdata(vdev);
++	struct v4l2_subdev_state *state;
++	struct v4l2_mbus_framefmt mf;
++	u32 pix;
++
++	state = v4l2_subdev_lock_and_get_active_state(&c->sd);
++	mf = *v4l2_subdev_state_get_format(state, GS101_CSIS_PAD_SOURCE);
++	v4l2_subdev_unlock_state(state);
++	if (gs101_csis_fmt_info(mf.code, &pix) || pix != c->vfmt.pixelformat ||
++	    mf.width != c->vfmt.width || mf.height != c->vfmt.height) {
++		dev_dbg(c->dev, "Format passt nicht: Quelle %ux%u 0x%x, Video %ux%u %p4cc\n",
++			mf.width, mf.height, mf.code, c->vfmt.width, c->vfmt.height,
++			&c->vfmt.pixelformat);
++		return -EPIPE;
++	}
++	return 0;
++}
++
++static const struct media_entity_operations gs101_csis_video_entity_ops = {
++	.link_validate = gs101_csis_video_link_validate,
++};
++
++/* Create the video node and link it to the subdev's source */
++int gs101_csis_video_register(struct gs101_csis *c)
++{
++	struct video_device *vdev = &c->vdev;
++	struct vb2_queue *q = &c->queue;
++	int ret;
++
++	mutex_init(&c->vlock);
++	spin_lock_init(&c->buf_lock);
++	INIT_LIST_HEAD(&c->buf_list);
++	c->vfmt.width = 3280;
++	c->vfmt.height = 2464;
++	c->vfmt.pixelformat = V4L2_PIX_FMT_SRGGB10P;
++	c->vfmt.bytesperline = gs101_csis_dma_stride(c->vfmt.width);
++	c->vfmt.sizeimage = c->vfmt.bytesperline * c->vfmt.height;
++	c->vfmt.field = V4L2_FIELD_NONE;
++	c->vfmt.colorspace = V4L2_COLORSPACE_RAW;
++	c->vfmt.ycbcr_enc = V4L2_YCBCR_ENC_601;
++	c->vfmt.quantization = V4L2_QUANTIZATION_FULL_RANGE;
++	c->vfmt.xfer_func = V4L2_XFER_FUNC_NONE;
++
++	q->type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
++	q->io_modes = VB2_MMAP | VB2_DMABUF;
++	q->drv_priv = c;
++	q->buf_struct_size = sizeof(struct gs101_csis_buffer);
++	q->ops = &gs101_csis_vb2_ops;
++	q->mem_ops = &vb2_dma_contig_memops;
++	q->timestamp_flags = V4L2_BUF_FLAG_TIMESTAMP_MONOTONIC | V4L2_BUF_FLAG_TSTAMP_SRC_SOE;
++	q->min_queued_buffers = 2;		/* a single buffer would never come back (M4) */
++	q->lock = &c->vlock;
++	q->dev = c->dev;
++	ret = vb2_queue_init(q);
++	if (ret)
++		return ret;
++
++	strscpy(vdev->name, "gs101-csis-video", sizeof(vdev->name));
++	vdev->fops = &gs101_csis_fops;
++	vdev->ioctl_ops = &gs101_csis_ioctl_ops;
++	vdev->release = video_device_release_empty;
++	vdev->v4l2_dev = &c->v4l2_dev;
++	vdev->queue = q;
++	vdev->lock = &c->vlock;
++	vdev->vfl_dir = VFL_DIR_RX;
++	vdev->device_caps = V4L2_CAP_VIDEO_CAPTURE | V4L2_CAP_STREAMING | V4L2_CAP_IO_MC;
++	vdev->entity.ops = &gs101_csis_video_entity_ops;
++	video_set_drvdata(vdev, c);
++	c->vpad.flags = MEDIA_PAD_FL_SINK | MEDIA_PAD_FL_MUST_CONNECT;
++	ret = media_entity_pads_init(&vdev->entity, 1, &c->vpad);
++	if (ret)
++		return ret;
++	ret = video_register_device(vdev, VFL_TYPE_VIDEO, -1);
++	if (ret)
++		goto err_entity;
++	ret = media_create_pad_link(&c->sd.entity, GS101_CSIS_PAD_SOURCE, &vdev->entity, 0,
++				    MEDIA_LNK_FL_ENABLED | MEDIA_LNK_FL_IMMUTABLE);
++	if (ret)
++		goto err_vdev;
++	return 0;
++
++err_vdev:
++	video_unregister_device(vdev);
++err_entity:
++	media_entity_cleanup(&vdev->entity);
++	return ret;
++}
++
++void gs101_csis_video_unregister(struct gs101_csis *c)
++{
++	/* stops a running stream and frees the buffers */
++	vb2_video_unregister_device(&c->vdev);
++	media_entity_cleanup(&c->vdev.entity);
++}

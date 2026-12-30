@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-gnss
 Version:        7.3.0
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        Manual Pixel 6a gnss preparation tests
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -16,6 +16,7 @@ Source5:        README.md
 Source6:        GPL-2.0-only.txt
 Source7:        MIT-LICENSE
 Source8:        test-ssi.py
+Source9:        test-sync.py
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  clang
@@ -27,7 +28,7 @@ BuildRequires:  python3
 BuildRequires:  dtc
 Requires:       kernel-pixel6a-uname-r = %{kver}
 Requires:       kmod
-Requires:       kernel-pixel6a >= 7.3.0-4
+Requires:       kernel-pixel6a >= 7.3.0-19
 
 %description
 Manual Bluejay SPI5 test node, GPIO reads, bounded MCU handshake, and
@@ -35,7 +36,7 @@ one SSI receive test. Firmware and automatic startup stay disabled.
 
 %prep
 %setup -q -c -T
-cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} .
+cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} .
 
 %build
 python3 build-overlay.py
@@ -52,6 +53,7 @@ printf 'blacklist pixel6a_gnss\nblacklist pixel6a_gnss_node\n' > %{buildroot}%{_
 
 %check
 python3 test-ssi.py
+python3 test-sync.py
 for module in pixel6a_gnss pixel6a_gnss_node; do
     test "$(modinfo -F vermagic "$module.ko" | cut -d ' ' -f1)" = '%{kver}'
     test -z "$(modinfo -F alias "$module.ko")"
@@ -70,6 +72,12 @@ done
 %{_prefix}/lib/modprobe.d/pixel6a-gnss.conf
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-7
+- Add a manual bounded BBD synchronization request and reply check.
+- Test CRC, framing, write errors, and timeout handling.
+- Require the kernel 19 SPI polling correction.
+- Keep startup defaults and the firmware policy unchanged.
+
 * Tue Dec 29 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-6
 - Reject oversized payload-phase SSI lengths before accepting data.
 - Test the receive function with invalid headers and transfer failures.

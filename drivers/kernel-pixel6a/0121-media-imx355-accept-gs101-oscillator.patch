@@ -1,0 +1,25 @@
+Subject: [PATCH] media: imx355: accept the GS101 oscillator rate
+
+Use 24.576 MHz without a shared PLL change. Keep the existing clock
+settings for 19.2 MHz and 24 MHz. Four lanes use a 368.64 MHz link.
+
+The new clock entry comes from the public GS101 driver at
+aa3faa189b75408646eec0577bb38f0eaab7cc2e in Rocho-EL-Locho/linux-gs101.
+This patch does not add sensor power or Device Tree nodes.
+
+--- a/drivers/media/i2c/imx355.c
++++ b/drivers/media/i2c/imx355.c
+@@ -145,6 +145,13 @@
+ 	{
+ 		.ext_clk = 24000000,
+ 		.extclk_freq = 0x1800,
++		.pll_op_mpy = { 60, 111 },
++		.pll_op_prediv = { 2, 3 }
++	},
++	{
++		/* Use the GS101 oscillator without a shared PLL change. */
++		.ext_clk = 24576000,
++		.extclk_freq = 0x1893,
+ 		.pll_op_mpy = { 60, 111 },
+ 		.pll_op_prediv = { 2, 3 }
+ 	},

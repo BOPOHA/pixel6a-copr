@@ -37,8 +37,9 @@ The header build script uses MIT. No firmware or location data is included.
 
 ## Test order
 
-Install a signed COPR test RPM before device tests. Use RAM boot and a
-separate 180-second recovery timer. Keep SSH and protection services active.
+Install a signed COPR test RPM before device tests. Use the exact kernel
+ABI. Allow an extra sixty seconds for SSH before manual recovery. Keep SSH
+and protection services active. Do not add an automatic recovery reboot.
 First add the test node and read GPIO state:
 
 ```sh
@@ -187,3 +188,68 @@ and SSI transport passed. The header returned status zero and length
 zero. GPIO and supply state were restored. Both test modules were removed.
 Wi-Fi LAN traffic, SSH, Phosh, and protection services remained available.
 This test did not load firmware or produce a satellite fix.
+
+
+## Manual BBD synchronization, 30 December 2026
+
+Release 7 source adds `synchronize=1`. It requires `wake=1`. The default is
+false. Startup checks keep their existing receive test. No firmware is
+included or started. No new service or Linux GNSS class is added.
+
+The manual test sends 32 autobaud bytes in two SSI stream writes. It sends
+one BBD synchronization request with ID one. It checks the reply framing,
+CRC-8, internal flag, payload length, and ID. It stops after 100 receive
+polls. It restores GPIO and supply state on success and failure.
+The reply check accepts one complete frame within the bounded 32-byte
+sample. It is not a continuous stream parser or firmware loader.
+
+The wire format is public. Google source commit
+`f0c16ad0a6db43a0e043e8deba287fd8c59daf30` defines full-duplex SSI commands.
+The BBD request and reply are documented at commit
+`892cef589a83ec7222384b2ee26f229ae9a964a6` in
+`https://github.com/omnipha/linux-samsung-s10-exynos9820`, file
+`Documentation/beyond2lte/gnss-bcm4773.md`.
+The public `ETCHDEV/bcm47765-gnss` test at commit
+`1778947d755f169f33ac20b0108a34d2f626aee0` uses the same request.
+Its BCM47765 device test is still open. Do not assume that this receiver
+will reply before firmware startup.
+
+The exact kernel 18 development files compile the module with Clang and
+W=1. Nine receive tests and fourteen synchronization and write tests pass.
+The tests use the actual C functions and the public golden reply.
+
+The first device test reaches MCU wake but its 35-byte SPI write times out.
+The native controller selects its interrupt path above 32 bytes. This
+transfer path remains unqualified. The second test uses valid shorter SSI
+stream writes. All 45 payload bytes are sent. One hundred receive polls
+return no synchronization reply. GPIO, the three supply states, the USI
+controller state, and protection services are restored. No new module
+remains loaded. These results do not prove firmware startup or a fix.
+
+A read-only stock inventory finds `/vendor/bin/hw/lhd`,
+`/vendor/bin/hw/gpsd`, and `/vendor/firmware/SensorHub.patch`.
+The programs require `/system/bin/linker64` and Android libraries.
+Stock gpsd also needs sensor-service and RIL integration.
+Copying the firmware alone cannot provide GPS support. Keep these private
+files out of Git and COPR. Do not start another SIT reader.
+
+
+## SPI polling correction
+
+A diagnostic copy of the native driver tests only the disabled Bluejay
+GNSS controller. The 35-byte interrupt transfer stops with TX FIFO level
+34, RX level zero, and no interrupt. The existing polling path completes
+the same transfer with RX level 35 and TX level zero. It sends all 45
+startup payload bytes, but still receives no valid BBD reply.
+
+The native driver selects polling when the Device Tree has no DMA channels.
+Its PIO path ignored this setting above 32 bytes. Kernel 19 source corrects
+that selection. Normal interrupt mode, DMA selection, and error IRQ handling
+stay available. Sixty-four transfer-selection tests pass. The old source
+fails the polling regression. This correction fixes the measured transfer
+fault. It does not provide firmware startup or a satellite fix.
+
+The temporary controller and GNSS modules are removed. GPIO values, all
+three supplies, and USI state return to their saved state. New kernel source
+is not yet installed. Test the signed kernel before removing the short-write
+limit or enabling a persistent GNSS application service.

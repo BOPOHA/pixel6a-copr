@@ -1,8 +1,8 @@
 # Pixel 6a camera preparation
 
-This is the first camera implementation stage. Use kernel
-`7.3.0-pixel6a.fc45.aarch64`. The package has two manual test modules.
-It has no startup service. It does not provide camera capture.
+The installed release 3 has two manual test modules. Release 4 source adds
+guarded IMX363, IMX386, and GS101 CSI drivers. Use the exact kernel ABI
+`7.3.0-pixel6a.fc45.aarch64`. No startup service or camera capture is provided.
 
 Offline checks passed on 26 December 2026. Both modules compile with
 Clang and `W=1` against the exact kernel development files. Module linking,
@@ -34,7 +34,8 @@ and the current parent rates. It does not prepare, enable, or change a
 clock. It does not change a PLL.
 
 The earlier CIS_CLK1 test found 24.576 MHz. The current parents could not
-provide the required IMX355 clock. Do not describe 24.576 MHz as 24 MHz.
+provide the stock 24 MHz IMX355 clock. Kernel 19 source adds a checked
+24.576 MHz setting to IMX355. Do not describe 24.576 MHz as 24 MHz.
 Do not change the shared PLL used by MIF and CORE to fix the camera.
 The Linux IMX355 driver is already in the kernel package. Keep it
 unbound until the real sensor clock and supply mapping are verified.
@@ -51,7 +52,8 @@ zero. All six direction bits must be one. The module requests only
 boost, buck, and chip-select lines. It does not change their direction.
 It uses the stock GPIO order and delays. It reads the matrix register
 first and stops if an LDO is enabled. It then reads the pattern, status,
-and selected LDO configuration registers.
+and all seven LDO voltage and limit registers. Release 4 also reads the
+LDO1/2 range and LDO5/6 bypass bits. All LDO outputs stay off.
 
 The module switches PMIC power off in reverse order on success and on
 each error after GPIO acquisition. It releases the GPIO lines and I2C
@@ -67,7 +69,7 @@ sequence and GPIO restoration passed. CIS clocks read 24.576 MHz.
 Requests for 24 MHz and 19.2 MHz both rounded to 12.288 MHz.
 Camera capture was not tested. For repeat tests, start with the clock
 module. Then test the PMIC module. Use signed COPR test RPMs.
-Keep an independent recovery timer active during each hardware test.
+Allow an extra sixty seconds for SSH recovery before manual recovery.
 Keep SSH and the CPU, battery, and charge protection services active.
 
 After package installation, use these commands for the clock test:
@@ -105,7 +107,7 @@ These are arithmetic choices. They do not prove physical clock output.
 The test does not change a clock parent, rate, divider, gate, or PLL.
 It does not power a sensor. Shared PLL changes remain blocked until their
 memory, CORE, and firmware users are checked. Use the signed release 3 RPM
-with matching kernel release 5 and an independent recovery timer.
+with the exact matching kernel ABI. Do not add a recovery reboot timer.
 COPR build and phone checks passed as recorded below. Camera capture
 remains open.
 
@@ -158,3 +160,95 @@ masks are zero. Stock and Fedora Device Tree metadata agree on the
 24.576 MHz external oscillator. Do not retune a shared oscillator to hide
 this mismatch. Sensor clock control still needs implementation before
 supplies, identification, CSI, ISP, and capture tests.
+
+
+## Camera capture work, 30 December 2026
+
+Bluejay has three sensors: front IMX355, rear IMX363, and rear wide-angle
+IMX386. Test each sensor separately.
+
+The public GS101 IMX355 driver at commit
+`aa3faa189b75408646eec0577bb38f0eaab7cc2e` in
+`https://github.com/Rocho-EL-Locho/linux-gs101` accepts 24.576 MHz.
+Kernel release 19 source adds this clock entry. It keeps the existing
+19.2 MHz and 24 MHz entries. Four lanes give a 368.64 MHz link.
+The exact kernel 18 development files compile the changed module with
+Clang and W=1. No shared PLL change is needed for this entry.
+This does not prove sensor operation or capture.
+
+Use the Bluejay supply mapping from the pinned Google Device Tree.
+For IMX355, use S2MPG11 LDO15, SLG51000 LDO2, and SLG51000 LDO5.
+The Oriole camera Device Tree uses a different supply mapping.
+Its placeholder supplies do not describe Bluejay. Do not copy that mapping.
+
+Public IMX363 source is available at commit
+`fdfc89d0b553e565f6dd7f4c2af5b162cc5a4107` in
+`https://github.com/llg179org/linux`, branch `vendor/imx363-sdm670`.
+It is Joel Selvaraj's driver. It accepts 24 MHz, while the pinned Bluejay
+stock Device Tree selects 26 MHz. Its clock and power paths need a Bluejay
+review before a device test. IMX386 and the GS101 CSI driver also compile
+against kernel 18. Their board wiring and power transitions remain open.
+
+Current device tests keep sensor supplies off. Keep the known boot image
+and protection services available. Do not use automatic recovery or reboot
+timers. Do not add automatic camera startup before capture and cleanup pass.
+
+
+## Manual sensor and CSI modules
+
+Release 4 source adds `imx363`, `imx386`, and `gs101-csis` to this RPM.
+The original imports are separate patches. A later patch adds the Bluejay
+probe guard and Linux API changes. Each new module requires
+`allow_probe=1`. Its default is false. The RPM also blacklists these modules.
+No board overlay or startup service is included. The kernel RPM keeps
+ownership of IMX355. The builder has no copy of these driver sources.
+
+The public CSI and IMX386 source pin is
+`aa3faa189b75408646eec0577bb38f0eaab7cc2e` in
+`https://github.com/Rocho-EL-Locho/linux-gs101`.
+The CSI files are in `drivers/media/platform/samsung/gs101-csis/`.
+IMX386 is `drivers/media/i2c/imx386.c`.
+The IMX363 source and author are listed in the previous section.
+Original license and copyright text stay in the import patches.
+
+All five package modules compile and link with Clang and W=1 against the
+exact kernel 18 development files. All three new modules have the expected
+kernel version and manual probe parameter. Twelve tests of the actual
+clock checks pass. These are source and build tests. No new sensor or CSI
+device probe has run on the phone.
+
+IMX386 requires its table clock of 24.576 MHz and a 774.144 MHz link.
+IMX363 reads the actual clock and rejects unsupported rates. It does not
+change a shared PLL. Its imported table still accepts only 24 MHz.
+The current 24.576 MHz output and stock 26 MHz table need further work.
+
+Sensor supply sequencing, reset polarity, and clock pin selection still
+need Bluejay integration. The CSI power domain, voltage and clock control,
+DMA mappings, and sensor links need checks before register access.
+Test front IMX355 first, then rear IMX386, then rear IMX363.
+A successful raw frame is the capture checkpoint. ISP processing, camera
+application support, autofocus, and image quality are later checkpoints.
+Keep these manual modules inactive in the sleep power baseline.
+
+
+## Camera I/O supply and sensor identification
+
+The front identification trial stops at camera I/O power enable with EPERM.
+The common Device Tree omits S2MPG11 LDO15S. Linux therefore has no regulator
+constraints and refuses the enable request. Kernel 19 source defines the
+stock Bluejay 1.8 V supply. It does not set always-on or boot-on. The fragment
+passes checks against the signed kernel 18 Device Tree. A new kernel boot
+is required to test the regulator change. Do not rebind the shared PMIC
+regulator driver on a running phone.
+
+The separate PMIC read trial passes on kernel 18. It reads all seven factory
+voltage settings, their limits, range bits, and bypass bits. The matrix stays
+zero. GPIO output returns to zero and direction returns to 63. No voltage,
+OTP, sensor, or calibration register is written. These reads are in release
+4 source. The front identification trial stays outside the RPM until supply
+control, clock pin selection, and cleanup are checked on the new kernel.
+
+Front IMX355, rear IMX363, and rear IMX386 identification and frame capture
+remain open. The new sensor and CSI drivers require explicit allow_probe=1.
+Keep them unbound during the normal sleep power baseline. Test regulator,
+clock, runtime power, and suspend state separately before automatic startup.

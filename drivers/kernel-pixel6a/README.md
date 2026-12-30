@@ -281,3 +281,37 @@ The spec uses MIT. Linux patches use GPL-2.0-only. Preserve imported
 license and copyright headers. Original Device Tree files can use
 GPL-2.0-only OR MIT. Existing GPL-only files keep their licenses.
 No proprietary firmware or calibration data is included.
+
+
+## Bluejay camera source, 30 December 2026
+
+Release 19 source adds the public IMX355 24.576 MHz oscillator entry.
+Four lanes use a 368.64 MHz link. The existing 19.2 and 24 MHz settings
+remain available. No shared PLL rate is changed.
+
+The manual front sensor trial stops at S2MPG11 LDO15S enable with EPERM.
+The common Device Tree omits the regulator constraints. Add the stock
+Bluejay 1.8 V camera I/O definition. Keep always-on and boot-on absent.
+No sensor node or automatic camera startup is added. The complete patched
+Device Tree compiles. The same fragment passes checks against the signed
+kernel 18 Device Tree. A new kernel boot must test the supply change.
+
+The new source has not been built in COPR or installed as a signed kernel.
+Keep the signed kernel 18 checkpoint until the camera power test passes.
+
+
+## SPI polling correction, 30 December 2026
+
+Release 19 source corrects PIO transfer selection. The driver sets polling
+when DMA channels are absent, but ignored this setting above 32 bytes.
+The Bluejay GNSS 35-byte interrupt transfer stops with TX FIFO level 34,
+RX level zero, and no interrupt. The existing polling path completes the
+same transfer with RX level 35 and TX level zero. The correction honors
+the existing setting. DMA selection and error IRQ handling stay active.
+
+Sixty-four cases test polling, interrupt, DMA, and FIFO boundaries from
+the actual transfer function. The old source fails. The new source passes.
+The guarded diagnostic module compiles for the exact kernel 18 ABI.
+All manual GPIO, supply, and controller state is restored after the tests.
+GNSS firmware startup still returns no valid reply. The signed kernel
+build and normal-boot validation remain required.

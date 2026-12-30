@@ -10,10 +10,16 @@
 #include <linux/slab.h>
 #include <linux/spi/spi.h>
 
-static bool enable, wake, receive, handshake, transport, restored;
+static bool enable, wake, receive, synchronize, sync_response;
+static bool handshake, transport, restored;
 module_param(enable, bool, 0400);
 module_param(wake, bool, 0400);
 module_param(receive, bool, 0400);
+module_param(synchronize, bool, 0400);
+module_param(sync_response, bool, 0400);
+static unsigned int tx_bytes, sync_polls;
+module_param(tx_bytes, uint, 0400);
+module_param(sync_polls, uint, 0400);
 module_param(handshake, bool, 0400);
 module_param(transport, bool, 0400);
 module_param(restored, bool, 0400);
@@ -142,6 +148,150 @@ free_buffers:
 	return ret;
 }
 
+
+/* Check the BBD CRC and the reply to synchronization request one. */
+static bool sync_reply(void)
+{
+	u8 frame[32], crc;
+	unsigned int count = 0, index, pos, size, flags, bit;
+	bool escaped = false, started = false;
+
+	for (index = 0; index < received; index++) {
+		u8 byte = payload[index];
+
+		if (!escaped) {
+			if (byte == 0xb0)
+				escaped = true;
+			else if (started && byte != 0x11 && byte != 0x13)
+				frame[count++] = byte;
+			continue;
+		}
+		escaped = false;
+		if (!byte) {
+			started = true;
+			count = 0;
+			continue;
+		}
+		if (byte == 1 && started) {
+			if (count < 4)
+				return false;
+			crc = 0;
+			for (pos = 1; pos < count - 1; pos++) {
+				crc ^= frame[pos];
+				for (bit = 0; bit < 8; bit++)
+					crc = (crc << 1) ^ ((crc & 0x80) ? 0x4d : 0);
+			}
+			crc = (crc >> 4) | (crc << 4);
+			if (crc != frame[count - 1])
+				return false;
+			size = frame[1];
+			flags = frame[2];
+			pos = 3;
+			for (bit = 0; bit < 16; bit++) {
+				if (!(flags & BIT(bit)))
+					continue;
+				if (pos >= count - 1)
+					return false;
+				if (bit == 6)
+					size |= frame[pos] << 8;
+				else if (bit == 7)
+					flags |= frame[pos] << 8;
+				pos++;
+			}
+			return (flags & BIT(8)) && size >= 8 &&
+			       size == count - pos - 1 &&
+			       frame[pos] == 1 && frame[pos + 1] == 1;
+		}
+		if (!started)
+			continue;
+		if (byte == 3)
+			frame[count++] = 0xb0;
+		else if (byte == 4)
+			frame[count++] = 0x11;
+		else if (byte == 5)
+			frame[count++] = 0x13;
+		else
+			return false;
+	}
+	return false;
+}
+
+static int write_frame(struct spi_device *spi, const u8 *data, unsigned int length)
+{
+	struct spi_transfer transfer = { .bits_per_word = 8, .speed_hz = 1000000 };
+	u8 *tx, *rx;
+	unsigned int index, available;
+	int ret;
+
+	if (!length || length > 32)
+		return -EINVAL;
+	tx = kzalloc(35, GFP_KERNEL);
+	rx = kzalloc(35, GFP_KERNEL);
+	if (!tx || !rx) {
+		ret = -ENOMEM;
+		goto free_buffers;
+	}
+	/* Google uses full-duplex SSI WRITE with a two-byte length: 0x50. */
+	tx[0] = 0x50;
+	tx[1] = length;
+	memcpy(tx + 3, data, length);
+	transfer.len = length + 3;
+	transfer.tx_buf = tx;
+	transfer.rx_buf = rx;
+	ret = spi_sync_transfer(spi, &transfer, 1);
+	if (ret)
+		goto free_buffers;
+	status = rx[0];
+	available = rx[1] | (rx[2] << 8);
+	if ((status & BIT(6)) || available > 8192 - 3) {
+		ret = -EPROTO;
+		goto free_buffers;
+	}
+	tx_bytes += length;
+	received = min(available, length);
+	for (index = 0; index < received; index++)
+		payload[index] = rx[index + 3];
+free_buffers:
+	kfree(rx);
+	kfree(tx);
+	return ret;
+}
+
+static int synchronize_receiver(struct spi_device *spi)
+{
+	/* Public BBD request: sequence zero, internal packet, sync ID one. */
+	const u8 request[] = {
+		0xb0, 0, 0, 2, 0x80, 3, 0, 0, 0, 1, 0xb1, 0xb0, 1
+	};
+	u8 autobaud[16];
+	int ret;
+
+	memset(autobaud, 0x80, sizeof(autobaud));
+	/* Keep this test below the unqualified long-transfer IRQ path. */
+	ret = write_frame(spi, autobaud, sizeof(autobaud));
+	if (ret)
+		return ret;
+	ret = write_frame(spi, autobaud, sizeof(autobaud));
+	if (ret)
+		return ret;
+	msleep(100);
+	ret = write_frame(spi, request, sizeof(request));
+	if (ret)
+		return ret;
+	sync_response = sync_reply();
+	for (sync_polls = 0; !sync_response && sync_polls < 100; sync_polls++) {
+		msleep(10);
+		received = 0;
+		ret = read_frame(spi);
+		if (ret)
+			return ret;
+		sync_response = sync_reply();
+	}
+	pr_info("pixel6a-gnss: sync_response=%u tx_bytes=%u polls=%u\n",
+		sync_response, tx_bytes, sync_polls);
+	return sync_response ? 0 : -ETIMEDOUT;
+}
+
 static int __init pixel6a_gnss_init(void)
 {
 	const char * const names[] = { "mcu-req", "nstandby", "mcu-resp", "host-req" };
@@ -158,7 +308,7 @@ static int __init pixel6a_gnss_init(void)
 
 	if (!enable || !of_machine_is_compatible("google,gs101-bluejay"))
 		return -ENODEV;
-	if (receive && !wake)
+	if ((receive || synchronize) && !wake)
 		return -EINVAL;
 	node = of_find_compatible_node(NULL, NULL, "google,pixel6a-gnss-test");
 	if (!node)
@@ -254,7 +404,9 @@ static int __init pixel6a_gnss_init(void)
 			}
 		}
 		ret = handshake ? 0 : -ETIMEDOUT;
-		if (!ret && receive)
+		if (!ret && synchronize)
+			ret = synchronize_receiver(spi);
+		else if (!ret && receive)
 			ret = read_frame(spi);
 	}
 restore_lines:

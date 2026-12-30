@@ -6,7 +6,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3.0
-Release:        18%{?dist}
+Release:        19%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -18,6 +18,7 @@ Source4:        test-ufs-vcc.py
 Source5:        test-ufs-system-sleep.py
 Source6:        test-ufs-link-restart.py
 Source7:        test-cpuidle-wfi.py
+Source8:        test-spi-polling.py
 Patch1:         0001-dt-bindings-add-bluejay.patch
 Patch2:         0002-dts-add-bluejay.patch
 Patch3:         0003-dts-add-bluejay-ramoops.patch
@@ -70,6 +71,9 @@ Patch117:       0117-ufs-use-stock-gs101-system-sleep.patch
 Patch118:       0118-ufs-restart-gs101-phy-with-link.patch
 Patch119:       0119-ufs-balance-phy-init-after-link-off.patch
 Patch120:       0120-cpuidle-wait-after-gs101-sleep-failure.patch
+Patch121:       0121-media-imx355-accept-gs101-oscillator.patch
+Patch122:       0122-dts-add-bluejay-camera-io-supply.patch
+Patch123:       0123-spi-respect-polling-for-pio-transfers.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc
@@ -140,6 +144,13 @@ test "$(fdtget -t x "$dtb" /reserved-memory/modem-memory@f0000000 reg)" = "0 f00
 test "$(fdtget "$dtb" /soc@0/usi@109600c0 status)" = "disabled"
 test "$(fdtget "$dtb" /soc@0/usi@109600c0/i2c@10960000/nfc@8 compatible)" = "pixel6a,st21nfc-test"
 test "$(fdtget -t x "$dtb" /soc@0/usi@109600c0/i2c@10960000/nfc@8 interrupts)" = "0 4"
+# Check the manual camera I/O supply. Keep it off at boot.
+camera_io=/firmware/power-management/pmic-2/regulators/ldo15s
+test "$(fdtget "$dtb" "$camera_io" regulator-name)" = "ldo15s"
+test "$(fdtget "$dtb" "$camera_io" regulator-min-microvolt)" = "1800000"
+test "$(fdtget "$dtb" "$camera_io" regulator-max-microvolt)" = "1800000"
+! fdtget -p "$dtb" "$camera_io" | grep -qx 'regulator-always-on'
+! fdtget -p "$dtb" "$camera_io" | grep -qx 'regulator-boot-on'
 %make_build ARCH=arm64 LLVM=1 LOCALVERSION="%{?dist}.%{_arch}" Image.lz4 modules exynos/google/gs101-bluejay.dtb
 
 %install
@@ -160,6 +171,7 @@ python3 %{SOURCE4} "$PWD"
 python3 %{SOURCE5} "$PWD"
 python3 %{SOURCE6} "$PWD"
 python3 %{SOURCE7} "$PWD"
+python3 %{SOURCE8} "$PWD"
 # Build against the packaged files to detect a missing header or tool.
 devel="%{buildroot}%{_usrsrc}/kernels/%{kver}"
 test "$(make -s -C "$devel" ARCH=arm64 LLVM=1 kernelrelease)" = "%{kver}"
@@ -193,6 +205,12 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 %{_prefix}/lib/modules/%{kver}/build
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-19
+- Accept the GS101 24.576 MHz oscillator in the IMX355 driver.
+- Define the stock Bluejay 1.8 V camera I/O supply.
+- Keep PIO transfers in polling mode when DMA channels are absent.
+- Keep shared PLL rates and camera startup policy unchanged.
+
 * Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-18
 - Enable PSCI CPU idle with the tested GS101 sleep fallback.
 - Wait after a failed sleep entry and count it as rejected.

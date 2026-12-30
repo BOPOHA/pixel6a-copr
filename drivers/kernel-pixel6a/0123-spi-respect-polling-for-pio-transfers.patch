@@ -1,0 +1,26 @@
+Subject: [PATCH] spi: s3c64xx: keep polling transfers in polling mode
+
+The driver selects polling when the Device Tree has no DMA channels.
+The PIO transfer path then ignores this setting above 32 bytes and
+programs RX FIFO-ready interrupt mode. On Bluejay SPI5, a 35-byte GNSS
+transfer stops with TX FIFO level 34, RX level zero, and no interrupt.
+The existing polling path completes the same transfer with RX level 35
+and TX level zero. Both tests restore the controller and supply state.
+
+Honor the existing polling setting when selecting PIO interrupt mode.
+Keep DMA selection, normal interrupt mode, and error IRQ handling.
+This change does not mask a wake IRQ or change system sleep policy.
+GNSS firmware startup remains incomplete.
+
+--- a/drivers/spi/spi-s3c64xx.c
++++ b/drivers/spi/spi-s3c64xx.c
+@@ -841,7 +841,8 @@
+ 
+ 	do {
+ 		/* transfer size is greater than 32, change to IRQ mode */
+-		if (!use_dma && xfer->len > S3C64XX_SPI_POLLING_SIZE)
++		if (!use_dma && !is_polling(sdd) &&
++		    xfer->len > S3C64XX_SPI_POLLING_SIZE)
+ 			use_irq = true;
+ 
+ 		if (use_irq) {

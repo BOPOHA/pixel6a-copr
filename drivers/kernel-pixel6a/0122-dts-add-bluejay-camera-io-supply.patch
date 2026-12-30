@@ -1,0 +1,36 @@
+Subject: [PATCH] arm64: dts: add the Bluejay camera I/O supply
+
+The common GS101 Device Tree omits S2MPG11 LDO15S. Its regulator has no
+voltage constraints. Linux therefore rejects manual camera power enable
+with EPERM. Add the stock Bluejay 1.8 V definition. Keep the supply off
+at boot. Do not add sensor nodes or automatic camera startup.
+
+The board supply comes from dts/gs101-bluejay-camera.dtsi at commit
+4dfaec9d2702c67a33093e2bf8cab0c9dd9db075 in Google's Bluejay source.
+
+--- a/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
++++ b/arch/arm64/boot/dts/exynos/google/gs101-bluejay.dts
+@@ -9,6 +9,7 @@
+ /dts-v1/;
+ 
+ #include "gs101-pixel-common.dtsi"
++#include "gs101-bluejay-camera-io.dtsi"
+ #include "gs101-bluejay-modem.dtsi"
+ #include "gs101-bluejay-pcie-test.dtsi"
+ #include "gs101-bluejay-bluetooth-test.dtsi"
+--- /dev/null
++++ b/arch/arm64/boot/dts/exynos/google/gs101-bluejay-camera-io.dtsi
+@@ -0,0 +1,13 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Use the stock Bluejay 1.8 V camera I/O supply. */
++&acpm_ipc {
++    pmic-2 {
++        regulators {
++            s2mpg11_ldo15s: ldo15s {
++                regulator-name = "ldo15s";
++                regulator-min-microvolt = <1800000>;
++                regulator-max-microvolt = <1800000>;
++            };
++        };
++    };
++};

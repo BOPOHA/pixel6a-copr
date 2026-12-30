@@ -1,0 +1,121 @@
+Subject: [PATCH] Gate Bluejay probes and check sensor clock rates
+
+Require explicit allow_probe=1 and the Bluejay board before hardware
+access. Use the Linux 7.3 unaligned header. Read the IMX363 clock without
+a shared PLL change. Require the IMX386 table clock of 24.576 MHz.
+
+--- a/imx363.c
++++ b/imx363.c
+@@ -12,7 +12,7 @@
+ #include <media/v4l2-ctrls.h>
+ #include <media/v4l2-device.h>
+ #include <media/v4l2-fwnode.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ 
+ #define IMX363_REG_MODE_SELECT	CCI_REG8(0x0100)
+ #define IMX363_MODE_STANDBY		0x00
+@@ -1296,6 +1296,10 @@
+ 				    IMX363_NUM_SUPPLIES, imx363->supplies);
+ }
+ 
++static bool allow_probe;
++module_param(allow_probe, bool, 0400);
++MODULE_PARM_DESC(allow_probe, "Allow a manual Bluejay camera device probe");
++
+ static int imx363_probe(struct i2c_client *client)
+ {
+ 	struct imx363 *imx363;
+@@ -1306,6 +1310,9 @@
+ 	int ret;
+ 	u32 val = 0;
+ 
++	if (!allow_probe || !of_machine_is_compatible("google,gs101-bluejay"))
++		return -ENODEV;
++
+ 	imx363 = devm_kzalloc(&client->dev, sizeof(*imx363), GFP_KERNEL);
+ 	if (!imx363)
+ 		return -ENOMEM;
+@@ -1322,22 +1329,12 @@
+ 		return dev_err_probe(&client->dev, ret,
+ 				     "failed to get regulators\n");
+ 
+-	imx363->clk = devm_clk_get_optional(&client->dev, NULL);
++	imx363->clk = devm_v4l2_sensor_clk_get(&client->dev, NULL);
+ 	if (IS_ERR(imx363->clk))
+ 		return dev_err_probe(&client->dev, PTR_ERR(imx363->clk),
+-				     "error getting clock\n");
+-	// if (!imx363->clk) {
+-	// 	dev_warn(&client->dev,
+-	// 		"no clock provided, using clock-frequency property\n");
+-
+-	device_property_read_u32(&client->dev, "clock-frequency", &val);
+-	// } else {
+-		// val = clk_get_rate(imx363->clk);
+-	// }
+-	ret = clk_set_rate(imx363->clk, val);
+-	if (ret)
+-		return dev_err_probe(&client->dev, ret,
+-						"failed to set clock rate\n");
++				     "Cannot get the sensor clock.\n");
++	/* Read the actual rate. Do not change a shared PLL. */
++	val = clk_get_rate(imx363->clk);
+ 
+ 	switch (val) {
+ 	// case 19200000:
+--- a/imx386.c
++++ b/imx386.c
+@@ -920,12 +920,19 @@
+ 	return ret;
+ }
+ 
++static bool allow_probe;
++module_param(allow_probe, bool, 0400);
++MODULE_PARM_DESC(allow_probe, "Allow a manual Bluejay camera device probe");
++
+ static int imx386_probe(struct i2c_client *client)
+ {
+ 	struct device *dev = &client->dev;
+ 	struct imx386 *imx386;
+ 	int ret;
+ 
++	if (!allow_probe || !of_machine_is_compatible("google,gs101-bluejay"))
++		return -ENODEV;
++
+ 	imx386 = devm_kzalloc(dev, sizeof(*imx386), GFP_KERNEL);
+ 	if (!imx386)
+ 		return -ENOMEM;
+@@ -939,6 +946,10 @@
+ 	imx386->clk = devm_v4l2_sensor_clk_get(dev, NULL);
+ 	if (IS_ERR(imx386->clk))
+ 		return dev_err_probe(dev, PTR_ERR(imx386->clk), "clock\n");
++
++	if (clk_get_rate(imx386->clk) != 24576000)
++		return dev_err_probe(dev, -EINVAL,
++				     "The sensor clock must be 24.576 MHz.\n");
+ 
+ 	ret = devm_regulator_bulk_get_const(dev, ARRAY_SIZE(imx386_supplies),
+ 					    imx386_supplies, &imx386->supplies);
+--- a/gs101_csis_drv.c
++++ b/gs101_csis_drv.c
+@@ -488,6 +488,10 @@
+ 	return NOTIFY_DONE;
+ }
+ 
++static bool allow_probe;
++module_param(allow_probe, bool, 0400);
++MODULE_PARM_DESC(allow_probe, "Allow a manual Bluejay camera device probe");
++
+ static int gs101_csis_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+@@ -496,6 +500,9 @@
+ 	unsigned int n;
+ 	u32 dt_link = 0;
+ 	int ret;
++
++	if (!allow_probe || !of_machine_is_compatible("google,gs101-bluejay"))
++		return -ENODEV;
+ 
+ 	c = devm_kzalloc(dev, sizeof(*c), GFP_KERNEL);
+ 	if (!c)

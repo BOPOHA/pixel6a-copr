@@ -20,6 +20,13 @@ static unsigned int matrix, output_after, direction_after;
 module_param(matrix, uint, 0400);
 module_param(output_after, uint, 0400);
 module_param(direction_after, uint, 0400);
+static unsigned int vsel[7], minv[7], maxv[7], range12[2], bypass56[2];
+module_param_array(vsel, uint, NULL, 0400);
+module_param_array(minv, uint, NULL, 0400);
+module_param_array(maxv, uint, NULL, 0400);
+module_param_array(range12, uint, NULL, 0400);
+module_param_array(bypass56, uint, NULL, 0400);
+
 
 static struct gpiod_lookup_table pins = {
 	.dev_id = "pixel6a-camera-pmic",
@@ -43,6 +50,7 @@ static int read_byte(struct i2c_client *client, u16 reg, u8 *value)
 	return ret == ARRAY_SIZE(messages) ? 0 : ret < 0 ? ret : -EIO;
 }
 
+
 static int read_state(struct sec_pmic_dev *pmic, unsigned int *out,
 		      unsigned int *direction)
 {
@@ -62,6 +70,8 @@ static int __init camera_pmic_init(void)
 		0x2700, 0x2760, 0x2761, 0x3100
 	};
 	const char * const names[] = { "boost", "buck", "cs" };
+	const u16 ldo_base[] = { 0x2000, 0x2200, 0x2300, 0x2500,
+				 0x2700, 0x2900, 0x3100 };
 	struct gpio_desc *lines[3] = { };
 	struct device *gpio_device;
 	struct sec_pmic_dev *pmic;
@@ -155,6 +165,33 @@ static int __init camera_pmic_init(void)
 		ret = -EBUSY;
 		goto power_off;
 	}
+	/* Read the factory voltage settings. Keep all LDO outputs off. */
+	for (index = 0; index < ARRAY_SIZE(ldo_base); index++) {
+		ret = read_byte(client, ldo_base[index], &value);
+		if (ret)
+			goto power_off;
+		vsel[index] = value;
+		ret = read_byte(client, ldo_base[index] + 0x60, &value);
+		if (ret)
+			goto power_off;
+		minv[index] = value;
+		ret = read_byte(client, ldo_base[index] + 0x61, &value);
+		if (ret)
+			goto power_off;
+		maxv[index] = value;
+		if (index < 2) {
+			ret = read_byte(client, ldo_base[index] + 0x64, &value);
+			if (ret)
+				goto power_off;
+			range12[index] = value & 1;
+		} else if (index == 4 || index == 5) {
+			ret = read_byte(client, ldo_base[index] + 0x63, &value);
+			if (ret)
+				goto power_off;
+			bypass56[index - 4] = value & 1;
+		}
+	}
+
 	for (index = 0; index < ARRAY_SIZE(registers); index++) {
 		ret = read_byte(client, registers[index], &value);
 		if (ret)
