@@ -41,5 +41,13 @@ kernel 20 RAM boot, each sensor passes two Camera app JPEG captures
 and decodes. One WirePlumber process serves all six sessions with no
 restart. The camera manager releases removed camera nodes. Driver
 removal and complete hardware restoration pass. All test photos are
-deleted. Normal boot verification is next. Automatic sensor power,
+deleted. Normal boot verification passes. Automatic sensor power,
 image tuning, and focus remain open.
+
+## Persistent kernel 20 camera checkpoint
+
+Signed release 3 passes Camera app JPEG capture on all three sensors
+after normal kernel 20 boot. WirePlumber keeps PID 2138 with zero
+restarts. Camera removal and hardware restoration pass with camera 17.
+See the [camera results](../pixel6a-camera/README.md). Automatic sensor power
+and image tuning remain open.

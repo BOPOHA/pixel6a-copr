@@ -349,7 +349,14 @@ checked boot image. RAM boot matches the installed kernel. Camera 17
 and private libcamera 0.7.2-3 pass two Camera app sessions for each
 sensor. Six JPEG captures and 120 RAW buffers pass. Module removal,
 hardware restoration, and protection checks pass. WirePlumber has no
-restart. No kernel fault is found. Normal boot verification is next.
+restart. No kernel fault is found. Normal boot verification passes.
 
 The kernel ABI remains 7.3.0-pixel6a.fc45.aarch64. No camera power
 startup service is added. Automatic sensor power remains open.
+
+## Persistent kernel 20 camera checkpoint
+
+Kernel 20 is installed in boot_a. The full partition readback matches
+its image. Normal boot, kernel build ID, hardware startup, and protection
+checks pass. Camera 17 passes capture and removal for all three sensors.
+See the [camera results](../pixel6a-camera/README.md). The kernel ABI is unchanged.

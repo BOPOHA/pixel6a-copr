@@ -653,8 +653,23 @@ WirePlumber keeps PID 2180 with no restart. Camera nodes and temporary
 modules are removed. Supplies, pins, controllers, and all 56 saved
 CSI values are restored. MMU and S2MPU fault status remain zero.
 No kernel fault or failed system service is found. GNSS version and
-state restoration pass after capture. Normal boot verification is next.
+state restoration pass after capture. Normal boot verification passes.
 
 Camera 16 is not the cleanup checkpoint. Use camera 17 with kernel 20
 for the lifetime fixes. Automatic sensor power, autofocus, image
 quality, and sleep power remain open.
+
+## Persistent kernel 20 camera checkpoint
+
+Kernel 20 is installed in boot_a. The full partition readback matches
+the tested image. Normal boot passes. Camera 17 and private libcamera
+0.7.2-3 are installed. On this boot, each sensor passes 40 RAW buffers,
+three libcamera RGB frames, three GStreamer preview buffers, and one
+Camera app JPEG capture and decode. All test photos are deleted.
+WirePlumber has no restart. No camera node or temporary module remains.
+No kernel fault or failed system service is found. Hardware restoration,
+GNSS startup, and protection services pass after camera tests.
+
+Automatic sensor power, focus, image tuning, and sleep power remain open.
+Front and wide-angle tests use sensor color bars. Main capture uses
+scene data. No physical image-quality result is claimed.
