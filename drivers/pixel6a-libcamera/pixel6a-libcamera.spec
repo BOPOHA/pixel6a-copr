@@ -38,6 +38,7 @@ No proprietary firmware or private calibration data is included.
 
 %prep
 %autosetup -p1 -n libcamera-%{version}
+cp %{SOURCE1} README.pixel6a.md
 
 %build
 %set_build_flags
@@ -66,7 +67,7 @@ install -Dpm 0644 %{SOURCE3} %{buildroot}%{_userunitdir}/pipewire.service.d/pixe
 
 %files
 %license COPYING.rst LICENSES
-%doc %{SOURCE1}
+%doc README.pixel6a.md
 %{private_libdir}/
 %{private_execdir}/
 %{_datadir}/pixel6a-libcamera/
