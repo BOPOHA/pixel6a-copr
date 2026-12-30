@@ -870,3 +870,9 @@ or truncated stream recovery have device evidence. RTC sleep wake,
 backup retention, desktop video playback, and codec sleep state remain
 open. GNSS firmware startup, camera clock control, and dynamic GPU rates
 remain implementation work.
+
+A further 302.7-second Wi-Fi and Bluetooth check passes after the signed
+update. Five Wi-Fi scans, fifteen LAN echo replies, and thirty Bluetooth
+state checks pass. Discovery stops correctly. The desktop user has no
+failed services. Settings, Calls, Chatty, Video Player, and Terminal are
+installed. The test uses only the local network.
