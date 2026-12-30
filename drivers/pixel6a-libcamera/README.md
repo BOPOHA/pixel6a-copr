@@ -80,4 +80,8 @@ app tests found a segmentation fault in `FrameBuffer::planes()` through
 
 The test uses the actual stop method. It checks late worker messages,
 buffer cancellation once, and repeated stop. It fails with release 4.
-Native and signed repeat tests of release 5 are next.
+Ten local Camera app photo sessions pass with the corrected library.
+WirePlumber keeps one process with no restart. Native supplies are off
+after each session. Ten further signed photo sessions pass after normal
+reboot. WirePlumber uses the installed private library and has no restart.
+Automatic front-camera startup passes with camera 21 and runtime 43.

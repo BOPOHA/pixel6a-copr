@@ -1,16 +1,20 @@
 # Pixel 6a camera preparation
 
-Signed release 17 is installed with kernel 20 and private libcamera
-0.7.2-3. All three sensors pass repeated Camera app JPEG capture,
-RAW capture, and complete hardware restoration in a RAM boot.
-One WirePlumber process serves all six sessions without a restart.
+Signed camera 21, runtime 43, and private libcamera 0.7.2-5 are installed
+with kernel 20. Normal reboot starts the front-camera graph automatically.
+Ten signed Camera app photo sessions pass with one WirePlumber process
+and no restart. Native supplies are off after every stream. All three
+sensors pass the signed RAW, RGB, and GStreamer tests again. Each test
+captures 20 RAW buffers, three RGB frames, and three GStreamer frames.
+Hardware restoration and automatic front startup pass afterward. All
+three sensors have passed bounded Camera app JPEG capture.
 Use the exact kernel ABI `7.3.0-pixel6a.fc45.aarch64`.
-Runtime 43 adds front-camera startup with native idle power control.
-Camera 21 requires private libcamera 0.7.2-5 for complete worker shutdown.
+
 The front sensor supplies location and rotation metadata. PipeWire sends
-the correction to camera applications. The image needs a 90-degree
-counterclockwise turn.
-Native rear-camera power and image tuning remain open.
+`image-orientation=rotate-270`. A new Camera app JPEG has EXIF orientation
+8. Both specify a 90-degree counterclockwise correction. Physical preview
+and photo orientation confirmation is pending. Native rear-camera power,
+autofocus, image tuning, and camera sleep power remain open.
 
 Offline checks passed on 26 December 2026. Both modules compile with
 Clang and `W=1` against the exact kernel development files. Module linking,
@@ -20,7 +24,7 @@ installation paths passed. The RPM spec parsed. No RPM was built locally.
 ## Native front-camera power
 
 Release 18 adds native front-camera power and persistent graph registration.
-Runtime 40 supplies `pixel6a-camera-setup.service`. It starts after CPU,
+Runtime 43 supplies `pixel6a-camera-setup.service`. It starts after CPU,
 charge, audio, and camera GPIO protection. The Camera app can open and
 close normally. No manual or timed capture session is required.
 
@@ -41,8 +45,15 @@ The user confirms app close, reopen, live preview, photo capture, video
 capture, and QR scanning. RGB, GStreamer, RAW, memory boundaries, and
 hardware restoration pass. Repeated app close found a metadata request
 left pending in libcamera. Release 4 cancels all tracked requests on stop.
-Five photo sessions pass with one WirePlumber process after the fix.
-Signed package and reboot tests are next.
+Ten photo sessions pass with one WirePlumber process after the request
+and worker cleanup fixes in private libcamera release 5. Camera 21 also
+sets front location and rotation metadata in both front stream overlays.
+The compiled device tree and live V4L2 controls report rotation 90 and
+front location. Host and phone signature checks pass. Normal reboot
+starts the camera service automatically. Ten signed photo sessions pass
+with one monitor process and native supplies off between streams.
+The stream and JPEG carry the correct rotation metadata. Physical preview
+and photo orientation confirmation is pending.
 
 Stop the service before running the bounded manual tests:
 
