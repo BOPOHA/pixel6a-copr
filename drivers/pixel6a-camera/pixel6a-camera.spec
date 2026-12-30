@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-camera
 Version:        7.3.0
-Release:        14%{?dist}
+Release:        15%{?dist}
 Summary:        Manual camera sensor and CSI drivers for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -59,7 +59,7 @@ Requires:       pixel6a-camera-gpio = 7.3.0-1%{?dist}
 Requires:       kmod
 Requires:       python3
 Requires:       v4l-utils
-Requires:       gstreamer1-tools
+Requires:       gstreamer1
 Requires:       libcamera-gstreamer = 0.7.2
 Requires:       pixel6a-libcamera = 0.7.2
 
