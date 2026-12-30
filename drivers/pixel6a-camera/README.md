@@ -804,6 +804,7 @@ build [11622654](https://copr.fedorainfracloud.org/coprs/build/11622654) pass.
 Host and phone signature checks pass. Camera 25 and runtime 47 are installed.
 Normal reboot starts both native sensors on kernel 20. Package file
 verification and protection checks pass. No system service has failed.
+The user confirms that both cameras work on the signed packages.
 
 Signed camera 25 passes three app JPEG captures and decodes and four
 front/main switches. A further main JPEG after the runtime 47 reboot has
