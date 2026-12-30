@@ -41,12 +41,12 @@ rpm_flags := --define '_topdir $(top)' --define '_sourcedir $(top)/SOURCES' \
 copr-sync:
 	bash scripts/sync-copr.sh "$(copr_project)" "$(copr_ref)" "$(copr_url)" "$(COPR)"
 
-copr-build: copr-sync
+copr-build:
 	@test -f "drivers/$(package)/$(package).spec"
 	$(COPR) build-package --name "$(package)" "$(copr_project)" \
 		-r "$(copr_chroot)" --nowait
 
-copr-build-all: copr-sync
+copr-build-all:
 	python3 scripts/build-copr.py "$(copr_project)" "$(copr_chroot)" "$(COPR)"
 
 native-trusty-source: $(source)

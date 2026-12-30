@@ -669,3 +669,14 @@ reboot, photo capture, and repeated app switching pass.
 
 See the [camera package](../pixel6a-camera/README.md#native-front-and-main-camera-startup)
 for power handoff, device tests, and remaining checks.
+
+## Signed main-camera orientation
+
+Runtime 47 requires camera 25. Both signed packages are installed. Normal
+reboot starts both native sensors on kernel 20. The service is enabled
+and active. Package files and protection checks pass. Main-camera JPEG
+capture and decode pass with EXIF orientation 6. Sensor supplies turn off
+after capture. WirePlumber has no restart. No system service has failed.
+
+See the [camera package](../pixel6a-camera/README.md#main-camera-orientation)
+for signed build links, rotation checks, and remaining work.

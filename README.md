@@ -10,7 +10,7 @@ The image builder installs signed RPMs. It needs no local firmware.
 The kernel and external drivers use version `7.3.0`.
 Their RPM release starts at `1` and increases for each package update.
 The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
-Boot support uses `1.0-2.fc45`. Runtime uses `1.0-46.fc45`.
+Boot support uses `1.0-2.fc45`. Runtime uses `1.0-47.fc45`.
 Runtime modules use `1.0-2.fc45`.
 Mesa, GTK, and GStreamer keep their upstream versions.
 Package names identify the device and function. They have no kernel
@@ -235,8 +235,8 @@ volume, ringtone, vibration, and SMS have passed.
 | [pixel6a-phosh-gdk](drivers/pixel6a-phosh-gdk/README.md) | GDK Wayland buffer scale fix and the freeze suspend setting. | Partial. Desktop startup passes. Long sleep cycles pass resume with the current Wi-Fi, modem, UFS, and runtime fixes. Whole-device power reduction remains open. |
 | [pixel6a-mfc](drivers/pixel6a-mfc/README.md) | Native V4L2 H.264, HEVC, VP8, and VP9 decoding, SysMMU, and power control. | Partial. Signed release 3 passes normal reboot. All four codecs pass 900 Full HD frames each, stopped and truncated streams, and full-stream recovery. H.264 and HEVC resolution changes pass. Ten-bit HEVC and VP9 pass native P010 pixel checks. Each codec retains decoder state across RTC-woken sleep and delivers 300 frames after wake. H.264 High and HEVC Main/Main 10 pass 4K checks. Video Player starts in Wayland and uses the native decoder. Physical playback quality and further damaged streams need tests. |
 | [pixel6a-gstreamer-v4l2](drivers/pixel6a-gstreamer-v4l2/README.md) | Private GStreamer V4L2 plugin with a capture buffer deadlock fix during seek. | Device tested. H.264 seeks pass. Release 4 adds native two-plane P010. Ten-bit HEVC and VP9 pass pixel checks. Signed installation and normal reboot pass. The plugin supports GStreamer 1.28.10. |
-| [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Automatic GPIO startup passes with all outputs off. Front and main native capture pass with camera 24. Wide-angle capture still uses bounded manual power control. |
-| [pixel6a-camera](drivers/pixel6a-camera/README.md) | IMX355, IMX363, IMX386, GS101 CSI, and checked camera power control. | Partial. All three sensors pass RAW, RGB, GStreamer, and bounded Camera app JPEG capture. Camera 24 and runtime 46 register front and main cameras together with native idle power off. Both sensors pass repeated RGB and app JPEG capture, four app switches, and checked hardware restoration. Signed installation and normal reboot pass. Front rotation 270 is confirmed. Camera 25 main orientation passes local JPEG checks and user validation. Its signed build and installation are pending. Native wide-angle power, autofocus, image tuning, and camera sleep power remain open. |
+| [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Automatic GPIO startup passes with all outputs off. Front and main native capture pass with camera 25. Wide-angle capture still uses bounded manual power control. |
+| [pixel6a-camera](drivers/pixel6a-camera/README.md) | IMX355, IMX363, IMX386, GS101 CSI, and checked camera power control. | Partial. All three sensors pass RAW, RGB, GStreamer, and bounded Camera app JPEG capture. Signed camera 25 and runtime 47 start front and main cameras in one native graph. Both sensors pass repeated capture, four app switches, and checked power handoff. Installation and normal reboot pass. Front and main rotation 270 is confirmed. Main JPEG orientation 6 and decode pass after reboot. Supplies turn off after capture. Native wide-angle power, autofocus, image tuning, and camera sleep power remain open. |
 | [pixel6a-libcamera](drivers/pixel6a-libcamera/README.md) | Private libcamera 0.7.2 with GS101 support and software image processing. | Partial. All three sensors pass processed preview and Camera app JPEG tests. PipeWire and WirePlumber use the private libraries. Portal discovery and native front-camera idle power pass. Release 5 fixes metadata request cancellation and queued worker cleanup during stop. Ten local and ten signed photo sessions pass with one monitor process and no restart. Normal reboot and automatic front-camera startup pass. Image tuning remains open. |
 | [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | S2MPG10 time, checked alarms, and native PMIC alarm IRQ. | Partial. Signed release 4 and runtime 36 pass normal reboot. Nine awake hardware alarms pass on kernel 18. Startup does not set an alarm time. USB-free sleep cycles of 60.3 and 299.9 seconds and four decoder sleep cycles wake from RTC. All test alarms are cancelled. Longer wake cycles and backup retention need validation. |
 | [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | CS40L26A identification and bounded force feedback. Runtime owns firmware extraction, startup, and feedback integration. | Partial. The user confirmed the 100 ms pulse and incoming-call vibration. Automatic startup and feedback integration pass. The latest image has the vibration firmware marker and active startup service. Full output gain and vibration suspend need tests. The tested gain limit is ten percent. |
@@ -338,11 +338,18 @@ The runtime owns NFC startup. The NFC driver RPM contains the module only.
 
 ## Public builds
 
-Push the source commit before a COPR build. Sync the package entries
-with the current `drivers/` layout:
+Configure the package entries once with the `main` branch and the current
+`drivers/` layout. Repeat setup when the project, source branch, or driver
+layout changes:
 
 ```sh
 make copr-sync
+```
+
+Push source changes before each build. The build targets submit the
+configured package entries:
+
+```sh
 make copr-build package=kernel-pixel6a
 make copr-build package=pixel6a-trusty
 make copr-build package=pixel6a-wifi-vendor
@@ -354,9 +361,9 @@ make copr-build-all
 It builds the kernel before external modules, Trusty before GSA, and
 GSA before AOC. Independent packages build in the same batch.
 It waits for all builds and reports failures.
-The default project is `vorona/pixel6a-copr`. The default ref is `main`.
-Set `copr_project`, `copr_ref`, or `copr_chroot` for another target.
-Use a commit ID in `copr_ref` for a fixed source revision.
+The default project is `vorona/pixel6a-copr`. The default source branch is
+`main`. Set `copr_project` or `copr_chroot` for another build target.
+`copr_ref` selects the branch during explicit `copr-sync` setup.
 
 The public repository supplies the exact kernel development RPM:
 `https://download.copr.fedorainfracloud.org/results/vorona/pixel6a-copr/fedora-45-aarch64/`.

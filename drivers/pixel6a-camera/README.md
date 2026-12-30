@@ -755,7 +755,7 @@ complete hardware restoration. Both sensors pass Camera app JPEG capture
 and decode. Four switches in one app session pass after the power handoff
 fix. CSI link and native power owner match each active sensor. The front
 rotation stays at the confirmed
-270-degree setting. Main orientation still needs a physical check.
+270-degree setting. Main orientation is confirmed in the following update.
 
 Four faults were corrected. Main clock-start errors were lost. The driver
 now returns the error and restores reset and supplies. The combined overlay
@@ -797,7 +797,17 @@ both values. A local main-camera JPEG has EXIF orientation 6 and decodes.
 This value specifies a 90-degree clockwise display turn. Sensor supplies
 turn off after capture. Runtime 47 requires camera 25.
 
-The user confirms that the local main-camera preview is upright with this
-setting. Source commit `8da4dc8` is pushed. Signed camera 25 and runtime 47
-builds and installation remain pending. After checked test removal, the
-phone uses signed camera 24 and runtime 46 again.
+The user confirms that the main-camera preview is upright with this
+setting. Source commit `8da4dc8` is pushed. Signed camera build
+[11622631](https://copr.fedorainfracloud.org/coprs/build/11622631) and runtime
+build [11622654](https://copr.fedorainfracloud.org/coprs/build/11622654) pass.
+Host and phone signature checks pass. Camera 25 and runtime 47 are installed.
+Normal reboot starts both native sensors on kernel 20. Package file
+verification and protection checks pass. No system service has failed.
+
+Signed camera 25 passes three app JPEG captures and decodes and four
+front/main switches. A further main JPEG after the runtime 47 reboot has
+EXIF orientation 6 and decodes. Supplies turn off after capture.
+WirePlumber has no restart. Saved app selection can still change during
+startup discovery. Switching after discovery passes. Native wide-angle
+power, autofocus, image tuning, and camera sleep power remain open.
