@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-camera
 Version:        7.3.0
-Release:        20%{?dist}
+Release:        21%{?dist}
 Summary:        Manual camera sensor and CSI drivers for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -150,6 +150,9 @@ done
 %{_libexecdir}/pixel6a/video-buffer-test.py
 
 %changelog
+* Wed Dec 30 2026 Pixel 6a COPR <pixel6a@localhost> - 7.3.0-21
+- Set the front camera location and rotation metadata.
+
 * Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-20
 - Require software image processor work cleanup before stream restart.
 

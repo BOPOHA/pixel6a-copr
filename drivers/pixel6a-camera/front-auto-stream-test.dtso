@@ -26,6 +26,9 @@
     front_sensor: camera@1a {
         compatible = "sony,imx355";
         reg = <0x1a>;
+        orientation = <0>;
+        /* The image needs a 90-degree counterclockwise turn. */
+        rotation = <90>;
         clocks = <&cmu_top CLK_GOUT_CMU_CIS_CLK1>;
         avdd-supply = <&front_avdd>;
         dvdd-supply = <&front_dvdd>;

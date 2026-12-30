@@ -5,8 +5,11 @@ Signed release 17 is installed with kernel 20 and private libcamera
 RAW capture, and complete hardware restoration in a RAM boot.
 One WirePlumber process serves all six sessions without a restart.
 Use the exact kernel ABI `7.3.0-pixel6a.fc45.aarch64`.
-Runtime 40 adds front-camera startup with native idle power control.
-Camera 19 requires private libcamera 0.7.2-4 for complete request shutdown.
+Runtime 43 adds front-camera startup with native idle power control.
+Camera 21 requires private libcamera 0.7.2-5 for complete worker shutdown.
+The front sensor supplies location and rotation metadata. PipeWire sends
+the correction to camera applications. The image needs a 90-degree
+counterclockwise turn.
 Native rear-camera power and image tuning remain open.
 
 Offline checks passed on 26 December 2026. Both modules compile with
