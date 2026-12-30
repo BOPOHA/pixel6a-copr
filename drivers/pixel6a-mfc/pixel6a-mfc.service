@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 [Unit]
-Description=Start the Pixel 6a H.264 hardware decoder
+Description=Start the Pixel 6a hardware video decoder
 Requires=pixel6a-cpu-guard.service
 After=pixel6a-cpu-guard.service
 Before=greetd.service

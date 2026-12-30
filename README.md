@@ -10,7 +10,7 @@ The image builder installs signed RPMs. It needs no local firmware.
 The kernel and external drivers use version `7.3.0`.
 Their RPM release starts at `1` and increases for each package update.
 The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
-Boot support uses `1.0-2.fc45`. Runtime uses `1.0-34.fc45`.
+Boot support uses `1.0-2.fc45`. Runtime uses `1.0-35.fc45`.
 Runtime modules use `1.0-2.fc45`.
 Mesa, GTK, and GStreamer keep their upstream versions.
 Package names identify the device and function. They have no kernel
@@ -231,7 +231,7 @@ volume, ringtone, vibration, and SMS have passed.
 | [pixel6a-gpu](drivers/pixel6a-gpu/README.md) | Mali-G78 Panfrost driver and a helper for GPU temperature and clock readings. | Partial. Startup passes. Earlier shader checks pass at a fixed 151 MHz. Dynamic clocks and power transitions need implementation and tests. |
 | [pixel6a-mesa-g78](drivers/pixel6a-mesa-g78/pixel6a-mesa-g78.spec) | Private Mesa OpenGL, EGL, and GLES libraries for Mali-G78. | Device tested. Wayland EGL and GPU rendering passed. Vulkan is disabled. Full application coverage remains open. |
 | [pixel6a-phosh-gdk](drivers/pixel6a-phosh-gdk/README.md) | GDK Wayland buffer scale fix and the freeze suspend setting. | Partial. Desktop startup passes. Long sleep cycles pass resume with the current Wi-Fi, modem, UFS, and runtime fixes. Whole-device power reduction remains open. |
-| [pixel6a-mfc](drivers/pixel6a-mfc/README.md) | GS101 V4L2 H.264 hardware decoder, DMA helpers, power domain, and startup service. | Partial. Generated 1080p H.264 decoding and seeks pass. Automatic startup passes. A ten-minute 1080p H.264 hardware test passes all 18000 frames. Suspend and other hardware codecs need tests. |
+| [pixel6a-mfc](drivers/pixel6a-mfc/README.md) | Native V4L2 H.264, HEVC, VP8, and VP9 decoding, SysMMU, and power control. | Partial. H.264 passed ten-minute Full HD decoding. Separate eight-bit HEVC, VP8, and VP9 tests pass all 300 frames. Release 3 adds these native formats. Signed installation, ten-bit streams, dynamic resolution, desktop playback, and sleep state need tests. |
 | [pixel6a-gstreamer-v4l2](drivers/pixel6a-gstreamer-v4l2/README.md) | Private GStreamer V4L2 plugin with a capture buffer deadlock fix during seek. | Device tested. H.264 seeks passed. The plugin supports GStreamer 1.28.10. |
 | [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Automatic GPIO startup passes with all outputs off. Sensor supplies and capture integration need further work. |
 | [pixel6a-camera](drivers/pixel6a-camera/README.md) | Read-only camera clock parent audit and the stock PMIC GPIO sequence. | Preparation only. Clock audit and PMIC restoration pass. All four CIS outputs report 24.576 MHz. Correct stock 24 MHz and 26 MHz clocks, supplies, sensor identification, CSI, ISP, and capture remain open. |

@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        34%{?dist}
+Release:        35%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -151,7 +151,7 @@ Requires:       dbus-tools
 Requires:       pipewire-utils
 Requires:       python3-gobject
 Requires:       pixel6a-boot-support >= 1.0-2
-Requires:       pixel6a-mfc >= 7.3.0-2
+Requires:       pixel6a-mfc >= 7.3.0-3
 Requires:       pixel6a-phosh-gdk >= 3.24.52-5
 Requires:       pixel6a-runtime-modules >= 1.0-2
 Requires:       pixel6a-aoc >= 7.3.0-3
@@ -422,6 +422,9 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-35
+- Require the native H.264, HEVC, VP8, and VP9 decoder package.
+
 * Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-34
 - Start the checked native RTC alarm interface.
 - Require RTC release 4 and verify wake capability.

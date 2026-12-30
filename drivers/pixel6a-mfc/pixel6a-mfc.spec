@@ -6,19 +6,22 @@
 %global mfcdir drivers/media/platform/exynos
 Name:           pixel6a-mfc
 Version:        7.3.0
-Release:        2%{?dist}
-Summary:        GS101 H.264 hardware decoder for Pixel 6a stable kernel
+Release:        3%{?dist}
+Summary:        GS101 hardware video decoder for Pixel 6a
 License:        GPL-2.0-only AND GPL-2.0-or-later AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
 Source0:        https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-%{upstream_version}.tar.xz
 Source1:        pixel6a-mfc.service
 Source2:        pixel6a-mfc-start
+Source3:        test-formats.py
+Source4:        README.md
 Patch1:         0001-import-stock-gs101-mfc.patch
 Patch2:         0002-adapt-gs101-mfc-to-linux.patch
 Patch3:         0003-mfc-use-bluejay-dma-domain.patch
 Patch4:         0004-mfc-stateful-decoder.patch
 Patch5:         0005-mfc-add-bluejay-power-and-sysmmu.patch
 Patch6:         0006-mfc-limit-qualification-to-h264.patch
+Patch7:         0007-mfc-enable-native-codecs.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  clang
@@ -37,7 +40,7 @@ Requires:       systemd-udev
 %{?systemd_requires}
 
 %description
-The V4L2 stateful H.264 decoder, DMA helpers, and power domain for
+The V4L2 stateful H.264, HEVC, VP8, and VP9 decoder, DMA helpers, and power domain for
 Bluejay stable kernel. The service loads the modules when local firmware
 is present. The package contains no firmware.
 
@@ -80,6 +83,7 @@ install -Dpm 0644 %{SOURCE1} %{buildroot}%{_unitdir}/pixel6a-mfc.service
 install -Dpm 0755 %{SOURCE2} %{buildroot}%{_libexecdir}/pixel6a-mfc-start
 
 %check
+python3 %{SOURCE3} %{mfcdir}/mfc/mfc_dec_v4l2.c
 for name in mfc-ram-domain mfc-ram-sysmmu videobuf2-dma-sg; do
     test "$(modinfo -F vermagic %{mfcdir}/mfc-support/$name.ko | cut -d ' ' -f1)" = '%{kver}'
 done
@@ -100,12 +104,20 @@ bash -n %{SOURCE2}
 %systemd_postun pixel6a-mfc.service
 
 %files
+%doc %{SOURCE4}
 %license COPYING LICENSES/preferred/GPL-2.0 LICENSES/preferred/MIT
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-mfc/
 %{_unitdir}/pixel6a-mfc.service
 %{_libexecdir}/pixel6a-mfc-start
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-3
+- Enable native HEVC, VP8, and VP9 decoder formats.
+- Apply the same codec limits to lookup and enumeration.
+- Report dynamic resolution support for these stateful codecs.
+- Keep separate read-only options for codec recovery.
+- Test format limits and capture compatibility.
+
 * Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-2
 - Use the stable kernel ABI in the decoder startup check.
 

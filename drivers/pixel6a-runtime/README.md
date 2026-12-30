@@ -577,3 +577,11 @@ and NTP synchronization keep their existing checks.
 Linux holds a wake-capable RTC module. A normal reboot is needed to load
 a replacement module. Do not force module removal. Awake alarm IRQ tests
 pass. Wake from sleep and backup retention remain open.
+
+## Video codecs, release 35
+
+Runtime requires MFC release 3 for native H.264, HEVC, VP8, and VP9
+decoding. No new service or firmware path is added. The existing signed
+GStreamer package selects the native V4L2 decoder. Eight-bit Full HD
+streams pass separate device tests. Other profiles and sleep state need
+further validation.

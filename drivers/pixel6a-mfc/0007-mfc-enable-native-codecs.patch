@@ -1,0 +1,55 @@
+Subject: [PATCH] Enable native HEVC, VP8, and VP9 decoding
+
+--- a/drivers/media/platform/exynos/mfc/mfc_dec_v4l2.c
++++ b/drivers/media/platform/exynos/mfc/mfc_dec_v4l2.c
+@@ -30,6 +30,23 @@
+ #include "mfc_buf.h"
+ #include "mfc_mem.h"
+ 
++static bool hevc = true;
++static bool vp8 = true, vp9 = true;
++module_param(vp8, bool, 0400);
++module_param(vp9, bool, 0400);
++MODULE_PARM_DESC(vp8, "Enable the native VP8 decoder");
++MODULE_PARM_DESC(vp9, "Enable the native VP9 decoder");
++module_param(hevc, bool, 0400);
++MODULE_PARM_DESC(hevc, "Enable the native HEVC decoder");
++
++static bool mfc_stream_allowed(unsigned int fourcc)
++{
++	return fourcc == V4L2_PIX_FMT_H264 ||
++		(hevc && fourcc == V4L2_PIX_FMT_HEVC) ||
++		(vp8 && fourcc == V4L2_PIX_FMT_VP8) ||
++		(vp9 && fourcc == V4L2_PIX_FMT_VP9);
++}
++
+ #define MAX_FRAME_SIZE		(2*1024*1024)
+ 
+ static unsigned int mfc_dec_min_capture_buffers(struct mfc_ctx *ctx)
+@@ -54,7 +71,7 @@
+ 		}
+ 	}
+ 
+-	if (fmt && (fmt->type & MFC_FMT_STREAM) && pixelformat != V4L2_PIX_FMT_H264)
++	if (fmt && (fmt->type & MFC_FMT_STREAM) && !mfc_stream_allowed(pixelformat))
+ 		return NULL;
+ 
+ 	if (fmt && !dev->pdata->support_10bit && (fmt->type & MFC_FMT_10BIT)) {
+@@ -131,7 +148,7 @@
+ 	for (i = 0; i < NUM_FORMATS; ++i) {
+ 		if (!(dec_formats[i].type & type))
+ 			continue;
+-		if (type == MFC_FMT_STREAM && dec_formats[i].fourcc != V4L2_PIX_FMT_H264)
++		if (type == MFC_FMT_STREAM && !mfc_stream_allowed(dec_formats[i].fourcc))
+ 			continue;
+ 		if (!dev->pdata->support_10bit && (dec_formats[i].type & MFC_FMT_10BIT))
+ 			continue;
+@@ -170,7 +187,7 @@
+ 
+ 	int ret = __mfc_dec_enum_fmt(dev, f, MFC_FMT_STREAM);
+ 
+-	if (!ret && f->pixelformat == V4L2_PIX_FMT_H264)
++	if (!ret && mfc_stream_allowed(f->pixelformat))
+ 		f->flags |= V4L2_FMT_FLAG_DYN_RESOLUTION;
+ 	return ret;
+ }

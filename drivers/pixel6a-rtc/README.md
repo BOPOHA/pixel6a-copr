@@ -76,3 +76,9 @@ modprobe pixel6a_rtc enable=1 latch=1 interface=1 write_time=1 alarm=1
 Use the RTC interface to set one short alarm. Check `alarm_events` and
 the IRQ count. Cancel the alarm, remove the test module, and start the
 RTC services. Do not remove a wake-capable RTC module by force.
+
+Signed RTC build [11611487](https://copr.fedorainfracloud.org/coprs/build/11611487)
+and runtime build [11611499](https://copr.fedorainfracloud.org/coprs/build/11611499)
+pass. Host and device signature checks pass. Both packages are installed.
+Native startup, UTC reads, IRQ 128, and wake capability pass. A normal
+reboot check remains necessary after the full driver update.
