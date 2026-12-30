@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        43%{?dist}
+Release:        45%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -126,7 +126,7 @@ Requires:       grep
 Requires:       iproute
 Requires:       rpm
 Requires:       e2fsprogs
-Requires:       pixel6a-camera >= 7.3.0-21
+Requires:       pixel6a-camera >= 7.3.0-23
 Requires:       kmod
 Requires:       NetworkManager
 Requires:       openssh-server
@@ -432,6 +432,9 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-45
+- Require the confirmed front camera rotation.
+
 * Wed Dec 30 2026 Pixel 6a COPR <pixel6a@localhost> - 1.0-43
 - Require the front camera rotation metadata.
 

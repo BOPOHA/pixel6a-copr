@@ -10,10 +10,10 @@ Hardware restoration and automatic front startup pass afterward. All
 three sensors have passed bounded Camera app JPEG capture.
 Use the exact kernel ABI `7.3.0-pixel6a.fc45.aarch64`.
 
-The front sensor supplies location and rotation metadata. PipeWire sends
-`image-orientation=rotate-270`. A new Camera app JPEG has EXIF orientation
-8. Both specify a 90-degree counterclockwise correction. Physical preview
-and photo orientation confirmation is pending. Native rear-camera power,
+Camera 23 sets the front sensor rotation to 270 degrees. Libcamera and
+PipeWire use that metadata to correct the image. The user confirms that
+the front preview is upright with this setting. The native sensor keeps
+front location metadata. Signed RPM and saved-photo checks are next. Native rear-camera power,
 autofocus, image tuning, and camera sleep power remain open.
 
 Offline checks passed on 26 December 2026. Both modules compile with
