@@ -266,7 +266,7 @@ boots pass. Source and build results do not prove full hardware support.
 Run this command on the Fedora phone after normal startup:
 
 ```sh
-python3 /usr/libexec/pixel6a/camera-front-test.py
+python3 /usr/libexec/pixel6a/camera-test.py
 ```
 
 The script reads only the known camera pin controller. It requires unused
@@ -289,3 +289,32 @@ values, type errors, and out-of-range values. No voltage, OTP, or
 calibration register is changed. The test module is blacklisted and has
 no startup service. Rear sensor identification and raw frame capture
 remain open. Camera app startup does not prove capture.
+
+
+## All three sensor IDs, release 6
+
+Release 6 uses one manual helper for the three Bluejay sensors:
+
+```sh
+python3 /usr/libexec/pixel6a/camera-test.py --sensor imx355
+python3 /usr/libexec/pixel6a/camera-test.py --sensor imx386
+python3 /usr/libexec/pixel6a/camera-test.py --sensor imx363
+```
+
+All three commands pass in the local kernel 19 test. IMX355 returns
+`0x0355`, IMX386 returns `0x0386`, and IMX363 returns `0x0363`. Every
+selected SLG51000 output reports voltage ready. Each command restores
+pin, supply, reset, controller, and protection state. The module uses the
+stock per-sensor supply sequence. It has no automatic startup.
+
+The helper checks each output enable value. It restores a partial power
+sequence without enabling another output. If a write has an uncertain
+result, it requests all selected outputs off. The final matrix read must
+be zero. All 792 output and cleanup tests pass. The seventeen saved pin
+tests and twelve sensor clock tests also pass. Embedded overlay arrays
+have the eight-byte alignment required by libfdt.
+
+The IMX363 ID check uses the current 24.576 MHz clock. This does not qualify
+its capture table. Its imported stream settings accept 24 MHz, and stock
+uses 26 MHz. The shared PLL stays unchanged. Native CSI transfer, raw
+capture, ISP, autofocus, and image quality remain open for all sensors.

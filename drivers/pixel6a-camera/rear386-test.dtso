@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/soc/samsung,exynos-usi.h>
+
+&{/soc@0/usi@109200c0} {
+    samsung,mode = <USI_MODE_I2C>;
+    samsung,clkreq-on;
+    status = "okay";
+};
+
+&{/soc@0/usi@109200c0/i2c@10920000} {
+    clock-frequency = <400000>;
+    status = "okay";
+};
+
+&{/soc@0/pinctrl@10840000/hsi2c3-bus-pins} {
+    samsung,pin-pud = <3>;
+};

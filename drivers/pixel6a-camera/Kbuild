@@ -6,15 +6,14 @@ obj-m += imx363.o imx386.o
 gs101-csis-y := gs101_csis_drv.o gs101_csis_hw.o gs101_csis_stream.o gs101_csis_dma.o gs101_csis_video.o
 obj-m += gs101-csis.o
 
-quiet_cmd_front_dtb = DTC     $@
-      cmd_front_dtb = $(CC) -E -P -x assembler-with-cpp -nostdinc -undef -D__DTS__ -I $(srctree)/include $< -o $(obj)/front-test.dts && dtc -@ -I dts -O dtb -o $@ $(obj)/front-test.dts
+quiet_cmd_camera_dtb = DTC     $@
+      cmd_camera_dtb = $(CC) -E -P -x assembler-with-cpp -nostdinc -undef -D__DTS__ -I $(srctree)/include $< -o $@.dts && dtc -@ -I dts -O dtb -o $@ $@.dts
+quiet_cmd_camera_header = FDT     $@
+      cmd_camera_header = python3 $(src)/embed-camera-dtb.py $< $@
 
-quiet_cmd_front_header = FDT     $@
-      cmd_front_header = python3 $(src)/embed-front-dtb.py $< $@
-
-targets += front-test.dtbo front-fdt.h
-$(obj)/front-test.dtbo: $(src)/front-test.dtso FORCE
-	$(call if_changed,front_dtb)
-$(obj)/front-fdt.h: $(obj)/front-test.dtbo $(src)/embed-front-dtb.py FORCE
-	$(call if_changed,front_header)
-$(obj)/pixel6a_camera_pmic.o: $(obj)/front-fdt.h
+targets += front-test.dtbo front-fdt.h rear386-test.dtbo rear386-fdt.h rear363-test.dtbo rear363-fdt.h
+$(obj)/%-test.dtbo: $(src)/%-test.dtso FORCE
+	$(call if_changed,camera_dtb)
+$(obj)/%-fdt.h: $(obj)/%-test.dtbo $(src)/embed-camera-dtb.py FORCE
+	$(call if_changed,camera_header)
+$(obj)/pixel6a_camera_pmic.o: $(obj)/front-fdt.h $(obj)/rear386-fdt.h $(obj)/rear363-fdt.h

@@ -8,6 +8,8 @@
 #include <linux/regulator/consumer.h>
 #include <dt-bindings/clock/google,gs101.h>
 #include "front-fdt.h"
+#include "rear386-fdt.h"
+#include "rear363-fdt.h"
 #include <linux/gpio/consumer.h>
 #include <linux/gpio/machine.h>
 #include <linux/i2c.h>
@@ -19,6 +21,9 @@
 #include <linux/regmap.h>
 
 static bool enable, identify;
+static unsigned int sensor_index;
+module_param_named(sensor, sensor_index, uint, 0400);
+MODULE_PARM_DESC(sensor, "Sensor: 0=IMX355, 1=IMX386, 2=IMX363");
 static unsigned int sensor_id;
 module_param(identify, bool, 0400);
 module_param(sensor_id, uint, 0400);
@@ -44,7 +49,7 @@ static struct gpiod_lookup_table pins = {
 		GPIO_LOOKUP("s2mpg11-gpio", 1, "boost", GPIO_ACTIVE_HIGH),
 		GPIO_LOOKUP("s2mpg11-gpio", 3, "buck", GPIO_ACTIVE_HIGH),
 		GPIO_LOOKUP("s2mpg11-gpio", 0, "cs", GPIO_ACTIVE_HIGH),
-		GPIO_LOOKUP("gpp4", 2, "reset", GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP("gpp2", 2, "reset", GPIO_ACTIVE_HIGH),
 		{ }
 	}
 };
@@ -62,20 +67,65 @@ static int read_byte(struct i2c_client *client, u16 reg, u8 *value)
 }
 
 
-/* The only PMIC write is the checked LDO output enable register. */
-static int write_matrix(struct i2c_client *client, u8 value)
-{
-	u8 data[] = { 0x11, 0x0d, value };
-	int ret;
-	u8 check;
+struct camera_config {
+    const char *name, *paths[4], *pins[3], *function, *reset_chip;
+    unsigned int reset_pin, clock_id, address, chip_id;
+    const unsigned char *overlay;
+    size_t overlay_size;
+    u8 masks[5];
+    unsigned int num_masks;
+};
 
-	if (value != 0 && value != 2 && value != 0x12)
-		return -EINVAL;
-	ret = i2c_master_send(client, data, sizeof(data));
-	if (ret != sizeof(data))
-		return ret < 0 ? ret : -EIO;
-	ret = read_byte(client, 0x110d, &check);
-	return ret ? ret : check == value ? 0 : -EIO;
+#define CAMERA_PATHS(usi, controller) \
+    { "/soc@0/usi@" usi, "/soc@0/usi@" usi "/i2c@" controller, \
+      "/soc@0/usi@" usi "/serial@" controller, "/soc@0/usi@" usi "/spi@" controller }
+
+static const struct camera_config cameras[] = {
+    {
+        .name = "IMX355", .paths = CAMERA_PATHS("109100c0", "10910000"),
+        .pins = { "gpp5-0", "gpp4-0", "gpp4-1" },
+        .function = "sensor-mclk2-fn-pins", .reset_chip = "gpp4", .reset_pin = 2,
+        .clock_id = CLK_GOUT_CMU_CIS_CLK1, .address = 0x1a, .chip_id = 0x0355,
+        .overlay = front_fdt, .overlay_size = sizeof(front_fdt),
+        .masks = { 2, 0x12 }, .num_masks = 2,
+    },
+    {
+        .name = "IMX386", .paths = CAMERA_PATHS("109200c0", "10920000"),
+        .pins = { "gpp3-0", "gpp6-0", "gpp6-1" },
+        .function = "sensor-mclk1-fn-pins", .reset_chip = "gpp6", .reset_pin = 3,
+        .clock_id = CLK_GOUT_CMU_CIS_CLK0, .address = 0x1a, .chip_id = 0x0386,
+        .overlay = rear386_fdt, .overlay_size = sizeof(rear386_fdt),
+        .masks = { 1, 0x21 }, .num_masks = 2,
+    },
+    {
+        .name = "IMX363", .paths = CAMERA_PATHS("109000c0", "10900000"),
+        .pins = { "gpp9-0", "gpp2-0", "gpp2-1" },
+        .function = "sensor-mclk4-fn-pins", .reset_chip = "gpp2", .reset_pin = 2,
+        .clock_id = CLK_GOUT_CMU_CIS_CLK3, .address = 0x10, .chip_id = 0x0363,
+        .overlay = rear363_fdt, .overlay_size = sizeof(rear363_fdt),
+        .masks = { 4, 0x44, 0x45, 0x4d, 0x6d }, .num_masks = 5,
+    },
+};
+
+/* Write only a checked output enable state from the selected sequence. */
+static int write_matrix(struct i2c_client *client, const struct camera_config *cfg, u8 value)
+{
+    u8 data[] = { 0x11, 0x0d, value }, check;
+    unsigned int index;
+    int ret;
+
+    if (value) {
+        for (index = 0; index < cfg->num_masks; index++)
+            if (value == cfg->masks[index])
+                break;
+        if (index == cfg->num_masks)
+            return -EINVAL;
+    }
+    ret = i2c_master_send(client, data, sizeof(data));
+    if (ret != sizeof(data))
+        return ret < 0 ? ret : -EIO;
+    ret = read_byte(client, 0x110d, &check);
+    return ret ? ret : check == value ? 0 : -EIO;
 }
 
 /* Restore the saved clock and I2C pin values after the manual test. */
@@ -102,24 +152,21 @@ static bool valid_restore(const unsigned long *values, int count)
 }
 static struct pinctrl_map mclk_maps[] = {
     PIN_MAP_MUX_GROUP("pixel6a-camera-pmic", "camera-clock-on",
-        "10840000.pinctrl", "gpp5-0",
-        "sensor-mclk2-fn-pins"),
+        "10840000.pinctrl", "gpp9-0",
+        "sensor-mclk4-fn-pins"),
     PIN_MAP_CONFIGS_PIN("pixel6a-camera-pmic", "camera-clock-on",
-        "10840000.pinctrl", "gpp5-0", mclk_on),
+        "10840000.pinctrl", "gpp9-0", mclk_on),
     PIN_MAP_CONFIGS_PIN("pixel6a-camera-pmic", "camera-clock-off",
-        "10840000.pinctrl", "gpp5-0", restore_mclk),
+        "10840000.pinctrl", "gpp9-0", restore_mclk),
     PIN_MAP_CONFIGS_PIN("pixel6a-camera-pmic", "camera-clock-off",
-        "10840000.pinctrl", "gpp4-0", restore_scl),
+        "10840000.pinctrl", "gpp2-0", restore_scl),
     PIN_MAP_CONFIGS_PIN("pixel6a-camera-pmic", "camera-clock-off",
-        "10840000.pinctrl", "gpp4-1", restore_sda),
+        "10840000.pinctrl", "gpp2-1", restore_sda),
 };
 
-static int identify_front(struct i2c_client *pmic, struct device *dev)
+static int identify_sensor(struct i2c_client *pmic, struct device *dev)
 {
-	const char * const paths[] = {
-		"/soc@0/usi@109100c0", "/soc@0/usi@109100c0/i2c@10910000",
-		"/soc@0/usi@109100c0/serial@10910000", "/soc@0/usi@109100c0/spi@10910000"
-	};
+	const struct camera_config *cfg = &cameras[sensor_index];
 	struct gpio_desc *reset = NULL;
 	struct pinctrl *control = NULL;
 	struct pinctrl_state *active = NULL, *off = NULL;
@@ -132,18 +179,34 @@ static int identify_front(struct i2c_client *pmic, struct device *dev)
 	struct clk *clock = NULL;
 	int ret = 0, error, overlay_id = 0, direction = -1, value = -1, io_before = -1;
 	bool io_enabled = false, clock_enabled = false, reset_changed = false;
-	u8 address[] = { 0, 0x16 }, data[2], avdd_status, dvdd_status;
-	unsigned int index;
+	u8 address[] = { 0, 0x16 }, data[2];
+	unsigned int index, powered_steps = 0;
+	bool matrix_uncertain = false;
+	const u8 expected_vsel[] = { 130, 130, 165, 60, 140, 140, 60 };
+	const u16 ldo_base[] = { 0x2000, 0x2200, 0x2300, 0x2500, 0x2700, 0x2900, 0x3100 };
+	u8 status, matrix_after;
 
 	if (!valid_restore(restore_mclk, restore_mclk_count) ||
 	    !valid_restore(restore_scl, restore_scl_count) ||
 	    !valid_restore(restore_sda, restore_sda_count))
 		return -EINVAL;
-	/* These factory settings give 3.05 V and 1.10 V on Bluejay. */
-	if (vsel[1] != 130 || range12[1] != 1 || vsel[4] != 140 || bypass56[0])
-		return -EINVAL;
-	for (index = 0; index < ARRAY_SIZE(paths); index++) {
-		node = of_find_node_by_path(paths[index]);
+	/* Check the factory settings for each selected output. */
+	for (index = 0; index < ARRAY_SIZE(expected_vsel); index++) {
+		if (!(cfg->masks[cfg->num_masks - 1] & BIT(index)))
+			continue;
+		if (vsel[index] != expected_vsel[index] ||
+		    (index < 2 && range12[index] != 1) ||
+		    ((index == 4 || index == 5) && bypass56[index - 4]))
+			return -EINVAL;
+	}
+	mclk_maps[0].data.mux.group = cfg->pins[0];
+	mclk_maps[0].data.mux.function = cfg->function;
+	mclk_maps[1].data.configs.group_or_pin = cfg->pins[0];
+	mclk_maps[2].data.configs.group_or_pin = cfg->pins[0];
+	mclk_maps[3].data.configs.group_or_pin = cfg->pins[1];
+	mclk_maps[4].data.configs.group_or_pin = cfg->pins[2];
+	for (index = 0; index < ARRAY_SIZE(cfg->paths); index++) {
+		node = of_find_node_by_path(cfg->paths[index]);
 		if (!node)
 			return -ENODEV;
 		ret = of_device_is_available(node) ? -EBUSY : 0;
@@ -177,7 +240,7 @@ static int identify_front(struct i2c_client *pmic, struct device *dev)
 		goto cleanup;
 	}
 	args.np = node;
-	args.args[0] = CLK_GOUT_CMU_CIS_CLK1;
+	args.args[0] = cfg->clock_id;
 	clock = of_clk_get_from_provider(&args);
 	of_node_put(node);
 	if (IS_ERR(clock)) {
@@ -214,14 +277,15 @@ static int identify_front(struct i2c_client *pmic, struct device *dev)
 		goto cleanup;
 	io_enabled = true;
 	usleep_range(1000, 2000);
-	ret = write_matrix(pmic, 2);
-	if (ret)
-		goto cleanup;
-	usleep_range(1000, 2000);
-	ret = write_matrix(pmic, 0x12);
-	if (ret)
-		goto cleanup;
-	usleep_range(1000, 2000);
+	for (index = 0; index < cfg->num_masks; index++) {
+		matrix_uncertain = true;
+		ret = write_matrix(pmic, cfg, cfg->masks[index]);
+		if (ret)
+			goto cleanup;
+		matrix_uncertain = false;
+		powered_steps++;
+		usleep_range(1000, 2000);
+	}
 	ret = clk_prepare_enable(clock);
 	if (ret)
 		goto cleanup;
@@ -233,22 +297,22 @@ static int identify_front(struct i2c_client *pmic, struct device *dev)
 	usleep_range(1000, 2000);
 	gpiod_set_value_cansleep(reset, 1);
 	usleep_range(10000, 11000);
-	ret = read_byte(pmic, 0x22c1, &avdd_status);
-	if (ret)
-		goto cleanup;
-	ret = read_byte(pmic, 0x27c1, &dvdd_status);
-	if (ret)
-		goto cleanup;
-	pr_info("pixel6a-camera: AVDD status=0x%02x DVDD status=0x%02x clock=%lu reset=%d\n",
-		avdd_status, dvdd_status, clk_get_rate(clock), gpiod_get_value_cansleep(reset));
-	if (!(avdd_status & BIT(1)) || !(dvdd_status & BIT(1))) {
-		ret = -EIO;
-		goto cleanup;
+	for (index = 0; index < ARRAY_SIZE(ldo_base); index++) {
+		if (!(cfg->masks[cfg->num_masks - 1] & BIT(index)))
+			continue;
+		ret = read_byte(pmic, ldo_base[index] + 0xc1, &status);
+		if (ret)
+			goto cleanup;
+		pr_info("pixel6a-camera: %s LDO%u status=0x%02x\n", cfg->name, index + 1, status);
+		if (!(status & BIT(1))) {
+			ret = -EIO;
+			goto cleanup;
+		}
 	}
-	ret = of_overlay_fdt_apply(front_fdt, sizeof(front_fdt), &overlay_id, NULL);
+	ret = of_overlay_fdt_apply(cfg->overlay, cfg->overlay_size, &overlay_id, NULL);
 	if (ret)
 		goto cleanup;
-	node = of_find_node_by_path(paths[1]);
+	node = of_find_node_by_path(cfg->paths[1]);
 	if (!node) {
 		ret = -ENODEV;
 		goto cleanup;
@@ -264,7 +328,7 @@ static int identify_front(struct i2c_client *pmic, struct device *dev)
 		ret = -ENODEV;
 		goto cleanup;
 	}
-	sensor = i2c_new_dummy_device(adapter, 0x1a);
+	sensor = i2c_new_dummy_device(adapter, cfg->address);
 	if (IS_ERR(sensor)) {
 		ret = PTR_ERR(sensor);
 		sensor = NULL;
@@ -278,7 +342,7 @@ static int identify_front(struct i2c_client *pmic, struct device *dev)
 		ret = i2c_transfer(adapter, messages, ARRAY_SIZE(messages));
 		if (ret == ARRAY_SIZE(messages)) {
 			sensor_id = (data[0] << 8) | data[1];
-			ret = sensor_id == 0x0355 ? 0 : -ENODEV;
+			ret = sensor_id == cfg->chip_id ? 0 : -ENODEV;
 		} else {
 			ret = ret < 0 ? ret : -EIO;
 		}
@@ -307,14 +371,24 @@ cleanup:
 	if (maps_added)
 		pinctrl_unregister_mappings(mclk_maps);
 	if (io_enabled) {
-		error = write_matrix(pmic, 2);
-		if (error && !ret)
-			ret = error;
-		usleep_range(1000, 2000);
-		error = write_matrix(pmic, 0);
-		if (error && !ret)
-			ret = error;
-		usleep_range(1000, 2000);
+		while (powered_steps && !matrix_uncertain) {
+			powered_steps--;
+			error = write_matrix(pmic, cfg, powered_steps ? cfg->masks[powered_steps - 1] : 0);
+			if (error && !ret)
+				ret = error;
+			usleep_range(1000, 2000);
+		}
+		if (matrix_uncertain) {
+			error = write_matrix(pmic, cfg, 0);
+			if (error && !ret)
+				ret = error;
+			usleep_range(1000, 2000);
+		}
+		error = read_byte(pmic, 0x110d, &matrix_after);
+		if (error || matrix_after) {
+			if (!ret)
+				ret = error ? error : -EIO;
+		}
 		error = regulator_disable(io);
 		if (error && !ret)
 			ret = error;
@@ -331,7 +405,7 @@ cleanup:
 	if (io)
 		regulator_put(io);
 	gpiod_put(reset);
-	pr_info("pixel6a-camera: front sensor ID=0x%04x result=%d\n", sensor_id, ret);
+	pr_info("pixel6a-camera: %s sensor ID=0x%04x result=%d\n", cfg->name, sensor_id, ret);
 	return ret;
 }
 
@@ -369,7 +443,8 @@ static int __init camera_pmic_init(void)
 	int ret, state_ret;
 	size_t index;
 
-	if (!enable || !of_machine_is_compatible("google,gs101-bluejay"))
+	if (!enable || sensor_index >= ARRAY_SIZE(cameras) ||
+	    !of_machine_is_compatible("google,gs101-bluejay"))
 		return -ENODEV;
 	gpio_device = bus_find_device_by_name(&platform_bus_type, NULL, "s2mpg11-gpio");
 	if (!gpio_device)
@@ -406,6 +481,8 @@ static int __init camera_pmic_init(void)
 		ret = PTR_ERR(client);
 		goto put_adapter;
 	}
+	pins.table[3].key = cameras[sensor_index].reset_chip;
+	pins.table[3].chip_hwnum = cameras[sensor_index].reset_pin;
 	gpiod_add_lookup_table(&pins);
 	device = platform_device_register_simple("pixel6a-camera-pmic", -1, NULL, 0);
 	if (IS_ERR(device)) {
@@ -484,7 +561,7 @@ static int __init camera_pmic_init(void)
 			registers[index], value);
 	}
 	if (identify)
-		ret = identify_front(client, &device->dev);
+		ret = identify_sensor(client, &device->dev);
 power_off:
 	for (index = ARRAY_SIZE(lines); index-- > 0;) {
 		if (!lines[index])

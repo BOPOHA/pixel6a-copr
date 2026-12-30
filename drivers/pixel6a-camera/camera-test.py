@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: MIT
-"""Check the front sensor ID and restore its recorded hardware state."""
+"""Check a camera sensor ID and restore its recorded hardware state."""
+import argparse
 import fcntl
 import os
 import re
@@ -8,7 +9,11 @@ import subprocess
 from pathlib import Path
 
 CONTROLLER = Path('/sys/kernel/debug/pinctrl/10840000.pinctrl-samsung-pinctrl')
-PINS = ('gpp5-0', 'gpp4-0', 'gpp4-1')
+SENSORS = {
+    'imx355': (0, 0x0355, '109100c0', ('gpp5-0', 'gpp4-0', 'gpp4-1')),
+    'imx386': (1, 0x0386, '109200c0', ('gpp3-0', 'gpp6-0', 'gpp6-1')),
+    'imx363': (2, 0x0363, '109000c0', ('gpp9-0', 'gpp2-0', 'gpp2-1')),
+}
 FIELDS = ('CON', 'DAT', 'PUD', 'DRV', 'CON_PDN', 'PUD_PDN')
 UNITS = ('pixel6a-cpu-guard.service', 'pixel6a-charge-policy.timer',
          'pixel6a-audio-ready.service', 'sshd.service')
@@ -19,9 +24,9 @@ def run(*command):
     return subprocess.run(command, check=True, text=True, capture_output=True, timeout=30)
 
 
-def read_pins():
+def read_pins(pins):
     lines = CONTROLLER.joinpath('pins').read_text().splitlines()
-    return {pin: next(line for line in lines if f'({pin}) ' in line) for pin in PINS}
+    return {pin: next(line for line in lines if f'({pin}) ' in line) for pin in pins}
 
 
 def configs(line):
@@ -35,7 +40,8 @@ def check_units():
         run('systemctl', 'is-active', '--quiet', unit)
 
 
-def main():
+def main(name='imx355'):
+    index, chip_id, usi, pins = SENSORS[name]
     if os.geteuid() != 0 or not Path('/.pixel6a-fedora-root').is_file():
         raise RuntimeError('Run this test on the Pixel 6a Fedora root filesystem.')
     with open('/run/pixel6a-camera-test.lock', 'w') as lock:
@@ -44,13 +50,13 @@ def main():
         check_units()
         if Path('/sys/module', MODULE).exists():
             raise RuntimeError('Remove the existing manual camera test module first.')
-        before = read_pins()
+        before = read_pins(pins)
         mux = CONTROLLER.joinpath('pinmux-pins').read_text().splitlines()
-        for pin in PINS:
+        for pin in pins:
             row = next(line for line in mux if f'({pin}):' in line)
             if '(MUX UNCLAIMED) (GPIO UNCLAIMED)' not in row:
                 raise RuntimeError(f'The {pin} pin is in use.')
-        saved = [configs(before[pin]) for pin in PINS]
+        saved = [configs(before[pin]) for pin in pins]
         if saved[0][0] != [0, 0, 1, 0, 2, 1]:
             raise RuntimeError('The clock pin has an unsupported initial state.')
         for values, _ in saved[1:]:
@@ -60,26 +66,26 @@ def main():
                       if path.joinpath('name').read_text().strip() == 'ldo15s')
         if supply.joinpath('state').read_text().strip() != 'disabled':
             raise RuntimeError('The camera I/O supply is in use.')
-        base = Path('/sys/firmware/devicetree/base/soc@0/usi@109100c0')
+        base = Path('/sys/firmware/devicetree/base/soc@0', f'usi@{usi}')
         if base.joinpath('status').read_bytes().rstrip(b'\0') != b'disabled':
             raise RuntimeError('The camera controller is in use.')
         try:
-            command = ['modprobe', MODULE, 'enable=1', 'identify=1']
+            command = ['modprobe', MODULE, 'enable=1', 'identify=1', f'sensor={index}']
             command += [f'{name}={saved[index][1]}' for index, name in enumerate(
                         ('restore_mclk', 'restore_scl', 'restore_sda'))]
             result = run(*command)
             if result.stderr:
                 print(result.stderr, end='')
             params = Path('/sys/module', MODULE, 'parameters')
-            if int(params.joinpath('sensor_id').read_text()) != 0x0355:
-                raise RuntimeError('The sensor ID differs from IMX355.')
+            if int(params.joinpath('sensor_id').read_text()) != chip_id:
+                raise RuntimeError(f'The sensor ID differs from {name.upper()}.')
             if params.joinpath('restored').read_text().strip() != 'Y':
                 raise RuntimeError('The PMIC GPIO state was not restored.')
-            print('Front IMX355 sensor ID: 0x0355.')
+            print(f'{name.upper()} sensor ID: 0x{chip_id:04x}.')
         finally:
             if Path('/sys/module', MODULE).exists():
                 run('rmmod', MODULE)
-            if read_pins() != before:
+            if read_pins(pins) != before:
                 raise RuntimeError('The saved camera pin state was not restored.')
             if supply.joinpath('state').read_text().strip() != 'disabled':
                 raise RuntimeError('The camera I/O supply was not restored.')
@@ -90,4 +96,6 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--sensor', choices=SENSORS, default='imx355')
+    main(parser.parse_args().sensor)
