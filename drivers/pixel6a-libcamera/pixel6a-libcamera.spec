@@ -5,7 +5,7 @@
 %global __provides_exclude_from ^%{private_libdir}/.*$
 Name:           pixel6a-libcamera
 Version:        0.7.2
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Private GS101 camera pipeline and software image processing
 License:        LGPL-2.1-or-later AND GPL-2.0-or-later AND BSD-2-Clause
 URL:            https://libcamera.org/
@@ -28,6 +28,7 @@ BuildRequires:  libevent-devel
 BuildRequires:  systemd-rpm-macros
 Requires:       libcamera%{?_isa} = %{version}
 Requires:       pipewire-plugin-libcamera
+Requires:       wireplumber
 
 %description
 This package adds the GS101 camera controller to the simple libcamera
@@ -58,6 +59,7 @@ DESTDIR=%{buildroot} meson install -C build --no-rebuild
 rm -rf %{buildroot}%{_includedir} %{buildroot}%{private_libdir}/pkgconfig
 install -Dpm 0644 %{SOURCE2} %{buildroot}%{_udevrulesdir}/80-pixel6a-camera-heap.rules
 install -Dpm 0644 %{SOURCE3} %{buildroot}%{_userunitdir}/pipewire.service.d/pixel6a-libcamera.conf
+install -Dpm 0644 %{SOURCE3} %{buildroot}%{_userunitdir}/wireplumber.service.d/pixel6a-libcamera.conf
 
 %check
  test -f %{buildroot}%{private_libdir}/libcamera.so.%{version}
@@ -73,8 +75,12 @@ install -Dpm 0644 %{SOURCE3} %{buildroot}%{_userunitdir}/pipewire.service.d/pixe
 %{_datadir}/pixel6a-libcamera/
 %{_udevrulesdir}/80-pixel6a-camera-heap.rules
 %{_userunitdir}/pipewire.service.d/pixel6a-libcamera.conf
+%{_userunitdir}/wireplumber.service.d/pixel6a-libcamera.conf
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 0.7.2-2
+- Select private camera libraries in the WirePlumber camera monitor.
+
 * Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 0.7.2-1
 - Add GS101 full sensor capture and software image processing.
 - Keep all camera libraries and workers in private directories.

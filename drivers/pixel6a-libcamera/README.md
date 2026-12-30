@@ -11,7 +11,8 @@ frame error in the front sensor test. Software processing can produce a
 smaller preview from the full sensor image.
 
 The libraries and IPA workers use private directories. Fedora libraries
-remain installed. The PipeWire user service selects the private libraries.
+remain installed. PipeWire and WirePlumber select the private libraries. WirePlumber loads
+the libcamera device monitor.
 The camera heap rule permits access by the `video` group.
 
 All three sensors passed three 640 by 480 RGB preview frames on the phone.
