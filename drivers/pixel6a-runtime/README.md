@@ -619,7 +619,7 @@ XDG Pictures path. No photo or user configuration is included in the RPM.
 
 ## Front-camera startup
 
-Runtime 43 requires camera 21 and private libcamera 0.7.2-5. `pixel6a-camera-setup.service` starts after
+Runtime 45 requires camera 23 and private libcamera 0.7.2-5. `pixel6a-camera-setup.service` starts after
 protected CPU, charge, audio, and camera GPIO setup. The helper registers
 the complete front-camera graph. The native sensor controls clock, reset,
 and supplies when the Camera app starts and stops capture. Idle supplies
@@ -634,8 +634,8 @@ in `/run` on the phone. It contains no firmware or user credentials.
 The user confirms normal app reopen, photo capture, video capture, and
 QR scanning with the local startup module. Private libcamera release 5
 fixes request cancellation and worker message cleanup on stop. Ten local
-photo sessions pass with one WirePlumber process. Ten further signed
-photo sessions pass after normal reboot. The camera service starts
+photo sessions pass with one WirePlumber process. Camera 21 and runtime 43 passed ten further signed
+photo sessions after normal reboot. The camera service starts
 automatically. Native supplies are off after each stream. No system
 service has failed. The front sensor supplies location and rotation
 metadata. Host and phone signature checks pass.
@@ -651,3 +651,11 @@ The camera now requires and waits for battery setup. It wants the timer
 and keeps its ordering after the timer. The shared preflight still checks
 that the charge timer, CPU guard, protected audio, and SSH are active
 before any module loads. No hardware protection setting changes.
+
+## Front-camera orientation
+
+Runtime 45 requires camera 23. Both front stream overlays set sensor
+rotation to 270 degrees. The user confirms that the front preview is
+upright with this setting. Signed RPM installation and normal reboot pass. The stream sends
+`image-orientation=rotate-90`. A new JPEG has EXIF orientation 6. Photo
+capture and decode pass. Sensor supplies are off after the test.

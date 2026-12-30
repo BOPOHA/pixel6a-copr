@@ -1,9 +1,10 @@
 # Pixel 6a camera preparation
 
-Signed camera 21, runtime 43, and private libcamera 0.7.2-5 are installed
+Signed camera 23, runtime 45, and private libcamera 0.7.2-5 are installed
 with kernel 20. Normal reboot starts the front-camera graph automatically.
-Ten signed Camera app photo sessions pass with one WirePlumber process
-and no restart. Native supplies are off after every stream. All three
+Camera 21 and runtime 43 passed ten signed Camera app photo sessions
+with one WirePlumber process and no restart. Camera 23 changes only the
+front rotation metadata. Native supplies are off after every stream. All three
 sensors pass the signed RAW, RGB, and GStreamer tests again. Each test
 captures 20 RAW buffers, three RGB frames, and three GStreamer frames.
 Hardware restoration and automatic front startup pass afterward. All
@@ -13,7 +14,9 @@ Use the exact kernel ABI `7.3.0-pixel6a.fc45.aarch64`.
 Camera 23 sets the front sensor rotation to 270 degrees. Libcamera and
 PipeWire use that metadata to correct the image. The user confirms that
 the front preview is upright with this setting. The native sensor keeps
-front location metadata. Signed RPM and saved-photo checks are next. Native rear-camera power,
+front location metadata. Signed RPM installation and normal reboot pass. The stream sends
+`image-orientation=rotate-90`. A new JPEG has EXIF orientation 6. Photo
+capture and decode pass. Sensor supplies are off after the test. Native rear-camera power,
 autofocus, image tuning, and camera sleep power remain open.
 
 Offline checks passed on 26 December 2026. Both modules compile with
@@ -46,14 +49,15 @@ capture, and QR scanning. RGB, GStreamer, RAW, memory boundaries, and
 hardware restoration pass. Repeated app close found a metadata request
 left pending in libcamera. Release 4 cancels all tracked requests on stop.
 Ten photo sessions pass with one WirePlumber process after the request
-and worker cleanup fixes in private libcamera release 5. Camera 21 also
+and worker cleanup fixes in private libcamera release 5. Camera 23 also
 sets front location and rotation metadata in both front stream overlays.
-The compiled device tree and live V4L2 controls report rotation 90 and
+The compiled device tree and live V4L2 controls report rotation 270 and
 front location. Host and phone signature checks pass. Normal reboot
-starts the camera service automatically. Ten signed photo sessions pass
+starts the camera service automatically. Camera 21 and runtime 43 passed ten signed photo sessions
 with one monitor process and native supplies off between streams.
-The stream and JPEG carry the correct rotation metadata. Physical preview
-and photo orientation confirmation is pending.
+The user confirms that the front preview is upright. Signed RPM
+installation and normal reboot pass. Stream and JPEG rotation metadata
+checks pass. Photo capture, decode, and native idle power checks pass.
 
 Stop the service before running the bounded manual tests:
 
