@@ -549,3 +549,32 @@ app capture device is ready. Permanent power control, continuous capture,
 ISP, autofocus, and image quality remain open. No sensor starts at boot.
 The active CSI idle domain still needs a matched sleep power measurement.
 No scene frame, proprietary blob, or device key is published.
+
+## Continuous capture and processed preview
+
+Camera release 12 adds a manual 30-second session. It holds only the
+selected sensor supplies. The session stops video before it removes the
+sensor graph and restores pins, supplies, and the CSI context. No sensor
+starts automatically.
+
+Run one test as root:
+
+```sh
+python3 /usr/libexec/pixel6a/camera-stream-test.py imx355
+python3 /usr/libexec/pixel6a/camera-stream-test.py imx386
+python3 /usr/libexec/pixel6a/camera-stream-test.py imx363
+```
+
+Each test checks 20 full-size RAW buffers, three 640 by 480 RGB frames
+through libcamera, and three preview buffers through GStreamer. It checks
+frame sequence, timestamp, payload size, the memory guard, and memory
+fault status. Front and wide-angle color bars receive 1920 pixel checks
+per test. Main rear capture checks frame size and nonempty data.
+
+The private `pixel6a-libcamera` package supplies the tested full sensor
+modes and software image processing. Smaller native front modes failed
+with a CSI frame error. No fault check is disabled. Software processing
+uses the full sensor mode to produce a smaller preview.
+
+These tests pass on the phone. Automatic sensor power, normal Camera app
+capture, focus, color, exposure tuning, and sleep power remain open.

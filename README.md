@@ -1049,3 +1049,17 @@ A further local GNSS comparison sends the 32-byte autobaud sequence in one
 startup bytes are sent, but one hundred polls still receive no BBD reply.
 GPIO, supply, and controller state are restored. The comparison stays
 outside the RPM. Firmware startup and satellite positioning remain open.
+
+## Camera preview checkpoint
+
+Camera release 12 adds a manual continuous capture test. All three sensors
+pass 20 full-size RAW buffers, three libcamera RGB frames, and three
+GStreamer preview buffers. All memory and hardware restoration checks pass.
+The new `pixel6a-libcamera` package provides private software image
+processing and the tested GS101 full sensor modes. Smaller front sensor
+modes produced a CSI frame error. No fault check is disabled.
+
+Normal Camera app capture, automatic power control, focus, image tuning,
+and camera sleep power still need validation. GPS startup still has no
+valid BBD reply. Read-only GPS status registers respond. This is transport
+evidence and does not prove a position fix.

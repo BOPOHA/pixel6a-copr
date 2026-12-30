@@ -1,0 +1,76 @@
+--- a/gs101_csis_drv.c
++++ b/gs101_csis_drv.c
+@@ -27,6 +27,7 @@
+ #include <linux/soc/samsung/exynos-pmu.h>
+ #include <media/v4l2-fwnode.h>
+ #include <media/v4l2-mc.h>
++#include <media/videobuf2-core.h>
+ 
+ #include "gs101_csis.h"
+ #include <media/v4l2-ctrls.h>
+@@ -439,7 +440,16 @@
+         ret = -EAGAIN;
+         goto out;
+     }
+-    if (action > 4) {
++    if (action == 7) {
++        mutex_lock(&c->vlock);
++        if (vb2_is_streaming(&c->queue))
++            ret = vb2_streamoff(&c->queue, c->queue.type);
++        mutex_unlock(&c->vlock);
++        if (!ret && !c->frames_done)
++            ret = -ENODATA;
++        goto validate;
++    }
++    if (action > 6) {
+         ret = -EINVAL;
+         goto out;
+     }
+@@ -449,8 +459,8 @@
+         goto out;
+     }
+     old = v4l2_ctrl_g_ctrl(pattern);
+-    ret = v4l2_ctrl_s_ctrl(pattern, action == 4 ? 0 : 2);
+-    if (ret)
++    ret = v4l2_ctrl_s_ctrl(pattern, action == 4 || action == 5 ? 0 : 2);
++    if (ret || action == 5 || action == 6)
+         goto out;
+     if (action == 2 || action == 4) {
+         ret = gs101_csis_capture(c);
+@@ -465,6 +475,7 @@
+                 ret = -ENODATA;
+         }
+     }
++validate:
+     if (!ret) {
+         if (c->canary_off || c->dma_storm || c->storm || c->storm_all || c->dma_fault)
+             ret = -EIO;
+@@ -475,9 +486,11 @@
+             if (c->src1_bits[bit])
+                 ret = -EIO;
+     }
+-    cleanup = v4l2_ctrl_s_ctrl(pattern, old);
+-    if (!ret)
+-        ret = cleanup;
++    if (action != 7) {
++        cleanup = v4l2_ctrl_s_ctrl(pattern, old);
++        if (!ret)
++            ret = cleanup;
++    }
+     dev_info(c->dev, "Sensor pattern test: action=%u FS=%llu FE=%llu result=%d\n",
+              action, c->fs, c->fe, ret);
+ out:
+--- a/gs101_csis_stream.c
++++ b/gs101_csis_stream.c
+@@ -856,8 +856,10 @@
+ 		}
+ 	} else {
+ 		c->video_on = false;
+-		if (c->streaming)
++		if (c->streaming) {
++            gs101_csis_mmu_snapshot(c);
+ 			gs101_csis_stream_off(c);
++        }
+ 	}
+ 	mutex_unlock(&c->lock);
+ 	return ret;

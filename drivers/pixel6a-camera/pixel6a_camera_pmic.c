@@ -28,7 +28,27 @@ extern int pixel6a_csis_pattern_test(unsigned int action);
 #include <linux/of.h>
 #include <linux/platform_device.h>
 #include <linux/regmap.h>
+#include <linux/wait.h>
 
+static DECLARE_WAIT_QUEUE_HEAD(session_wait);
+static bool session_ready, session_done;
+module_param(session_ready, bool, 0400);
+static int finish_session(const char *value, const struct kernel_param *parameter)
+{
+	bool finish;
+	int ret = kstrtobool(value, &finish);
+
+	if (ret || !finish || !READ_ONCE(session_ready))
+		return ret ? ret : -EINVAL;
+	WRITE_ONCE(session_done, true);
+	wake_up_interruptible(&session_wait);
+	return 0;
+}
+static const struct kernel_param_ops session_ops = {
+	.set = finish_session, .get = param_get_bool,
+};
+module_param_cb(session_done, &session_ops, &session_done, 0600);
+MODULE_PARM_DESC(session_done, "Finish the bounded V4L2 camera session");
 static bool enable, identify;
 static unsigned int sensor_index;
 module_param_named(sensor, sensor_index, uint, 0400);
@@ -260,7 +280,7 @@ static int capture_pattern(struct i2c_client *pmic, struct i2c_adapter *adapter)
 	unsigned int index;
 	bool notifier_changed = false, driver_registered = false;
 
-	if (!cfg->stream_overlay || pattern_test > 3)
+	if (!cfg->stream_overlay || pattern_test > 5)
 		return -EINVAL;
 	test = symbol_get(pixel6a_csis_pattern_test);
 	if (!test)
@@ -305,12 +325,25 @@ static int capture_pattern(struct i2c_client *pmic, struct i2c_adapter *adapter)
 	if (ret)
 		goto out;
 	for (index = 0; index < 100; index++) {
-		ret = test(pattern_test == 3 ? 4 : pattern_test);
+		ret = test(pattern_test >= 4 ? pattern_test + 1 : pattern_test == 3 ? 4 : pattern_test);
 		if (ret != -EAGAIN)
 			break;
 		msleep(20);
 	}
+	if (!ret && pattern_test >= 4) {
+		long left;
+
+		WRITE_ONCE(session_ready, true);
+		left = wait_event_interruptible_timeout(session_wait,
+					READ_ONCE(session_done), 30 * HZ);
+		WRITE_ONCE(session_ready, false);
+		ret = left < 0 ? left : left ? 0 : -ETIMEDOUT;
+		cleanup = test(7);
+		if (!ret)
+			ret = cleanup;
+	}
 out:
+	WRITE_ONCE(session_ready, false);
 	if (notifier_changed) {
 		cleanup = test(3);
 		if (cleanup && !ret)
@@ -625,8 +658,9 @@ static int __init camera_pmic_init(void)
 	size_t index;
 
 	if (!enable || sensor_index >= ARRAY_SIZE(cameras) ||
-	    pattern_test > 3 || (pattern_test && (!identify ||
-        (sensor_index == 2 ? pattern_test != 3 : pattern_test == 3))) ||
+	    pattern_test > 5 || (pattern_test && !identify) ||
+	    (sensor_index == 2 && (pattern_test == 1 || pattern_test == 2 || pattern_test == 5)) ||
+	    (sensor_index != 2 && pattern_test == 3) ||
 	    !of_machine_is_compatible("google,gs101-bluejay"))
 		return -ENODEV;
 	gpio_device = bus_find_device_by_name(&platform_bus_type, NULL, "s2mpg11-gpio");

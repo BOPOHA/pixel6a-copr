@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-camera
 Version:        7.3.0
-Release:        11%{?dist}
+Release:        12%{?dist}
 Summary:        Manual camera sensor and CSI drivers for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -31,6 +31,8 @@ Source20:       rear386-stream-test.dtso
 Source21:       test-csis-preflight.py
 Source22:       rear363-stream-test.dtso
 Source23:       test-imx363-timing.py
+Source24:       camera-stream-test.py
+Source25:       video-buffer-test.py
 Patch1:         0001-import-gs101-csi.patch
 Patch2:         0002-import-imx386.patch
 Patch3:         0003-import-imx363.patch
@@ -40,6 +42,7 @@ Patch6:         0006-csis-test-front-pattern-and-dma-bypass.patch
 Patch7:         0007-csis-share-sensor-pattern-test.patch
 Patch8:         0008-imx363-check-full-mode-at-24-576mhz.patch
 Patch9:         0009-csis-capture-main-sensor-without-pattern.patch
+Patch10:        0010-csis-check-continuous-video-session.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  kernel-pixel6a-devel >= 7.3.0-19
@@ -55,6 +58,10 @@ Requires:       kernel-pixel6a >= 7.3.0-19
 Requires:       pixel6a-camera-gpio = 7.3.0-1%{?dist}
 Requires:       kmod
 Requires:       python3
+Requires:       v4l-utils
+Requires:       gstreamer1-tools
+Requires:       libcamera-gstreamer = 0.7.2
+Requires:       pixel6a-libcamera = 0.7.2-1%{?dist}
 
 %description
 Manual Bluejay camera clock and PMIC checks, rear IMX363 and IMX386 sensor
@@ -68,7 +75,7 @@ built-in pattern. Automatic startup and app capture remain open.
 
 %prep
 %setup -q -c -T
-cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE12} %{SOURCE13} %{SOURCE14} %{SOURCE15} %{SOURCE16} %{SOURCE17} %{SOURCE18} %{SOURCE19} %{SOURCE20} %{SOURCE21} %{SOURCE22} %{SOURCE23} .
+cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE12} %{SOURCE13} %{SOURCE14} %{SOURCE15} %{SOURCE16} %{SOURCE17} %{SOURCE18} %{SOURCE19} %{SOURCE20} %{SOURCE21} %{SOURCE22} %{SOURCE23} %{SOURCE24} %{SOURCE25} .
 %autopatch -p1
 
 %build
@@ -89,6 +96,9 @@ install -D -m 0755 camera-test.py \
 install -D -m 0755 csis-test.py \
     %{buildroot}%{_libexecdir}/pixel6a/csis-test.py
 
+install -D -m 0755 camera-stream-test.py %{buildroot}%{_libexecdir}/pixel6a/camera-stream-test.py
+install -D -m 0755 video-buffer-test.py %{buildroot}%{_libexecdir}/pixel6a/video-buffer-test.py
+
 %check
 python3 test-csis-preflight.py
 python3 test-imx363-timing.py
@@ -96,7 +106,7 @@ python3 test-csis-restore.py
 python3 test-camera-clocks.py .
 python3 test-front-state.py .
 python3 test-camera-power.py .
-python3 -m py_compile camera-test.py csis-test.py embed-camera-dtb.py
+python3 -m py_compile camera-test.py csis-test.py camera-stream-test.py video-buffer-test.py embed-camera-dtb.py
 for module in pixel6a_camera_clock pixel6a_camera_pmic pixel6a_csis_node; do
     test "$(modinfo -F vermagic "$module.ko" | cut -d ' ' -f1)" = '%{kver}'
     test -z "$(modinfo -F alias "$module.ko")"
@@ -120,8 +130,15 @@ done
 %{_prefix}/lib/modprobe.d/pixel6a-camera.conf
 %{_libexecdir}/pixel6a/camera-test.py
 %{_libexecdir}/pixel6a/csis-test.py
+%{_libexecdir}/pixel6a/camera-stream-test.py
+%{_libexecdir}/pixel6a/video-buffer-test.py
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-12
+- Add a bounded native video session and complete power restoration.
+- Check 20 RAW buffers and three processed preview buffers per sensor.
+- Keep automatic sensor startup disabled.
+
 * Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-9
 - Use one native pattern test for IMX355 and IMX386.
 - Keep the checked Bluejay supply mapping for each sensor.

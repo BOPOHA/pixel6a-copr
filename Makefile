@@ -13,7 +13,11 @@ ifeq ($(package),pixel6a-gstreamer-v4l2)
 source_url := https://gstreamer.freedesktop.org/src/gst-plugins-good/gst-plugins-good-1.28.10.tar.xz
 source_sha256 := 1d5b4eadb355abebc73007431040802697331f50800b301369dcdbe1435ecd80
 endif
-source := $(CURDIR)/build/$(notdir $(source_url))
+ifeq ($(package),pixel6a-libcamera)
+source_url := https://github.com/libcamera-org/libcamera/archive/refs/tags/v0.7.2.tar.gz
+source_sha256 := edc431e93c5a4030480a0784300486507662fa0bce910e203a5643861828528f
+endif
+source := $(CURDIR)/build/$(if $(filter pixel6a-libcamera,$(package)),libcamera-0.7.2.tar.gz,$(notdir $(source_url)))
 package ?= kernel-pixel6a
 kernel_source := $(source)
 ifneq ($(filter pixel6a-boot-support pixel6a-runtime pixel6a-runtime-modules pixel6a-camera pixel6a-rtc pixel6a-vibration pixel6a-gnss pixel6a-modem,$(package)),)

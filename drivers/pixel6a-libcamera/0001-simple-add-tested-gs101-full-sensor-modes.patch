@@ -1,0 +1,22 @@
+--- a/src/libcamera/pipeline/simple/simple.cpp
++++ b/src/libcamera/pipeline/simple/simple.cpp
+@@ -256,6 +256,7 @@
+ namespace {
+ 
+ static const SimplePipelineInfo supportedDevices[] = {
++	{ "gs101-csis", {}, true },
+ 	{ "dcmipp", {}, false },
+ 	{ "imx7-csi", { { "pxp", 1 } }, true },
+ 	{ "intel-ipu6", {}, true },
+@@ -692,6 +693,11 @@
+  */
+ void SimpleCameraData::tryPipeline(unsigned int code, const Size &size)
+ {
++	/* Use the tested full sensor mode for GS101 capture. */
++	if (entities_.back().entity->device()->driver() == "gs101-csis" &&
++	    size != sensor_->resolution())
++		return;
++
+ 	/*
+ 	 * Propagate the format through the pipeline, and enumerate the
+ 	 * corresponding possible V4L2 pixel formats on the video node.

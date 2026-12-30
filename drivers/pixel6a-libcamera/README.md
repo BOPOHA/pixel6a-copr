@@ -1,0 +1,19 @@
+# GS101 camera image processing
+
+This package uses libcamera 0.7.2, source commit
+`191e202178f02430b5942397c70d215cdd2056fa`.
+The source archive SHA-256 is
+`edc431e93c5a4030480a0784300486507662fa0bce910e203a5643861828528f`.
+
+The simple pipeline supports `gs101-csis` and software image processing.
+It uses the tested full sensor modes. Smaller sensor modes caused a CSI
+frame error in the front sensor test. Software processing can produce a
+smaller preview from the full sensor image.
+
+The libraries and IPA workers use private directories. Fedora libraries
+remain installed. The PipeWire user service selects the private libraries.
+The camera heap rule permits access by the `video` group.
+
+All three sensors passed three 640 by 480 RGB preview frames on the phone.
+Image color, exposure, focus, and the Camera app remain to be checked.
+No proprietary data is included. Sensor power remains manual.
