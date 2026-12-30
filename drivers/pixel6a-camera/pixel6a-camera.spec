@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-camera
 Version:        7.3.0
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        Manual camera sensor and CSI drivers for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -27,12 +27,14 @@ Source16:       csis-test.dtso
 Source17:       csis-test.py
 Source18:       test-csis-restore.py
 Source19:       front-stream-test.dtso
+Source20:       rear386-stream-test.dtso
 Patch1:         0001-import-gs101-csi.patch
 Patch2:         0002-import-imx386.patch
 Patch3:         0003-import-imx363.patch
 Patch4:         0004-gate-bluejay-camera-probes.patch
 Patch5:         0005-csis-check-identity-and-remove-raw-writes.patch
 Patch6:         0006-csis-test-front-pattern-and-dma-bypass.patch
+Patch7:         0007-csis-share-sensor-pattern-test.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  kernel-pixel6a-devel >= 7.3.0-19
@@ -55,12 +57,12 @@ drivers, and the GS101 CSI receiver. The new device probes require explicit
 allow_probe=1 and the Bluejay board. They stay disabled by default.
 A checked manual script reads IMX355, IMX386, and IMX363 sensor IDs. Its temporary controller
 changes are removed before the script returns. No startup service, firmware,
-or calibration data is included. One manual front test captures and checks a RAW10 color-bar frame.
-Rear capture and automatic camera startup still need device tests.
+or calibration data is included. One manual test captures and checks front and rear wide-angle RAW10 color bars.
+Rear main capture and automatic startup still need device tests.
 
 %prep
 %setup -q -c -T
-cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE12} %{SOURCE13} %{SOURCE14} %{SOURCE15} %{SOURCE16} %{SOURCE17} %{SOURCE18} %{SOURCE19} .
+cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE12} %{SOURCE13} %{SOURCE14} %{SOURCE15} %{SOURCE16} %{SOURCE17} %{SOURCE18} %{SOURCE19} %{SOURCE20} .
 %autopatch -p1
 
 %build
@@ -112,6 +114,12 @@ done
 %{_libexecdir}/pixel6a/csis-test.py
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-9
+- Use one native pattern test for IMX355 and IMX386.
+- Keep the checked Bluejay supply mapping for each sensor.
+- Check 96 Bayer samples and complete hardware restoration.
+- Keep main rear capture and automatic startup disabled.
+
 * Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-8
 - Add a bounded front sensor stream and RAW10 pattern capture test.
 - Check frame size, Bayer samples, DMA completion, and memory faults.

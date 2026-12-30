@@ -1,0 +1,40 @@
+Subject: [PATCH] Use the shared sensor pattern test
+
+Use one receiver test for the front and rear wide-angle sensors.
+
+--- a/gs101_csis_drv.c
++++ b/gs101_csis_drv.c
+@@ -32,7 +32,7 @@
+ #include <media/v4l2-ctrls.h>
+ static DEFINE_MUTEX(manual_lock);
+ static struct gs101_csis *manual_receiver;
+-int pixel6a_csis_front_test(unsigned int action);
++int pixel6a_csis_pattern_test(unsigned int action);
+ #include "gs101_csis_hw.h"
+ 
+ unsigned int gs101_csis_link_param = UINT_MAX;
+@@ -413,7 +413,7 @@
+ }
+ 
+ /* One bounded test holds the receiver while the sensor power owner runs. */
+-int pixel6a_csis_front_test(unsigned int action)
++int pixel6a_csis_pattern_test(unsigned int action)
+ {
+     struct gs101_csis *c;
+     struct v4l2_ctrl *pattern;
+@@ -478,13 +478,13 @@
+     cleanup = v4l2_ctrl_s_ctrl(pattern, old);
+     if (!ret)
+         ret = cleanup;
+-    dev_info(c->dev, "Front pattern test: action=%u FS=%llu FE=%llu result=%d\n",
++    dev_info(c->dev, "Sensor pattern test: action=%u FS=%llu FE=%llu result=%d\n",
+              action, c->fs, c->fe, ret);
+ out:
+     mutex_unlock(&manual_lock);
+     return ret;
+ }
+-EXPORT_SYMBOL_GPL(pixel6a_csis_front_test);
++EXPORT_SYMBOL_GPL(pixel6a_csis_pattern_test);
+ 
+ static int gs101_csis_media_init(struct gs101_csis *c)
+ {

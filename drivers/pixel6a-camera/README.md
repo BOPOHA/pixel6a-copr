@@ -3,7 +3,7 @@
 Signed release 6 is installed on kernel 19. Its manual helper identifies
 all three Bluejay sensors and restores hardware state. The RPM also has
 guarded IMX363, IMX386, and GS101 CSI drivers. Use the exact kernel ABI
-`7.3.0-pixel6a.fc45.aarch64`. No startup service or camera capture is provided.
+`7.3.0-pixel6a.fc45.aarch64`. No startup service is provided. Manual RAW10 pattern capture is available.
 
 Offline checks passed on 26 December 2026. Both modules compile with
 Clang and `W=1` against the exact kernel development files. Module linking,
@@ -437,3 +437,40 @@ Keep generated frames and hardware logs out of Git and COPR.
 Rear capture, permanent sensor power control, libcamera processing, ISP,
 autofocus, and image quality remain open. GNOME Camera is installed.
 It still has no normal capture device. No camera starts automatically.
+
+
+## Shared front and rear wide-angle test
+
+Release 8 passes [COPR build 11621153](https://copr.fedorainfracloud.org/coprs/build/11621153)
+from commit `589c1c6`. Release 9 uses one manual helper for IMX355 and IMX386.
+It keeps the sensor supply, controller, clock, and CSI link settings in this
+RPM. The builder has no duplicate hardware configuration.
+
+IMX355 uses SLG51000 LDO2 and LDO5 and CSI link 4. IMX386 uses LDO1 and
+LDO6 and CSI link 1. Both use the checked S2MPG11 1.8 V I/O supply.
+The IMX386 node gives its imported `vdd1` and `vdd4` names the correct
+Bluejay physical rails. The Oriole LDO4 mapping is not used.
+
+Both shared-source device tests pass. IMX386 captures 4032 by 3016 pixels
+with a 5040-byte line pitch and 15200640 bytes. Its 96 Bayer color-bar
+samples pass. Its link is 774.144 MHz, and ACPM selects the 233 MHz CAM
+level. Buffer, DMA completion, and memory fault checks pass.
+Each test restores hardware state and removes its temporary nodes.
+
+Use the release 9 commands:
+
+```sh
+python3 /usr/libexec/pixel6a/csis-test.py --capture imx355
+python3 /usr/libexec/pixel6a/csis-test.py --capture imx386
+```
+
+To keep a test frame, add `--output /absolute/path/pattern.raw`.
+The path must not exist. The test uses built-in color bars.
+The earlier `--capture-front` command applies to release 8 only.
+
+IMX363 capture remains open. Its current imported clock table accepts
+24 MHz. The board supplies 24.576 MHz, while stock selects 26 MHz.
+Correct the sensor timing from documented clock and PLL values before
+stream tests. Do not change the shared PLL to make this table fit.
+Permanent sensor power, Camera app capture, ISP, autofocus, and image
+quality still need implementation and device tests.

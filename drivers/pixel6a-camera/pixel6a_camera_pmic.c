@@ -9,12 +9,13 @@
 #include <dt-bindings/clock/google,gs101.h>
 #include "front-fdt.h"
 #include "front-stream-fdt.h"
+#include "rear386-stream-fdt.h"
 #include <linux/regulator/driver.h>
 #include <linux/regulator/of_regulator.h>
 #include <linux/regulator/machine.h>
 static unsigned int pattern_test;
 module_param(pattern_test, uint, 0400);
-extern int pixel6a_csis_front_test(unsigned int action);
+extern int pixel6a_csis_pattern_test(unsigned int action);
 #include "rear386-fdt.h"
 #include "rear363-fdt.h"
 #include <linux/gpio/consumer.h>
@@ -77,8 +78,9 @@ static int read_byte(struct i2c_client *client, u16 reg, u8 *value)
 struct camera_config {
     const char *name, *paths[4], *pins[3], *function, *reset_chip;
     unsigned int reset_pin, clock_id, address, chip_id;
-    const unsigned char *overlay;
-    size_t overlay_size;
+    const unsigned char *overlay, *stream_overlay;
+    size_t overlay_size, stream_size;
+    u8 held_masks[2];
     u8 masks[5];
     unsigned int num_masks;
 };
@@ -94,6 +96,8 @@ static const struct camera_config cameras[] = {
         .function = "sensor-mclk2-fn-pins", .reset_chip = "gpp4", .reset_pin = 2,
         .clock_id = CLK_GOUT_CMU_CIS_CLK1, .address = 0x1a, .chip_id = 0x0355,
         .overlay = front_fdt, .overlay_size = sizeof(front_fdt),
+        .stream_overlay = front_stream_fdt, .stream_size = sizeof(front_stream_fdt),
+        .held_masks = { BIT(1), BIT(4) },
         .masks = { 2, 0x12 }, .num_masks = 2,
     },
     {
@@ -102,6 +106,8 @@ static const struct camera_config cameras[] = {
         .function = "sensor-mclk1-fn-pins", .reset_chip = "gpp6", .reset_pin = 3,
         .clock_id = CLK_GOUT_CMU_CIS_CLK0, .address = 0x1a, .chip_id = 0x0386,
         .overlay = rear386_fdt, .overlay_size = sizeof(rear386_fdt),
+        .stream_overlay = rear386_stream_fdt, .stream_size = sizeof(rear386_stream_fdt),
+        .held_masks = { BIT(0), BIT(5) },
         .masks = { 1, 0x21 }, .num_masks = 2,
     },
     {
@@ -187,10 +193,10 @@ static const struct regulator_ops held_ops = {
 static struct i2c_client *held_pmic;
 static unsigned int held_ready;
 static const struct regulator_desc held_desc[2] = {
-	{ .name = "pixel6a-front-held-avdd", .ops = &held_ops,
+	{ .name = "pixel6a-camera-held-avdd", .ops = &held_ops,
 	  .type = REGULATOR_VOLTAGE, .owner = THIS_MODULE,
 	  .n_voltages = 1, .min_uV = 3050000 },
-	{ .name = "pixel6a-front-held-dvdd", .ops = &held_ops,
+	{ .name = "pixel6a-camera-held-dvdd", .ops = &held_ops,
 	  .type = REGULATOR_VOLTAGE, .owner = THIS_MODULE,
 	  .n_voltages = 1, .min_uV = 1100000 },
 };
@@ -216,7 +222,7 @@ static int held_probe(struct platform_device *pdev)
 	if (!supply)
 		return -ENOMEM;
 	supply->pmic = held_pmic;
-	supply->mask = index ? BIT(4) : BIT(1);
+	supply->mask = cameras[sensor_index].held_masks[index];
 	cfg.driver_data = supply;
 	cfg.init_data = of_get_regulator_init_data(&pdev->dev, cfg.of_node, &held_desc[index]);
 	rdev = devm_regulator_register(&pdev->dev, &held_desc[index], &cfg);
@@ -226,25 +232,27 @@ static int held_probe(struct platform_device *pdev)
 	return 0;
 }
 static const struct of_device_id held_match[] = {
-	{ .compatible = "google,pixel6a-front-held-supply" }, { }
+	{ .compatible = "google,pixel6a-camera-held-supply" }, { }
 };
 static struct platform_driver held_driver = {
 	.probe = held_probe,
-	.driver = { .name = "pixel6a-front-held-supply", .of_match_table = held_match }
+	.driver = { .name = "pixel6a-camera-held-supply", .of_match_table = held_match }
 };
 
 /* The checked power sequence holds real rails during this manual test. */
-static int front_pattern(struct i2c_client *pmic, struct i2c_adapter *adapter)
+static int capture_pattern(struct i2c_client *pmic, struct i2c_adapter *adapter)
 {
+	const struct camera_config *cfg = &cameras[sensor_index];
+	char sensor_path[96];
 	struct device_node *node;
 	struct i2c_client *client;
 	int (*test)(unsigned int), ret, cleanup, overlay = 0;
 	unsigned int index;
 	bool notifier_changed = false, driver_registered = false;
 
-	if (sensor_index || pattern_test > 2)
+	if (!cfg->stream_overlay || pattern_test > 2)
 		return -EINVAL;
-	test = symbol_get(pixel6a_csis_front_test);
+	test = symbol_get(pixel6a_csis_pattern_test);
 	if (!test)
 		return -ENODEV;
 	held_pmic = pmic;
@@ -253,21 +261,23 @@ static int front_pattern(struct i2c_client *pmic, struct i2c_adapter *adapter)
 	if (ret)
 		goto out;
 	driver_registered = true;
-	ret = of_overlay_fdt_apply(front_stream_fdt, sizeof(front_stream_fdt), &overlay, NULL);
+	ret = of_overlay_fdt_apply(cfg->stream_overlay, cfg->stream_size, &overlay, NULL);
 	if (ret)
 		goto out;
 	if (held_ready != 2) {
 		ret = -ENODEV;
 		goto out;
 	}
-	node = of_find_node_by_path("/soc@0/usi@109100c0/i2c@10910000/camera@1a");
+	snprintf(sensor_path, sizeof(sensor_path), "%s/camera@1a", cfg->paths[1]);
+	node = of_find_node_by_path(sensor_path);
 	if (!node) {
 		ret = -ENODEV;
 		goto out;
 	}
 	client = of_find_i2c_device_by_node(node);
 	if (!client) {
-		struct i2c_board_info info = { .type = "imx355", .addr = 0x1a, .fwnode = of_fwnode_handle(node) };
+		struct i2c_board_info info = { .addr = cfg->address, .fwnode = of_fwnode_handle(node) };
+		strscpy(info.type, sensor_index ? "imx386" : "imx355", sizeof(info.type));
 		client = i2c_new_client_device(adapter, &info);
 		if (IS_ERR(client)) {
 			ret = PTR_ERR(client);
@@ -277,7 +287,7 @@ static int front_pattern(struct i2c_client *pmic, struct i2c_adapter *adapter)
 		get_device(&client->dev);
 	}
 	of_node_put(node);
-	dev_info(&client->dev, "Front native client: driver=%s\n",
+	dev_info(&client->dev, "%s native client: driver=%s\n", cfg->name,
 			 client->dev.driver ? client->dev.driver->name : "none");
 	put_device(&client->dev);
 	notifier_changed = true;
@@ -296,7 +306,8 @@ out:
 		if (cleanup && !ret)
 			ret = cleanup;
 	}
-	node = of_find_node_by_path("/soc@0/usi@109100c0/i2c@10910000/camera@1a");
+	snprintf(sensor_path, sizeof(sensor_path), "%s/camera@1a", cfg->paths[1]);
+	node = of_find_node_by_path(sensor_path);
 	if (node) {
 		client = of_find_i2c_device_by_node(node);
 		of_node_put(node);
@@ -313,8 +324,8 @@ out:
 		if (cleanup && !ret)
 			ret = cleanup;
 	}
-	symbol_put(pixel6a_csis_front_test);
-	pr_info("pixel6a-camera: front native pattern result=%d\n", ret);
+	symbol_put(pixel6a_csis_pattern_test);
+	pr_info("pixel6a-camera: %s native pattern result=%d\n", cfg->name, ret);
 	return ret;
 }
 
@@ -505,7 +516,7 @@ static int identify_sensor(struct i2c_client *pmic, struct device *dev)
 	if (!ret && pattern_test) {
 		i2c_unregister_device(sensor);
 		sensor = NULL;
-		ret = front_pattern(pmic, adapter);
+		ret = capture_pattern(pmic, adapter);
 	}
 cleanup:
 	if (sensor)
@@ -604,7 +615,7 @@ static int __init camera_pmic_init(void)
 	size_t index;
 
 	if (!enable || sensor_index >= ARRAY_SIZE(cameras) ||
-	    pattern_test > 2 || (pattern_test && (!identify || sensor_index)) ||
+	    pattern_test > 2 || (pattern_test && (!identify || sensor_index > 1)) ||
 	    !of_machine_is_compatible("google,gs101-bluejay"))
 		return -ENODEV;
 	gpio_device = bus_find_device_by_name(&platform_bus_type, NULL, "s2mpg11-gpio");

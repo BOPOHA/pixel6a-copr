@@ -26,10 +26,12 @@ code = r'''
 #include <string.h>
 typedef uint8_t u8;
 typedef uint16_t u16;
+#define BIT(n) (1U << (n))
 #define CLK_GOUT_CMU_CIS_CLK0 0
 #define CLK_GOUT_CMU_CIS_CLK1 1
 #define CLK_GOUT_CMU_CIS_CLK3 3
 static const unsigned char front_fdt[]={0},rear386_fdt[]={0},rear363_fdt[]={0};
+static const unsigned char front_stream_fdt[]={0},rear386_stream_fdt[]={0};
 struct i2c_client { int unused; };
 struct regulator { int unused; };
 static u8 output;

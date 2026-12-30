@@ -23,3 +23,6 @@ targets += csis-test.dtbo csis-fdt.h
 
 $(obj)/pixel6a_camera_pmic.o: $(obj)/front-stream-fdt.h
 targets += front-stream-test.dtbo front-stream-fdt.h
+
+$(obj)/pixel6a_camera_pmic.o: $(obj)/rear386-stream-fdt.h
+targets += rear386-stream-test.dtbo rear386-stream-fdt.h

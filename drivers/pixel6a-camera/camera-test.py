@@ -43,8 +43,8 @@ def check_units():
 
 def main(name='imx355', pattern=None, lock=None):
     index, chip_id, usi, pins = SENSORS[name]
-    if pattern and (name != 'imx355' or not Path('/sys/module/gs101_csis').exists()):
-        raise RuntimeError('The front pattern test needs the manual CSI receiver.')
+    if pattern and (name not in ('imx355', 'imx386') or not Path('/sys/module/gs101_csis').exists()):
+        raise RuntimeError('The sensor pattern test needs the manual CSI receiver.')
     if os.geteuid() != 0 or not Path('/.pixel6a-fedora-root').is_file():
         raise RuntimeError('Run this test on the Pixel 6a Fedora root filesystem.')
     with (open('/run/pixel6a-camera-test.lock', 'w') if lock is None else nullcontext(lock)) as lock:

@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/clock/google,gs101.h>
+
+&{/} {
+    rear386_avdd: pixel6a-camera-held-avdd {
+        compatible = "google,pixel6a-camera-held-supply";
+        regulator-name = "pixel6a-camera-held-avdd";
+        regulator-min-microvolt = <3050000>;
+        regulator-max-microvolt = <3050000>;
+        regulator-always-on;
+    };
+    rear386_dvdd: pixel6a-camera-held-dvdd {
+        compatible = "google,pixel6a-camera-held-supply";
+        regulator-name = "pixel6a-camera-held-dvdd";
+        regulator-min-microvolt = <1100000>;
+        regulator-max-microvolt = <1100000>;
+        regulator-always-on;
+    };
+};
+
+&{/soc@0/usi@109200c0/i2c@10920000} {
+    #address-cells = <1>;
+    #size-cells = <0>;
+    rear386_sensor: camera@1a {
+        compatible = "sony,imx386";
+        reg = <0x1a>;
+        clocks = <&cmu_top CLK_GOUT_CMU_CIS_CLK0>;
+        vdd1-supply = <&rear386_avdd>;
+        vdd4-supply = <&rear386_dvdd>;
+        dovdd-supply = <&s2mpg11_ldo15s>;
+        /* The manual power owner holds reset for the bounded test. */
+        port {
+            rear386_sensor_ep: endpoint {
+                data-lanes = <1 2 3 4>;
+                link-frequencies = /bits/ 64 <774144000>;
+                remote-endpoint = <&rear386_csis_ep>;
+            };
+        };
+    };
+};
+
+&{/soc@0/csis@1a440000} {
+    ports {
+        #address-cells = <1>;
+        #size-cells = <0>;
+        port@1 {
+            reg = <1>;
+            rear386_csis_ep: endpoint {
+                data-lanes = <1 2 3 4>;
+                remote-endpoint = <&rear386_sensor_ep>;
+            };
+        };
+    };
+};

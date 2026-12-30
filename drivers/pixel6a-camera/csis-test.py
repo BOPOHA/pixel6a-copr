@@ -11,6 +11,8 @@ import time
 
 PARAMS = Path('/sys/module/pixel6a_csis_node/parameters')
 DEBUG = Path('/sys/kernel/debug/gs101-csis')
+CAPTURE = {'imx355': (4, 3280, 2464, 4112),
+           'imx386': (1, 4032, 3016, 5040)}
 UNITS = ('pixel6a-cpu-guard', 'pixel6a-charge-policy.timer',
          'pixel6a-audio-ready', 'sshd')
 
@@ -32,26 +34,28 @@ def read(field):
     return PARAMS.joinpath(field).read_text().strip()
 
 
-def check_front_frame(frame):
-    require(len(frame) == 4112 * 2464, 'The front RAW10 frame size differs.')
+def check_frame(frame, sensor):
+    _, width, height, stride = CAPTURE[sensor]
+    require(len(frame) == stride * height, 'The RAW10 frame size differs.')
     expected = ((1023, 1023, 0, 0, 1023, 1023, 0, 0),
                 (1023, 1023, 1023, 1023, 0, 0, 0, 0),
                 (1023, 1023, 1023, 1023, 0, 0, 0, 0),
                 (1023, 0, 1023, 0, 1023, 0, 1023, 0))
-    for row in (0, 1, 1232, 1233, 2462, 2463):
+    for row in (0, 1, height // 2, height // 2 + 1, height - 2, height - 1):
         for phase in range(2):
             for bar in range(8):
-                column = bar * 410 + 200 + phase
-                offset = row * 4112 + (column // 4) * 5
+                column = bar * (width // 8) + 200 + phase
+                offset = row * stride + (column // 4) * 5
                 pixel = ((frame[offset + column % 4] << 2) |
                          ((frame[offset + 4] >> (2 * (column % 4))) & 3))
                 require(pixel == expected[(row % 2) * 2 + phase][bar],
-                        'A front color-bar pixel differs.')
-    print('Front RAW10 size and 96 Bayer color-bar samples pass.', flush=True)
+                        'A color-bar pixel differs.')
+    print(f'{sensor.upper()} RAW10 size and 96 Bayer color-bar samples pass.', flush=True)
 
 
-def main(capture_front=False, output=None):
-    require(output is None or capture_front, 'The output option needs front capture.')
+def main(capture=None, output=None):
+    link = CAPTURE[capture][0] if capture else 4
+    require(output is None or capture, 'The output option needs sensor capture.')
     require(output is None or output.is_absolute(), 'Use an absolute output path.')
     require(os.geteuid() == 0 and Path('/.pixel6a-fedora-root').is_file(),
             'Run this test on the Pixel 6a Fedora root filesystem.')
@@ -69,18 +73,18 @@ def main(capture_front=False, output=None):
         try:
             run('insmod', node, 'enable=1')
             require(read('node_ready') == 'Y', 'The CSI node is not ready.')
-            run('insmod', receiver, 'allow_probe=1', 'link=4')
+            run('insmod', receiver, 'allow_probe=1', f'link={link}')
             require(Path('/sys/bus/platform/devices/1a440000.csis/driver').exists(),
                     'The CSI receiver did not bind.')
             require(not DEBUG.joinpath('regw').exists(),
                     'The receiver has an unsupported register write interface.')
-            if capture_front:
-                run('modprobe', 'imx355')
+            if capture:
+                run('modprobe', capture, *(['allow_probe=1'] if capture == 'imx386' else []))
                 spec = importlib.util.spec_from_file_location(
                     'pixel6a_camera_test', Path(__file__).with_name('camera-test.py'))
                 sensor_test = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(sensor_test)
-                sensor_test.main('imx355', pattern='capture', lock=lock)
+                sensor_test.main(capture, pattern='capture', lock=lock)
                 counters = DEBUG.joinpath('dma_counters').read_text()
                 print(counters, end='', flush=True)
                 require('MMU_INT_STATUS=0x00000000' in counters and
@@ -90,7 +94,7 @@ def main(capture_front=False, output=None):
                         'Sturm' not in counters,
                         'The DMA frame or memory checks did not pass.')
                 frame = DEBUG.joinpath('frame').read_bytes()
-                check_front_frame(frame)
+                check_frame(frame, capture)
                 if output is not None:
                     with open(output, 'xb') as target:
                         os.fchmod(target.fileno(), 0o600)
@@ -99,7 +103,7 @@ def main(capture_front=False, output=None):
             for attempt in range(2):
                 identity = DEBUG.joinpath('identity').read_text().strip()
                 print(identity, flush=True)
-                require(identity == 'link=4 version=0x05040000',
+                require(identity == f'link={link} version=0x05040000',
                         'The CSI receiver identity differs.')
                 if attempt == 0:
                     PARAMS.joinpath('sync').write_text('Y')
@@ -126,7 +130,7 @@ def main(capture_front=False, output=None):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--capture-front', action='store_true')
+    parser.add_argument('--capture', choices=CAPTURE)
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
-    main(args.capture_front, args.output)
+    main(args.capture, args.output)

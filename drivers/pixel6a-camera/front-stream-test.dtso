@@ -4,16 +4,16 @@
 #include <dt-bindings/clock/google,gs101.h>
 
 &{/} {
-    front_avdd: pixel6a-front-held-avdd {
-        compatible = "google,pixel6a-front-held-supply";
-        regulator-name = "pixel6a-front-held-avdd";
+    front_avdd: pixel6a-camera-held-avdd {
+        compatible = "google,pixel6a-camera-held-supply";
+        regulator-name = "pixel6a-camera-held-avdd";
         regulator-min-microvolt = <3050000>;
         regulator-max-microvolt = <3050000>;
         regulator-always-on;
     };
-    front_dvdd: pixel6a-front-held-dvdd {
-        compatible = "google,pixel6a-front-held-supply";
-        regulator-name = "pixel6a-front-held-dvdd";
+    front_dvdd: pixel6a-camera-held-dvdd {
+        compatible = "google,pixel6a-camera-held-supply";
+        regulator-name = "pixel6a-camera-held-dvdd";
         regulator-min-microvolt = <1100000>;
         regulator-max-microvolt = <1100000>;
         regulator-always-on;
