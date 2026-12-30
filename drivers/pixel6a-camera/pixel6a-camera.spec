@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-camera
 Version:        7.3.0
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Manual camera sensor and CSI drivers for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -14,6 +14,10 @@ Source3:        README.md
 Source4:        GPL-2.0-only.txt
 Source5:        MIT-LICENSE
 Source6:        test-camera-clocks.py
+Source7:        front-test.dtso
+Source8:        embed-front-dtb.py
+Source9:        camera-front-test.py
+Source10:       test-front-state.py
 Patch1:         0001-import-gs101-csi.patch
 Patch2:         0002-import-imx386.patch
 Patch3:         0003-import-imx363.patch
@@ -27,21 +31,24 @@ BuildRequires:  lld
 BuildRequires:  make
 BuildRequires:  kmod
 BuildRequires:  python3
+BuildRequires:  dtc
 Requires:       kernel-pixel6a-uname-r = %{kver}
 Requires:       kernel-pixel6a >= 7.3.0-19
 Requires:       pixel6a-camera-gpio = 7.3.0-1%{?dist}
 Requires:       kmod
+Requires:       python3
 
 %description
 Manual Bluejay camera clock and PMIC checks, rear IMX363 and IMX386 sensor
 drivers, and the GS101 CSI receiver. The new device probes require explicit
 allow_probe=1 and the Bluejay board. They stay disabled by default.
-No startup service, firmware, calibration data, or board overlay is included.
-Sensor identification and capture still need device tests.
+A checked manual script reads the front IMX355 ID. Its temporary controller
+changes are removed before the script returns. No startup service, firmware,
+or calibration data is included. Sensor capture still needs device tests.
 
 %prep
 %setup -q -c -T
-cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} .
+cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} .
 %autopatch -p1
 
 %build
@@ -57,8 +64,13 @@ install -d %{buildroot}%{_prefix}/lib/modprobe.d
 printf 'blacklist pixel6a_camera_clock\nblacklist pixel6a_camera_pmic\nblacklist imx363\nblacklist imx386\nblacklist gs101_csis\n' \
     > %{buildroot}%{_prefix}/lib/modprobe.d/pixel6a-camera.conf
 
+install -D -m 0755 camera-front-test.py \
+    %{buildroot}%{_libexecdir}/pixel6a/camera-front-test.py
+
 %check
 python3 test-camera-clocks.py .
+python3 test-front-state.py .
+python3 -m py_compile camera-front-test.py embed-front-dtb.py
 for module in pixel6a_camera_clock pixel6a_camera_pmic; do
     test "$(modinfo -F vermagic "$module.ko" | cut -d ' ' -f1)" = '%{kver}'
     test -z "$(modinfo -F alias "$module.ko")"
@@ -80,8 +92,15 @@ done
 %doc README.md
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-camera/
 %{_prefix}/lib/modprobe.d/pixel6a-camera.conf
+%{_libexecdir}/pixel6a/camera-front-test.py
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-5
+- Add a manual front IMX355 sensor ID test.
+- Use the native I2C mode and controller clock request.
+- Check voltage status and restore recorded pin and supply state.
+- Keep sensor capture and startup disabled.
+
 * Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-4
 - Import the public IMX363, IMX386, and GS101 CSI drivers.
 - Keep new camera device probes manual and limited to Bluejay.

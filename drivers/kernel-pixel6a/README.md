@@ -296,8 +296,9 @@ No sensor node or automatic camera startup is added. The complete patched
 Device Tree compiles. The same fragment passes checks against the signed
 kernel 18 Device Tree. A new kernel boot must test the supply change.
 
-The new source has not been built in COPR or installed as a signed kernel.
-Keep the signed kernel 18 checkpoint until the camera power test passes.
+Signed COPR build [11620829](https://copr.fedorainfracloud.org/coprs/build/11620829)
+passes. Kernel and development RPMs include the three source corrections.
+Signed installation and two normal kernel 19 boots pass.
 
 
 ## SPI polling correction, 30 December 2026
@@ -313,5 +314,12 @@ Sixty-four cases test polling, interrupt, DMA, and FIFO boundaries from
 the actual transfer function. The old source fails. The new source passes.
 The guarded diagnostic module compiles for the exact kernel 18 ABI.
 All manual GPIO, supply, and controller state is restored after the tests.
-GNSS firmware startup still returns no valid reply. The signed kernel
-build and normal-boot validation remain required.
+The signed kernel and GNSS 7 repeat sends all 45 bytes without a SPI
+transfer timeout. No valid startup reply arrives. Supply, controller, and
+protection state is restored. Firmware startup remains open.
+
+
+On signed kernel 19, the camera I/O supply enables at 1.8 V and returns
+to disabled state. Four front IMX355 sensor ID checks pass. The manual
+camera test requires the native controller clock request. These checks
+do not prove capture. Shared PLL rates stay unchanged.

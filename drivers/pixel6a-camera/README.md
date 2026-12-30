@@ -252,3 +252,40 @@ Front IMX355, rear IMX363, and rear IMX386 identification and frame capture
 remain open. The new sensor and CSI drivers require explicit allow_probe=1.
 Keep them unbound during the normal sleep power baseline. Test regulator,
 clock, runtime power, and suspend state separately before automatic startup.
+
+## Signed package build
+
+Release 4 passes signed COPR build
+[11620834](https://copr.fedorainfracloud.org/coprs/build/11620834).
+It requires kernel release 19. Signed installation and two normal kernel
+boots pass. Source and build results do not prove full hardware support.
+
+
+## Manual front sensor test, release 5
+
+Run this command on the Fedora phone after normal startup:
+
+```sh
+python3 /usr/libexec/pixel6a/camera-front-test.py
+```
+
+The script reads only the known camera pin controller. It requires unused
+clock and I2C pins and a disabled camera I/O supply and controller. It
+records all six values for each pin before loading the manual PMIC module.
+The module rejects missing or invalid saved pin values. It uses the stock
+power sequence, checks both supply voltage status flags, enables the
+24.576 MHz clock, releases reset, and reads sensor ID `0x0355`.
+
+The temporary overlay uses native `USI_MODE_I2C`, `samsung,clkreq-on`, and
+the stock bus pull-ups. Without the clock request, the read times out even
+with both supply status flags set and I2C interrupts arriving. Pull-ups
+alone do not fix it. The overlay is removed before power is disabled.
+Saved pin values, supplies, reset, and controller state are restored.
+The script also checks the protection services after the test.
+
+Four local device checks pass. One uses the initial pin state after a
+fresh normal kernel 19 boot. Seventeen source tests check missing pin
+values, type errors, and out-of-range values. No voltage, OTP, or
+calibration register is changed. The test module is blacklisted and has
+no startup service. Rear sensor identification and raw frame capture
+remain open. Camera app startup does not prove capture.

@@ -939,3 +939,31 @@ fingerprint service. USF references display_info, hall_effect_service,
 magcc, and uinput device paths. Goodix startup references goodix_fp and
 fth_fd. These are integration leads. No Android service or physical
 sensor test was run. Private stock inputs stay outside Git and COPR.
+
+## Camera and GNSS signed source checkpoint
+
+Kernel 19, camera 4, and GNSS 7 pass COPR builds
+[11620829](https://copr.fedorainfracloud.org/coprs/build/11620829),
+[11620834](https://copr.fedorainfracloud.org/coprs/build/11620834), and
+[11620835](https://copr.fedorainfracloud.org/coprs/build/11620835).
+The package entries use source commit `bb7f693`. Camera and GNSS require
+kernel 19. Signed installation and two normal kernel boots pass.
+The builder installs GNOME Camera, its desktop portal, and libcamera
+backends. Sensor capture and a satellite fix remain open.
+
+
+## Front camera identification
+
+The IMX355 returns sensor ID `0x0355` in four manual device checks.
+The first three pass in one boot. A further check passes after the second
+normal kernel 19 boot. Both camera supplies report voltage ready. The
+24.576 MHz clock, reset, and temporary I2C controller pass. Saved pin,
+supply, controller, and protection service state is restored.
+
+The temporary controller needs `samsung,clkreq-on`. Pull-ups alone do not
+fix the transfer timeout. Camera release 5 includes the checked manual
+script and its temporary overlay. No sensor starts automatically.
+Raw capture, the rear sensors, CSI, ISP, and image quality remain open.
+GNOME Camera and its portal and libcamera backends are installed on the
+phone and selected by the builder. App startup passes. No camera frame
+has passed.

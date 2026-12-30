@@ -5,3 +5,16 @@ obj-m += pixel6a_camera_pmic.o
 obj-m += imx363.o imx386.o
 gs101-csis-y := gs101_csis_drv.o gs101_csis_hw.o gs101_csis_stream.o gs101_csis_dma.o gs101_csis_video.o
 obj-m += gs101-csis.o
+
+quiet_cmd_front_dtb = DTC     $@
+      cmd_front_dtb = $(CC) -E -P -x assembler-with-cpp -nostdinc -undef -D__DTS__ -I $(srctree)/include $< -o $(obj)/front-test.dts && dtc -@ -I dts -O dtb -o $@ $(obj)/front-test.dts
+
+quiet_cmd_front_header = FDT     $@
+      cmd_front_header = python3 $(src)/embed-front-dtb.py $< $@
+
+targets += front-test.dtbo front-fdt.h
+$(obj)/front-test.dtbo: $(src)/front-test.dtso FORCE
+	$(call if_changed,front_dtb)
+$(obj)/front-fdt.h: $(obj)/front-test.dtbo $(src)/embed-front-dtb.py FORCE
+	$(call if_changed,front_header)
+$(obj)/pixel6a_camera_pmic.o: $(obj)/front-fdt.h

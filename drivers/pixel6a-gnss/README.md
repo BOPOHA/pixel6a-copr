@@ -253,3 +253,19 @@ The temporary controller and GNSS modules are removed. GPIO values, all
 three supplies, and USI state return to their saved state. New kernel source
 is not yet installed. Test the signed kernel before removing the short-write
 limit or enabling a persistent GNSS application service.
+
+## Signed package build
+
+Release 7 passes signed COPR build
+[11620835](https://copr.fedorainfracloud.org/coprs/build/11620835).
+It requires kernel release 19. Signed installation and two normal kernel
+boots pass. Source and build results do not prove full hardware support.
+
+
+The signed GNSS 7 test on kernel 19 completes all 45 transmit bytes.
+The MCU handshake and empty SSI transport check pass. One hundred bounded
+polls receive no valid synchronization reply. The module returns a timeout
+and restores all three supplies, GPIO, and controller state. No SPI transfer
+timeout occurs. Firmware startup and satellite positioning remain open.
+The runtime keeps its existing empty-header check. It does not start a GPS
+application or leave the manual synchronization module loaded.
