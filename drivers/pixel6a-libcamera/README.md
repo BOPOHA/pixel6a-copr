@@ -69,3 +69,15 @@ Camera 19 requires this correction. Runtime 40 requires camera 19 for
 normal front-camera startup. Five native Camera app photo sessions pass
 with one WirePlumber process. Supplies are off after each stream. Signed
 installation and normal reboot checks are next.
+
+## Software image processor restart
+
+Release 5 removes pending debayer work after the worker stops and all
+buffers return. A stopped thread can keep queued messages. Those messages
+can reference old buffers after the next stream starts. Repeated signed
+app tests found a segmentation fault in `FrameBuffer::planes()` through
+`DebayerCpu::process()`. The old worker queue must not survive stop.
+
+The test uses the actual stop method. It checks late worker messages,
+buffer cancellation once, and repeated stop. It fails with release 4.
+Native and signed repeat tests of release 5 are next.

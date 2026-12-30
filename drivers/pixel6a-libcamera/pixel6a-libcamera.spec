@@ -5,7 +5,7 @@
 %global __provides_exclude_from ^%{private_libdir}/.*$
 Name:           pixel6a-libcamera
 Version:        0.7.2
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Private GS101 camera pipeline and software image processing
 License:        LGPL-2.1-or-later AND GPL-2.0-or-later AND BSD-2-Clause
 URL:            https://libcamera.org/
@@ -14,9 +14,11 @@ Source1:        README.md
 Source2:        80-pixel6a-camera-heap.rules
 Source3:        pixel6a-libcamera.conf
 Source4:        test-simple-stop.py
+Source5:        test-software-isp-stop.py
 Patch1:         0001-simple-add-tested-gs101-full-sensor-modes.patch
 Patch2:         0002-simple-handle-gs101-camera-removal.patch
 Patch3:         0003-simple-cancel-metadata-pending-requests-on-stop.patch
+Patch4:         0004-software-isp-remove-pending-work-on-stop.patch
 ExclusiveArch:  aarch64
 BuildRequires:  gcc-c++
 BuildRequires:  meson
@@ -38,7 +40,7 @@ This package adds the GS101 camera controller to the simple libcamera
 pipeline. Software image processing uses the tested full sensor modes.
 Libraries, IPA modules, data, and workers use private directories.
 The PipeWire service selects these libraries. Native front-camera power
-is provided by camera 19 and runtime 40 or later.
+is provided by camera 20 and runtime 42 or later.
 No proprietary firmware or private calibration data is included.
 
 %prep
@@ -67,6 +69,7 @@ install -Dpm 0644 %{SOURCE3} %{buildroot}%{_userunitdir}/wireplumber.service.d/p
 
 %check
 python3 %{SOURCE4} .
+python3 %{SOURCE5} .
  test -f %{buildroot}%{private_libdir}/libcamera.so.%{version}
  test -f %{buildroot}%{private_libdir}/libcamera/ipa/ipa_soft_simple.so
  test -x %{buildroot}%{private_execdir}/cam
@@ -83,6 +86,11 @@ python3 %{SOURCE4} .
 %{_userunitdir}/wireplumber.service.d/pixel6a-libcamera.conf
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 0.7.2-5
+- Remove pending software image processor work after stream stop.
+- Prevent old frame buffer access when the worker starts again.
+- Check buffer cancellation, late work, and repeated stop.
+
 * Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 0.7.2-4
 - Cancel all tracked requests before clearing frame state on stop.
 - Complete requests that still wait for metadata after buffer return.

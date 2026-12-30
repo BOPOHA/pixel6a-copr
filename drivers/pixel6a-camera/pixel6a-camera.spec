@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-camera
 Version:        7.3.0
-Release:        19%{?dist}
+Release:        20%{?dist}
 Summary:        Manual camera sensor and CSI drivers for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -70,7 +70,7 @@ Requires:       python3
 Requires:       v4l-utils
 Requires:       gstreamer1
 Requires:       libcamera-gstreamer = 0.7.2
-Requires:       pixel6a-libcamera >= 0.7.2-4
+Requires:       pixel6a-libcamera >= 0.7.2-5
 
 %description
 Manual Bluejay camera clock and PMIC checks, rear IMX363 and IMX386 sensor
@@ -150,6 +150,9 @@ done
 %{_libexecdir}/pixel6a/video-buffer-test.py
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-20
+- Require software image processor work cleanup before stream restart.
+
 * Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-19
 - Require complete request cancellation in the private camera library.
 

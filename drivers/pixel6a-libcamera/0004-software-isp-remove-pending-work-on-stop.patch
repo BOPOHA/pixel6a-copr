@@ -1,0 +1,12 @@
+--- a/src/libcamera/software_isp/software_isp.cpp
++++ b/src/libcamera/software_isp/software_isp.cpp
+@@ -416,6 +416,9 @@
+ 		inputBufferReady.emit(buffer);
+ 	}
+ 	queuedInputBuffers_.clear();
++	/* Do not keep buffer work for the next stream. */
++	ispWorkerThread_.removeMessages(debayer_.get());
++
+ }
+ 
+ /**
