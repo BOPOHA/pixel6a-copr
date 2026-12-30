@@ -360,3 +360,32 @@ Kernel 20 is installed in boot_a. The full partition readback matches
 its image. Normal boot, kernel build ID, hardware startup, and protection
 checks pass. Camera 17 passes capture and removal for all three sensors.
 See the [camera results](../pixel6a-camera/README.md). The kernel ABI is unchanged.
+
+## Ten-minute signed-kernel sleep power check
+
+On 30 December 2026, signed kernel 20, camera 25, runtime 47, and RTC 4
+pass a 599.626-second USB-free suspend-to-idle cycle. The RTC wakes the
+phone. Both logind notices pass. The boot ID stays unchanged. The test
+alarm is cancelled and empty afterward.
+
+Battery charge falls from 81 to 80 percent. The gauge difference is
+44000 microampere-hours at a mean 4.029 V. The coarse whole-cycle estimate
+is 264.2 mA and 1.064 W. Temperature falls from 31.3 to 28.6 C. This sample
+includes preparation and resume. It does not prove deep hardware sleep.
+Sleep power remains high.
+
+CLOCK_MONOTONIC advances 1.671 seconds. Timekeeping is suspended for
+597.954 seconds. ARM timer IRQs increase by 1637, or 2.73 per second over
+the cycle. Accepted PSCI sleep counters stay at zero. The failed-entry
+storm does not return. No checked kernel, UFS, PHY, Wi-Fi, modem, PCIe
+transport, or camera fault is found. Three Wi-Fi endpoint notices report
+missing sarconfig.info after resume. This is separate from modem errors.
+
+Camera sensors return to idle. CSI runtime state is suspended. Protection
+services, package verification, kernel verification, and Wi-Fi SSH pass.
+CPU guard and WirePlumber have no restart. No system service has failed.
+The temporary test timer is removed.
+
+Next, audit retained device power and the GS101 PSCI entry prerequisites.
+Keep the tested protection, Wi-Fi D0, and modem settings. Test each safe
+candidate in a matched ten-minute pair. Keep automatic suspend disabled.
