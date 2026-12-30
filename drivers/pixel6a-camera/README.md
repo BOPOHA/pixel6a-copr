@@ -527,3 +527,25 @@ Add an absolute output path only to keep the frame. It must not exist.
 The file mode is 0600. Keep scene frames and device logs private.
 Permanent power control, continuous capture, Camera app integration,
 ISP, autofocus, and image quality remain open. No sensor starts at boot.
+
+
+## Signed release 11 result
+
+[COPR build 11621276](https://copr.fedorainfracloud.org/coprs/build/11621276)
+publishes release 11 from `1333a65`. Host and phone signature checks, RPM
+installation, and file verification pass. All three packaged capture tests
+pass before and after normal kernel 19 reboot. CSI identity and repeat
+power transitions pass. Protected startup completes. No system service
+fails. Front and wide-angle tests retain all 96 Bayer color-bar checks.
+
+The main rear test delivers 15240960 bytes. It checks a nonempty buffer,
+complete-frame DMA, buffer boundary, and zero MMU and S2MPU faults. It does
+not check image quality. All 56 CSI context values and the initial power
+state are restored. Sensor supplies, pins, clocks, controllers, and
+temporary nodes are restored or removed. Camera I/O is disabled afterward.
+
+GNOME Camera and its portal and libcamera backends are installed. No normal
+app capture device is ready. Permanent power control, continuous capture,
+ISP, autofocus, and image quality remain open. No sensor starts at boot.
+The active CSI idle domain still needs a matched sleep power measurement.
+No scene frame, proprietary blob, or device key is published.

@@ -274,3 +274,18 @@ A separate temporary node test adds the native controller clock-request
 property. All 45 startup bytes still transfer, but one hundred polls return
 no reply. Supply, GPIO, and controller restoration passes. This comparison
 does not fix firmware startup. The temporary change stays outside the RPM.
+
+
+## Single-transfer autobaud comparison
+
+A local kernel 19 comparison sends the 32-byte autobaud sequence in one
+35-byte SPI transfer. The MCU wake handshake passes on its first poll.
+All 45 startup bytes are sent. One hundred receive polls still return no
+synchronization reply. The timeout is the BBD reply deadline. The SPI
+transfer has no timeout.
+
+All three supplies, GPIO values and directions, and controller state are
+restored. Both manual modules are removed. No system service fails. This
+comparison stays outside the RPM because it does not fix startup. Firmware
+startup, useful payloads, Linux GNSS integration, and satellite positioning
+remain open. No cellular traffic or location test was run.
