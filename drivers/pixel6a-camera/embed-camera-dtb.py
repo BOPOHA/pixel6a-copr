@@ -7,7 +7,7 @@ from pathlib import Path
 
 source, target = map(Path, sys.argv[1:3])
 name = target.stem.replace("-fdt", "").replace("-", "_") + "_fdt"
-if name not in ("front_fdt", "rear386_fdt", "rear363_fdt", "csis_fdt", "front_stream_fdt", "front_auto_stream_fdt", "rear386_stream_fdt", "rear363_stream_fdt"):
+if name not in ("front_fdt", "rear386_fdt", "rear363_fdt", "csis_fdt", "front_stream_fdt", "front_auto_stream_fdt", "rear386_stream_fdt", "rear363_stream_fdt", "rear363_auto_stream_fdt", "native_stream_fdt"):
     raise SystemExit("The camera overlay name is invalid.")
 data = source.read_bytes()
 if len(data) < 40 or struct.unpack_from('>II', data) != (0xd00dfeed, len(data)):

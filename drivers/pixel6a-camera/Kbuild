@@ -32,3 +32,9 @@ targets += rear363-stream-test.dtbo rear363-stream-fdt.h
 
 $(obj)/pixel6a_camera_pmic.o: $(obj)/front-auto-stream-fdt.h
 targets += front-auto-stream-test.dtbo front-auto-stream-fdt.h
+
+$(obj)/pixel6a_camera_pmic.o: $(obj)/rear363-auto-stream-fdt.h
+targets += rear363-auto-stream-test.dtbo rear363-auto-stream-fdt.h
+
+$(obj)/pixel6a_camera_pmic.o: $(obj)/native-stream-fdt.h
+targets += native-stream-test.dtbo native-stream-fdt.h

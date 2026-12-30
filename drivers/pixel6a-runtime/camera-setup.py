@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: MIT
-"""Register the front camera with native power control and checked removal."""
+"""Register front and main cameras with native power control and checked removal."""
 import argparse
 import fcntl
 import importlib.util
@@ -29,13 +29,13 @@ def read(name):
 def idle():
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline:
-        values = [int(read(name)) for name in ('front_requested', 'front_matrix', 'front_gpio_count', 'front_fault')]
+        values = [int(read(name)) for name in ('native_requested', 'native_matrix', 'native_gpio_count', 'native_fault')]
         state = json.loads(STATE.read_text())
         if not any(values) and Path(state['supply'], 'state').read_text().strip() == 'disabled':
-            print('Front camera is registered. Sensor supplies and PMIC control lines are off.')
+            print('Front and main cameras are registered. Sensor supplies and PMIC control lines are off.')
             return
         time.sleep(0.1)
-    raise RuntimeError('The front camera did not reach its idle power state.')
+    raise RuntimeError('The cameras did not reach their idle power state.')
 
 def remove_module(name):
     for attempt in range(30):
@@ -68,13 +68,16 @@ def stop():
             if csis.read(name) != expected:
                 raise RuntimeError(f'CSI restoration failed: {name}.')
         remove_module('pixel6a_csis_node')
-    camera.check_restored(state)
+    for saved in state['sensors']:
+        camera.check_restored(saved)
     STATE.unlink()
     print('The camera graph is removed. Supply, pin, controller, and CSI state are restored.')
 
 def start():
     if PARAMS.exists() and read('startup_active') == 'Y':
-        print('The front camera is already registered.')
+        if not STATE.exists() or read('automatic_all') != 'Y' or read('registered_sensors') != '5':
+            raise RuntimeError('Another camera session owns the module.')
+        print('The front and main cameras are already registered.')
         return
     if STATE.exists():
         raise RuntimeError('A previous camera state record needs checked removal first.')
@@ -83,7 +86,16 @@ def start():
     for name in ('gs101_csis', 'pixel6a_csis_node', camera.MODULE):
         if Path('/sys/module', name).exists():
             raise RuntimeError(f'The {name} module is already loaded.')
-    command, state = camera.prepare('imx355')
+    states = []
+    arguments = ['enable=1', 'identify=1', 'sensor=0']
+    for name, label in (('imx355', 'front'), ('imx363', 'main')):
+        command, state = camera.prepare(name)
+        states.append(state)
+        for argument in command[2:]:
+            if argument.startswith('restore_'):
+                field, value = argument.split('=', 1)
+                arguments.append(f'restore_{label}_{field[8:]}={value}')
+    state = {'sensors': states, 'supply': states[0]['supply']}
     fd = os.open(STATE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, 'w') as output:
         json.dump(state, output)
@@ -93,12 +105,13 @@ def start():
         for name in filter(None, csis.run('modinfo', '-F', 'depends', receiver).split(',')):
             csis.run('modprobe', name)
         csis.run('insmod', csis.run('modinfo', '-n', 'pixel6a_csis_node'), 'enable=1')
-        csis.run('insmod', receiver, 'allow_probe=1', 'link=4')
+        csis.run('insmod', receiver, 'allow_probe=1')
         csis.run('modprobe', 'imx355')
+        csis.run('modprobe', 'imx363', 'allow_probe=1')
         csis.run('insmod', csis.run('modinfo', '-n', camera.MODULE),
-                 *command[2:], 'pattern_test=4', 'automatic_front=1', 'startup=1')
-        if read('startup_active') != 'Y' or int(read('sensor_id')) != 0x0355:
-            raise RuntimeError('The native front camera did not register.')
+                 *arguments, 'pattern_test=4', 'automatic_all=1', 'startup=1')
+        if read('startup_active') != 'Y' or int(read('registered_sensors')) != 5:
+            raise RuntimeError('The native front and main cameras did not register.')
         idle()
     except BaseException:
         stop()

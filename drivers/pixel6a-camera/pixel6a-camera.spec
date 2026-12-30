@@ -3,8 +3,8 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-camera
 Version:        7.3.0
-Release:        23%{?dist}
-Summary:        Manual camera sensor and CSI drivers for Pixel 6a
+Release:        24%{?dist}
+Summary:        Camera sensor and CSI drivers for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
 Source0:        pixel6a_camera_clock.c
@@ -35,10 +35,15 @@ Source24:       camera-stream-test.py
 Source25:       video-buffer-test.py
 Source26:       test-camera-publication.py
 Source27:       test-camera-lifetime.py
-Source28:       front-supply.h
+Source28:       native-supply.h
 Source29:       front-auto-stream-test.dtso
-Source30:       test-front-supply.py
+Source30:       test-native-supply.py
 Source31:       test-camera-startup.py
+Source32:       rear363-auto-stream-test.dtso
+Source33:       test-imx363-native-power.py
+Source34:       native-graph.h
+Source35:       native-stream-test.dtso
+Source36:       test-native-graph.py
 Patch1:         0001-import-gs101-csi.patch
 Patch2:         0002-import-imx386.patch
 Patch3:         0003-import-imx363.patch
@@ -52,6 +57,8 @@ Patch10:        0010-csis-check-continuous-video-session.patch
 Patch11:        0011-csis-publish-complete-graph-and-remove-before-power-off.patch
 Patch12:        0012-retain-rear-sensor-state-until-final-subdev-close.patch
 Patch13:        0013-csis-check-idle-camera-shutdown.patch
+Patch14:        0014-imx363-check-native-power-errors.patch
+Patch15:        0015-csis-finish-sensor-power-off-before-switch.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  kernel-pixel6a-devel >= 7.3.0-20
@@ -73,21 +80,19 @@ Requires:       libcamera-gstreamer = 0.7.2
 Requires:       pixel6a-libcamera >= 0.7.2-5
 
 %description
-Manual Bluejay camera clock and PMIC checks, rear IMX363 and IMX386 sensor
-drivers, and the GS101 CSI receiver. The new device probes require explicit
-allow_probe=1 and the Bluejay board. They stay disabled by default.
-A checked manual script reads IMX355, IMX386, and IMX363 sensor IDs. Its temporary controller
-changes are removed before the script returns. No startup service, firmware,
-or calibration data is included. One manual test captures and checks front and rear wide-angle RAW10 color bars.
-A separate manual test checks main rear RAW10 frame capture without its
-built-in pattern. Automatic startup remains open. App capture uses a bounded power session.
-An optional front test lets the native sensor control reset, clock, and supplies.
-The supplies turn off when capture ends. A startup mode keeps the graph
-registered and provides checked removal. Runtime supplies its startup service.
+Bluejay camera clock and PMIC checks, rear IMX363 and IMX386 sensor drivers,
+and the GS101 CSI receiver. Device probes require explicit allow_probe=1
+and the Bluejay board. Manual tests check sensor IDs, RAW10 frame capture,
+processed preview, and saved hardware restoration.
+Native startup registers front IMX355 and main IMX363 in one media graph.
+Each sensor controls its reset, clock, and supplies. Shared PMIC control
+rejects concurrent sensor power. Supplies turn off between captures.
+Checked removal keeps ownership if cleanup fails. Runtime provides the
+startup service. No firmware or calibration data is included.
 
 %prep
 %setup -q -c -T
-cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE12} %{SOURCE13} %{SOURCE14} %{SOURCE15} %{SOURCE16} %{SOURCE17} %{SOURCE18} %{SOURCE19} %{SOURCE20} %{SOURCE21} %{SOURCE22} %{SOURCE23} %{SOURCE24} %{SOURCE25} %{SOURCE26} %{SOURCE27} %{SOURCE28} %{SOURCE29} %{SOURCE30} %{SOURCE31} .
+cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE12} %{SOURCE13} %{SOURCE14} %{SOURCE15} %{SOURCE16} %{SOURCE17} %{SOURCE18} %{SOURCE19} %{SOURCE20} %{SOURCE21} %{SOURCE22} %{SOURCE23} %{SOURCE24} %{SOURCE25} %{SOURCE26} %{SOURCE27} %{SOURCE28} %{SOURCE29} %{SOURCE30} %{SOURCE31} %{SOURCE32} %{SOURCE33} %{SOURCE34} %{SOURCE35} %{SOURCE36} .
 %autopatch -p1
 
 %build
@@ -120,7 +125,9 @@ python3 test-csis-restore.py
 python3 test-camera-clocks.py .
 python3 test-front-state.py .
 python3 test-camera-power.py .
-python3 test-front-supply.py .
+python3 test-native-supply.py .
+python3 test-imx363-native-power.py
+python3 test-native-graph.py
 python3 test-camera-startup.py
 python3 -m py_compile camera-test.py csis-test.py camera-stream-test.py video-buffer-test.py embed-camera-dtb.py
 for module in pixel6a_camera_clock pixel6a_camera_pmic pixel6a_csis_node; do
@@ -150,6 +157,12 @@ done
 %{_libexecdir}/pixel6a/video-buffer-test.py
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-24
+- Add native main-camera supply control and ordered rollback.
+- Register front and main cameras in one media graph.
+- Check reset, clock, supply, graph, and cleanup errors.
+- Finish delayed sensor power-off before a camera switch.
+
 * Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-23
 - Set the front camera rotation to the confirmed upright setting.
 

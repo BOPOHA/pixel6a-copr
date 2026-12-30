@@ -1,0 +1,30 @@
+--- a/gs101_csis_stream.c
++++ b/gs101_csis_stream.c
+@@ -18,6 +18,7 @@
+ #include <linux/ktime.h>
+ #include <linux/math64.h>
+ #include <linux/module.h>
++#include <linux/pm_runtime.h>
+ #include <linux/regmap.h>
+ #include <linux/seq_file.h>
+ #include <media/mipi-csi2.h>
+@@ -669,8 +670,17 @@
+ {
+ 	/* Stop the DMA first: it has no line limit (review K.3 I1) */
+ 	gs101_csis_dma_disarm(c);
+-	if (c->sensor)
+-		v4l2_subdev_call(c->sensor, video, s_stream, 0);
++	if (c->sensor) {
++		int ret = v4l2_subdev_call(c->sensor, video, s_stream, 0);
++
++		/* Finish delayed sensor power-off before the next sensor starts. */
++		if (!ret && c->sensor->dev) {
++			pm_runtime_barrier(c->sensor->dev);
++			ret = pm_runtime_suspend(c->sensor->dev);
++		}
++		if (ret < 0)
++			dev_err(c->dev, "Sensor power-off failed: %d\n", ret);
++	}
+ 	gs101_csis_wait_lp11(c);
+ 	free_irq(c->irq[c->stream_link], c);
+ 	gs101_csis_hw_stop(c);

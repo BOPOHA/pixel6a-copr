@@ -1,0 +1,68 @@
+--- a/imx363.c
++++ b/imx363.c
+@@ -1052,43 +1052,44 @@
+ {
+ 	struct v4l2_subdev *sd = dev_get_drvdata(dev);
+ 	struct imx363 *imx363 = to_imx363(sd);
+-	int ret;
+-
+-	ret = regulator_bulk_enable(IMX363_NUM_SUPPLIES,
+-				    imx363->supplies);
+-	if (ret) {
+-		dev_err(dev, "%s: failed to enable regulators\n",
+-			__func__);
++	int ret, error;
++
++	ret = regulator_bulk_enable(IMX363_NUM_SUPPLIES, imx363->supplies);
++	if (ret)
+ 		return ret;
+-	}
+ 
+ 	usleep_range(400, 600);
+-
+-	gpiod_set_value_cansleep(imx363->reset_gpio, 1);
++	ret = gpiod_set_value_cansleep(imx363->reset_gpio, 1);
++	if (ret)
++		goto restore_reset;
+ 
+ 	ret = clk_prepare_enable(imx363->clk);
+-	if (ret) {
+-		dev_err(dev, "failed to enable clock\n");
+-		regulator_bulk_disable(IMX363_NUM_SUPPLIES, imx363->supplies);
+-	}
++	if (ret)
++		goto restore_reset;
+ 
+ 	usleep_range(1000, 1200);
+-
+ 	return 0;
++
++restore_reset:
++	error = gpiod_set_value_cansleep(imx363->reset_gpio, 0);
++	if (error)
++		dev_err(dev, "failed to restore reset: %d\n", error);
++	error = regulator_bulk_disable(IMX363_NUM_SUPPLIES, imx363->supplies);
++	if (error)
++		dev_err(dev, "failed to restore supplies: %d\n", error);
++	return ret;
+ }
+ 
+ static int imx363_power_off(struct device *dev)
+ {
+ 	struct v4l2_subdev *sd = dev_get_drvdata(dev);
+ 	struct imx363 *imx363 = to_imx363(sd);
++	int ret, error;
+ 
+ 	clk_disable_unprepare(imx363->clk);
+-
+-	gpiod_set_value_cansleep(imx363->reset_gpio, 0);
+-
+-	regulator_bulk_disable(IMX363_NUM_SUPPLIES, imx363->supplies);
+-
+-	return 0;
++	ret = gpiod_set_value_cansleep(imx363->reset_gpio, 0);
++	error = regulator_bulk_disable(IMX363_NUM_SUPPLIES, imx363->supplies);
++	return ret ? ret : error;
+ }
+ 
+ static int imx363_set_stream(struct v4l2_subdev *sd, int enable)

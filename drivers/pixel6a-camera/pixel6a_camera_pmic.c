@@ -12,16 +12,22 @@
 #include "front-auto-stream-fdt.h"
 #include "rear386-stream-fdt.h"
 #include "rear363-stream-fdt.h"
+#include "rear363-auto-stream-fdt.h"
 #include <linux/regulator/driver.h>
 #include <linux/regulator/of_regulator.h>
 #include <linux/regulator/machine.h>
-static bool automatic_front, startup, startup_active, startup_detaching;
+static bool automatic_front, automatic_main, automatic_all, startup, startup_active, startup_detaching;
 module_param(startup, bool, 0400);
 module_param(startup_active, bool, 0400);
-MODULE_PARM_DESC(startup, "Keep the native front camera registered with idle power off");
+MODULE_PARM_DESC(startup, "Keep the native camera registered with idle power off");
 static DEFINE_MUTEX(startup_lock);
 module_param(automatic_front, bool, 0400);
 MODULE_PARM_DESC(automatic_front, "Use native front sensor supply and reset control");
+module_param(automatic_main, bool, 0400);
+MODULE_PARM_DESC(automatic_main, "Use native main sensor supply and reset control");
+module_param(automatic_all, bool, 0400);
+MODULE_PARM_DESC(automatic_all, "Register front and main sensors with native power control");
+static bool native_mode(void) { return automatic_front || automatic_main || automatic_all; }
 static unsigned int pattern_test;
 module_param(pattern_test, uint, 0400);
 extern int pixel6a_csis_pattern_test(unsigned int action);
@@ -87,6 +93,8 @@ static struct gpiod_lookup_table pins = {
 		GPIO_LOOKUP("s2mpg11-gpio", 3, "buck", GPIO_ACTIVE_HIGH),
 		GPIO_LOOKUP("s2mpg11-gpio", 0, "cs", GPIO_ACTIVE_HIGH),
 		GPIO_LOOKUP("gpp2", 2, "reset", GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP("gpp4", 2, "reset-front", GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP("gpp2", 2, "reset-main", GPIO_ACTIVE_HIGH),
 		{ }
 	}
 };
@@ -209,7 +217,7 @@ static struct pinctrl_map mclk_maps[] = {
         "10840000.pinctrl", "gpp2-1", restore_sda),
 };
 
-#include "front-supply.h"
+#include "native-supply.h"
 
 /* Keep ownership until the checked startup detach finishes. */
 static struct {
@@ -236,14 +244,15 @@ static struct {
     unsigned int output_before, direction_before;
 } startup_owner;
 
-struct held_supply { struct i2c_client *pmic; u8 mask; unsigned int index; };
+struct held_supply { struct i2c_client *pmic; u8 mask; unsigned int index, sensor; };
 static int held_enabled(struct regulator_dev *rdev)
 {
 	struct held_supply *supply = rdev_get_drvdata(rdev);
 	u8 matrix;
 	int ret;
-	if (automatic_front)
-		return !!(READ_ONCE(front_requested) & BIT(supply->index));
+	if (native_mode())
+		return READ_ONCE(native_owner) == supply->sensor &&
+            !!(READ_ONCE(native_requested) & BIT(supply->index));
 	ret = read_byte(supply->pmic, 0x110d, &matrix);
 	return ret ? ret : !!(matrix & supply->mask);
 }
@@ -252,18 +261,18 @@ static const struct regulator_ops held_ops = {
 	.list_voltage = regulator_list_voltage_linear,
 };
 
-static int front_enable(struct regulator_dev *rdev)
+static int native_enable(struct regulator_dev *rdev)
 {
     struct held_supply *supply = rdev_get_drvdata(rdev);
-    return front_request(supply->index, true);
+    return native_request(supply->sensor, supply->index, true);
 }
-static int front_disable(struct regulator_dev *rdev)
+static int native_disable(struct regulator_dev *rdev)
 {
     struct held_supply *supply = rdev_get_drvdata(rdev);
-    return front_request(supply->index, false);
+    return native_request(supply->sensor, supply->index, false);
 }
-static const struct regulator_ops front_ops = {
-    .enable = front_enable, .disable = front_disable,
+static const struct regulator_ops native_ops = {
+    .enable = native_enable, .disable = native_disable,
     .is_enabled = held_enabled, .list_voltage = regulator_list_voltage_linear,
 };
 
@@ -284,7 +293,7 @@ static int held_probe(struct platform_device *pdev)
 	struct regulator_config cfg = { .dev = &pdev->dev, .of_node = pdev->dev.of_node };
 	struct regulator_dev *rdev;
 	const char *name;
-	unsigned int index;
+	unsigned int index, selected = sensor_index;
 	int ret;
 
 	if (!held_pmic)
@@ -292,8 +301,19 @@ static int held_probe(struct platform_device *pdev)
 	ret = of_property_read_string(pdev->dev.of_node, "regulator-name", &name);
 	if (ret)
 		return ret;
-	for (index = 0; index < 2; index++)
-		if (!strcmp(name, held_desc[index].name)) break;
+	if (automatic_all) {
+		ret = of_property_read_u32(pdev->dev.of_node, "google,sensor-index", &selected);
+		if (ret || (selected != 0 && selected != 2))
+			return -EINVAL;
+		ret = of_property_read_u32(pdev->dev.of_node, "google,supply-index", &index);
+		if (ret || index > 1 || strcmp(name, selected == 0 ?
+		    (index ? "pixel6a-front-dvdd" : "pixel6a-front-avdd") :
+		    (index ? "pixel6a-main-dvdd" : "pixel6a-main-avdd")))
+			return -EINVAL;
+	} else {
+		for (index = 0; index < 2; index++)
+			if (!strcmp(name, held_desc[index].name)) break;
+	}
 	if (index == 2)
 		return -EINVAL;
 	supply = devm_kzalloc(&pdev->dev, sizeof(*supply), GFP_KERNEL);
@@ -303,14 +323,16 @@ static int held_probe(struct platform_device *pdev)
 	if (!desc)
 		return -ENOMEM;
 	if (!index)
-		desc->min_uV = cameras[sensor_index].avdd_uV;
-	if (automatic_front) {
-        desc->ops = &front_ops;
+		desc->min_uV = cameras[selected].avdd_uV;
+	desc->name = name;
+	if (native_mode()) {
+        desc->ops = &native_ops;
         desc->supply_name = "vin";
     }
     supply->index = index;
+    supply->sensor = selected;
     supply->pmic = held_pmic;
-	supply->mask = cameras[sensor_index].held_masks[index];
+	supply->mask = cameras[selected].held_masks[index];
 	cfg.driver_data = supply;
 	cfg.init_data = of_get_regulator_init_data(&pdev->dev, cfg.of_node, desc);
 	rdev = devm_regulator_register(&pdev->dev, desc, &cfg);
@@ -326,6 +348,8 @@ static struct platform_driver held_driver = {
 	.probe = held_probe,
 	.driver = { .name = "pixel6a-camera-held-supply", .of_match_table = held_match }
 };
+
+#include "native-graph.h"
 
 /* Register the checked graph before capture. Remove it before power cleanup. */
 static int capture_pattern(struct i2c_client *pmic, struct i2c_adapter *adapter,
@@ -358,8 +382,8 @@ static int capture_pattern(struct i2c_client *pmic, struct i2c_adapter *adapter,
 	if (ret)
 		goto out;
 	driver_registered = true;
-	ret = of_overlay_fdt_apply(automatic_front ? front_auto_stream_fdt : cfg->stream_overlay,
-                              automatic_front ? sizeof(front_auto_stream_fdt) : cfg->stream_size, &overlay, NULL);
+	ret = of_overlay_fdt_apply(automatic_front ? front_auto_stream_fdt : automatic_main ? rear363_auto_stream_fdt : cfg->stream_overlay,
+                              automatic_front ? sizeof(front_auto_stream_fdt) : automatic_main ? sizeof(rear363_auto_stream_fdt) : cfg->stream_size, &overlay, NULL);
 	if (ret)
 		goto out;
 	if (held_ready != 2) {
@@ -387,7 +411,8 @@ static int capture_pattern(struct i2c_client *pmic, struct i2c_adapter *adapter,
 	of_node_put(node);
 	dev_info(&client->dev, "%s native client: driver=%s\n", cfg->name,
 			 client->dev.driver ? client->dev.driver->name : "none");
-	ret = automatic_front && (!client->dev.driver || strcmp(client->dev.driver->name, "imx355")) ? -ENODEV : 0;
+	ret = native_mode() && (!client->dev.driver ||
+        strcmp(client->dev.driver->name, automatic_main ? "imx363" : "imx355")) ? -ENODEV : 0;
     put_device(&client->dev);
     if (ret)
         goto out;
@@ -422,7 +447,7 @@ static int capture_pattern(struct i2c_client *pmic, struct i2c_adapter *adapter,
 
 		WRITE_ONCE(session_ready, true);
 		left = wait_event_interruptible_timeout(session_wait,
-					READ_ONCE(session_done), (automatic_front ? 180 : 30) * HZ);
+					READ_ONCE(session_done), (native_mode() ? 180 : 30) * HZ);
 		WRITE_ONCE(session_ready, false);
 		ret = left < 0 ? left : left ? 0 : -ETIMEDOUT;
 		cleanup = test(7);
@@ -448,8 +473,8 @@ out:
 	}
 	if (driver_registered)
         platform_driver_unregister(&held_driver);
-    if (automatic_front) {
-        cleanup = front_finish();
+    if (native_mode()) {
+        cleanup = native_finish();
         if (cleanup && !ret)
             ret = cleanup;
     }
@@ -589,7 +614,7 @@ static int identify_sensor(struct i2c_client *pmic, struct device *dev)
 	if (ret)
 		goto cleanup;
 	reset_changed = true;
-    if (automatic_front) {
+    if (native_mode()) {
         gpiod_put(reset);
         reset = NULL;
         pins_changed = true;
@@ -660,7 +685,7 @@ static int identify_sensor(struct i2c_client *pmic, struct device *dev)
 		ret = -ENODEV;
 		goto cleanup;
 	}
-	if (automatic_front) {
+	if (native_mode()) {
         ret = capture_pattern(pmic, adapter, io, &io_enabled);
         if (!ret) {
             sensor_id = cfg->chip_id;
@@ -716,7 +741,7 @@ cleanup:
 		if (error && !ret)
 			ret = error;
 	}
-	if (automatic_front && reset_changed && !reset) {
+	if (native_mode() && reset_changed && !reset) {
 		reset = gpiod_get(dev, "reset", GPIOD_ASIS);
 		if (IS_ERR(reset)) {
 			if (!ret)
@@ -739,7 +764,7 @@ cleanup:
 		pinctrl_put(control);
 	if (maps_added)
 		pinctrl_unregister_mappings(mclk_maps);
-	if (io_enabled && !automatic_front) {
+	if (io_enabled && !native_mode()) {
 		while (powered_steps && !matrix_uncertain) {
 			powered_steps--;
 			error = write_matrix(pmic, cfg, powered_steps ? cfg->masks[powered_steps - 1] : 0);
@@ -764,7 +789,7 @@ cleanup:
 		if (regulator_is_enabled(io) != io_before)
 			ret = ret ? ret : -EIO;
 	}
-    if (io_enabled && automatic_front) {
+    if (io_enabled && native_mode()) {
         error = regulator_disable(io);
         if (error && !ret)
             ret = error;
@@ -831,13 +856,19 @@ static int camera_pmic_run(void)
         output_before = startup_owner.output_before;
         direction_before = startup_owner.direction_before;
         powered = true;
-        ret = identify_sensor(client, &device->dev);
+        ret = automatic_all ? native_graph_stop(client, &device->dev) :
+              identify_sensor(client, &device->dev);
+        if (ret && automatic_all)
+            return ret;
         goto power_off;
     }
 	if (!enable || sensor_index >= ARRAY_SIZE(cameras) ||
 	    pattern_test > 5 || (pattern_test && !identify) ||
         (automatic_front && (sensor_index || pattern_test != 4 || !identify)) ||
-        (startup && !automatic_front) ||
+        (automatic_main && (sensor_index != 2 || pattern_test != 4 || !identify)) ||
+        ((automatic_front + automatic_main + automatic_all) > 1) ||
+        (automatic_all && (sensor_index || !startup || pattern_test != 4 || !identify)) ||
+        (startup && !native_mode()) ||
 	    (sensor_index == 2 && (pattern_test == 1 || pattern_test == 2 || pattern_test == 5)) ||
 	    (sensor_index != 2 && pattern_test == 3) ||
 	    !of_machine_is_compatible("google,gs101-bluejay"))
@@ -956,17 +987,18 @@ static int camera_pmic_run(void)
 		pr_info("pixel6a-camera-pmic: register=0x%04x value=0x%02x\n",
 			registers[index], value);
 	}
-if (automatic_front) {
-        front_pmic = client;
-        memcpy(front_lines, lines, sizeof(front_lines));
-        front_gpio_count = 3;
-        ret = front_gpio_off();
+if (native_mode()) {
+        native_pmic = client;
+        memcpy(native_lines, lines, sizeof(native_lines));
+        native_gpio_count = 3;
+        ret = native_gpio_off();
         if (ret)
             goto power_off;
     }
     if (identify)
-        ret = identify_sensor(client, &device->dev);
-    if (!ret && startup) {
+        ret = automatic_all ? native_graph_start(client, &device->dev) :
+              identify_sensor(client, &device->dev);
+    if (startup && (!ret || (automatic_all && native_fault))) {
         memcpy(startup_owner.lines, lines, sizeof(lines));
         startup_owner.gpio_device = gpio_device;
         startup_owner.pmic = pmic;
@@ -1044,5 +1076,5 @@ static int __init camera_pmic_init(void)
 static void __exit camera_pmic_exit(void) { }
 module_init(camera_pmic_init);
 module_exit(camera_pmic_exit);
-MODULE_DESCRIPTION("Manual Pixel 6a camera PMIC power and read test");
+MODULE_DESCRIPTION("Pixel 6a camera PMIC power and read checks");
 MODULE_LICENSE("GPL");

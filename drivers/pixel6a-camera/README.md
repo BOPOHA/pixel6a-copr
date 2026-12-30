@@ -737,3 +737,36 @@ GNSS startup, and protection services pass after camera tests.
 Automatic sensor power, focus, image tuning, and sleep power remain open.
 Front and wide-angle tests use sensor color bars. Main capture uses
 scene data. No physical image-quality result is claimed.
+
+## Native front and main camera startup
+
+Camera 24 and runtime 46 register IMX355 and IMX363 in one media graph.
+The native sensor drivers control reset, clock, and supplies. The shared
+PMIC owner permits one powered sensor at a time. It uses the tested factory
+voltage values and ordered output sequence. Supplies turn off after capture.
+The runtime service checks both saved pin states and uses automatic CSI
+link selection. Checked stop removes the graph before sensor power cleanup.
+A failed cleanup keeps the module and its hardware references.
+
+The main sensor passes 20 full-size RAW10 buffers, three processed RGB
+frames, three GStreamer buffers, and Camera app JPEG capture and decode.
+The combined graph passes repeated RGB capture from both sensors and
+complete hardware restoration. Both sensors pass Camera app JPEG capture
+and decode. Four switches in one app session pass after the power handoff
+fix. CSI link and native power owner match each active sensor. The front
+rotation stays at the confirmed
+270-degree setting. Main orientation still needs a physical check.
+
+Four faults were corrected. Main clock-start errors were lost. The driver
+now returns the error and restores reset and supplies. The combined overlay
+added the CSI ports node twice. It now uses one fragment. The old startup
+helper forced CSI link 4 for every capture. It now selects each sensor's link.
+The front driver kept supplies on for one second after stream stop. An
+immediate main-camera start returned EBUSY. CSI now completes the sensor
+runtime suspend before stream stop returns. It reports power-off errors.
+
+Source tests pass 144 supply order and failure cases, six main sensor power
+cases, six CSI power handoff cases, and fifteen graph removal cases. The compiled overlay has one CSI
+ports node and two sensor endpoints. Native wide-angle power, autofocus,
+image tuning, and camera sleep power remain open. No calibration data or
+proprietary firmware is included.

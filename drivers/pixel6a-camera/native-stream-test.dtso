@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/clock/google,gs101.h>
+
+&{/} {
+    front_avdd: pixel6a-front-avdd {
+        compatible = "google,pixel6a-camera-held-supply";
+        regulator-name = "pixel6a-front-avdd";
+        google,sensor-index = <0>;
+        google,supply-index = <0>;
+        regulator-min-microvolt = <3050000>;
+        regulator-max-microvolt = <3050000>;
+        vin-supply = <&s2mpg11_ldo15s>;
+    };
+    front_dvdd: pixel6a-front-dvdd {
+        compatible = "google,pixel6a-camera-held-supply";
+        regulator-name = "pixel6a-front-dvdd";
+        google,sensor-index = <0>;
+        google,supply-index = <1>;
+        regulator-min-microvolt = <1100000>;
+        regulator-max-microvolt = <1100000>;
+        vin-supply = <&s2mpg11_ldo15s>;
+    };
+};
+
+&{/soc@0/usi@109100c0/i2c@10910000} {
+    #address-cells = <1>;
+    #size-cells = <0>;
+    front_sensor: camera@1a {
+        compatible = "sony,imx355";
+        reg = <0x1a>;
+        orientation = <0>;
+        /* The image needs a 90-degree clockwise turn. */
+        rotation = <270>;
+        clocks = <&cmu_top CLK_GOUT_CMU_CIS_CLK1>;
+        avdd-supply = <&front_avdd>;
+        dvdd-supply = <&front_dvdd>;
+        dovdd-supply = <&s2mpg11_ldo15s>;
+        /* Active-low reset is controlled by the native sensor driver. */
+        reset-gpios = <&gpp4 2 1>;
+        port {
+            front_sensor_ep: endpoint {
+                data-lanes = <1 2 3 4>;
+                link-frequencies = /bits/ 64 <368640000>;
+                remote-endpoint = <&front_csis_ep>;
+            };
+        };
+    };
+};
+
+
+&{/} {
+    rear363_avdd: pixel6a-main-avdd {
+        compatible = "google,pixel6a-camera-held-supply";
+        regulator-name = "pixel6a-main-avdd";
+        google,sensor-index = <2>;
+        google,supply-index = <0>;
+        regulator-min-microvolt = <2850000>;
+        regulator-max-microvolt = <2850000>;
+        vin-supply = <&s2mpg11_ldo15s>;
+    };
+    rear363_dvdd: pixel6a-main-dvdd {
+        compatible = "google,pixel6a-camera-held-supply";
+        regulator-name = "pixel6a-main-dvdd";
+        google,sensor-index = <2>;
+        google,supply-index = <1>;
+        regulator-min-microvolt = <1100000>;
+        regulator-max-microvolt = <1100000>;
+        vin-supply = <&s2mpg11_ldo15s>;
+    };
+};
+
+&{/soc@0/usi@109000c0/i2c@10900000} {
+    #address-cells = <1>;
+    #size-cells = <0>;
+    rear363_sensor: camera@10 {
+        compatible = "sony,imx363";
+        reg = <0x10>;
+        clocks = <&cmu_top CLK_GOUT_CMU_CIS_CLK3>;
+        vana-supply = <&rear363_avdd>;
+        vdig-supply = <&rear363_dvdd>;
+        vif-supply = <&s2mpg11_ldo15s>;
+        /* The native driver controls the active-high reset line. */
+        reset-gpios = <&gpp2 2 0>;
+        orientation = <1>;
+        port {
+            rear363_sensor_ep: endpoint {
+                data-lanes = <1 2 3 4>;
+                link-frequencies = /bits/ 64 <685056000>;
+                remote-endpoint = <&rear363_csis_ep>;
+            };
+        };
+    };
+};
+
+&{/soc@0/csis@1a440000} {
+    ports {
+        #address-cells = <1>;
+        #size-cells = <0>;
+        port@4 {
+            reg = <4>;
+            front_csis_ep: endpoint {
+                data-lanes = <1 2 3 4>;
+                remote-endpoint = <&front_sensor_ep>;
+            };
+        };
+        port@0 {
+            reg = <0>;
+            rear363_csis_ep: endpoint {
+                data-lanes = <1 2 3 4>;
+                remote-endpoint = <&rear363_sensor_ep>;
+            };
+        };
+    };
+};

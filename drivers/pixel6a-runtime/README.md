@@ -659,3 +659,12 @@ rotation to 270 degrees. The user confirms that the front preview is
 upright with this setting. Signed RPM installation and normal reboot pass. The stream sends
 `image-orientation=rotate-90`. A new JPEG has EXIF orientation 6. Photo
 capture and decode pass. Sensor supplies are off after the test.
+
+## Native front and main camera startup
+
+Runtime 46 requires camera 24. It enables the startup service for front
+IMX355 and main IMX363. The helper saves both pin states and uses automatic
+CSI link selection. Sensor supplies turn off between captures.
+
+See the [camera package](../pixel6a-camera/README.md#native-front-and-main-camera-startup)
+for power handoff, device tests, and remaining checks.

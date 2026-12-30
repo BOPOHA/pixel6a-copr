@@ -85,7 +85,48 @@ int main(void) {
  puts("Thirteen CSI idle shutdown and fault cases pass.");
 }
 '''
-for name, content in (('detach', code), ('shutdown', code2)):
+stream = (root / 'gs101_csis_stream.c').read_text()
+a = stream.index('static void gs101_csis_stream_off(')
+b = stream.index('/*', stream.index('\n}', a) + 2)
+code3 = r'''
+#include <assert.h>
+#include <stdbool.h>
+#include <errno.h>
+#include <stdio.h>
+struct device { int unused; };
+struct sensor { struct device *dev; };
+struct gs101_csis { struct sensor *sensor;struct device *dev;
+ unsigned int irq[8],stream_link;bool streaming;unsigned long long fs,fe,irqs; };
+static int stage,stop_error,suspend_error,suspends,errors;
+#define v4l2_subdev_call(sensor,video,operation,enable) sensor_stop(sensor,enable)
+#define dev_err(...) (errors++)
+#define dev_info(...) ((void)0)
+static void gs101_csis_dma_disarm(struct gs101_csis *c) {(void)c;assert(stage++==0);}
+static int sensor_stop(struct sensor *sensor,int enable) {assert(sensor && !enable && stage++==1);return stop_error;}
+static void pm_runtime_barrier(struct device *dev) {assert(dev && stage++==2);}
+static int pm_runtime_suspend(struct device *dev) {assert(dev && stage++==3);suspends++;return suspend_error;}
+static void gs101_csis_wait_lp11(struct gs101_csis *c) {(void)c;stage=5;}
+static void free_irq(unsigned int irq,struct gs101_csis *c) {(void)irq;(void)c;assert(stage++==5);}
+static void gs101_csis_hw_stop(struct gs101_csis *c) {(void)c;assert(stage++==6);}
+static void gs101_csis_hal_stop(struct gs101_csis *c) {(void)c;assert(stage++==7);}
+static void gs101_csis_power(struct gs101_csis *c,bool on) {(void)c;assert(!on && stage++==8);}
+static void gs101_csis_bus_idle(struct gs101_csis *c) {(void)c;assert(stage++==9);}
+''' + stream[a:b] + r'''
+int main(void) {
+ struct device dev={0};struct sensor sensor={.dev=&dev};struct gs101_csis c={.sensor=&sensor,.dev=&dev};
+ for(int n=0;n<6;n++) {
+  stage=suspends=errors=stop_error=suspend_error=0;c.streaming=true;c.sensor=&sensor;sensor.dev=&dev;
+  if(n==1)stop_error=-EIO;if(n==2)suspend_error=-EIO;if(n==3)suspend_error=1;
+  if(n==4)sensor.dev=NULL;if(n==5)c.sensor=NULL;
+  gs101_csis_stream_off(&c);
+  assert(!c.streaming && stage==10);
+  assert(suspends==(n==0 || n==2 || n==3));
+  assert(errors==(n==1 || n==2));
+ }
+ puts("Six CSI sensor power handoff and failure cases pass.");
+}
+'''
+for name, content in (('detach', code), ('shutdown', code2), ('handoff', code3)):
     with tempfile.TemporaryDirectory(prefix='pixel6a-camera-startup-') as work:
         path = Path(work)
         (path / 'test.c').write_text(content)

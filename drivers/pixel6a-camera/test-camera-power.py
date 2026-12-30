@@ -13,8 +13,8 @@ configs = source[a:b]
 a = source.index('static int write_matrix(')
 b = source.index('\n}', a) + 2
 write = source[a:b]
-a = source.index('\tif (io_enabled && !automatic_front) {', source.index('cleanup:'))
-b = source.index('\n    if (io_enabled && automatic_front) {', a)
+a = source.index('\tif (io_enabled && !native_mode()) {', source.index('cleanup:'))
+b = source.index('\n    if (io_enabled && native_mode()) {', a)
 cleanup = source[a:b]
 code = r'''
 #include <assert.h>
@@ -50,11 +50,12 @@ static int regulator_disable(struct regulator *io) {(void)io;disable_count++;ret
 static int regulator_is_enabled(struct regulator *io) {(void)io;return 0;}
 static void usleep_range(int low,int high) {(void)low;(void)high;}
 ''' + configs + write + '''
+static bool native_mode(void) {return false;}
 static int cleanup_io(const struct camera_config *cfg,unsigned int powered_steps,bool matrix_uncertain) {
  struct i2c_client client={0},*pmic=&client;
  struct regulator regulator={0},*io=&regulator;
  int ret=0,error,io_before=0;
- bool io_enabled=true,automatic_front=false;
+ bool io_enabled=true;
  u8 matrix_after;
 ''' + cleanup + r'''
  return ret;

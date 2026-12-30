@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix='pixel6a-camera-unit-') as work:
     setup.PARAMS.mkdir(parents=True)
     rejected(setup.stop, 'record is absent')
     assert not calls
-    setup.STATE.write_text('{}')
+    setup.STATE.write_text('{"sensors": [{}]}')
     setup.PARAMS.joinpath('startup').write_text('N')
     rejected(setup.stop, 'manual camera')
     assert not calls
@@ -86,7 +86,12 @@ with tempfile.TemporaryDirectory(prefix='pixel6a-camera-unit-') as work:
     assert not setup.STATE.exists()
     calls.clear()
     setup.PARAMS.joinpath('startup_active').write_text('Y')
+    rejected(setup.start, 'Another camera session')
+    setup.STATE.write_text('{"sensors": [{}]}')
+    setup.PARAMS.joinpath('automatic_all').write_text('Y')
+    setup.PARAMS.joinpath('registered_sensors').write_text('5')
     setup.start()
+    setup.STATE.unlink()
     assert not calls
     setup.PARAMS.joinpath('startup_active').write_text('N')
     csis.check_units = fail_units
@@ -110,3 +115,44 @@ assert 'pixel6a-charge-policy.timer' in dependencies('After')
 assert {'pixel6a-cpu-guard.service', 'pixel6a-audio-ready.service',
         'pixel6a-camera-gpio-setup.service', 'sshd.service'} <= required
 print('Camera startup waits for battery setup and checks the active charge timer.')
+
+with tempfile.TemporaryDirectory(prefix='pixel6a-camera-start-') as work:
+    base = Path(work)
+    state = base / 'state.json'
+    calls = []
+    def mapped(*parts):
+        value = Path(*parts)
+        return base / str(value).lstrip('/') if str(value).startswith('/sys/module') else value
+    def prepare(name):
+        calls.append(('prepare', name))
+        label = 'front' if name == 'imx355' else 'main'
+        return ['modprobe', 'pixel6a_camera_pmic', 'enable=1', 'identify=1',
+                f'restore_mclk={label}1', f'restore_scl={label}2', f'restore_sda={label}3'], {'supply': '/regulator', 'name': name}
+    def run(*args):
+        calls.append(args)
+        return '/module/' + args[-1] if args[:2] == ('modinfo', '-n') else ''
+    namespace.update(STATE=state, PARAMS=base/'sys/module/pixel6a_camera_pmic/parameters',
+                     Path=mapped, camera=SimpleNamespace(MODULE='pixel6a_camera_pmic', prepare=prepare),
+                     csis=SimpleNamespace(run=run, check_units=lambda: None),
+                     read=lambda name: {'startup_active': 'Y', 'registered_sensors': '5'}[name],
+                     idle=lambda: calls.append(('idle',)))
+    setup.start()
+    assert ('prepare', 'imx355') in calls and ('prepare', 'imx363') in calls
+    assert ('insmod', '/module/gs101_csis', 'allow_probe=1') in calls
+    assert ('modprobe', 'imx363', 'allow_probe=1') in calls
+    command = next(args for args in calls if args[:2] == ('insmod', '/module/pixel6a_camera_pmic'))
+    for label in ('front', 'main'):
+        for field, number in (('mclk',1), ('scl',2), ('sda',3)):
+            assert f'restore_{label}_{field}={label}{number}' in command
+    assert 'automatic_all=1' in command and 'startup=1' in command
+    assert len(json.loads(state.read_text())['sensors']) == 2 and calls[-1] == ('idle',)
+    state.unlink()
+    calls.clear()
+    def fail_main(name):
+        if name == 'imx363':
+            raise RuntimeError('The main camera pins are in use.')
+        return prepare(name)
+    namespace['camera'].prepare = fail_main
+    rejected(setup.start, 'main camera pins')
+    assert not state.exists() and not any(args[0] == 'insmod' for args in calls)
+    print('Both camera startup uses saved pins and automatic CSI link selection. Busy pins stop startup before module loading.')
