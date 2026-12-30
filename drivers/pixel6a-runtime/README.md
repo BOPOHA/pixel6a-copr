@@ -637,3 +637,14 @@ fixes request cancellation on stop. Five repeated photo sessions pass
 with one WirePlumber process. Signed RPM installation and normal boot
 tests are next.
 Native rear-camera power and camera sleep power remain open.
+
+## Camera startup and charge timer ordering
+
+Runtime 41 fixes a canceled camera start job during normal boot. Battery
+setup stops and restarts the charge timer while it initializes the gauge.
+A direct camera requirement on that timer canceled the pending camera job.
+
+The camera now requires and waits for battery setup. It wants the timer
+and keeps its ordering after the timer. The shared preflight still checks
+that the charge timer, CPU guard, protected audio, and SSH are active
+before any module loads. No hardware protection setting changes.

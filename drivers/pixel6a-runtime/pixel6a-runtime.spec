@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        40%{?dist}
+Release:        41%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -432,6 +432,11 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-41
+- Wait for battery setup before native camera startup.
+- Keep the camera start job when gauge setup stops the charge timer.
+- Check the active charge timer before loading camera modules.
+
 * Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-40
 - Require the camera request shutdown correction for automatic startup.
 

@@ -96,3 +96,17 @@ with tempfile.TemporaryDirectory(prefix='pixel6a-camera-unit-') as work:
     rejected(setup.start, 'already loaded')
     assert not setup.STATE.exists()
     print('Eight camera startup guard and removal cases pass.')
+
+unit = root.joinpath('pixel6a-camera-setup.service').read_text().splitlines()
+def dependencies(key):
+    return {value for line in unit if line.startswith(key + '=')
+            for value in line.split('=', 1)[1].split()}
+required = dependencies('Requires')
+assert 'pixel6a-battery-setup.service' in required
+assert 'pixel6a-battery-setup.service' in dependencies('After')
+assert 'pixel6a-charge-policy.timer' in dependencies('Wants')
+assert 'pixel6a-charge-policy.timer' not in required
+assert 'pixel6a-charge-policy.timer' in dependencies('After')
+assert {'pixel6a-cpu-guard.service', 'pixel6a-audio-ready.service',
+        'pixel6a-camera-gpio-setup.service', 'sshd.service'} <= required
+print('Camera startup waits for battery setup and checks the active charge timer.')
