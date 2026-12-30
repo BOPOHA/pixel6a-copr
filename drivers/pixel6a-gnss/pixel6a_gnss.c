@@ -10,14 +10,21 @@
 #include <linux/slab.h>
 #include <linux/spi/spi.h>
 
-static bool enable, wake, receive, synchronize, sync_response;
+static bool enable, wake, receive, synchronize, sync_response, query_version;
+module_param(query_version, bool, 0400);
 static bool handshake, transport, restored;
 module_param(enable, bool, 0400);
 module_param(wake, bool, 0400);
 module_param(receive, bool, 0400);
 module_param(synchronize, bool, 0400);
 module_param(sync_response, bool, 0400);
-static unsigned int tx_bytes, sync_polls;
+static unsigned int tx_bytes, sync_polls, next_sequence, next_reliable;
+static bool version_response;
+static unsigned int asic_version, rom_version, patch_version;
+module_param(version_response, bool, 0400);
+module_param(asic_version, uint, 0400);
+module_param(rom_version, uint, 0400);
+module_param(patch_version, uint, 0400);
 module_param(tx_bytes, uint, 0400);
 module_param(sync_polls, uint, 0400);
 module_param(handshake, bool, 0400);
@@ -149,71 +156,132 @@ free_buffers:
 }
 
 
-/* Check the BBD CRC and the reply to synchronization request one. */
-static bool sync_reply(void)
+/* Preserve BBD frame state across SSI transfers. */
+struct bbd_decoder {
+	u8 frame[64];
+	unsigned int count;
+	bool escaped, started;
+};
+static struct bbd_decoder decoder;
+
+static u8 bbd_crc(const u8 *data, unsigned int length)
 {
-	u8 frame[32], crc;
-	unsigned int count = 0, index, pos, size, flags, bit;
-	bool escaped = false, started = false;
+	u8 crc = 0;
+	unsigned int index, bit;
+
+	for (index = 0; index < length; index++) {
+		crc ^= data[index];
+		for (bit = 0; bit < 8; bit++)
+			crc = (crc << 1) ^ ((crc & 0x80) ? 0x4d : 0);
+	}
+	return (crc >> 4) | (crc << 4);
+}
+
+static void decode_reply(void)
+{
+	const u8 *frame = decoder.frame;
+	unsigned int count = decoder.count, size, flags, pos = 3, bit;
+
+	if (count < 4 || bbd_crc(frame + 1, count - 2) != frame[count - 1])
+		return;
+	size = frame[1];
+	flags = frame[2];
+	for (bit = 0; bit < 16; bit++) {
+		if (!(flags & BIT(bit)))
+			continue;
+		if (pos >= count - 1)
+			return;
+		if (bit == 6)
+			size |= frame[pos] << 8;
+		else if (bit == 7)
+			flags |= frame[pos] << 8;
+		pos++;
+	}
+	if (size != count - pos - 1)
+		return;
+	if ((flags & BIT(8)) && size >= 8 &&
+		frame[pos] == 1 && frame[pos + 1] == 1) {
+		next_sequence = (frame[pos + 2] + 1) & 0xff;
+		next_reliable = (frame[pos + 4] + 1) & 0xff;
+		sync_response = true;
+	} else if (!(flags & BIT(8)) && size >= 14 &&
+               frame[pos] == 3 && frame[pos + 1] >= 12) {
+		unsigned int field, byte;
+		u32 values[3] = {};
+
+		for (field = 0; field < 3; field++)
+			for (byte = 0; byte < 4; byte++)
+				values[field] |= (u32)frame[pos + 2 + field * 4 + byte] << (8 * byte);
+		asic_version = values[0];
+		rom_version = values[1];
+		patch_version = values[2];
+		version_response = true;
+	}
+}
+
+static void consume_reply(void)
+{
+	unsigned int index;
 
 	for (index = 0; index < received; index++) {
 		u8 byte = payload[index];
 
-		if (!escaped) {
-			if (byte == 0xb0)
-				escaped = true;
-			else if (started && byte != 0x11 && byte != 0x13)
-				frame[count++] = byte;
+		if (byte == 0x11 || byte == 0x13)
 			continue;
-		}
-		escaped = false;
-		if (!byte) {
-			started = true;
-			count = 0;
-			continue;
-		}
-		if (byte == 1 && started) {
-			if (count < 4)
-				return false;
-			crc = 0;
-			for (pos = 1; pos < count - 1; pos++) {
-				crc ^= frame[pos];
-				for (bit = 0; bit < 8; bit++)
-					crc = (crc << 1) ^ ((crc & 0x80) ? 0x4d : 0);
+		if (!decoder.escaped) {
+			if (byte == 0xb0) {
+				decoder.escaped = true;
+    			continue;
 			}
-			crc = (crc >> 4) | (crc << 4);
-			if (crc != frame[count - 1])
-				return false;
-			size = frame[1];
-			flags = frame[2];
-			pos = 3;
-			for (bit = 0; bit < 16; bit++) {
-				if (!(flags & BIT(bit)))
-					continue;
-				if (pos >= count - 1)
-					return false;
-				if (bit == 6)
-					size |= frame[pos] << 8;
-				else if (bit == 7)
-					flags |= frame[pos] << 8;
-				pos++;
+			if (!decoder.started)
+    			continue;
+		} else {
+			decoder.escaped = false;
+			if (!byte) {
+				decoder.started = true;
+				decoder.count = 0;
+    			continue;
 			}
-			return (flags & BIT(8)) && size >= 8 &&
-			       size == count - pos - 1 &&
-			       frame[pos] == 1 && frame[pos + 1] == 1;
-		}
-		if (!started)
+			if (byte == 1) {
+				if (decoder.started)
+					decode_reply();
+				decoder.started = false;
+				decoder.count = 0;
+    			continue;
+			}
+			if (!decoder.started)
+    			continue;
+			if (byte == 3)
+				byte = 0xb0;
+			else if (byte == 4)
+				byte = 0x11;
+			else if (byte == 5)
+				byte = 0x13;
+			else {
+				decoder.started = false;
+				decoder.count = 0;
+    			continue;
+			}
+    	}
+		if (decoder.count >= sizeof(decoder.frame)) {
+			decoder.started = false;
+			decoder.count = 0;
 			continue;
-		if (byte == 3)
-			frame[count++] = 0xb0;
-		else if (byte == 4)
-			frame[count++] = 0x11;
-		else if (byte == 5)
-			frame[count++] = 0x13;
-		else
-			return false;
+    	}
+		decoder.frame[decoder.count++] = byte;
 	}
-	return false;
+}
+
+static bool sync_reply(void)
+{
+	consume_reply();
+	return sync_response;
+}
+
+static bool version_reply(void)
+{
+	consume_reply();
+	return version_response;
 }
 
 static int write_frame(struct spi_device *spi, const u8 *data, unsigned int length)
@@ -263,14 +331,11 @@ static int synchronize_receiver(struct spi_device *spi)
 	const u8 request[] = {
 		0xb0, 0, 0, 2, 0x80, 3, 0, 0, 0, 1, 0xb1, 0xb0, 1
 	};
-	u8 autobaud[16];
+	u8 autobaud[32];
 	int ret;
 
 	memset(autobaud, 0x80, sizeof(autobaud));
-	/* Keep this test below the unqualified long-transfer IRQ path. */
-	ret = write_frame(spi, autobaud, sizeof(autobaud));
-	if (ret)
-		return ret;
+	/* Kernel 19 provides the checked SPI polling path. */
 	ret = write_frame(spi, autobaud, sizeof(autobaud));
 	if (ret)
 		return ret;
@@ -292,6 +357,50 @@ static int synchronize_receiver(struct spi_device *spi)
 	return sync_response ? 0 : -ETIMEDOUT;
 }
 
+static int read_version(struct spi_device *spi)
+{
+	u8 raw[] = { 0, 2, 2, 0, 0, 0, 0 };
+	u8 encoded[24] = { 0xb0, 0 }, crc = 0;
+	unsigned int index, bit, length = 2;
+	int ret;
+
+	raw[0] = next_sequence;
+	raw[3] = next_reliable;
+	for (index = 1; index < sizeof(raw) - 1; index++) {
+		crc ^= raw[index];
+		for (bit = 0; bit < 8; bit++)
+			crc = (crc << 1) ^ ((crc & 0x80) ? 0x4d : 0);
+	}
+	raw[6] = (crc >> 4) | (crc << 4);
+	for (index = 0; index < sizeof(raw); index++) {
+		u8 byte = raw[index];
+
+		if (byte == 0xb0 || byte == 0x11 || byte == 0x13) {
+			encoded[length++] = 0xb0;
+			encoded[length++] = byte == 0xb0 ? 3 : byte == 0x11 ? 4 : 5;
+		} else {
+			encoded[length++] = byte;
+    	}
+	}
+	encoded[length++] = 0xb0;
+	encoded[length++] = 1;
+	ret = write_frame(spi, encoded, length);
+	if (ret)
+		return ret;
+	version_response = version_reply();
+	for (index = 0; !version_response && index < 200; index++) {
+		msleep(10);
+		received = 0;
+		ret = read_frame(spi);
+    	if (ret)
+			return ret;
+		version_response = version_reply();
+	}
+	pr_info("pixel6a-gnss: version_response=%u ASIC=%08x ROM=%08x patch=%u\n",
+			version_response, asic_version, rom_version, patch_version);
+	return version_response ? 0 : -ETIMEDOUT;
+}
+
 static int __init pixel6a_gnss_init(void)
 {
 	const char * const names[] = { "mcu-req", "nstandby", "mcu-resp", "host-req" };
@@ -309,6 +418,8 @@ static int __init pixel6a_gnss_init(void)
 	if (!enable || !of_machine_is_compatible("google,gs101-bluejay"))
 		return -ENODEV;
 	if ((receive || synchronize) && !wake)
+		return -EINVAL;
+	if (query_version && !synchronize)
 		return -EINVAL;
 	node = of_find_compatible_node(NULL, NULL, "google,pixel6a-gnss-test");
 	if (!node)
@@ -404,9 +515,17 @@ static int __init pixel6a_gnss_init(void)
 			}
 		}
 		ret = handshake ? 0 : -ETIMEDOUT;
-		if (!ret && synchronize)
-			ret = synchronize_receiver(spi);
-		else if (!ret && receive)
+		if (!ret && synchronize) {
+			int attempt;
+
+			for (attempt = 0; attempt < 3; attempt++) {
+				ret = synchronize_receiver(spi);
+				if (ret != -ETIMEDOUT)
+					break;
+			}
+			if (!ret && query_version)
+				ret = read_version(spi);
+		} else if (!ret && receive)
 			ret = read_frame(spi);
 	}
 restore_lines:

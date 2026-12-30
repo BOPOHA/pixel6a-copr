@@ -7,7 +7,7 @@ import tempfile
 
 source=Path(__file__).with_name('pixel6a_gnss.c').read_text()
 start=source.index('static int read_frame(')
-end=source.index('static bool sync_reply(',start)
+end=source.index('/* Preserve BBD frame state',start)
 prefix=r'''
 #include <assert.h>
 #include <stdbool.h>

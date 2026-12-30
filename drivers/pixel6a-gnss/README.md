@@ -289,3 +289,31 @@ restored. Both manual modules are removed. No system service fails. This
 comparison stays outside the RPM because it does not fix startup. Firmware
 startup, useful payloads, Linux GNSS integration, and satellite positioning
 remain open. No cellular traffic or location test was run.
+
+## BBD startup and chip version
+
+Release 8 preserves BBD frame state across SSI reads. It accepts multiple
+frames in one read. The previous parser discarded a frame after one read
+and returned after the first reply. This lost the version reply when it
+followed an acknowledgement or crossed an SSI read boundary.
+
+The receiver passes startup and the public version request on the phone.
+It reports ASIC `0x4776a00c`, ROM `0x063c3b05`, and patch level zero.
+Five diagnostic power cycles and three clean source cycles pass. Each
+cycle restores all supplies, GPIO values and directions, and controller
+state. The clean tests use no diagnostic register command.
+
+Runtime 37 provides the manual test:
+
+```sh
+/usr/libexec/pixel6a/gnss-check.sh --startup
+```
+
+The normal boot check keeps its single SSI header read. No receiver stays
+on after the check. This milestone proves SPI transport and BBD startup.
+It does not provide a satellite position. Linux GNSS integration, firmware
+loading, and position processing remain open. No proprietary data is
+included in the RPM.
+
+The public protocol reference is `ETCHDEV/bcm47765-gnss`, commit
+`bebb919cf2719baaaadcd24755a88d2d000983e0`.

@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-gnss
 Version:        7.3.0
-Release:        7%{?dist}
+Release:        8%{?dist}
 Summary:        Manual Pixel 6a gnss preparation tests
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -32,7 +32,8 @@ Requires:       kernel-pixel6a >= 7.3.0-19
 
 %description
 Manual Bluejay SPI5 test node, GPIO reads, bounded MCU handshake, and
-one SSI receive test. Firmware and automatic startup stay disabled.
+one SSI receive test. Optional startup and chip version checks use the
+public BBD protocol. Firmware and automatic receiver startup stay disabled.
 
 %prep
 %setup -q -c -T
@@ -72,6 +73,12 @@ done
 %{_prefix}/lib/modprobe.d/pixel6a-gnss.conf
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-8
+- Preserve BBD frames across SPI reads and multiple replies.
+- Send one 32-byte autobaud sequence and allow three startup attempts.
+- Add the optional public chip version request.
+- Test framing, fragmentation, checksums, bounds, and timeouts.
+
 * Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-7
 - Add a manual bounded BBD synchronization request and reply check.
 - Test CRC, framing, write errors, and timeout handling.

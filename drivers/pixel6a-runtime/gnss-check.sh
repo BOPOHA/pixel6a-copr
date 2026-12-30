@@ -2,6 +2,13 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 
+options=(receive=1)
+case $#:$* in
+    0:) ;;
+    1:--startup) options=(synchronize=1 query_version=1) ;;
+    *) printf 'Usage: gnss-check.sh [--startup]\n' >&2; exit 2 ;;
+esac
+
 test -f /.pixel6a-fedora-root
 kver=7.3.0-pixel6a.fc45.aarch64
 test "$(uname -r)" = "$kver"
@@ -73,11 +80,20 @@ for module in pixel6a_gnss_node pixel6a_gnss; do
     [[ $(modinfo -F vermagic "$path" | cut -d' ' -f1) == "$kver" ]]
 done
 timeout --kill-after=5 20 modprobe pixel6a_gnss_node enable=1
-timeout --kill-after=5 20 modprobe pixel6a_gnss enable=1 wake=1 receive=1
+timeout --kill-after=5 20 modprobe pixel6a_gnss enable=1 wake=1 "${options[@]}"
 parameters=/sys/module/pixel6a_gnss/parameters
 for field in handshake transport restored; do
     [[ $(< "$parameters/$field") == Y ]]
 done
+if [[ ${options[0]} == synchronize=1 ]]; then
+    for field in sync_response version_response; do
+        [[ $(< "$parameters/$field") == Y ]]
+    done
+    [[ $(< "$parameters/asic_version") == 1198956556 ]]
+    [[ $(< "$parameters/rom_version") == 104610565 ]]
+    [[ $(< "$parameters/patch_version") == 0 ]]
+    printf 'GNSS startup and version pass: ASIC 0x4776a00c, ROM 0x063c3b05, patch 0.\n'
+fi
 status=$(< "$parameters/status")
 announced=$(< "$parameters/announced")
 received=$(< "$parameters/received")
