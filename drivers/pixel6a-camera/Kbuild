@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 obj-m += pixel6a_camera_clock.o
-obj-m += pixel6a_camera_pmic.o
+obj-m += pixel6a_camera_pmic.o pixel6a_csis_node.o
 
 obj-m += imx363.o imx386.o
 gs101-csis-y := gs101_csis_drv.o gs101_csis_hw.o gs101_csis_stream.o gs101_csis_dma.o gs101_csis_video.o
@@ -17,3 +17,6 @@ $(obj)/%-test.dtbo: $(src)/%-test.dtso FORCE
 $(obj)/%-fdt.h: $(obj)/%-test.dtbo $(src)/embed-camera-dtb.py FORCE
 	$(call if_changed,camera_header)
 $(obj)/pixel6a_camera_pmic.o: $(obj)/front-fdt.h $(obj)/rear386-fdt.h $(obj)/rear363-fdt.h
+
+$(obj)/pixel6a_csis_node.o: $(obj)/csis-fdt.h
+targets += csis-test.dtbo csis-fdt.h

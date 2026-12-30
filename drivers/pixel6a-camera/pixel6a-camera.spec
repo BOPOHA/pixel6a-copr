@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-camera
 Version:        7.3.0
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        Manual camera sensor and CSI drivers for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -21,10 +21,16 @@ Source10:       test-front-state.py
 Source11:       rear386-test.dtso
 Source12:       rear363-test.dtso
 Source13:       test-camera-power.py
+Source14:       pixel6a_csis_node.c
+Source15:       csis-save.h
+Source16:       csis-test.dtso
+Source17:       csis-test.py
+Source18:       test-csis-restore.py
 Patch1:         0001-import-gs101-csi.patch
 Patch2:         0002-import-imx386.patch
 Patch3:         0003-import-imx363.patch
 Patch4:         0004-gate-bluejay-camera-probes.patch
+Patch5:         0005-csis-check-identity-and-remove-raw-writes.patch
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  kernel-pixel6a-devel >= 7.3.0-19
@@ -51,7 +57,7 @@ or calibration data is included. Sensor capture still needs device tests.
 
 %prep
 %setup -q -c -T
-cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE12} %{SOURCE13} .
+cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE12} %{SOURCE13} %{SOURCE14} %{SOURCE15} %{SOURCE16} %{SOURCE17} %{SOURCE18} .
 %autopatch -p1
 
 %build
@@ -64,18 +70,21 @@ make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$PWD" \
     DEPMOD=/usr/bin/true modules_install
 find %{buildroot} \( -name modules.order -o -name modules.builtin \) -delete
 install -d %{buildroot}%{_prefix}/lib/modprobe.d
-printf 'blacklist pixel6a_camera_clock\nblacklist pixel6a_camera_pmic\nblacklist imx363\nblacklist imx386\nblacklist gs101_csis\n' \
+printf 'blacklist pixel6a_camera_clock\nblacklist pixel6a_camera_pmic\nblacklist imx363\nblacklist imx386\nblacklist gs101_csis\nblacklist pixel6a_csis_node\n' \
     > %{buildroot}%{_prefix}/lib/modprobe.d/pixel6a-camera.conf
 
 install -D -m 0755 camera-test.py \
     %{buildroot}%{_libexecdir}/pixel6a/camera-test.py
+install -D -m 0755 csis-test.py \
+    %{buildroot}%{_libexecdir}/pixel6a/csis-test.py
 
 %check
+python3 test-csis-restore.py
 python3 test-camera-clocks.py .
 python3 test-front-state.py .
 python3 test-camera-power.py .
-python3 -m py_compile camera-test.py embed-camera-dtb.py
-for module in pixel6a_camera_clock pixel6a_camera_pmic; do
+python3 -m py_compile camera-test.py csis-test.py embed-camera-dtb.py
+for module in pixel6a_camera_clock pixel6a_camera_pmic pixel6a_csis_node; do
     test "$(modinfo -F vermagic "$module.ko" | cut -d ' ' -f1)" = '%{kver}'
     test -z "$(modinfo -F alias "$module.ko")"
 done
@@ -97,8 +106,15 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-camera/
 %{_prefix}/lib/modprobe.d/pixel6a-camera.conf
 %{_libexecdir}/pixel6a/camera-test.py
+%{_libexecdir}/pixel6a/csis-test.py
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-7
+- Add the manual CSI board node and checked runtime power domain.
+- Test receiver identity and restore the initial 56-register context.
+- Remove the arbitrary debugfs register write interface.
+- Keep sensor streaming and automatic startup disabled.
+
 * Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-6
 - Use one manual ID test for all three Bluejay sensors.
 - Check each selected supply before sensor access.

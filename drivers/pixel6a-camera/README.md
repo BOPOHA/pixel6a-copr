@@ -201,7 +201,8 @@ Release 4 source adds `imx363`, `imx386`, and `gs101-csis` to this RPM.
 The original imports are separate patches. A later patch adds the Bluejay
 probe guard and Linux API changes. Each new module requires
 `allow_probe=1`. Its default is false. The RPM also blacklists these modules.
-No board overlay or startup service is included. The kernel RPM keeps
+Release 7 adds a manual CSI board overlay. No startup service is included.
+The kernel RPM keeps
 ownership of IMX355. The builder has no copy of these driver sources.
 
 The public CSI and IMX386 source pin is
@@ -342,3 +343,42 @@ Bluejay kernel Device Tree has no matching CSI node. Audit the imported
 driver's named resources, bus clocks, PMU, system MMU, S2MPU, and power
 paths before a manual CSI device test. An I2C sensor ID does not qualify
 the capture path. Keep camera startup manual during sleep power work.
+
+
+## Manual CSI identity and power test
+
+Release 7 adds `pixel6a_csis_node` and a temporary CSI board node.
+The node uses the existing clocks and the native power domain API.
+It has all fifteen named receiver regions and twelve interrupts.
+It keeps the current clock rates. It does not enable a sensor.
+
+The power sequence uses the public GS101 PMUCAL table from
+`drivers/soc/samsung/exynos-pd-gs101-cal.h` at commit
+`aa3faa189b75408646eec0577bb38f0eaab7cc2e` in
+`https://github.com/Rocho-EL-Locho/linux-gs101`.
+`csis-save.h` keeps the 56 public register addresses, masks, and save order.
+These constants are GPL-2.0-only. They contain no device calibration data.
+The secure calls use the same checked sequence as the MFC power helper.
+
+The receiver returns `link=4 version=0x05040000` on kernel 19.
+Two consecutive reads pass. The native power domain completes three
+power-on transitions and four power-off transitions in the repeat test.
+The test restores all 56 initial context values and the initial active
+power state. All 59 source restore cases pass. The test removes its board
+node, receiver, and power helper. Protection services remain active.
+
+Run the packaged test with no other manual camera test active:
+
+```sh
+python3 /usr/libexec/pixel6a/csis-test.py
+```
+
+The helper requires a successful detach before module removal.
+If detach fails, it keeps the module and saved context available.
+Do not force module removal. Read the test error before manual recovery.
+The receiver has no arbitrary debugfs register write interface.
+
+The CSI domain is active at normal idle with no camera driver bound.
+This may add to sleep power use. Its effect needs a matched power test.
+The manual test restores this baseline. It adds no startup power policy.
+Sensor stream, raw capture, ISP, autofocus, and image quality remain open.

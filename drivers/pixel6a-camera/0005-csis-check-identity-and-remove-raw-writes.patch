@@ -1,0 +1,80 @@
+Subject: [PATCH] Add checked CSI identity and remove raw register writes
+
+Read the selected receiver version through runtime power control.
+Remove the arbitrary register write interface from debugfs.
+
+--- a/gs101_csis_drv.c
++++ b/gs101_csis_drv.c
+@@ -164,6 +164,26 @@
+ 	return c->pwr_refs > 0;
+ }
+ 
++static int gs101_csis_identity_show(struct seq_file *s, void *data)
++{
++	struct gs101_csis *c = s->private;
++	int ret, cleanup;
++
++	mutex_lock(&c->lock);
++	ret = gs101_csis_power(c, true);
++	if (ret)
++		goto out;
++	seq_printf(s, "link=%u version=0x%08x\n", c->link_id,
++		   readl(c->link[c->link_id] + CSIS_VERSION));
++	cleanup = gs101_csis_power(c, false);
++	if (cleanup)
++		ret = cleanup;
++out:
++	mutex_unlock(&c->lock);
++	return ret;
++}
++DEFINE_SHOW_ATTRIBUTE(gs101_csis_identity);
++
+ static int gs101_csis_status_show(struct seq_file *s, void *data)
+ {
+ 	struct gs101_csis *c = s->private;
+@@ -260,31 +280,6 @@
+ 	.owner = THIS_MODULE,
+ 	.open = simple_open,
+ 	.write = gs101_csis_reset_write,
+-	.llseek = noop_llseek,
+-};
+-
+-static ssize_t gs101_csis_regw_write(struct file *f, const char __user *ubuf,
+-				     size_t len, loff_t *ppos)
+-{
+-	char buf[32];
+-	u32 off, val;
+-	int ret;
+-
+-	if (len >= sizeof(buf))
+-		return -EINVAL;
+-	if (copy_from_user(buf, ubuf, len))
+-		return -EFAULT;
+-	buf[len] = 0;
+-	if (sscanf(buf, "%x %x", &off, &val) != 2)
+-		return -EINVAL;
+-	ret = gs101_csis_reg_write(f->private_data, off, val);
+-	return ret ?: len;
+-}
+-
+-static const struct file_operations gs101_csis_regw_fops = {
+-	.owner = THIS_MODULE,
+-	.open = simple_open,
+-	.write = gs101_csis_regw_write,
+ 	.llseek = noop_llseek,
+ };
+ 
+@@ -587,12 +582,11 @@
+ 
+ 	c->dbg = debugfs_create_dir("gs101-csis", NULL);
+ 	debugfs_create_file("status", 0400, c->dbg, c, &gs101_csis_status_fops);
++	debugfs_create_file("identity", 0400, c->dbg, c, &gs101_csis_identity_fops);
+ 	debugfs_create_file("power", 0200, c->dbg, c, &gs101_csis_power_fops);
+ 	debugfs_create_file("stream", 0200, c->dbg, c, &gs101_csis_stream_fops);
+ 	debugfs_create_file("counters", 0400, c->dbg, c, &gs101_csis_counters_fops);
+ 	debugfs_create_file("reset_counters", 0200, c->dbg, c, &gs101_csis_reset_fops);
+-	/* Versuchszugang: "<offset> <wert>" hexadezimal, Link-Register */
+-	debugfs_create_file("regw", 0200, c->dbg, c, &gs101_csis_regw_fops);
+ 	/* K.3: Einzelbild per DMA */
+ 	debugfs_create_file("capture", 0200, c->dbg, c, &gs101_csis_capture_fops);
+ 	debugfs_create_file("dma_counters", 0400, c->dbg, c, &gs101_csis_dma_counters_fops);
