@@ -27,3 +27,12 @@ The packaged Video Player launcher passed its checks and ran `--help`.
 Physical playback on the new image remains open.
 
 [Source archive](https://gstreamer.freedesktop.org/src/gst-plugins-good/gst-plugins-good-1.28.10.tar.xz) · [Fedora source record](https://src.fedoraproject.org/rpms/gstreamer1-plugins-good/blob/f45/f/sources)
+
+## Ten-bit capture mapping, release 4
+
+The GS101 decoder uses Samsung fourcc `PM12` for linear two-plane P010.
+The standard plugin knows single-buffer `P010` but has no `PM12` mapping.
+A ten-bit HEVC test stopped with an unsupported pixel format. Release 4
+adds the `PM12` mapping to `P010_10LE` and marks it as a multi-plane format.
+The existing seek correction and standard format mapping are unchanged.
+Signed build and ten-bit device validation are pending.

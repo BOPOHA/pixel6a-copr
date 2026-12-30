@@ -1,0 +1,24 @@
+Subject: [PATCH] Map Samsung two-plane P010 capture to GStreamer
+
+--- a/sys/v4l2/gstv4l2object.c
++++ b/sys/v4l2/gstv4l2object.c
+@@ -88,6 +88,11 @@
+   GstV4L2FormatFlags flags;
+ } GstV4L2FormatDesc;
+ 
++
++/* Samsung uses two memory planes for this linear P010 format. */
++#ifndef V4L2_PIX_FMT_NV12M_P010
++#define V4L2_PIX_FMT_NV12M_P010 v4l2_fourcc ('P', 'M', '1', '2')
++#endif
+ 
+ #define MAP_FMT(v4l2_format, gst_format) \
+   V4L2_PIX_FMT_##v4l2_format, GST_VIDEO_FORMAT_##gst_format
+@@ -225,6 +230,7 @@
+   {MAP_FMT (NV42, UNKNOWN),                     MAP_DRM (NV42, LINEAR),             GST_V4L2_RAW},
+   {MAP_FMT (MM21, NV12_16L32S),                 KNOWN_DRM_MAP,                      GST_V4L2_RAW | GST_V4L2_MPLANE},
+   {MAP_FMT (P010, P010_10LE),                   KNOWN_DRM_MAP,                      GST_V4L2_RAW},
++  {MAP_FMT (NV12M_P010, P010_10LE),             KNOWN_DRM_MAP,                      GST_V4L2_RAW | GST_V4L2_MPLANE},
+ 
+   /* Bayer formats - see http://www.siliconimaging.com/RGB%20Bayer.htm */
+   {MAP_ENC_FMT (SBGGR8,  ENCODED),   GST_V4L2_BAYER},

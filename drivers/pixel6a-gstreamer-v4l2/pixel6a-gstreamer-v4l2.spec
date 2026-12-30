@@ -5,7 +5,7 @@
 %global __provides_exclude_from ^%{plugin_dir}/.*$
 Name:           pixel6a-gstreamer-v4l2
 Version:        1.28.10
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        GStreamer V4L2 plugin with a seek fix for Pixel 6a
 License:        LGPL-2.0-or-later AND BSD-3-Clause AND MIT
 URL:            https://gstreamer.freedesktop.org/
@@ -14,6 +14,7 @@ Source1:        showtime-launch.sh.in
 Source2:        MIT-LICENSE
 Source3:        test-launcher.py
 Patch1:         0001-v4l2-block-buffer-callback-during-streamoff.patch
+Patch2:         0002-v4l2-map-samsung-p010.patch
 ExclusiveArch:  aarch64
 BuildRequires:  clang
 BuildRequires:  meson
@@ -67,6 +68,10 @@ python3 %{SOURCE3} %{SOURCE1} %{version}
 %{plugin_dir}/libgstvideo4linux2.so
 
 %changelog
+* Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.28.10-4
+- Map Samsung two-plane P010 capture to P010_10LE.
+- Keep the standard format and existing seek correction.
+
 * Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.28.10-3
 - Own the Video Player launcher and require the matching GStreamer version.
 * Sat Dec 26 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.28.10-2

@@ -46,6 +46,7 @@ is present. The package contains no firmware.
 
 %prep
 %autosetup -p1 -n linux-%{upstream_version}
+cp %{SOURCE4} README.md
 
 %build
 support="$PWD/%{mfcdir}/mfc-support"
@@ -104,7 +105,7 @@ bash -n %{SOURCE2}
 %systemd_postun pixel6a-mfc.service
 
 %files
-%doc %{SOURCE4}
+%doc README.md
 %license COPYING LICENSES/preferred/GPL-2.0 LICENSES/preferred/MIT
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-mfc/
 %{_unitdir}/pixel6a-mfc.service
