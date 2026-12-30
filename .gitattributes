@@ -1,1 +1,3 @@
 patches/*.patch whitespace=-blank-at-eol,-space-before-tab
+
+drivers/*/*.patch whitespace=-blank-at-eol,-space-before-tab
