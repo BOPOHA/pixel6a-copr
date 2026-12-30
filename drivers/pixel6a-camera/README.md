@@ -1,9 +1,11 @@
 # Pixel 6a camera preparation
 
-Signed release 6 is installed on kernel 19. Its manual helper identifies
-all three Bluejay sensors and restores hardware state. The RPM also has
-guarded IMX363, IMX386, and GS101 CSI drivers. Use the exact kernel ABI
-`7.3.0-pixel6a.fc45.aarch64`. No startup service is provided. Manual RAW10 pattern capture is available.
+Signed release 17 is installed with kernel 20 and private libcamera
+0.7.2-3. All three sensors pass repeated Camera app JPEG capture,
+RAW capture, and complete hardware restoration in a RAM boot.
+One WirePlumber process serves all six sessions without a restart.
+Use the exact kernel ABI `7.3.0-pixel6a.fc45.aarch64`.
+Automatic sensor power remains open. No startup service is provided.
 
 Offline checks passed on 26 December 2026. Both modules compile with
 Clang and `W=1` against the exact kernel development files. Module linking,
@@ -638,3 +640,21 @@ The three drivers compile. Source tests pass both release orders,
 registration retries, failed probe cleanup, and V4L2 final-release order.
 Signed builds and device repeat tests are the next checks. Camera 16 is
 not a completed cleanup checkpoint. Automatic sensor power remains open.
+
+## Signed lifetime fix device tests
+
+Kernel 20 build 11621634 and camera 17 build 11621635 pass. Host and
+phone signature checks pass. Installed module and library files pass
+verification. Kernel 20 RAM boot matches the installed image.
+
+IMX355, IMX386, and IMX363 each pass two Camera app captures and two
+sets of 20 RAW buffers. All six JPEG files decode and are deleted.
+WirePlumber keeps PID 2180 with no restart. Camera nodes and temporary
+modules are removed. Supplies, pins, controllers, and all 56 saved
+CSI values are restored. MMU and S2MPU fault status remain zero.
+No kernel fault or failed system service is found. GNSS version and
+state restoration pass after capture. Normal boot verification is next.
+
+Camera 16 is not the cleanup checkpoint. Use camera 17 with kernel 20
+for the lifetime fixes. Automatic sensor power, autofocus, image
+quality, and sleep power remain open.

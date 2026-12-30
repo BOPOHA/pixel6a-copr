@@ -1,7 +1,7 @@
 # Stable Pixel 6a kernel
 
 Build Linux 7.3 for Fedora 45 aarch64 and Google Pixel 6a, Bluejay.
-The RPM version is `7.3.0-18.fc45`. The kernel ABI is
+The RPM version is `7.3.0-20.fc45`. The kernel ABI is
 `7.3.0-pixel6a.fc45.aarch64`. The RPM release is separate from the ABI.
 Release 3 limits GPIO direction reads to GS101 PERIC banks.
 It rebuilds the module index after a kernel RPM upgrade.
@@ -336,3 +336,20 @@ Camera 17 fixes the rear sensors and requires kernel 20. Source tests
 check both reference-release orders, failed probe cleanup, and no device
 node write after final release. Native driver compilation passes. Signed
 build and device validation are pending. No power sequence is changed.
+
+## Camera file lifetime in release 20
+
+Release 20 retains IMX355 state until the driver and the final subdevice
+file release their references. The V4L2 core clears the device-node
+pointer before the release callback. That callback can free the sensor.
+The core does not access the sensor after the callback returns.
+
+Signed build 11621634 passes. The standard image builder produces a
+checked boot image. RAM boot matches the installed kernel. Camera 17
+and private libcamera 0.7.2-3 pass two Camera app sessions for each
+sensor. Six JPEG captures and 120 RAW buffers pass. Module removal,
+hardware restoration, and protection checks pass. WirePlumber has no
+restart. No kernel fault is found. Normal boot verification is next.
+
+The kernel ABI remains 7.3.0-pixel6a.fc45.aarch64. No camera power
+startup service is added. Automatic sensor power remains open.

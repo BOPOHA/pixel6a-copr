@@ -33,3 +33,13 @@ The local compile passes Camera app JPEG capture and decode on all three
 sensors with one WirePlumber process. Sensor and CSI module cleanup pass
 without a monitor stop. Signed installation and reboot remain to be
 checked. Sensor power remains manual. No test image is published.
+
+## Signed camera 17 repeat tests
+
+Signed release 3 is installed with camera 17 and kernel 20. In the
+kernel 20 RAM boot, each sensor passes two Camera app JPEG captures
+and decodes. One WirePlumber process serves all six sessions with no
+restart. The camera manager releases removed camera nodes. Driver
+removal and complete hardware restoration pass. All test photos are
+deleted. Normal boot verification is next. Automatic sensor power,
+image tuning, and focus remain open.
