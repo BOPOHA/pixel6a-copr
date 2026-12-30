@@ -1,6 +1,7 @@
 # Pixel 6a camera preparation
 
-The installed release 3 has two manual test modules. Release 4 source adds
+Signed release 6 is installed on kernel 19. Its manual helper identifies
+all three Bluejay sensors and restores hardware state. The RPM also has
 guarded IMX363, IMX386, and GS101 CSI drivers. Use the exact kernel ABI
 `7.3.0-pixel6a.fc45.aarch64`. No startup service or camera capture is provided.
 
@@ -91,8 +92,8 @@ rmmod pixel6a_camera_pmic
 
 Expected PMIC values are matrix `0`, restored `Y`, output `0`, and
 direction `63`. A successful module load proves preparation only.
-Sensor identification, the sensor clock, supply mapping, CSI, ISP,
-and capture remain open. Do not add automatic startup from these tests.
+This earlier PMIC-only test does not prove sensor identification or
+capture. The later release 6 ID results are recorded below. Do not add automatic startup from these tests.
 
 ## Exact clock parent checks
 
@@ -287,8 +288,8 @@ Four local device checks pass. One uses the initial pin state after a
 fresh normal kernel 19 boot. Seventeen source tests check missing pin
 values, type errors, and out-of-range values. No voltage, OTP, or
 calibration register is changed. The test module is blacklisted and has
-no startup service. Rear sensor identification and raw frame capture
-remain open. Camera app startup does not prove capture.
+no startup service. Rear identification passes in the later release 6 tests. Raw frame capture
+remains open. Camera app startup does not prove capture.
 
 
 ## All three sensor IDs, release 6
@@ -301,7 +302,7 @@ python3 /usr/libexec/pixel6a/camera-test.py --sensor imx386
 python3 /usr/libexec/pixel6a/camera-test.py --sensor imx363
 ```
 
-All three commands pass in the local kernel 19 test. IMX355 returns
+All three commands pass with the signed release 6 RPM on kernel 19. IMX355 returns
 `0x0355`, IMX386 returns `0x0386`, and IMX363 returns `0x0363`. Every
 selected SLG51000 output reports voltage ready. Each command restores
 pin, supply, reset, controller, and protection state. The module uses the
@@ -318,3 +319,26 @@ The IMX363 ID check uses the current 24.576 MHz clock. This does not qualify
 its capture table. Its imported stream settings accept 24 MHz, and stock
 uses 26 MHz. The shared PLL stays unchanged. Native CSI transfer, raw
 capture, ISP, autofocus, and image quality remain open for all sensors.
+
+## Signed release 6 device result
+
+[COPR build 11620983](https://copr.fedorainfracloud.org/coprs/build/11620983)
+uses source commit `158ce36`. The build passes all 792 output and cleanup
+cases, seventeen saved pin cases, and twelve clock cases. Host and phone
+RPM signature checks pass. Signed installation and RPM file verification
+pass. The three packaged ID commands return the expected sensor IDs.
+Each test restores hardware state and removes its manual module.
+
+GNOME Camera and its portal and libcamera backends are installed on the
+phone. App startup passes. The portal reports no capture device. Stream,
+CSI, raw capture, ISP, autofocus, and image quality remain open.
+
+The third normal kernel 19 boot passes with release 6 installed. All three
+packaged ID commands pass again after startup. No system service fails.
+The manual modules are removed, and protection services remain active.
+
+The next raw capture step needs a native CSI board node. The current
+Bluejay kernel Device Tree has no matching CSI node. Audit the imported
+driver's named resources, bus clocks, PMU, system MMU, S2MPU, and power
+paths before a manual CSI device test. An I2C sensor ID does not qualify
+the capture path. Keep camera startup manual during sleep power work.

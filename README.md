@@ -215,7 +215,7 @@ volume, ringtone, vibration, and SMS have passed.
 
 | Package | Provides | Readiness and remaining work |
 | --- | --- | --- |
-| [kernel-pixel6a](drivers/kernel-pixel6a/README.md) | Linux kernel, Bluejay Device Tree, storage, USB, touch, thermal interfaces, and module build files. | Partial. Cold boot, touch, USB, and bounded CPU control pass. Release 18 adds the tested GS101 sleep fallback. A clean RAM kernel passed 45.5 minutes of sleep with Power wake and desktop return in 1–2 seconds. Signed kernel 18 now passes two normal boots with the temporary recovery guard removed. Deep CPU sleep, full CPU limits, thermal response, and lower sleep power remain open. |
+| [kernel-pixel6a](drivers/kernel-pixel6a/README.md) | Linux kernel, Bluejay Device Tree, storage, USB, touch, thermal interfaces, and module build files. | Partial. Cold boot, touch, USB, and bounded CPU control pass. Release 18 adds the tested GS101 sleep fallback. A clean RAM kernel passed 45.5 minutes of sleep with Power wake and desktop return in 1–2 seconds. Signed kernel 19 now passes normal boots with the temporary recovery guard removed. Release 19 adds camera I/O and the GNSS SPI polling correction. Deep CPU sleep, full CPU limits, thermal response, and lower sleep power remain open. |
 | [pixel6a-boot-support](drivers/pixel6a-boot-support/README.md) | Dracut module for USB networking, initramfs SSH, and userdata root checks. | Device tested. USB SSH and userdata root checks pass. The latest slot a checkpoint passes. |
 | [pixel6a-runtime](drivers/pixel6a-runtime/README.md) | Protected hardware startup, firmware extraction, charge policy, desktop helpers, and boot slot confirmation. | Partial. Firmware extraction, automatic hardware startup, relabeling, and boot confirmation pass. Runtime 36 selects checked RTC alarms and four native video codecs. Signed normal reboot passes. Physical charge threshold tests remain open. |
 | [pixel6a-runtime-modules](drivers/pixel6a-runtime-modules/README.md) | Seven thermal, GSA, speaker, Bluetooth, display, and GPU helper modules. Includes a GPU shader check. | Device tested. Hardware node startup and GPU shader checks passed. |
@@ -234,7 +234,7 @@ volume, ringtone, vibration, and SMS have passed.
 | [pixel6a-mfc](drivers/pixel6a-mfc/README.md) | Native V4L2 H.264, HEVC, VP8, and VP9 decoding, SysMMU, and power control. | Partial. Signed release 3 passes normal reboot. All four codecs pass 900 Full HD frames each, stopped and truncated streams, and full-stream recovery. H.264 and HEVC resolution changes pass. Ten-bit HEVC and VP9 pass native P010 pixel checks. Each codec retains decoder state across RTC-woken sleep and delivers 300 frames after wake. H.264 High and HEVC Main/Main 10 pass 4K checks. Video Player starts in Wayland and uses the native decoder. Physical playback quality and further damaged streams need tests. |
 | [pixel6a-gstreamer-v4l2](drivers/pixel6a-gstreamer-v4l2/README.md) | Private GStreamer V4L2 plugin with a capture buffer deadlock fix during seek. | Device tested. H.264 seeks pass. Release 4 adds native two-plane P010. Ten-bit HEVC and VP9 pass pixel checks. Signed installation and normal reboot pass. The plugin supports GStreamer 1.28.10. |
 | [pixel6a-camera-gpio](drivers/pixel6a-camera-gpio/README.md) | S2MPG11 GPIO registration for six camera control lines. | Partial. Automatic GPIO startup passes with all outputs off. Sensor supplies and capture integration need further work. |
-| [pixel6a-camera](drivers/pixel6a-camera/README.md) | Manual clock, PMIC, and sensor ID checks. Guarded IMX363, IMX386, and GS101 CSI drivers. | Partial. All three sensor IDs pass on kernel 19: IMX355 0x0355, IMX386 0x0386, and IMX363 0x0363. Supply voltage status and saved-state restoration pass. Release 6 puts the shared test in the RPM. Sensor stream, CSI, raw capture, ISP, autofocus, and image quality remain open. |
+| [pixel6a-camera](drivers/pixel6a-camera/README.md) | Manual clock, PMIC, and sensor ID checks. Guarded IMX363, IMX386, and GS101 CSI drivers. | Partial. All three sensor IDs pass on kernel 19: IMX355 0x0355, IMX386 0x0386, and IMX363 0x0363. Supply voltage status and saved-state restoration pass. Signed release 6 passes the three packaged device tests and puts the shared test in the RPM. Sensor stream, CSI, raw capture, ISP, autofocus, and image quality remain open. |
 | [pixel6a-rtc](drivers/pixel6a-rtc/README.md) | S2MPG10 time, checked alarms, and native PMIC alarm IRQ. | Partial. Signed release 4 and runtime 36 pass normal reboot. Nine awake hardware alarms pass on kernel 18. Startup does not set an alarm time. USB-free sleep cycles of 60.3 and 299.9 seconds and four decoder sleep cycles wake from RTC. All test alarms are cancelled. Longer wake cycles and backup retention need validation. |
 | [pixel6a-vibration](drivers/pixel6a-vibration/README.md) | CS40L26A identification and bounded force feedback. Runtime owns firmware extraction, startup, and feedback integration. | Partial. The user confirmed the 100 ms pulse and incoming-call vibration. Automatic startup and feedback integration pass. The latest image has the vibration firmware marker and active startup service. Full output gain and vibration suspend need tests. The tested gain limit is ten percent. |
 | [pixel6a-gnss](drivers/pixel6a-gnss/README.md) | Manual SPI5 node, GPIO, supply, MCU handshake, SSI receive, and bounded BBD synchronization. | Partial. Signed kernel 19 and GNSS 7 send 45 startup bytes without a SPI transfer timeout. GPIO, supply, and controller state is restored. No valid startup reply arrives in 100 polls. Firmware startup, Linux GNSS, GPS service integration, and a satellite fix remain open. |
@@ -974,3 +974,16 @@ IMX386 returns `0x0386`, and IMX363 returns `0x0363`. Every selected supply
 reports voltage ready. Saved hardware state is restored. Camera release 6
 includes all three checks in one manual RPM helper. No sensor stream or
 raw frame has passed. IMX363 still needs a matching capture clock table.
+
+## Signed camera 6 device result
+
+Camera release 6 passes [COPR build 11620983](https://copr.fedorainfracloud.org/coprs/build/11620983)
+from source commit `158ce36`. Host and phone signature checks pass. The
+installed RPM passes file verification. All three packaged sensor ID tests
+pass on signed kernel 19. Supply, pin, reset, controller, and protection
+state is restored. GNOME Camera and its portal and libcamera backends
+start in Wayland. Camera capture and a satellite fix remain open.
+
+The latest battery check reports 80 percent, Good health, 30.2 C, and
+charge inhibit. The protected policy timer is active. The 78 percent
+restart threshold and physical temperature limits still need tests.

@@ -250,9 +250,9 @@ fails the polling regression. This correction fixes the measured transfer
 fault. It does not provide firmware startup or a satellite fix.
 
 The temporary controller and GNSS modules are removed. GPIO values, all
-three supplies, and USI state return to their saved state. New kernel source
-is not yet installed. Test the signed kernel before removing the short-write
-limit or enabling a persistent GNSS application service.
+three supplies, and USI state return to their saved state. The later signed kernel 19 test is recorded below. Keep the short-write
+limit until firmware startup passes. No persistent GNSS application service
+is enabled.
 
 ## Signed package build
 
@@ -269,3 +269,8 @@ and restores all three supplies, GPIO, and controller state. No SPI transfer
 timeout occurs. Firmware startup and satellite positioning remain open.
 The runtime keeps its existing empty-header check. It does not start a GPS
 application or leave the manual synchronization module loaded.
+
+A separate temporary node test adds the native controller clock-request
+property. All 45 startup bytes still transfer, but one hundred polls return
+no reply. Supply, GPIO, and controller restoration passes. This comparison
+does not fix firmware startup. The temporary change stays outside the RPM.
