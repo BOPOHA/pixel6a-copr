@@ -8,7 +8,7 @@
 
 Name:           pixel6a-wifi-vendor
 Version:        7.3.0
-Release:        11%{?dist}
+Release:        12%{?dist}
 Summary:        Google BCM4389 vendor driver test for Pixel 6a
 License:        GPL-2.0-only
 URL:            https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/
@@ -17,6 +17,7 @@ Source1:        pcie-pm-test.py
 Source2:        wifi-s2idle-test.py
 Source3:        wifi-offline-sleep-test.py
 Source4:        wifi-scan-sleep-test.py
+Source5:        wifi-l1ss-policy-test.py
 Patch55:        0055-wifi-import-google-bcm4389-vendor-source.patch
 Patch56:        0056-wifi-import-gs101-vendor-port.patch
 Patch57:        0057-pci-import-gs101-vendor-control.patch
@@ -34,6 +35,7 @@ Patch113:       0113-pcie-read-offline-modem-root-in-runtime.patch
 Patch120:       0120-wifi-test-d0-endpoint-in-suspend-to-idle.patch
 Patch121:       0121-wifi-keep-offline-link-during-s2idle.patch
 Patch122:       0122-wifi-complete-scans-before-system-sleep.patch
+Patch123:       0123-pcie-limit-experimental-l1-to-wlan.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -67,6 +69,9 @@ This prevents endpoint access while the GS101 PCIe link is off.
 System-sleep preparation completes scans and blocks new GS101 scans.
 A bounded wait lets timed wake locks expire before task freeze.
 The source keeps Broadcom's additional linking exception text.
+The experimental L1 switch remains off. A read-only l1ss_wlan_only
+parameter restricts enabled L1 control to WLAN by default. Modem L1
+requires a separate explicit module-load setting.
 
 %package devel
 Summary:        GS101 vendor PCIe module build interface
@@ -107,6 +112,7 @@ python3 %{SOURCE1}
 python3 %{SOURCE2}
 python3 %{SOURCE3}
 python3 %{SOURCE4}
+python3 %{SOURCE5}
 for module in %{pcie_dir}/pixel6a_vendor_pcie.ko %{driver_dir}/bcmdhd4389.ko; do
     test -s "$module"
     test "$(modinfo -F vermagic "$module" | cut -d ' ' -f 1)" = "%{kver}"
@@ -128,6 +134,11 @@ modinfo -F depends %{driver_dir}/bcmdhd4389.ko | grep -q pixel6a_vendor_pcie
 %{_usrsrc}/pixel6a-vendor-pcie/%{kver}/
 
 %changelog
+* Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-12
+- Restrict experimental L1 control to WLAN by default.
+- Keep the shared L1 switch off and retain separate modem test support.
+- Test per-channel admission, all policy callers, and missing I/A resources.
+
 * Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-11
 - Complete GS101 scans before system sleep.
 - Wait at most two seconds for normal wake-lock expiry before task freeze.

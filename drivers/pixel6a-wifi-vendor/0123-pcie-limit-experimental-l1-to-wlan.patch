@@ -1,0 +1,84 @@
+Subject: Restrict experimental L1 control to the WLAN channel
+
+Keep the shared L1 switch off by default. The read-only WLAN selector
+blocks modem entry, restore, and debug control when the switch is enabled.
+Set l1ss_wlan_only=0 at module load for a separate modem test.
+
+--- a/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101-drv.c
++++ b/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101-drv.c
+@@ -220,7 +220,7 @@
+  */
+ static bool gs101_pcie_l1ss_wahl(struct gs101_pcie *p)
+ {
+-	if (!gs101_pcie_l1ss_schalter())
++	if (!gs101_pcie_l1ss_schalter(p))
+ 		return false;
+ 	if (!p->ia_ok) {
+ 		dev_err(p->dev, "L1ss: I/A-Bereich oder -Takt fehlt im DT, bleibt aus\n");
+--- a/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101-exynos.c
++++ b/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101-exynos.c
+@@ -304,10 +304,14 @@
+  * it at runtime finds the correct state.
+  */
+ static bool gs101_pcie_l1ss;
+-
+-bool gs101_pcie_l1ss_schalter(void)
+-{
+-	return READ_ONCE(gs101_pcie_l1ss);
++static bool gs101_pcie_l1ss_wlan_only = true;
++module_param_named(l1ss_wlan_only, gs101_pcie_l1ss_wlan_only, bool, 0400);
++MODULE_PARM_DESC(l1ss_wlan_only, "Keep experimental L1 control on WLAN only");
++
++bool gs101_pcie_l1ss_schalter(struct gs101_pcie *p)
++{
++	return p && p->k && READ_ONCE(gs101_pcie_l1ss) &&
++		(!READ_ONCE(gs101_pcie_l1ss_wlan_only) || !p->k->modem);
+ }
+ 
+ struct gs101_pcie_l1ss_ctx {
+@@ -449,7 +453,7 @@
+ 	if (ch_num != GS101_PCIE_WLAN_CH)	/* Android: nur EP_BCM_WIFI */
+ 		return -ENODEV;
+ 	p = READ_ONCE(gs101_pcie_chs[ch_num].inst);
+-	if (!gs101_pcie_l1ss_schalter() || !p)
++	if (!gs101_pcie_l1ss_schalter(p) || !p)
+ 		return 0;
+ 	elbi = p->base[GS101_PCIE_RG_ELBI];
+ 
+@@ -504,7 +508,7 @@
+ 	ep = gs101_pcie_ep(rp);
+ 	tun = gs101_pcie_l1ss_step(&p->l1ss_maske, enable, id,
+ 				   READ_ONCE(p->state) == GS101_PCIE_AN && ep);
+-	if (gs101_pcie_l1ss_schalter()) {
++	if (gs101_pcie_l1ss_schalter(p)) {
+ 		switch (tun) {
+ 		case GS101_PCIE_L1SS_AN:
+ 			ret = gs101_pcie_l1ss_einschalten(p, ep);
+@@ -733,7 +737,7 @@
+ 		seq_puts(s, "Zustand      abgemeldet\n");
+ 		return 0;
+ 	}
+-	seq_printf(s, "Schalter     %d, Link %s L1ss aufgebaut%s\n", gs101_pcie_l1ss_schalter(),
++	seq_printf(s, "Schalter     %d, Link %s L1ss aufgebaut%s\n", gs101_pcie_l1ss_schalter(p),
+ 		   p->l1ss_link ? "für" : "ohne", p->ia_ok ? "" : ", I/A fehlt im DT");
+ 	seq_printf(s, "Zustand      %s%s\n", p->l1ss_an ? "an" : "aus",
+ 		   p->l1ss_fremd ? ", gesperrt (fremdes ASPM in LNKCTL)" : "");
+@@ -815,7 +819,7 @@
+ 	if (copy_from_user(buf, ubuf, len))
+ 		return -EFAULT;
+ 	buf[len] = '\0';
+-	if (!gs101_pcie_l1ss_schalter())
++	if (!gs101_pcie_l1ss_schalter(p))
+ 		return -EACCES;		/* Schalter aus: abgelehnt */
+ 	if (sysfs_streq(buf, "an"))
+ 		ret = exynos_pcie_rc_l1ss_ctrl(1, PCIE_L1SS_CTRL_TEST, p->k->ch);
+--- a/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101.h
++++ b/drivers/pci/controller/dwc/pixel6a-vendor/pcie-gs101.h
+@@ -150,6 +150,6 @@
+ void gs101_pcie_compat_release(struct gs101_pcie *p);	/* Remove, nach dw_pcie_host_deinit() */
+ void gs101_pcie_rp_sichern(struct gs101_pcie *p);	/* root port configuration before "aus" */
+ void gs101_pcie_event_raise(struct gs101_pcie *p, u32 event);	/* from the IRQ */
+-bool gs101_pcie_l1ss_schalter(void);			/* Modulparameter l1ss */
++bool gs101_pcie_l1ss_schalter(struct gs101_pcie *p);			/* Per-channel L1 policy. */
+ 
+ #endif

@@ -239,3 +239,20 @@ thirty LAN echo replies, and sixty Bluetooth state checks. Wi-Fi remained
 connected at 5200 MHz. Discovery stopped correctly. There was no CPU guard
 restart or failed system service. Headset traffic, 2.4 GHz Wi-Fi, and
 access point mode remain untested.
+
+## WLAN-only L1 test control
+
+Wi-Fi 12 keeps the existing L1 switch off. Its read-only
+`l1ss_wlan_only` parameter defaults to true. Every link-entry, resume,
+control, and debug caller uses the channel policy. The modem channel
+cannot prepare I/A clocks or enable L1 through this policy. Set the
+parameter to false at module load only for a separate modem test.
+
+The shared switch previously applied to both channels. The modem can
+stop and start its PCIe link during normal idle. A WLAN-only test cannot
+rely on keeping that link up. The selector keeps modem L1 control off
+while WLAN firmware download and L1 transitions are tested.
+
+Per-channel source tests pass. The normal L1-off behavior is unchanged.
+WLAN I/A RAM boot and baseline startup pass on kernel 21. Enabled L1
+and measured power saving remain untested. Do not enable L1 at startup.
