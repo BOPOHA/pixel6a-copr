@@ -10,7 +10,7 @@ The image builder installs signed RPMs. It needs no local firmware.
 The kernel and external drivers use version `7.3.0`.
 Their RPM release starts at `1` and increases for each package update.
 The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
-Boot support uses `1.0-2.fc45`. Runtime uses `1.0-48.fc45`.
+Boot support uses `1.0-2.fc45`. Runtime uses `1.0-49.fc45`.
 Runtime modules use `1.0-2.fc45`.
 Mesa, GTK, and GStreamer keep their upstream versions.
 Package names identify the device and function. They have no kernel
@@ -230,7 +230,7 @@ volume, ringtone, vibration, and SMS have passed.
 | [pixel6a-bluetooth-input](drivers/pixel6a-bluetooth-input/README.md) | UHID support for Bluetooth mice and keyboards. Controller startup uses the kernel and runtime packages. | Partial. Bluetooth mouse input passes. Controller startup and ten-minute discovery with Wi-Fi scans and LAN echoes pass. Wi-Fi remains connected at 5 GHz. Keyboard input needs tests. Headset audio is provided through the audio and Bluetooth stack. |
 | [pixel6a-nfc](drivers/pixel6a-nfc/README.md) | ST21NFC direct NCI transport, mode setup, and idle handling. | Partial. Controller startup, target detection, and read-only ISO-DEP data reading pass. Two tests read a 40-byte card directory response with status `9000`. Thirty standalone polls pass, including twenty without a power cycle. The earlier timeout with neard active remains unexplained. Repeat physical removal and reading. NDEF and card emulation remain untested. PC/SC is not the driver interface. |
 | [pixel6a-display-native](drivers/pixel6a-display-native/README.md) | GS101 DRM, native DSI, Bluejay panel, and SysMMU drivers. | Partial. Native cold boot and display output pass on the latest image. Earlier brightness and screen wake tests pass. Earlier watched long sleep tests restore the desktop. Repeat physical checks after the next image flash. |
-| [pixel6a-power](drivers/pixel6a-power/README.md) | Complete GDC power-off, secure-state, and context restoration through genpd. | Partial. The guarded module performs no early power-off. Six manual cycles pass. Front and main cameras capture while GDC is off. RTC wake and signed-package checks are in progress. Power saving remains unmeasured. Automatic startup is disabled. |
+| [pixel6a-power](drivers/pixel6a-power/README.md) | Complete GDC power-off, secure-state, and context restoration through genpd. | Partial. Six controlled cycles and front/main capture pass with GDC off. A ten-minute RTC cycle passes on signed kernel 21. Context restoration passes, and GDC is off after wake. Signed driver build 11624209 passes. Runtime 49 owns protected startup. Signed startup verification and power measurement remain open. |
 | [pixel6a-gpu](drivers/pixel6a-gpu/README.md) | Mali-G78 Panfrost driver and a helper for GPU temperature and clock readings. | Partial. Startup passes. Fifty further signed runs pass all 150 shader and pixel checks at a fixed 151 MHz. Dynamic clocks and power transitions need implementation and tests. |
 | [pixel6a-mesa-g78](drivers/pixel6a-mesa-g78/pixel6a-mesa-g78.spec) | Private Mesa OpenGL, EGL, and GLES libraries for Mali-G78. | Device tested. Wayland EGL and GPU rendering passed. Vulkan is disabled. Full application coverage remains open. |
 | [pixel6a-phosh-gdk](drivers/pixel6a-phosh-gdk/README.md) | GDK Wayland buffer scale fix and the freeze suspend setting. | Partial. Desktop startup passes. Long sleep cycles pass resume with the current Wi-Fi, modem, UFS, and runtime fixes. Whole-device power reduction remains open. |
@@ -1190,3 +1190,18 @@ protection. No system service fails. The original runtime kernel guard
 is restored. The first normal-boot RTC test passes in 30.038 seconds.
 Each CPU records two accepted sleep entries. USB-free power qualification
 is still open. Keep automatic suspend disabled.
+
+## Unused GDC power checkpoint
+
+Signed driver build [11624209](https://copr.fedorainfracloud.org/coprs/build/11624209)
+provides the complete public GDC power sequence. Six controlled cycles
+and both native cameras pass with GDC off. The ten-minute RTC cycle lasts
+599.723 seconds, with timekeeping suspended for 597.980 seconds. The
+genpd wake path restores GDC once, then turns it off again. All context
+checks pass. The original test expected no restore and rejected that
+normal transition. No driver fault occurs.
+
+Runtime 49 owns protected startup. It requires kernel 21, Wi-Fi 11, and
+the power driver. The driver RPM keeps automatic loading disabled.
+Signed startup verification is next. Power saving needs a matched
+USB-free test. Keep `SuspendState=freeze` and automatic suspend disabled.

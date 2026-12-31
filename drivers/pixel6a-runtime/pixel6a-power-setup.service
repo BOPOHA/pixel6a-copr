@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Turn off the unused Pixel 6a GDC domain
+ConditionPathExists=/.pixel6a-fedora-root
+ConditionKernelVersion=7.3.0-pixel6a.fc45.aarch64
+Requires=pixel6a-cpu-guard.service pixel6a-audio-ready.service
+Wants=pixel6a-charge-policy.timer pixel6a-camera-setup.service
+After=pixel6a-cpu-guard.service pixel6a-audio-ready.service
+After=pixel6a-charge-policy.timer pixel6a-camera-setup.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/pixel6a/power-setup.py
+RemainAfterExit=yes
+TimeoutStartSec=30
+
+[Install]
+WantedBy=multi-user.target

@@ -1,6 +1,8 @@
 # GDC power test
 
-This is a local test candidate. It is not part of image startup.
+The driver RPM keeps automatic loading disabled. Runtime 49 owns the
+protected startup service. It loads the checked module and releases the
+unused consumer reference after CPU, charge, audio, and camera setup.
 
 The test uses the Google GS101 PMUCAL GDC table at revision
 `204078758737776959ecc85c527a00fd2cabb62f`. The table has 43 save and
@@ -16,11 +18,19 @@ Power-on restores secure state and all saved registers. Error paths
 try to restore the powered state. Each status wait has a 20 ms limit.
 
 The module has no removal function. Keep it until a normal reboot.
-Do not use it with a native GDC consumer. Test context restoration,
-camera capture, display, and RTC wake before enabling automatic startup.
-Six controlled cycles pass. Both native cameras capture three buffers
-while GDC is off. The ten-minute RTC test is in progress. No power saving
-has been measured.
+Do not use it with a native GDC consumer. Six controlled cycles pass.
+Both native cameras capture three buffers while GDC is off. A ten-minute
+RTC cycle passes on signed kernel 21. Timekeeping is suspended for
+597.980 of 599.723 seconds. GDC is off after wake, and context restoration
+passes. The genpd resume path powers GDC on once, then turns it off again.
+The first test rejected that expected count change. Its RTC and hardware
+checks passed. USB stays connected, so power saving is not measured.
+
+Runtime checks the installed kernel, driver RPM, loaded module build
+note, and protection services before it releases the reference. A failed
+release restores the active reference. A repeated start leaves an
+already-off domain off. The driver performs no unrequested power-off
+before the runtime request.
 
 Sources:
 

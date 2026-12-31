@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 # Maintainer: Anatolii Vorona <vorona.tolik@gmail.com>
 %global debug_package %{nil}
-%global runtime_units pixel6a-camera-setup.service pixel6a-vibration-setup.service pixel6a-modem-setup.service pixel6a-cp-files.service pixel6a-cp-boot.service pixel6a-boot-success.service pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-sleep.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-gnss-check.service pixel6a-rtc-setup.service pixel6a-rtc-sync.service pixel6a-rtc-sync.timer pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
+%global runtime_units pixel6a-power-setup.service pixel6a-camera-setup.service pixel6a-vibration-setup.service pixel6a-modem-setup.service pixel6a-cp-files.service pixel6a-cp-boot.service pixel6a-boot-success.service pixel6a-firmware.service pixel6a-audio-ready.service pixel6a-audio-setup.service pixel6a-audio-state.service pixel6a-battery-setup.service pixel6a-bluetooth-setup.service pixel6a-camera-gpio-setup.service pixel6a-charge-policy.service pixel6a-charge-policy.timer pixel6a-cpu-guard.service pixel6a-cpu-sleep.service pixel6a-cpu-setup.service pixel6a-display-setup.service pixel6a-display-wake.service pixel6a-gpu-monitor.service pixel6a-gpu-setup.service pixel6a-gnss-check.service pixel6a-rtc-setup.service pixel6a-rtc-sync.service pixel6a-rtc-sync.timer pixel6a-media-keys.service pixel6a-nfc-setup.service pixel6a-wifi-setup.service
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        48%{?dist}
+Release:        49%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -113,6 +113,9 @@ Source100:      test-charge-policy.py
 Source101:      camera-setup.py
 Source102:      pixel6a-camera-setup.service
 Source103:      test-camera-setup.py
+Source104:      power-setup.py
+Source105:      pixel6a-power-setup.service
+Source106:      test-power-setup.py
 BuildRequires:  python3
 BuildRequires:  bash
 BuildRequires:  systemd-rpm-macros
@@ -170,6 +173,7 @@ Requires:       pixel6a-mesa-g78 >= 26.3.2-6
 Requires:       pixel6a-nfc >= 7.3.0-1
 Requires:       pixel6a-gnss >= 7.3.0-8
 Requires:       kernel-pixel6a >= 7.3.0-21
+Requires:       pixel6a-power >= 7.3.0-1
 Requires:       pixel6a-modem >= 7.3.0-17
 Requires:       pixel6a-modem-daemon >= 0.1.0-3
 Requires:       pixel6a-modem-tools >= 1.25.95-1
@@ -204,6 +208,8 @@ The RPM contains no firmware, credentials, or device calibration records.
 cp -p %{sources} .
 
 %install
+install -D -m 0755 power-setup.py "%{buildroot}%{_libexecdir}/pixel6a/power-setup.py"
+install -D -m 0644 pixel6a-power-setup.service "%{buildroot}%{_unitdir}/pixel6a-power-setup.service"
 install -D -m 0755 camera-setup.py "%{buildroot}%{_libexecdir}/pixel6a/camera-setup.py"
 install -D -m 0644 pixel6a-camera-setup.service "%{buildroot}%{_unitdir}/pixel6a-camera-setup.service"
 install -D -m 0644 phoc.ini "%{buildroot}%{_sysconfdir}/phoc/phoc.ini"
@@ -318,6 +324,7 @@ install -D -m 0644 79-pixel6a-modem.rules "%{buildroot}%{_udevrulesdir}/79-pixel
 install -D -m 0644 80-pixel6a-modem.preset "%{buildroot}%{_presetdir}/80-pixel6a-modem.preset"
 
 %check
+python3 test-power-setup.py
 python3 test-camera-setup.py
 for script in *.sh charge-policy; do bash -n "$script"; done
 python3 - <<'PYTHON'
@@ -353,6 +360,7 @@ python3 test-call-audio.py
 /usr/bin/touch -c /usr/lib/clock-epoch
 
 %files
+%{_unitdir}/pixel6a-power-setup.service
 %{_unitdir}/pixel6a-camera-setup.service
 %dir %{_sysconfdir}/phoc
 %config(noreplace) %{_sysconfdir}/phoc/phoc.ini
@@ -432,6 +440,11 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-49
+- Select the checked GDC power-domain driver.
+- Keep the unused GDC domain off after protected startup.
+- Check the loaded module and restore failed power-off requests.
+
 * Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-48
 - Require the CPU preparation and Wi-Fi sleep fixes.
 - Keep protected hardware startup and the existing service settings.

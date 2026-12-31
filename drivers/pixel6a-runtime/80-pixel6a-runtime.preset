@@ -22,3 +22,4 @@ enable pixel6a-mfc.service
 enable pixel6a-rtc-setup.service
 enable pixel6a-vibration-setup.service
 enable pixel6a-rtc-sync.timer
+enable pixel6a-power-setup.service

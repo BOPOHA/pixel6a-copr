@@ -680,3 +680,20 @@ after capture. WirePlumber has no restart. No system service has failed.
 
 See the [camera package](../pixel6a-camera/README.md#main-camera-orientation)
 for signed build links, rotation checks, and remaining work.
+
+## Unused GDC power control
+
+Runtime 49 requires signed kernel 21, Wi-Fi 11, and pixel6a-power 1.
+The oneshot `pixel6a-power-setup.service` starts after CPU, charge, audio,
+and camera setup. It checks the running kernel, driver RPM, loaded module
+build note, and protection services. It then releases the unused GDC
+consumer reference. A failed release restores the powered state. A
+repeated start accepts an already-off domain. No resident process is
+needed. The driver RPM contains hardware code and keeps automatic loading
+disabled. Runtime owns the startup policy and service preset.
+
+Six controlled GDC cycles, both native cameras, and a ten-minute RTC
+sleep cycle pass before startup is enabled. The kernel powers the domain
+on during resume, then turns it off again. USB-free power measurement
+and signed startup verification remain open. See the
+[GDC driver](../pixel6a-power/README.md).
