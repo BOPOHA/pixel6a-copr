@@ -1,7 +1,7 @@
 # Stable Pixel 6a kernel
 
 Build Linux 7.3 for Fedora 45 aarch64 and Google Pixel 6a, Bluejay.
-The RPM version is `7.3.0-20.fc45`. The kernel ABI is
+The current source RPM version is `7.3.0-22.fc45`. The kernel ABI is
 `7.3.0-pixel6a.fc45.aarch64`. The RPM release is separate from the ABI.
 Release 3 limits GPIO direction reads to GS101 PERIC banks.
 It rebuilds the module index after a kernel RPM upgrade.
@@ -389,3 +389,23 @@ The temporary test timer is removed.
 Next, audit retained device power and the GS101 PSCI entry prerequisites.
 Keep the tested protection, Wi-Fi D0, and modem settings. Test each safe
 candidate in a matched ten-minute pair. Keep automatic suspend disabled.
+
+## WLAN I/A resources
+
+Release 22 adds the public WLAN I/A range at 0x14500000, size 0x1000.
+It adds GEN4A clock IDs 7, 8, and 30 with their named bindings. Only four
+WLAN DT properties change. Every modem and other DT property stays the
+same. The kernel ABI and CPU, UFS, protection, and freeze settings stay
+the same. Build checks verify the range, names, and clock IDs.
+
+The exact change passes a private kernel 21 RAM boot. All 9423 core
+symbol CRCs match. Signed Wi-Fi 12 supplies the WLAN-only L1 selector.
+L1-off and L1-on RTC tests pass with Wi-Fi on and off. Both native
+cameras capture afterward. All five unused domains restore context and
+return to off. The modem stays registered with L1 disabled. No checked
+kernel, Wi-Fi, UFS, or PHY fault occurs.
+
+The driver reports WLAN L1.1 before sleep and L1.2 after wake. USB stays
+connected in these functional tests. Measured power saving and signed
+kernel 22 normal boot remain pending. L1 stays off by default. The
+separate private ACPM diagnostic is not in this package.

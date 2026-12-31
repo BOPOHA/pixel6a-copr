@@ -6,7 +6,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3.0
-Release:        21%{?dist}
+Release:        22%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -78,6 +78,7 @@ Patch122:       0122-dts-add-bluejay-camera-io-supply.patch
 Patch123:       0123-spi-respect-polling-for-pio-transfers.patch
 Patch124:       0124-media-retain-sensor-state-until-final-subdev-close.patch
 Patch125:       0125-pm-prepare-gs101-cpus-for-s2idle.patch
+Patch126:       0126-dts-add-bluejay-wlan-ia-resources.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc
@@ -138,7 +139,10 @@ test "$(make -s ARCH=arm64 LLVM=1 LOCALVERSION="%{?dist}.%{_arch}" kernelrelease
 make ARCH=arm64 LLVM=1 LOCALVERSION="%{?dist}.%{_arch}" exynos/google/gs101-bluejay.dtb
 dtb=arch/arm64/boot/dts/exynos/google/gs101-bluejay.dtb
 # Check resource lengths before a hardware probe.
-test "$(fdtget -t x "$dtb" /pcie@14520000 reg)" = "0 14520000 2000 0 14550000 2000 0 14540000 1000 0 14800000 301000 0 60ffe000 2000"
+test "$(fdtget -t x "$dtb" /pcie@14520000 reg)" = "0 14520000 2000 0 14550000 2000 0 14540000 1000 0 14800000 301000 0 60ffe000 2000 0 14500000 1000"
+test "$(fdtget "$dtb" /pcie@14520000 reg-names)" = "elbi phy pcs dbi config ia"
+test "$(fdtget "$dtb" /pcie@14520000 clock-names)" = "dbi mstr slv apb udbg pcs phy ref uasc-dbi uasc-dbi-pclk uasc-slv uasc-slv-pclk sysreg ia-aclk ia-pclk ia"
+fdtget -t x "$dtb" /pcie@14520000 clocks | awk 'NF == 32 && $(NF-4) == "7" && $(NF-2) == "8" && $NF == "1e" { good=1 } END { exit !good }'
 test "$(fdtget -t x "$dtb" /pcie@14520000 interrupts)" = "0 1fe 4 0"
 test "$(fdtget "$dtb" /soc@0/clock-controller@11800000 compatible)" = "google,gs101-cmu-hsi1"
 test "$(fdtget "$dtb" /pcie@11920000 status)" = "disabled"
@@ -211,6 +215,10 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 %{_prefix}/lib/modules/%{kver}/build
 
 %changelog
+* Thu Dec 31 2026 Pixel 6a maintainers <noreply@github.com> - 7.3.0-22
+- Add tested WLAN I/A resources and clocks.
+- Keep the guarded L1 switch off by default.
+
 * Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-21
 - Prepare GS101 CPUs during suspend-to-idle.
 - Keep full system sleep and reboot behavior unchanged.

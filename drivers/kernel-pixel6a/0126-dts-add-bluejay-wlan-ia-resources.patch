@@ -1,0 +1,30 @@
+--- a/arch/arm64/boot/dts/exynos/google/gs101-bluejay-pcie-test.dtsi
++++ b/arch/arm64/boot/dts/exynos/google/gs101-bluejay-pcie-test.dtsi
+@@ -8,8 +8,9 @@
+ 		      <0 0x14550000 0x2000>,
+ 		      <0 0x14540000 0x1000>,
+ 		      <0 0x14800000 0x301000>,
+-		      <0 0x60ffe000 0x2000>;
+-		reg-names = "elbi", "phy", "pcs", "dbi", "config";
++		      <0 0x60ffe000 0x2000>,
++		      <0 0x14500000 0x1000>;
++		reg-names = "elbi", "phy", "pcs", "dbi", "config", "ia";
+ 		device_type = "pci";
+ 		#address-cells = <3>;
+ 		#size-cells = <2>;
+@@ -39,9 +40,13 @@
+ 			 <&cmu_hsi2 CLK_GOUT_HSI2_UASC_PCIE_GEN4A_DBI_1_PCLK>,
+ 			 <&cmu_hsi2 CLK_GOUT_HSI2_UASC_PCIE_GEN4A_SLV_1_ACLK>,
+ 			 <&cmu_hsi2 CLK_GOUT_HSI2_UASC_PCIE_GEN4A_SLV_1_PCLK>,
+-			 <&cmu_hsi2 CLK_GOUT_HSI2_SYSREG_HSI2_PCLK>;
++			 <&cmu_hsi2 CLK_GOUT_HSI2_SYSREG_HSI2_PCLK>,
++			 <&cmu_hsi2 CLK_GOUT_HSI2_SSMT_PCIE_IA_GEN4A_1_ACLK>,
++			 <&cmu_hsi2 CLK_GOUT_HSI2_SSMT_PCIE_IA_GEN4A_1_PCLK>,
++			 <&cmu_hsi2 CLK_GOUT_HSI2_PCIE_IA_GEN4A_1_I_CLK>;
+ 		clock-names = "dbi", "mstr", "slv", "apb", "udbg", "pcs",
+ 			      "phy", "ref", "uasc-dbi", "uasc-dbi-pclk",
+-			      "uasc-slv", "uasc-slv-pclk", "sysreg";
++			      "uasc-slv", "uasc-slv-pclk", "sysreg",
++			      "ia-aclk", "ia-pclk", "ia";
+ 	};
+ };

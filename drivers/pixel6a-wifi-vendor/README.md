@@ -254,5 +254,16 @@ rely on keeping that link up. The selector keeps modem L1 control off
 while WLAN firmware download and L1 transitions are tested.
 
 Per-channel source tests pass. The normal L1-off behavior is unchanged.
-WLAN I/A RAM boot and baseline startup pass on kernel 21. Enabled L1
-and measured power saving remain untested. Do not enable L1 at startup.
+Signed COPR build [11633167](https://copr.fedorainfracloud.org/coprs/build/11633167)
+passes. Its signatures, installation, loaded module notes, and RAM startup
+pass. All 21 exported PCIe symbol CRCs match release 11.
+
+The private kernel 21 WLAN I/A change passes L1-off and L1-on RTC tests
+with Wi-Fi on and off. The enabled link reports L1.1 before sleep and
+L1.2 after wake. Both native cameras then capture three buffers. All five
+unused domains restore context and return to off. The modem stays
+registered with L1 disabled and zero L1 sequence counts. No checked
+kernel, Wi-Fi, UFS, or PHY fault occurs.
+
+These are USB-connected functional tests. Measured power saving remains
+pending. Do not enable L1 at startup before that test passes.

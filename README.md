@@ -10,7 +10,7 @@ The image builder installs signed RPMs. It needs no local firmware.
 The kernel and external drivers use version `7.3.0`.
 Their RPM release starts at `1` and increases for each package update.
 The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
-Boot support uses `1.0-2.fc45`. Runtime uses `1.0-49.fc45`.
+Boot support uses `1.0-2.fc45`. Runtime uses `1.0-53.fc45`.
 Runtime modules use `1.0-2.fc45`.
 Mesa, GTK, and GStreamer keep their upstream versions.
 Package names identify the device and function. They have no kernel
@@ -1343,3 +1343,25 @@ Power 5 and runtime 53 signed builds are
 [11632193](https://copr.fedorainfracloud.org/coprs/build/11632193).
 COPR source commit is `e68b855`. New userdata images require runtime 53.
 No userdata or vendor image is flashed during these tests.
+
+
+## WLAN-only L1 test, 31 December 2026
+
+Signed Wi-Fi 12 build
+[11633167](https://copr.fedorainfracloud.org/coprs/build/11633167) passes.
+Signature, installation, loaded module note, and RAM startup checks pass.
+The WLAN-only selector keeps modem L1 disabled at every normal link start.
+All 21 exported PCIe symbol CRCs match Wi-Fi 11.
+
+The private kernel 21 I/A change alters only four WLAN DT properties.
+All 9423 core symbol CRCs match. L1-off and L1-on thirty-second RTC tests
+pass with Wi-Fi on and off. The enabled WLAN reports L1.1 before sleep
+and L1.2 after wake. The modem stays registered with zero L1 sequence
+counts. All five unused domains restore context and return to off. Both
+native cameras capture three buffers afterward. No checked hardware
+fault occurs. No boot, userdata, or vendor partition is flashed.
+
+USB stays connected in these functional tests. Measured power saving is
+pending. Kernel 22 source packages the tested DT change. The L1 switch
+stays off by default. Signed kernel 22 normal boot remains pending. The
+private ACPM counter diagnostic is not in the package.
