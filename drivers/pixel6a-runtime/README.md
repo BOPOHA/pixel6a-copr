@@ -683,20 +683,24 @@ for signed build links, rotation checks, and remaining work.
 
 ## Unused local power control
 
-Runtime 50 requires signed kernel 21, Wi-Fi 11, and pixel6a-power 2.
-The oneshot `pixel6a-power-setup.service` starts after CPU, charge, audio,
-and camera setup. It checks the running kernel, driver RPM, both loaded
-module build notes, and protection services. It then releases unused GDC
-and MCSC consumer references. A failed release restores the powered state.
-A later failure restores earlier changed domains. A repeated start accepts
-already-off domains. No resident process is needed.
+Runtime 51 requires signed kernel 21, Wi-Fi 11, and pixel6a-power 3.
+One `pixel6a-power-setup.service` starts after CPU, charge, audio, and
+camera setup. It checks the running kernel, driver RPM, all loaded module
+build notes, and protection services. It then releases unused GDC, MCSC,
+and BO references. A failed release restores the powered state. A later
+failure attempts every earlier changed domain restoration. Multiple errors
+are reported together. Repeated starts accept already-off domains.
+No resident process is needed.
 
 The driver RPM contains shared hardware callbacks and separate public
 domain tables. It keeps automatic loading disabled. Runtime owns startup
 policy and the service preset. No hardware sequence is copied here.
 
-Signed GDC startup passes normal boot and a ten-minute RTC repeat.
-MCSC passes six controlled cycles, both native camera captures, and RTC
-wake with both domains off. Signed power 2 startup and USB-free power
-measurement remain open. See the
+Signed power 2 and runtime 50 pass normal boot and a ten-minute RTC
+repeat. The cycle lasts 599.991 seconds. Timekeeping is suspended for
+598.604 seconds. GDC and MCSC restore context and return to off.
+
+BO passes six controlled cycles, both native camera captures, and RTC
+wake with all three domains off. Signed power 3 startup is the next check.
+USB-free power measurement remains open. See the
 [power driver](../pixel6a-power/README.md).

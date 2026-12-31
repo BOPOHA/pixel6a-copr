@@ -120,4 +120,31 @@ class PowerTests(unittest.TestCase):
         setup.set_domains_idle([self.params,self.other])
         self.assertEqual(self.events,[])
 
+    def third_domain(self):
+        third=self.base/'third'
+        third.mkdir()
+        for name,value in {'ready':'N','held':'Y','status':'1','test_error':'0'}.items():
+            (third/name).write_text(value)
+        return third
+    def test_third_failure_restores_both(self):
+        self.second_domain();third=self.third_domain()
+        with patch.object(Path,'write_text',lambda path,text,*args,**kwargs:self.update(path,text,*args,**kwargs)),self.assertRaises(RuntimeError):
+            setup.set_domains_idle([self.params,self.other,third])
+        self.assertEqual(self.events,[('parameters','0'),('other','0'),('other','1'),('parameters','1')])
+        self.assertEqual(setup.state(self.params)['status'],'1')
+        self.assertEqual(setup.state(self.other)['status'],'1')
+    def test_failed_rollback_still_restores_first(self):
+        self.second_domain();third=self.third_domain()
+        def update(path,text,*args,**kwargs):
+            if path==self.other/'hold' and text=='1':
+                self.events.append(('other','1'))
+                raise OSError('Restoration failed.')
+            return self.update(path,text,*args,**kwargs)
+        with patch.object(Path,'write_text',update),self.assertRaises(BaseExceptionGroup) as result:
+            setup.set_domains_idle([self.params,self.other,third])
+        self.assertEqual(len(result.exception.exceptions),2)
+        self.assertEqual(self.events[-2:],[('other','1'),('parameters','1')])
+        self.assertEqual(setup.state(self.params)['status'],'1')
+        self.assertEqual(setup.state(self.other)['status'],'0')
+
 if __name__=='__main__':unittest.main()

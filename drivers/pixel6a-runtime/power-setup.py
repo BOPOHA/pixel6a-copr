@@ -7,7 +7,7 @@ from pathlib import Path
 import runpy
 import subprocess
 
-DOMAINS=('gdc','mcsc')
+DOMAINS=('gdc','mcsc','bo')
 
 def state(params):
     return {name:(params/name).read_text().strip() for name in ('ready','held','status','test_error')}
@@ -41,9 +41,15 @@ def set_domains_idle(params_list):
             set_idle(params)
             if before['held']=='Y':
                 changed.append(params)
-    except BaseException:
+    except BaseException as error:
+        errors=[error]
         for params in reversed(changed):
-            (params/'hold').write_text('1')
+            try:
+                (params/'hold').write_text('1')
+            except BaseException as restore_error:
+                errors.append(restore_error)
+        if len(errors)>1:
+            raise BaseExceptionGroup('Power restoration failed.',errors)
         raise
 
 def load_module(kernel,domain):
@@ -72,7 +78,7 @@ def main():
         subprocess.run(['rpm','-V','pixel6a-power'],check=True)
         params=[load_module(kernel,domain) for domain in DOMAINS]
         set_domains_idle(params)
-        print('The unused GDC and MCSC domains are off. Protection remains active.')
+        print('The unused GDC, MCSC, and BO domains are off. Protection remains active.')
 
 if __name__=='__main__':
     main()

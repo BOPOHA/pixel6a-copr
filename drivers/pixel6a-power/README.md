@@ -1,11 +1,11 @@
 # Unused local power domains
 
-The driver RPM contains checked GDC and MCSC genpd providers. It keeps
-automatic loading disabled. Runtime 50 owns one protected startup service
-for both domains. It loads and verifies both modules before it releases
+The driver RPM contains checked GDC, MCSC, and BO genpd providers. It keeps
+automatic loading disabled. Runtime 51 owns one protected startup service
+for all three domains. It loads and verifies all modules before it releases
 unused consumer references. No resident process is needed.
 
-Both providers use the Google GS101 PMUCAL tables at revision
+All providers use the Google GS101 PMUCAL tables at revision
 `204078758737776959ecc85c527a00fd2cabb62f`. Shared callbacks perform the
 power sequence. Each small module defines its own registers, clocks,
 complete saved context, and device tree. GDC behavior stays unchanged.
@@ -14,10 +14,11 @@ complete saved context, and device tree. GDC behavior stays unchanged.
 | --- | --- | --- | --- |
 | GDC | 43 | GDC0, GDC1, SCSC | None |
 | MCSC | 50 | ITSC, MCSC | None |
+| BO | 17 | BUS | None |
 
 Diagnostic read entries are excluded. The Google
 `android-16.0.0_r0.9` power-domain device tree defines the secure-state
-addresses. Both source audit files list every saved register.
+addresses. The source audit files list every saved register.
 
 Each provider claims named clocks and both register regions. It starts
 with an active consumer reference. A runtime-PM request can release that
@@ -49,9 +50,15 @@ and restores its held reference at test completion. The alarm is cleared,
 Wi-Fi returns, and no system service fails.
 
 The genpd resume path powers an off domain on once, then turns it off
-again. Tests check that expected transition. Both modules pass 11 local
-callback and error-path cases. Runtime passes 15 startup and rollback
-tests. Signed power 2 startup verification is the next check.
+again. Tests check that expected transition. Each module passes 11 local
+callback and error-path cases. Runtime passes 17 startup and rollback
+tests. Signed power 2 and runtime 50 pass normal boot. Both domains are off.
+Thirty-second and Wi-Fi-off two-minute repeats pass. A ten-minute repeat
+lasts 599.991 seconds, with timekeeping suspended for 598.604 seconds.
+Both domains restore context and return to off. The alarm is cleared,
+Wi-Fi returns, and no service fails. Signed builds are
+[11624310](https://copr.fedorainfracloud.org/coprs/build/11624310) and
+[11624311](https://copr.fedorainfracloud.org/coprs/build/11624311).
 
 USB stays connected for these tests. They do not measure battery power.
 Measure the combined CPU and domain changes with USB disconnected.
@@ -68,3 +75,17 @@ Sources:
 
 The source and derived register tables use GPL-2.0-only. The original
 source notices remain in the downloaded source files under `/tmp/`.
+
+## BO power control
+
+BO passes six controlled cycles on signed kernel 21. Both native cameras
+capture three buffers while BO is off. All 17 saved registers restore.
+RTC wake passes with GDC, MCSC, and BO off. BO restores its held reference
+at test completion. The alarm is cleared, Wi-Fi returns, and no service
+fails. Power 3 adds its public table and small wrapper. Hardware callbacks
+stay shared. Runtime 51 checks all modules before power changes.
+
+If a later domain request fails, runtime attempts every earlier changed
+domain restoration. It reports multiple errors together. A failure cannot
+stop the remaining restoration attempts. Signed power 3 startup is the
+next check. USB-free power measurement remains open.

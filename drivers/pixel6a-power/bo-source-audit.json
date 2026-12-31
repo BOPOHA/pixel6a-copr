@@ -1,0 +1,112 @@
+{
+  "revision": "204078758737776959ecc85c527a00fd2cabb62f",
+  "save_registers": [
+    {
+      "name": "CLK_CON_DIV_DIV_CLK_BO_BUSP",
+      "region": 0,
+      "offset": 6144,
+      "mask": 4294967295
+    },
+    {
+      "name": "PLL_CON0_MUX_CLKCMU_BO_BUS_USER",
+      "region": 0,
+      "offset": 1536,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_UASC_BO_QCH",
+      "region": 0,
+      "offset": 12340,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_SYSREG_BO_QCH",
+      "region": 0,
+      "offset": 12336,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_SYSMMU_BO_QCH_S2",
+      "region": 0,
+      "offset": 12332,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_SYSMMU_BO_QCH_S1",
+      "region": 0,
+      "offset": 12328,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_SSMT_BO_QCH",
+      "region": 0,
+      "offset": 12324,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_PPMU_BO_QCH",
+      "region": 0,
+      "offset": 12320,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHS_AXI_D_BO_QCH",
+      "region": 0,
+      "offset": 12316,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHM_AXI_P_BO_QCH",
+      "region": 0,
+      "offset": 12312,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_GPC_BO_QCH",
+      "region": 0,
+      "offset": 12308,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_D_TZPC_BO_QCH",
+      "region": 0,
+      "offset": 12304,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_BO_CMU_BO_QCH",
+      "region": 0,
+      "offset": 12300,
+      "mask": 4294967295
+    },
+    {
+      "name": "DMYQCH_CON_BO_QCH",
+      "region": 0,
+      "offset": 12288,
+      "mask": 4294967295
+    },
+    {
+      "name": "BO_CMU_BO_CONTROLLER_OPTION",
+      "region": 0,
+      "offset": 2048,
+      "mask": 4294967295
+    },
+    {
+      "name": "SYSREG_BO_BUS_COMPONENT_DRCG_EN",
+      "region": 1,
+      "offset": 260,
+      "mask": 4294967295
+    },
+    {
+      "name": "SYSREG_BO_MEMCLK",
+      "region": 1,
+      "offset": 264,
+      "mask": 4294967295
+    }
+  ],
+  "secure_state_address": "0x1ca10204",
+  "config": "0x2880",
+  "status": "0x2884",
+  "parent_domains": [],
+  "stock_dt_tag": "android-16.0.0_r0.9"
+}
