@@ -409,3 +409,33 @@ The driver reports WLAN L1.1 before sleep and L1.2 after wake. USB stays
 connected in these functional tests. Measured power saving and signed
 kernel 22 normal boot remain pending. L1 stays off by default. The
 separate private ACPM diagnostic is not in this package.
+
+## WLAN L1 power pair, 31 December 2026
+
+The exact WLAN I/A RAM image and signed Wi-Fi 12 pass two USB-free
+ten-minute RTC tests. Wi-Fi stays connected in both tests. Only WLAN L1
+changes. Power 5 and runtime 53 keep all five unused domains off.
+
+| WLAN L1 | Average current | Average power | Cycle time | Timekeeping suspended |
+| --- | --- | --- | --- | --- |
+| On | 119.9 mA | 0.486 W | 600.347 seconds | 598.770 seconds |
+| Off | 192.1 mA | 0.772 W | 599.555 seconds | 598.045 seconds |
+
+The measured WLAN L1 saving is 72.2 mA / 0.286 W. Timer IRQ rates are
+2.41 and 2.20 per second. Both RTC wakes, empty alarms, Wi-Fi returns,
+and all five restored domain contexts pass. No checked kernel, Wi-Fi,
+UFS, or PHY fault occurs. The modem stays registered with L1 disabled
+and zero L1 sequence counts. No cellular traffic test is run.
+
+These are single gauge samples. A 1 mAh step changes each ten-minute
+estimate by about 6 mA. Temperature changes from 27.6 to 25.2 C in the
+on arm and 25.5 to 24.7 C in the off arm. Repeat matched thirty-minute
+tests before the final standby power claim. The remaining 0.486 W is
+still high. Firmware CPU, cluster, MIF, and SoC residency checks are next.
+
+Runtime 54 selects WLAN-only L1 before Wi-Fi firmware startup. It checks
+I/A resources, all clock names and IDs, the HSI2 provider, the running
+kernel, and one pcie_aspm=off boot option. Missing prerequisites keep L1
+off. The modem policy stays off. Kernel 22 and Wi-Fi 12 are required.
+Five startup tests and all existing runtime tests pass. Signed runtime
+build and normal signed boot remain pending.

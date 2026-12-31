@@ -10,7 +10,7 @@ The image builder installs signed RPMs. It needs no local firmware.
 The kernel and external drivers use version `7.3.0`.
 Their RPM release starts at `1` and increases for each package update.
 The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
-Boot support uses `1.0-2.fc45`. Runtime uses `1.0-53.fc45`.
+Boot support uses `1.0-2.fc45`. Runtime uses `1.0-54.fc45`.
 Runtime modules use `1.0-2.fc45`.
 Mesa, GTK, and GStreamer keep their upstream versions.
 Package names identify the device and function. They have no kernel
@@ -226,7 +226,7 @@ volume, ringtone, vibration, and SMS have passed.
 | [pixel6a-aoc](drivers/pixel6a-aoc/README.md) | AOC firmware transport, service drivers, and the Bluejay ALSA card. | Partial. All 69 AOC services are present. Speaker audio, browser microphone input, Bluetooth headset media audio, and native call speech in both directions pass. Speaker and earpiece call volume pass. Headset microphone input and Bluetooth call routing remain untested. |
 | [pixel6a-amplifiers](drivers/pixel6a-amplifiers/README.md) | CS35L41 speaker drivers, protection DSP controls, and the Bluejay speaker node. | Device tested. Speaker playback, both factory calibration checks, and stock gain passed. Native call playback and capture endpoints pass speech in both directions. |
 | [pixel6a-battery](drivers/pixel6a-battery/README.md) | MAX77759 M5 gauge model setup and EEPROM learned state restore. | Partial. Protected gauge startup and battery percentage pass. Earlier image tests reported 100 percent. Runtime 33 checks all five battery readings before charging. Physical USB removal, charge thresholds, and temperature limits need tests. |
-| [pixel6a-wifi-vendor](drivers/pixel6a-wifi-vendor/README.md) | BCM4389 Wi-Fi protocol driver and GS101 PCIe transport. | Client connection, routing, and earlier user traffic tests pass. Signed Wi-Fi 11 fixes offline-link resume and scan preparation. Normal boot and RTC repeats with Wi-Fi on and off pass. WLAN I/A and L1 substates, other Wi-Fi modes, and measured low sleep power remain open. |
+| [pixel6a-wifi-vendor](drivers/pixel6a-wifi-vendor/README.md) | BCM4389 Wi-Fi protocol driver and GS101 PCIe transport. | Client connection, routing, and earlier user traffic tests pass. Signed Wi-Fi 11 fixes offline-link resume and scan preparation. Normal boot and RTC repeats with Wi-Fi on and off pass. Signed Wi-Fi 12 and the WLAN I/A RAM image pass L1.2 and RTC wake. The matched USB-free pair measures 0.486 W with L1 on and 0.772 W off. Automatic signed startup, other Wi-Fi modes, and the remaining sleep power need tests. |
 | [pixel6a-bluetooth-input](drivers/pixel6a-bluetooth-input/README.md) | UHID support for Bluetooth mice and keyboards. Controller startup uses the kernel and runtime packages. | Partial. Bluetooth mouse input passes. Controller startup and ten-minute discovery with Wi-Fi scans and LAN echoes pass. Wi-Fi remains connected at 5 GHz. Keyboard input needs tests. Headset audio is provided through the audio and Bluetooth stack. |
 | [pixel6a-nfc](drivers/pixel6a-nfc/README.md) | ST21NFC direct NCI transport, mode setup, and idle handling. | Partial. Controller startup, target detection, and read-only ISO-DEP data reading pass. Two tests read a 40-byte card directory response with status `9000`. Thirty standalone polls pass, including twenty without a power cycle. The earlier timeout with neard active remains unexplained. Repeat physical removal and reading. NDEF and card emulation remain untested. PC/SC is not the driver interface. |
 | [pixel6a-display-native](drivers/pixel6a-display-native/README.md) | GS101 DRM, native DSI, Bluejay panel, and SysMMU drivers. | Partial. Native cold boot and display output pass on the latest image. Earlier brightness and screen wake tests pass. Earlier watched long sleep tests restore the desktop. Repeat physical checks after the next image flash. |
@@ -1365,3 +1365,33 @@ USB stays connected in these functional tests. Measured power saving is
 pending. Kernel 22 source packages the tested DT change. The L1 switch
 stays off by default. Signed kernel 22 normal boot remains pending. The
 private ACPM counter diagnostic is not in the package.
+
+## WLAN L1 power pair, 31 December 2026
+
+The exact WLAN I/A RAM image and signed Wi-Fi 12 pass two USB-free
+ten-minute RTC tests. Wi-Fi stays connected in both tests. Only WLAN L1
+changes. Power 5 and runtime 53 keep all five unused domains off.
+
+| WLAN L1 | Average current | Average power | Cycle time | Timekeeping suspended |
+| --- | --- | --- | --- | --- |
+| On | 119.9 mA | 0.486 W | 600.347 seconds | 598.770 seconds |
+| Off | 192.1 mA | 0.772 W | 599.555 seconds | 598.045 seconds |
+
+The measured WLAN L1 saving is 72.2 mA / 0.286 W. Timer IRQ rates are
+2.41 and 2.20 per second. Both RTC wakes, empty alarms, Wi-Fi returns,
+and all five restored domain contexts pass. No checked kernel, Wi-Fi,
+UFS, or PHY fault occurs. The modem stays registered with L1 disabled
+and zero L1 sequence counts. No cellular traffic test is run.
+
+These are single gauge samples. A 1 mAh step changes each ten-minute
+estimate by about 6 mA. Temperature changes from 27.6 to 25.2 C in the
+on arm and 25.5 to 24.7 C in the off arm. Repeat matched thirty-minute
+tests before the final standby power claim. The remaining 0.486 W is
+still high. Firmware CPU, cluster, MIF, and SoC residency checks are next.
+
+Runtime 54 selects WLAN-only L1 before Wi-Fi firmware startup. It checks
+I/A resources, all clock names and IDs, the HSI2 provider, the running
+kernel, and one pcie_aspm=off boot option. Missing prerequisites keep L1
+off. The modem policy stays off. Kernel 22 and Wi-Fi 12 are required.
+Five startup tests and all existing runtime tests pass. Signed runtime
+build and normal signed boot remain pending.

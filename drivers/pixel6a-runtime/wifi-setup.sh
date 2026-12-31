@@ -21,6 +21,7 @@ module_path() {
 pcie=$(module_path pixel6a_vendor_pcie)
 wifi=$(module_path bcmdhd4389)
 test -d /sys/module/pixel6a_vendor_pcie || insmod "$pcie"
+python3 /usr/libexec/pixel6a/wifi-l1.py
 test "$(cat /sys/bus/pci/devices/0000:01:00.0/vendor)" = 0x14e4
 modprobe cfg80211
 if test ! -d /sys/module/bcmdhd4389; then

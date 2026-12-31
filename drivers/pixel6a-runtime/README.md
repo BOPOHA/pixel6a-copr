@@ -798,3 +798,33 @@ Power 5 and runtime 53 signed builds are
 [11632193](https://copr.fedorainfracloud.org/coprs/build/11632193).
 COPR source commit is `e68b855`. New userdata images require runtime 53.
 No userdata or vendor image is flashed during these tests.
+
+## WLAN L1 power pair, 31 December 2026
+
+The exact WLAN I/A RAM image and signed Wi-Fi 12 pass two USB-free
+ten-minute RTC tests. Wi-Fi stays connected in both tests. Only WLAN L1
+changes. Power 5 and runtime 53 keep all five unused domains off.
+
+| WLAN L1 | Average current | Average power | Cycle time | Timekeeping suspended |
+| --- | --- | --- | --- | --- |
+| On | 119.9 mA | 0.486 W | 600.347 seconds | 598.770 seconds |
+| Off | 192.1 mA | 0.772 W | 599.555 seconds | 598.045 seconds |
+
+The measured WLAN L1 saving is 72.2 mA / 0.286 W. Timer IRQ rates are
+2.41 and 2.20 per second. Both RTC wakes, empty alarms, Wi-Fi returns,
+and all five restored domain contexts pass. No checked kernel, Wi-Fi,
+UFS, or PHY fault occurs. The modem stays registered with L1 disabled
+and zero L1 sequence counts. No cellular traffic test is run.
+
+These are single gauge samples. A 1 mAh step changes each ten-minute
+estimate by about 6 mA. Temperature changes from 27.6 to 25.2 C in the
+on arm and 25.5 to 24.7 C in the off arm. Repeat matched thirty-minute
+tests before the final standby power claim. The remaining 0.486 W is
+still high. Firmware CPU, cluster, MIF, and SoC residency checks are next.
+
+Runtime 54 selects WLAN-only L1 before Wi-Fi firmware startup. It checks
+I/A resources, all clock names and IDs, the HSI2 provider, the running
+kernel, and one pcie_aspm=off boot option. Missing prerequisites keep L1
+off. The modem policy stays off. Kernel 22 and Wi-Fi 12 are required.
+Five startup tests and all existing runtime tests pass. Signed runtime
+build and normal signed boot remain pending.
