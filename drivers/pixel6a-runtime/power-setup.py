@@ -7,7 +7,7 @@ from pathlib import Path
 import runpy
 import subprocess
 
-DOMAINS=('gdc','mcsc','bo')
+DOMAINS=('gdc','mcsc','bo','g3aa')
 
 def state(params):
     return {name:(params/name).read_text().strip() for name in ('ready','held','status','test_error')}
@@ -78,7 +78,7 @@ def main():
         subprocess.run(['rpm','-V','pixel6a-power'],check=True)
         params=[load_module(kernel,domain) for domain in DOMAINS]
         set_domains_idle(params)
-        print('The unused GDC, MCSC, and BO domains are off. Protection remains active.')
+        print('The unused GDC, MCSC, BO, and G3AA domains are off. Protection remains active.')
 
 if __name__=='__main__':
     main()

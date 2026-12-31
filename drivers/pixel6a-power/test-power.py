@@ -12,7 +12,7 @@ for name in ('clocks_on','clocks_off','secure_power','set_power','save_context',
     while depth:
         depth+=(source[end]=='{')-(source[end]=='}');end+=1
     functions.append(source[start:end])
-for domain,expected_clocks in (('gdc',3),('mcsc',2),('bo',1)):
+for domain,expected_clocks in (('gdc',3),('mcsc',2),('bo',1),('g3aa',1)):
     wrapper=Path('pixel6a_'+domain+'_power.c').read_text()
     audit=json.loads(Path('source-audit.json' if domain=='gdc' else domain+'-source-audit.json').read_text())
     defines='\n'.join(re.findall(r'^#define .*$',wrapper,re.M))+'\n'

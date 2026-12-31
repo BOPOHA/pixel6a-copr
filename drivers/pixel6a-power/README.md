@@ -1,8 +1,8 @@
 # Unused local power domains
 
-The driver RPM contains checked GDC, MCSC, and BO genpd providers. It keeps
-automatic loading disabled. Runtime 51 owns one protected startup service
-for all three domains. It loads and verifies all modules before it releases
+The driver RPM contains checked GDC, MCSC, BO, and G3AA genpd providers. It keeps
+automatic loading disabled. Runtime 52 owns one protected startup service
+for all four domains. It loads and verifies all modules before it releases
 unused consumer references. No resident process is needed.
 
 All providers use the Google GS101 PMUCAL tables at revision
@@ -15,6 +15,7 @@ complete saved context, and device tree. GDC behavior stays unchanged.
 | GDC | 43 | GDC0, GDC1, SCSC | None |
 | MCSC | 50 | ITSC, MCSC | None |
 | BO | 17 | BUS | None |
+| G3AA | 21 | G3AA | None |
 
 Diagnostic read entries are excluded. The Google
 `android-16.0.0_r0.9` power-domain device tree defines the secure-state
@@ -97,3 +98,44 @@ is cleared, Wi-Fi returns, and no service fails. Signed builds are
 [11624426](https://copr.fedorainfracloud.org/coprs/build/11624426) and
 [11624434](https://copr.fedorainfracloud.org/coprs/build/11624434).
 USB remains connected. USB-free power measurement is still required.
+
+
+## USB-free power pair
+
+Signed kernel 21, Wi-Fi 11, power 3, and runtime 51 pass two ten-minute
+USB-free RTC tests. G3AA is not loaded during this pair.
+
+| Wi-Fi | Average current | Average power | Timekeeping suspended |
+| --- | --- | --- | --- |
+| On | 227.8 mA | 0.929 W | 599.058 seconds |
+| Off | 168.1 mA | 0.684 W | 598.222 seconds |
+
+Both tests keep GDC, MCSC, and BO off. Context restoration, RTC wake,
+alarm cleanup, Wi-Fi restoration, and protection checks pass. Every CPU
+records two or three accepted entries. Timer IRQ rates are 1.68 and 1.78
+per second. No checked kernel, Wi-Fi, UFS, or PHY fault occurs. The modem
+stays registered, with no active call or connected data bearer.
+
+The difference is 59.7 mA and 0.245 W. It estimates the combined Wi-Fi
+radio and PCIe-link share under these conditions. The remaining 0.684 W
+floor is still high. These are single gauge samples. Temperature and
+voltage differ from the earlier kernel 20 pair. Do not assign the change
+to one driver. Repeat matched thirty-minute tests for a final power budget.
+
+## G3AA power control
+
+The ownership check finds no bound device or owned register region in the
+G3AA block. The provider uses the complete public 21-register context,
+the stock secure-state address, and the implemented TOP clock ID 185.
+Google defines no parent domain. Hardware callbacks stay shared.
+
+G3AA passes six controlled cycles on signed kernel 21. Front and main
+cameras each capture three buffers while G3AA is off. A thirty-second
+RTC wake restores all context and returns G3AA to off. The test restores
+its held-on state at completion. Wi-Fi returns and the alarm is cleared.
+
+All four providers pass 44 callback and error-path cases. Runtime passes
+20 startup and restoration cases. A fourth-domain failure attempts every
+earlier restoration, even if one restoration fails. Power 4 and runtime
+52 add the checked source. Signed installation and normal boot remain
+the next checks.

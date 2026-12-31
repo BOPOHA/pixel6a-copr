@@ -147,4 +147,42 @@ class PowerTests(unittest.TestCase):
         self.assertEqual(setup.state(self.params)['status'],'1')
         self.assertEqual(setup.state(self.other)['status'],'0')
 
+    def four_domains(self):
+        params=[self.params]
+        for name in ('other','third','fourth'):
+            path=self.base/name;path.mkdir()
+            for field,value in {'ready':'Y','held':'Y','status':'1','test_error':'0'}.items():
+                self.original(path/field,value)
+            params.append(path)
+        return params
+    def update_four(self,params,path,text,fail_restore=None):
+        if path.name=='hold' and path.parent in params:
+            self.events.append((path.parent.name,text))
+            if text=='1' and path.parent==fail_restore:
+                raise OSError('Restoration failed.')
+            for field,value in {'held':'N' if text=='0' else 'Y','status':text,'test_error':'0'}.items():
+                self.original(path.parent/field,value)
+            return len(text)
+        return self.original(path,text)
+    def test_four_domains_idle(self):
+        params=self.four_domains()
+        with patch.object(Path,'write_text',lambda path,text,*args,**kwargs:self.update_four(params,path,text)):
+            setup.set_domains_idle(params)
+        self.assertEqual(self.events,[(p.name,'0') for p in params])
+        self.assertTrue(all(setup.state(p)['status']=='0' for p in params))
+    def test_fourth_failure_restores_three(self):
+        params=self.four_domains();(params[3]/'ready').write_text('N')
+        with patch.object(Path,'write_text',lambda path,text,*args,**kwargs:self.update_four(params,path,text)),self.assertRaises(RuntimeError):
+            setup.set_domains_idle(params)
+        self.assertEqual(self.events,[(p.name,'0') for p in params[:3]]+[(p.name,'1') for p in reversed(params[:3])])
+        self.assertTrue(all(setup.state(p)['status']=='1' for p in params))
+    def test_third_restore_failure_keeps_restoring(self):
+        params=self.four_domains();(params[3]/'ready').write_text('N')
+        with patch.object(Path,'write_text',lambda path,text,*args,**kwargs:self.update_four(params,path,text,params[2])),self.assertRaises(BaseExceptionGroup) as result:
+            setup.set_domains_idle(params)
+        self.assertEqual(len(result.exception.exceptions),2)
+        self.assertEqual(self.events[-3:],[(p.name,'1') for p in reversed(params[:3])])
+        self.assertTrue(all(setup.state(p)['status']=='1' for p in params[:2]))
+        self.assertEqual(setup.state(params[2])['status'],'0')
+
 if __name__=='__main__':unittest.main()

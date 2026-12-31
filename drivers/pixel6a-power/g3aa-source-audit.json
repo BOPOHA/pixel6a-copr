@@ -1,0 +1,136 @@
+{
+  "revision": "204078758737776959ecc85c527a00fd2cabb62f",
+  "save_registers": [
+    {
+      "name": "CLK_CON_DIV_DIV_CLK_G3AA_BUSP",
+      "region": 0,
+      "offset": 6144,
+      "mask": 4294967295
+    },
+    {
+      "name": "PLL_CON0_MUX_CLKCMU_G3AA_G3AA_USER",
+      "region": 0,
+      "offset": 1536,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_SYSREG_G3AA_QCH",
+      "region": 0,
+      "offset": 12396,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_SYSMMU_G3AA_QCH_S2",
+      "region": 0,
+      "offset": 12392,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_SYSMMU_G3AA_QCH_S1",
+      "region": 0,
+      "offset": 12388,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_SSMT_G3AA_QCH",
+      "region": 0,
+      "offset": 12380,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_PPMU_G3AA_QCH",
+      "region": 0,
+      "offset": 12368,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHS_AXI_D_G3AA_QCH",
+      "region": 0,
+      "offset": 12364,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHM_AXI_P_G3AA_QCH",
+      "region": 0,
+      "offset": 12356,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHM_AST_YOTF1_PDPG3AA_QCH",
+      "region": 0,
+      "offset": 12352,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHM_AST_YOTF0_PDPG3AA_QCH",
+      "region": 0,
+      "offset": 12348,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHM_AST_OTF2_PDPG3AA_QCH",
+      "region": 0,
+      "offset": 12344,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHM_AST_OTF1_PDPG3AA_QCH",
+      "region": 0,
+      "offset": 12340,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHM_AST_OTF0_PDPG3AA_QCH",
+      "region": 0,
+      "offset": 12336,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_GPC_G3AA_QCH",
+      "region": 0,
+      "offset": 12332,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_G3AA_CMU_G3AA_QCH",
+      "region": 0,
+      "offset": 12328,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_D_TZPC_G3AA_QCH",
+      "region": 0,
+      "offset": 12324,
+      "mask": 4294967295
+    },
+    {
+      "name": "DMYQCH_CON_G3AA_QCH",
+      "region": 0,
+      "offset": 12288,
+      "mask": 4294967295
+    },
+    {
+      "name": "G3AA_CMU_G3AA_CONTROLLER_OPTION",
+      "region": 0,
+      "offset": 2048,
+      "mask": 4294967295
+    },
+    {
+      "name": "SYSREG_G3AA_BUS_COMPONENT_DRCG_EN",
+      "region": 1,
+      "offset": 260,
+      "mask": 4294967295
+    },
+    {
+      "name": "SYSREG_G3AA_MEMCLK",
+      "region": 1,
+      "offset": 264,
+      "mask": 4294967295
+    }
+  ],
+  "secure_state_address": "0x1a810204",
+  "config": "0x2580",
+  "status": "0x2584",
+  "parent_domains": [],
+  "stock_dt_tag": "android-16.0.0_r0.9"
+}
