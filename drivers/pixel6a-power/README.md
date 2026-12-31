@@ -139,3 +139,27 @@ All four providers pass 44 callback and error-path cases. Runtime passes
 earlier restoration, even if one restoration fails. Power 4 and runtime
 52 add the checked source. Signed installation and normal boot remain
 the next checks.
+
+
+## Signed G3AA startup, 31 December 2026
+
+Signed power 4 and runtime 52 pass normal boot with kernel 21 and Wi-Fi
+11. GDC, MCSC, BO, and G3AA are off through one protected startup service.
+The installed kernel and slot checks pass. Phosh, modem registration,
+Wi-Fi, cameras, audio, and protection services pass. No system service
+fails. The temporary G3AA prototype is gone after reboot.
+
+| Wi-Fi | Requested time | Cycle time | Timekeeping suspended |
+| --- | --- | --- | --- |
+| On | 30 seconds | 29.616 seconds | 27.979 seconds |
+| Off | 120 seconds | 120.083 seconds | 118.781 seconds |
+
+Each RTC test restores all four contexts and returns every domain to off.
+The alarm is cleared and Wi-Fi returns. USB is disconnected. These short
+functional tests do not give a useful battery-power estimate.
+
+Power 4 and runtime 52 signed builds are
+[11631652](https://copr.fedorainfracloud.org/coprs/build/11631652) and
+[11631654](https://copr.fedorainfracloud.org/coprs/build/11631654).
+Both RPM signatures pass on the device. COPR source commit is `92eca43`.
+No userdata or vendor image is flashed during these tests.

@@ -230,7 +230,7 @@ volume, ringtone, vibration, and SMS have passed.
 | [pixel6a-bluetooth-input](drivers/pixel6a-bluetooth-input/README.md) | UHID support for Bluetooth mice and keyboards. Controller startup uses the kernel and runtime packages. | Partial. Bluetooth mouse input passes. Controller startup and ten-minute discovery with Wi-Fi scans and LAN echoes pass. Wi-Fi remains connected at 5 GHz. Keyboard input needs tests. Headset audio is provided through the audio and Bluetooth stack. |
 | [pixel6a-nfc](drivers/pixel6a-nfc/README.md) | ST21NFC direct NCI transport, mode setup, and idle handling. | Partial. Controller startup, target detection, and read-only ISO-DEP data reading pass. Two tests read a 40-byte card directory response with status `9000`. Thirty standalone polls pass, including twenty without a power cycle. The earlier timeout with neard active remains unexplained. Repeat physical removal and reading. NDEF and card emulation remain untested. PC/SC is not the driver interface. |
 | [pixel6a-display-native](drivers/pixel6a-display-native/README.md) | GS101 DRM, native DSI, Bluejay panel, and SysMMU drivers. | Partial. Native cold boot and display output pass on the latest image. Earlier brightness and screen wake tests pass. Earlier watched long sleep tests restore the desktop. Repeat physical checks after the next image flash. |
-| [pixel6a-power](drivers/pixel6a-power/README.md) | Complete GDC, MCSC, BO, and G3AA power-off, secure-state, and context restoration through shared genpd callbacks. | Partial. Each domain passes six controlled cycles, front/main capture while off, and RTC wake. Signed power 3 and runtime 51 pass normal boot and three RTC repeats. All three domains restore context and return to off. Both cameras capture after the ten-minute repeat. The USB-free pair measures 0.929 W with Wi-Fi on and 0.684 W with Wi-Fi off. G3AA passes six local device cycles, both camera captures, and RTC wake. Signed power 4 startup remains the next check. |
+| [pixel6a-power](drivers/pixel6a-power/README.md) | Complete GDC, MCSC, BO, and G3AA power-off, secure-state, and context restoration through shared genpd callbacks. | Partial. Each domain passes six controlled cycles, front/main capture while off, and RTC wake. Signed power 3 and runtime 51 pass normal boot and three RTC repeats. All three domains restore context and return to off. Both cameras capture after the ten-minute repeat. The USB-free pair measures 0.929 W with Wi-Fi on and 0.684 W with Wi-Fi off. G3AA passes six local device cycles, both camera captures, and RTC wake. Signed power 4 and runtime 52 pass normal boot and RTC wake with Wi-Fi on and off. All four domains return to off. |
 | [pixel6a-gpu](drivers/pixel6a-gpu/README.md) | Mali-G78 Panfrost driver and a helper for GPU temperature and clock readings. | Partial. Startup passes. Fifty further signed runs pass all 150 shader and pixel checks at a fixed 151 MHz. Dynamic clocks and power transitions need implementation and tests. |
 | [pixel6a-mesa-g78](drivers/pixel6a-mesa-g78/pixel6a-mesa-g78.spec) | Private Mesa OpenGL, EGL, and GLES libraries for Mali-G78. | Device tested. Wayland EGL and GPU rendering passed. Vulkan is disabled. Full application coverage remains open. |
 | [pixel6a-phosh-gdk](drivers/pixel6a-phosh-gdk/README.md) | GDK Wayland buffer scale fix and the freeze suspend setting. | Partial. Desktop startup passes. Long sleep cycles pass resume with the current Wi-Fi, modem, UFS, and runtime fixes. Whole-device power reduction remains open. |
@@ -1253,3 +1253,27 @@ domain to off. Power 4 adds its public context and shared provider.
 Runtime 52 checks all four modules before it releases any reference.
 Forty-four callback cases and twenty startup cases pass. Signed builds
 and normal boot are the next checks.
+
+
+## Signed G3AA startup, 31 December 2026
+
+Signed power 4 and runtime 52 pass normal boot with kernel 21 and Wi-Fi
+11. GDC, MCSC, BO, and G3AA are off through one protected startup service.
+The installed kernel and slot checks pass. Phosh, modem registration,
+Wi-Fi, cameras, audio, and protection services pass. No system service
+fails. The temporary G3AA prototype is gone after reboot.
+
+| Wi-Fi | Requested time | Cycle time | Timekeeping suspended |
+| --- | --- | --- | --- |
+| On | 30 seconds | 29.616 seconds | 27.979 seconds |
+| Off | 120 seconds | 120.083 seconds | 118.781 seconds |
+
+Each RTC test restores all four contexts and returns every domain to off.
+The alarm is cleared and Wi-Fi returns. USB is disconnected. These short
+functional tests do not give a useful battery-power estimate.
+
+Power 4 and runtime 52 signed builds are
+[11631652](https://copr.fedorainfracloud.org/coprs/build/11631652) and
+[11631654](https://copr.fedorainfracloud.org/coprs/build/11631654).
+Both RPM signatures pass on the device. COPR source commit is `92eca43`.
+No userdata or vendor image is flashed during these tests.

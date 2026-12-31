@@ -683,11 +683,11 @@ for signed build links, rotation checks, and remaining work.
 
 ## Unused local power control
 
-Runtime 51 requires signed kernel 21, Wi-Fi 11, and pixel6a-power 3.
+Runtime 52 requires signed kernel 21, Wi-Fi 11, and pixel6a-power 4.
 One `pixel6a-power-setup.service` starts after CPU, charge, audio, and
 camera setup. It checks the running kernel, driver RPM, all loaded module
 build notes, and protection services. It then releases unused GDC, MCSC,
-and BO references. A failed release restores the powered state. A later
+BO, and G3AA references. A failed release restores the powered state. A later
 failure attempts every earlier changed domain restoration. Multiple errors
 are reported together. Repeated starts accept already-off domains.
 No resident process is needed.
@@ -713,3 +713,27 @@ is cleared, Wi-Fi returns, and no service fails. Signed builds are
 USB remains connected. USB-free power measurement is still required.
 
 See the [power driver](../pixel6a-power/README.md).
+
+
+## Signed G3AA startup, 31 December 2026
+
+Signed power 4 and runtime 52 pass normal boot with kernel 21 and Wi-Fi
+11. GDC, MCSC, BO, and G3AA are off through one protected startup service.
+The installed kernel and slot checks pass. Phosh, modem registration,
+Wi-Fi, cameras, audio, and protection services pass. No system service
+fails. The temporary G3AA prototype is gone after reboot.
+
+| Wi-Fi | Requested time | Cycle time | Timekeeping suspended |
+| --- | --- | --- | --- |
+| On | 30 seconds | 29.616 seconds | 27.979 seconds |
+| Off | 120 seconds | 120.083 seconds | 118.781 seconds |
+
+Each RTC test restores all four contexts and returns every domain to off.
+The alarm is cleared and Wi-Fi returns. USB is disconnected. These short
+functional tests do not give a useful battery-power estimate.
+
+Power 4 and runtime 52 signed builds are
+[11631652](https://copr.fedorainfracloud.org/coprs/build/11631652) and
+[11631654](https://copr.fedorainfracloud.org/coprs/build/11631654).
+Both RPM signatures pass on the device. COPR source commit is `92eca43`.
+No userdata or vendor image is flashed during these tests.
