@@ -185,7 +185,7 @@ required.
 
 ## Driver readiness
 
-Status date: 29 December 2026. All 27 source packages under `drivers/`
+Status date: 31 December 2026. All 27 source packages under `drivers/`
 have a row below. Development subpackages are included with their parent.
 
 The 27 December image checkpoint used normal `make clean`, `make build`,
@@ -219,7 +219,7 @@ volume, ringtone, vibration, and SMS have passed.
 | --- | --- | --- |
 | [kernel-pixel6a](drivers/kernel-pixel6a/README.md) | Linux kernel, Bluejay Device Tree, storage, USB, touch, thermal interfaces, and module build files. | Partial. Signed kernel 21 passes normal boot, storage, USB, touch, and repeated camera capture. Its freeze preparation fix records accepted CPU sleep entries on all eight CPUs. Short and ten-minute RTC repeats pass. Cluster power, further thermal checks, and measured low sleep power remain open. |
 | [pixel6a-boot-support](drivers/pixel6a-boot-support/README.md) | Dracut module for USB networking, initramfs SSH, and userdata root checks. | Device tested. USB SSH and userdata root checks pass. The latest slot a checkpoint passes. |
-| [pixel6a-runtime](drivers/pixel6a-runtime/README.md) | Protected hardware startup, firmware extraction, charge policy, desktop helpers, and boot slot confirmation. | Partial. Signed runtime 51 passes normal boot, protection, slot confirmation, front/main startup, and GDC/MCSC/BO power control. Runtime 52 adds checked G3AA startup. Thirty-second, Wi-Fi-off two-minute, and ten-minute RTC repeats pass. Native codecs and GNSS chip-version checks pass. USB-free power and physical charge thresholds need further checks. |
+| [pixel6a-runtime](drivers/pixel6a-runtime/README.md) | Protected hardware startup, firmware extraction, charge policy, desktop helpers, and boot slot confirmation. | Partial. Signed runtime 51 passes normal boot, protection, slot confirmation, front/main startup, and GDC/MCSC/BO power control. Signed runtime 53 adds checked G3AA and TNR startup. All five domains return to off after RTC wake. Thirty-second, Wi-Fi-off two-minute, and ten-minute RTC repeats pass. Native codecs and GNSS chip-version checks pass. USB-free power and physical charge thresholds need further checks. |
 | [pixel6a-runtime-modules](drivers/pixel6a-runtime-modules/README.md) | Seven thermal, GSA, speaker, Bluetooth, display, and GPU helper modules. Includes a GPU shader check. | Device tested. Hardware node startup and GPU shader checks passed. |
 | [pixel6a-trusty](drivers/pixel6a-trusty/README.md) | Trusty core, IRQ, Virtio, IPC, and module build files. | Device tested. Trusty startup, Virtio, and IPC passed. |
 | [pixel6a-gsa](drivers/pixel6a-gsa/README.md) | GSA authentication, mailbox control, Trusty HWMGR access, and module build files. | Device tested. Authenticated AOC loading passes. The current modem startup also passes through its separate runtime services. |
@@ -230,7 +230,7 @@ volume, ringtone, vibration, and SMS have passed.
 | [pixel6a-bluetooth-input](drivers/pixel6a-bluetooth-input/README.md) | UHID support for Bluetooth mice and keyboards. Controller startup uses the kernel and runtime packages. | Partial. Bluetooth mouse input passes. Controller startup and ten-minute discovery with Wi-Fi scans and LAN echoes pass. Wi-Fi remains connected at 5 GHz. Keyboard input needs tests. Headset audio is provided through the audio and Bluetooth stack. |
 | [pixel6a-nfc](drivers/pixel6a-nfc/README.md) | ST21NFC direct NCI transport, mode setup, and idle handling. | Partial. Controller startup, target detection, and read-only ISO-DEP data reading pass. Two tests read a 40-byte card directory response with status `9000`. Thirty standalone polls pass, including twenty without a power cycle. The earlier timeout with neard active remains unexplained. Repeat physical removal and reading. NDEF and card emulation remain untested. PC/SC is not the driver interface. |
 | [pixel6a-display-native](drivers/pixel6a-display-native/README.md) | GS101 DRM, native DSI, Bluejay panel, and SysMMU drivers. | Partial. Native cold boot and display output pass on the latest image. Earlier brightness and screen wake tests pass. Earlier watched long sleep tests restore the desktop. Repeat physical checks after the next image flash. |
-| [pixel6a-power](drivers/pixel6a-power/README.md) | Complete GDC, MCSC, BO, G3AA, and TNR power-off, secure-state, and context restoration through shared genpd callbacks. | Partial. Each domain passes six controlled cycles, front/main capture while off, and RTC wake. Signed power 3 and runtime 51 pass normal boot and three RTC repeats. All three domains restore context and return to off. Both cameras capture after the ten-minute repeat. The USB-free pair measures 0.929 W with Wi-Fi on and 0.684 W with Wi-Fi off. G3AA passes six local device cycles, both camera captures, and RTC wake. Signed power 4 and runtime 52 pass normal boot and RTC wake with Wi-Fi on and off. All four domains return to off. |
+| [pixel6a-power](drivers/pixel6a-power/README.md) | Complete GDC, MCSC, BO, G3AA, and TNR power-off, secure-state, and context restoration through shared genpd callbacks. | Partial. Signed power 5 and runtime 53 pass normal boot. Each domain passes six controlled cycles, both native camera captures while off, and RTC wake. All five domains restore context and return to off in the USB-free ten-minute pair. The coarse power is 0.864 W on and 0.624 W off. Further domains and low sleep power remain open. |
 | [pixel6a-gpu](drivers/pixel6a-gpu/README.md) | Mali-G78 Panfrost driver and a helper for GPU temperature and clock readings. | Partial. Startup passes. Fifty further signed runs pass all 150 shader and pixel checks at a fixed 151 MHz. Dynamic clocks and power transitions need implementation and tests. |
 | [pixel6a-mesa-g78](drivers/pixel6a-mesa-g78/pixel6a-mesa-g78.spec) | Private Mesa OpenGL, EGL, and GLES libraries for Mali-G78. | Device tested. Wayland EGL and GPU rendering passed. Vulkan is disabled. Full application coverage remains open. |
 | [pixel6a-phosh-gdk](drivers/pixel6a-phosh-gdk/README.md) | GDK Wayland buffer scale fix and the freeze suspend setting. | Partial. Desktop startup passes. Long sleep cycles pass resume with the current Wi-Fi, modem, UFS, and runtime fixes. Whole-device power reduction remains open. |
@@ -1289,3 +1289,57 @@ writes. No OTP write or new register mapping is added. Runtime 53 checks
 all five modules before power changes. Fifty-five callback cases, the
 actual condition/error cases, and twenty-two startup cases pass. Signed
 startup is the next check.
+
+## Signed TNR startup, 31 December 2026
+
+Signed power 5 and runtime 53 pass normal boot with kernel 21 and Wi-Fi
+11. GDC, MCSC, BO, G3AA, and TNR are off through one protected startup
+service. The installed kernel and slot checks pass. Phosh, modem
+registration, Wi-Fi, cameras, audio, and protection services pass. No
+system service fails. Both RPM signatures pass on the device.
+
+TNR uses all 53 public saved registers. It retains both conditional QCH
+writes and reads their condition through the existing OTP regmap. The
+current phone correctly takes the non-matching branch. No OTP write or
+second register mapping is added. Missing devices, regmaps, read failures,
+and failed write checks reject the request. The shared callback restores
+power and the full saved context after a failed pre-off step.
+
+Five providers pass 55 callback and error-path cases. Separate tests use
+the actual TNR condition functions and cover partial-write restoration.
+Runtime passes 22 startup and restoration cases. TNR passes six controlled
+device cycles and front/main capture while off. Its local thirty-second
+RTC test restores all context and returns TNR to off.
+
+The signed thirty-second RTC cycle lasts 29.991 seconds. Timekeeping is
+suspended for 28.264 seconds. Every domain restores context and returns
+to off. The alarm is cleared and Wi-Fi returns. USB stays disconnected.
+The signed five-domain checkpoint passes two ten-minute USB-free tests.
+
+| Wi-Fi | Average current | Average power | Cycle time | Timekeeping suspended |
+| --- | --- | --- | --- | --- |
+| On | 216.0 mA | 0.864 W | 600.006 seconds | 598.502 seconds |
+| Off | 155.9 mA | 0.624 W | 600.227 seconds | 598.894 seconds |
+
+Both logind sleep notices and same-boot RTC wake pass. Every domain
+restores its complete context and returns to off. The alarm clears and
+Wi-Fi returns. No checked kernel, Wi-Fi, UFS, or PHY fault occurs.
+Timer IRQ rates are 1.58 and 1.97 per second. Every CPU
+records accepted sleep entries. Protection stays active. The modem stays
+registered. No cellular data, SMS, or call test is run.
+Both native cameras then capture three buffers. Sensor supplies return
+to idle. All five domains stay off. No photo file is saved.
+
+The Wi-Fi radio and PCIe-link difference is
+60.1 mA / 0.240 W. The remaining
+0.624 W floor is still high. These are single gauge samples.
+A one-milliampere-hour counter step changes a ten-minute estimate by
+about 6 mA. Temperature and charge differ from the earlier three-domain
+pair. Do not assign the version difference to one driver. Repeat matched
+thirty-minute tests before the final power budget.
+
+Power 5 and runtime 53 signed builds are
+[11632192](https://copr.fedorainfracloud.org/coprs/build/11632192) and
+[11632193](https://copr.fedorainfracloud.org/coprs/build/11632193).
+COPR source commit is `e68b855`. New userdata images require runtime 53.
+No userdata or vendor image is flashed during these tests.

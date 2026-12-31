@@ -189,3 +189,57 @@ capture three buffers while it is off. Thirty-second RTC wake restores
 all saved context and returns TNR to off. The test restores its held-on
 state at completion. The alarm is cleared and Wi-Fi returns. Power 5 and
 runtime 53 add the checked source. Signed startup remains the next check.
+
+## Signed TNR startup, 31 December 2026
+
+Signed power 5 and runtime 53 pass normal boot with kernel 21 and Wi-Fi
+11. GDC, MCSC, BO, G3AA, and TNR are off through one protected startup
+service. The installed kernel and slot checks pass. Phosh, modem
+registration, Wi-Fi, cameras, audio, and protection services pass. No
+system service fails. Both RPM signatures pass on the device.
+
+TNR uses all 53 public saved registers. It retains both conditional QCH
+writes and reads their condition through the existing OTP regmap. The
+current phone correctly takes the non-matching branch. No OTP write or
+second register mapping is added. Missing devices, regmaps, read failures,
+and failed write checks reject the request. The shared callback restores
+power and the full saved context after a failed pre-off step.
+
+Five providers pass 55 callback and error-path cases. Separate tests use
+the actual TNR condition functions and cover partial-write restoration.
+Runtime passes 22 startup and restoration cases. TNR passes six controlled
+device cycles and front/main capture while off. Its local thirty-second
+RTC test restores all context and returns TNR to off.
+
+The signed thirty-second RTC cycle lasts 29.991 seconds. Timekeeping is
+suspended for 28.264 seconds. Every domain restores context and returns
+to off. The alarm is cleared and Wi-Fi returns. USB stays disconnected.
+The signed five-domain checkpoint passes two ten-minute USB-free tests.
+
+| Wi-Fi | Average current | Average power | Cycle time | Timekeeping suspended |
+| --- | --- | --- | --- | --- |
+| On | 216.0 mA | 0.864 W | 600.006 seconds | 598.502 seconds |
+| Off | 155.9 mA | 0.624 W | 600.227 seconds | 598.894 seconds |
+
+Both logind sleep notices and same-boot RTC wake pass. Every domain
+restores its complete context and returns to off. The alarm clears and
+Wi-Fi returns. No checked kernel, Wi-Fi, UFS, or PHY fault occurs.
+Timer IRQ rates are 1.58 and 1.97 per second. Every CPU
+records accepted sleep entries. Protection stays active. The modem stays
+registered. No cellular data, SMS, or call test is run.
+Both native cameras then capture three buffers. Sensor supplies return
+to idle. All five domains stay off. No photo file is saved.
+
+The Wi-Fi radio and PCIe-link difference is
+60.1 mA / 0.240 W. The remaining
+0.624 W floor is still high. These are single gauge samples.
+A one-milliampere-hour counter step changes a ten-minute estimate by
+about 6 mA. Temperature and charge differ from the earlier three-domain
+pair. Do not assign the version difference to one driver. Repeat matched
+thirty-minute tests before the final power budget.
+
+Power 5 and runtime 53 signed builds are
+[11632192](https://copr.fedorainfracloud.org/coprs/build/11632192) and
+[11632193](https://copr.fedorainfracloud.org/coprs/build/11632193).
+COPR source commit is `e68b855`. New userdata images require runtime 53.
+No userdata or vendor image is flashed during these tests.
