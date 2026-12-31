@@ -1154,8 +1154,8 @@ Wi-Fi 11 source completes scans before task freeze and blocks new scans
 during system sleep. It waits at most two seconds for normal wake-lock
 expiry. The local module and callback tests pass. A requested-scan RTC
 test passes in 30.03 seconds. COPR build 11623465 passes. The signed
-Wi-Fi 11 runtime RPM is installed and verifies. Normal boot validation
-is pending.
+Wi-Fi 11 runtime RPM is installed and verifies. Normal kernel 21 boot
+passes with the main-repository signed build.
 The source fixes are included in Wi-Fi release 11.
 
 Linux already has GS101 CPU preparation in exynos-pmu.c. Its no-IRQ
@@ -1175,5 +1175,17 @@ Kernel release 21 includes the tested state-selection fix without the
 RAM-only option or diagnostic logging. It uses the existing GS101 CPU
 preparation for suspend-to-idle. Full system sleep keeps its previous
 behavior. Sleep, wake, reboot, hotplug, and lock checks use the actual
-source callbacks. Signed build, installation, normal boot, and USB-free
-power qualification are pending. Keep automatic suspend disabled.
+source callbacks. Main-repository COPR builds pass for kernel 21
+([11624047](https://copr.fedorainfracloud.org/coprs/build/11624047)), Wi-Fi 11
+([11624046](https://copr.fedorainfracloud.org/coprs/build/11624046)), and runtime 48
+([11624041](https://copr.fedorainfracloud.org/coprs/build/11624041)).
+
+All three signed RPMs are installed. The standard builder Make target
+produces boot.img with the same kernel as the signed RPM. Kernel 21 has
+the same 10975 exported symbol entries as kernel 20. Slot a is flashed
+and confirmed. The normal boot passes the installed-image check,
+Phosh, Wi-Fi, modem registration, camera setup, audio setup, and
+protection. No system service fails. The original runtime kernel guard
+is restored. The first normal-boot RTC test passes in 30.038 seconds.
+Each CPU records two accepted sleep entries. USB-free power qualification
+is still open. Keep automatic suspend disabled.
