@@ -219,7 +219,7 @@ volume, ringtone, vibration, and SMS have passed.
 | --- | --- | --- |
 | [kernel-pixel6a](drivers/kernel-pixel6a/README.md) | Linux kernel, Bluejay Device Tree, storage, USB, touch, thermal interfaces, and module build files. | Partial. Signed kernel 21 passes normal boot, storage, USB, touch, and repeated camera capture. Its freeze preparation fix records accepted CPU sleep entries on all eight CPUs. Short and ten-minute RTC repeats pass. Cluster power, further thermal checks, and measured low sleep power remain open. |
 | [pixel6a-boot-support](drivers/pixel6a-boot-support/README.md) | Dracut module for USB networking, initramfs SSH, and userdata root checks. | Device tested. USB SSH and userdata root checks pass. The latest slot a checkpoint passes. |
-| [pixel6a-runtime](drivers/pixel6a-runtime/README.md) | Protected hardware startup, firmware extraction, charge policy, desktop helpers, and boot slot confirmation. | Partial. Signed runtime 51 passes normal boot, protection, slot confirmation, front/main startup, and GDC/MCSC/BO power control. Signed runtime 53 adds checked G3AA and TNR startup. All five domains return to off after RTC wake. Thirty-second, Wi-Fi-off two-minute, and ten-minute RTC repeats pass. Native codecs and GNSS chip-version checks pass. USB-free power and physical charge thresholds need further checks. |
+| [pixel6a-runtime](drivers/pixel6a-runtime/README.md) | Protected hardware startup, firmware extraction, charge policy, desktop helpers, and boot slot confirmation. | Partial. Signed runtime 51 passes normal boot, protection, slot confirmation, front/main startup, and GDC/MCSC/BO power control. Signed runtime 53 adds checked G3AA and TNR startup. All five domains return to off after RTC wake. Thirty-second, Wi-Fi-off two-minute, and ten-minute RTC repeats pass. Native codecs and GNSS chip-version checks pass. The WLAN L1 pair measures 0.486 W on and 0.772 W off. Runtime 54 packages guarded WLAN startup. Normal signed kernel 22 boot and physical charge thresholds need further checks. |
 | [pixel6a-runtime-modules](drivers/pixel6a-runtime-modules/README.md) | Seven thermal, GSA, speaker, Bluetooth, display, and GPU helper modules. Includes a GPU shader check. | Device tested. Hardware node startup and GPU shader checks passed. |
 | [pixel6a-trusty](drivers/pixel6a-trusty/README.md) | Trusty core, IRQ, Virtio, IPC, and module build files. | Device tested. Trusty startup, Virtio, and IPC passed. |
 | [pixel6a-gsa](drivers/pixel6a-gsa/README.md) | GSA authentication, mailbox control, Trusty HWMGR access, and module build files. | Device tested. Authenticated AOC loading passes. The current modem startup also passes through its separate runtime services. |
@@ -1394,4 +1394,8 @@ I/A resources, all clock names and IDs, the HSI2 provider, the running
 kernel, and one pcie_aspm=off boot option. Missing prerequisites keep L1
 off. The modem policy stays off. Kernel 22 and Wi-Fi 12 are required.
 Five startup tests and all existing runtime tests pass. Signed runtime
-build and normal signed boot remain pending.
+54 build [11633313](https://copr.fedorainfracloud.org/coprs/build/11633313)
+passes. Host and device signatures pass. Kernel 22 and runtime 54 are
+installed. The packaged helper, exact RAM image check, five domain
+contexts, protection services, and modem policy pass. Normal signed
+boot and automatic startup remain pending.

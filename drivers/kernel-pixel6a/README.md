@@ -438,4 +438,8 @@ I/A resources, all clock names and IDs, the HSI2 provider, the running
 kernel, and one pcie_aspm=off boot option. Missing prerequisites keep L1
 off. The modem policy stays off. Kernel 22 and Wi-Fi 12 are required.
 Five startup tests and all existing runtime tests pass. Signed runtime
-build and normal signed boot remain pending.
+54 build [11633313](https://copr.fedorainfracloud.org/coprs/build/11633313)
+passes. Host and device signatures pass. Kernel 22 and runtime 54 are
+installed. The packaged helper, exact RAM image check, five domain
+contexts, protection services, and modem policy pass. Normal signed
+boot and automatic startup remain pending.
