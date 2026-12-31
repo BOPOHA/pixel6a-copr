@@ -841,3 +841,14 @@ suspended for 28.261 seconds. The alarm clears, Wi-Fi returns, and all
 five domain contexts restore and return to off. WLAN L1 stays enabled.
 Modem L1 stays off. Protection and service checks pass. USB stays connected
 for this functional test. It does not measure battery power.
+
+## Six unused power domains
+
+Release 55 requires pixel6a-power 6. Its protected startup service checks
+GDC, MCSC, BO, G3AA, TNR, and TPU before it releases any reference.
+A failed later request restores every earlier changed domain. A domain
+that was already off stays off during this recovery. Repeated startup
+leaves the six domains off. The 25 startup tests pass. The private TPU
+module passes controlled cycles, native camera capture, and RTC wake.
+Signed installation and normal boot remain pending. No TPU battery power
+saving is measured.

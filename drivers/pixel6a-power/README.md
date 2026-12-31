@@ -1,8 +1,8 @@
 # Unused local power domains
 
-The driver RPM contains checked GDC, MCSC, BO, G3AA, and TNR genpd providers. It keeps
-automatic loading disabled. Runtime 53 owns one protected startup service
-for all five domains. It loads and verifies all modules before it releases
+The driver RPM contains checked GDC, MCSC, BO, G3AA, TNR, and TPU genpd
+providers. It keeps automatic loading disabled. Runtime 55 owns one
+protected startup service for all six domains. It loads and verifies all modules before it releases
 unused consumer references. No resident process is needed.
 
 All providers use the Google GS101 PMUCAL tables at revision
@@ -17,6 +17,7 @@ complete saved context, and device tree. GDC behavior stays unchanged.
 | BO | 17 | BUS | None |
 | G3AA | 21 | G3AA | None |
 | TNR | 53 | BUS | None |
+| TPU | 36 | BUS, TPU, TPUCTL, UART | None |
 
 Diagnostic read entries are excluded. The Google
 `android-16.0.0_r0.9` power-domain device tree defines the secure-state
@@ -31,7 +32,7 @@ state. Each status wait has a 20 ms limit. Probes require `enable=1`,
 Bluejay, and no native consumer.
 
 The modules have no removal function. Keep them until a normal reboot.
-Do not use them with native GDC or MCSC consumers. Runtime checks the
+Do not use them with native consumers of these domains. Runtime checks the
 installed kernel, driver RPM, loaded module build notes, and protection
 services before it releases references. A failed release restores the
 active reference. A later domain failure also restores earlier changed
@@ -243,3 +244,27 @@ Power 5 and runtime 53 signed builds are
 [11632193](https://copr.fedorainfracloud.org/coprs/build/11632193).
 COPR source commit is `e68b855`. New userdata images require runtime 53.
 No userdata or vendor image is flashed during these tests.
+
+## TPU power control
+
+Power 6 adds the complete public TPU sequence. It saves 36 registers.
+After restoring PLL_CON3, it skips the lock wait if bit 31 is clear.
+Otherwise, it waits for bit 29 before restoring PLL_CON0. The wait has
+a 20 ms limit. A failed check stops restoration and reports the error.
+The public power-domain source defines secure-state address 0x1cc10204.
+The source audit records both pinned Google revisions.
+
+The private module passes six controlled power cycles on kernel 25.
+Both native cameras capture three buffers with TPU off. A thirty-second
+RTC wake passes. All six domains restore context and return to off.
+The test restores TPU to on before it exits. The two-minute repeat also
+passes. Its cycle is 119.769 seconds, with 113.456 seconds of timekeeping
+suspension. The alarm clears and Wi-Fi returns. USB is connected. No TPU
+power saving is measured.
+
+Local tests pass PLL skip, lock, timeout, retry, and failed-off recovery.
+The full ARM64 module build passes with W=1. The text sections of the
+previous five modules match their earlier checked builds. Runtime 55
+requires power 6. It verifies all six modules before releasing references.
+Its 25 tests include sixth-domain failure and earlier-domain restoration.
+Signed RPM installation and normal boot remain pending.

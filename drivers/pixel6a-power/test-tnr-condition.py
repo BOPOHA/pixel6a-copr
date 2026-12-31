@@ -20,7 +20,7 @@ def function(source, name):
 functions = [function(wrapper, name) for name in ('tnr_update_qch', 'tnr_prepare_off')]
 functions += [function(shared, name) for name in ('clocks_on', 'clocks_off', 'secure_power', 'set_power', 'save_context', 'restore_power', 'domain_on', 'domain_off')]
 defines = '\n'.join(re.findall(r'^#define .*$', wrapper, re.M)) + '\n'
-defines += '#define EXPECTED_CLOCKS 1\n#define EXPECTED_REGISTERS 53\n#define EXPECTED_CONFIG 0x2800\n#define EXPECTED_STATUS 0x2804\n#define EXPECTED_SECURE 0x1bc10204\n'
+defines += '#define EXPECTED_CLOCKS 1\n#define EXPECTED_REGISTERS 53\n#define EXPECTED_CONFIG 0x2800\n#define EXPECTED_STATUS 0x2804\n#define EXPECTED_SECURE 0x1bc10204\n#define DOMAIN_RESTORE_STEP(index) 0\n'
 s = (base / 'test-power.c').read_text()
 s = s.replace('struct regmap { int unused; } map;', '''struct regmap { int unused; } map, otp;
 struct device_node { int unused; } node;

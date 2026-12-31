@@ -91,6 +91,10 @@ static int save_context(void)
     return 0;
 }
 
+#ifndef DOMAIN_RESTORE_STEP
+#define DOMAIN_RESTORE_STEP(index) 0
+#endif
+
 static int restore_power(void)
 {
     unsigned int index;
@@ -107,6 +111,9 @@ static int restore_power(void)
     for (index = 0; index < ARRAY_SIZE(registers); index++) {
         const struct saved_register *r = &registers[index];
         writel(saved[index], regions[r->region] + r->offset);
+        ret = DOMAIN_RESTORE_STEP(index);
+        if (ret)
+            return ret;
     }
     context_match = true;
     for (index = 0; index < ARRAY_SIZE(registers); index++) {

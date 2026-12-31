@@ -204,4 +204,33 @@ class PowerTests(unittest.TestCase):
         self.assertEqual(self.events,[(p.name,'0') for p in params[:4]]+[(p.name,'1') for p in reversed(params[:4])])
         self.assertTrue(all(setup.state(p)['status']=='1' for p in params))
 
+
+    def six_domains(self):
+        params=self.five_domains()
+        sixth=self.base/'sixth';sixth.mkdir()
+        for field,value in {'ready':'Y','held':'Y','status':'1','test_error':'0'}.items():
+            self.original(sixth/field,value)
+        return params+[sixth]
+    def test_six_domains_idle(self):
+        params=self.six_domains()
+        with patch.object(Path,'write_text',lambda path,text,*args,**kwargs:self.update_four(params,path,text)):
+            setup.set_domains_idle(params)
+        self.assertEqual(self.events,[(p.name,'0') for p in params])
+        self.assertTrue(all(setup.state(p)['status']=='0' for p in params))
+    def test_sixth_failure_restores_five(self):
+        params=self.six_domains();(params[5]/'ready').write_text('N')
+        with patch.object(Path,'write_text',lambda path,text,*args,**kwargs:self.update_four(params,path,text)),self.assertRaises(RuntimeError):
+            setup.set_domains_idle(params)
+        self.assertEqual(self.events,[(p.name,'0') for p in params[:5]]+[(p.name,'1') for p in reversed(params[:5])])
+        self.assertTrue(all(setup.state(p)['status']=='1' for p in params))
+    def test_sixth_failure_preserves_existing_off(self):
+        params=self.six_domains()
+        for p in params[:2]:
+            self.original(p/'held','N');self.original(p/'status','0')
+        self.original(params[5]/'ready','N')
+        with patch.object(Path,'write_text',lambda path,text,*args,**kwargs:self.update_four(params,path,text)),self.assertRaises(RuntimeError):
+            setup.set_domains_idle(params)
+        self.assertEqual(self.events,[(p.name,'0') for p in params[2:5]]+[(p.name,'1') for p in reversed(params[2:5])])
+        self.assertTrue(all(setup.state(p)['status']=='0' for p in params[:2]))
+
 if __name__=='__main__':unittest.main()
