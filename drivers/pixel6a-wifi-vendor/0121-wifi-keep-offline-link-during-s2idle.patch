@@ -1,0 +1,40 @@
+--- a/drivers/net/wireless/broadcom/bcmdhd4389/dhd_pcie_linux.c
++++ b/drivers/net/wireless/broadcom/bcmdhd4389/dhd_pcie_linux.c
+@@ -135,6 +135,7 @@
+ 	struct pci_saved_state* default_state;
+ 	struct pci_saved_state* state;
+ 	bool s2idle_d0;
++	bool s2idle_off;
+ #ifdef BCMPCIE_OOB_HOST_WAKE
+ 	void *os_cxt;			/* Pointer to per-OS private data */
+ #endif /* BCMPCIE_OOB_HOST_WAKE */
+@@ -849,6 +850,16 @@
+ 		return ret;
+ 	}
+ 
++	/* Keep a GS101 link that was already off before system sleep. */
++	pch->s2idle_off = IS_ENABLED(CONFIG_PCIE_GS101) &&
++		pm_suspend_target_state == PM_SUSPEND_TO_IDLE &&
++		!dhd_plat_pcie_link_an();
++	if (pch->s2idle_off) {
++		pch->s2idle_d0 = FALSE;
++		DHD_ERROR(("%s: Keep the offline GS101 link.\n", __FUNCTION__));
++		return 0;
++	}
++
+ #if defined(DEVICE_TX_STUCK_DETECT) && defined(ASSOC_CHECK_SR)
+ 	dhd_assoc_check_sr(bus->dhd, TRUE);
+ #endif /* DEVICE_TX_STUCK_DETECT && ASSOC_CHECK_SR */
+@@ -961,6 +972,12 @@
+ 	}
+ 	if (!bus) {
+ 		return ret;
++	}
++
++	if (pch->s2idle_off) {
++		pch->s2idle_off = FALSE;
++		DHD_ERROR(("%s: Leave the GS101 link offline.\n", __FUNCTION__));
++		return 0;
+ 	}
+ 
+ 	DHD_GENERAL_LOCK(bus->dhd, flags);

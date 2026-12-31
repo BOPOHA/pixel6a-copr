@@ -1120,3 +1120,60 @@ Kernel 20 is installed in boot_a and its full readback matches the image.
 Normal boot and all three camera test paths pass with camera 17 and
 private libcamera 0.7.2-3. See the [camera results](drivers/pixel6a-camera/README.md).
 Automatic sensor power and image tuning remain open.
+
+The Wi-Fi 10 source fixes resume when Wi-Fi was off before system sleep.
+The previous driver called endpoint resume with the GS101 PCIe link off.
+A diagnostic RAM kernel captures the blocked `pci_pm_resume` callback.
+The new driver records the offline link at suspend and keeps it off at
+resume. All six device, late, and no-IRQ phase tests pass with Wi-Fi on
+and off. A thirty-second RTC test with Wi-Fi off also passes. Wi-Fi
+reconnects after wake. No failed services or checked kernel errors occur.
+COPR test build
+[11623401](https://copr.fedorainfracloud.org/coprs/build/11623401) passes.
+The signed runtime RPM passes normal kernel 20 boot and Wi-Fi-off RTC
+wake in 29.59 seconds. Wi-Fi reconnects, and no services fail. The normal
+image check and RPM verification pass. Temporary diagnostics are removed.
+Two diagnostic Wi-Fi-on tests reject sleep with an active scan wake lock.
+The later matched power tests are recorded below.
+
+### Idle power checks on 31 December 2026
+
+Signed Wi-Fi 10 fixes resume when Wi-Fi is off before suspend-to-idle.
+All six phase checks and normal reboot pass. Matched ten-minute USB-free
+RTC tests measure 192.0 mA / 0.778 W with Wi-Fi off and 276.0 mA / 1.108 W
+with Wi-Fi on. The difference is 84.0 mA / 0.330 W. Each arm has about
+598.5 seconds of timekeeping suspension. RTC, service, and checked driver
+results pass. These are single gauge samples. Repeat longer matched tests.
+
+About 0.778 W remains with Wi-Fi off. Accepted deep CPU-idle entries are
+zero. Retained CPU, clock, and domain state remain the main candidates.
+The Wi-Fi link stays in L0, with L1 substates disabled and no I/A resource
+in the current device tree. Keep automatic suspend disabled.
+
+Wi-Fi 11 source completes scans before task freeze and blocks new scans
+during system sleep. It waits at most two seconds for normal wake-lock
+expiry. The local module and callback tests pass. A requested-scan RTC
+test passes in 30.03 seconds. COPR build 11623465 passes. The signed
+Wi-Fi 11 runtime RPM is installed and verifies. Normal boot validation
+is pending.
+The source fixes are included in Wi-Fi release 11.
+
+Linux already has GS101 CPU preparation in exynos-pmu.c. Its no-IRQ
+suspend callback skips that preparation in freeze. The live device tree
+has the required interrupt-controller resource. Read-only gap-boundary
+samples have zero hints and all CPU status bits on. A checked RAM image
+tests the existing preparation for freeze, behind an option that is off
+by default. The exported module ABI is unchanged. This candidate is not
+in the persistent COPR kernel during the RAM tests. Both thirty-second
+and two-minute RTC tests pass. Each CPU records two accepted sleep
+entries. The earlier signed-kernel power pair records zero. The largest
+CPU PM gaps now start with C2 hint 1. No checked Wi-Fi trap, UFS/PHY
+fault, or kernel fault occurs. USB is connected, so these tests do not
+measure battery power.
+
+Kernel release 21 includes the tested state-selection fix without the
+RAM-only option or diagnostic logging. It uses the existing GS101 CPU
+preparation for suspend-to-idle. Full system sleep keeps its previous
+behavior. Sleep, wake, reboot, hotplug, and lock checks use the actual
+source callbacks. Signed build, installation, normal boot, and USB-free
+power qualification are pending. Keep automatic suspend disabled.

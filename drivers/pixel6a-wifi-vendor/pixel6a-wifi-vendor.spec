@@ -8,13 +8,15 @@
 
 Name:           pixel6a-wifi-vendor
 Version:        7.3.0
-Release:        9%{?dist}
+Release:        11%{?dist}
 Summary:        Google BCM4389 vendor driver test for Pixel 6a
 License:        GPL-2.0-only
 URL:            https://android.googlesource.com/kernel/google-modules/wlan/bcmdhd/bcm4389/
 Source0:        https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-%{upstream_version}.tar.xz
 Source1:        pcie-pm-test.py
 Source2:        wifi-s2idle-test.py
+Source3:        wifi-offline-sleep-test.py
+Source4:        wifi-scan-sleep-test.py
 Patch55:        0055-wifi-import-google-bcm4389-vendor-source.patch
 Patch56:        0056-wifi-import-gs101-vendor-port.patch
 Patch57:        0057-pci-import-gs101-vendor-control.patch
@@ -30,6 +32,8 @@ Patch111:       0111-wifi-use-linux-firmware-sleep-transitions.patch
 Patch112:       0112-pcie-read-modem-root-port-in-s2idle.patch
 Patch113:       0113-pcie-read-offline-modem-root-in-runtime.patch
 Patch120:       0120-wifi-test-d0-endpoint-in-suspend-to-idle.patch
+Patch121:       0121-wifi-keep-offline-link-during-s2idle.patch
+Patch122:       0122-wifi-complete-scans-before-system-sleep.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
@@ -48,7 +52,7 @@ Provides:       pixel6a-wifi-vendor-kernel51 = %{version}-%{release}
 Obsoletes:      pixel6a-wifi-vendor-kernel51 < %{version}-%{release}
 
 %description
-The release 9 primary-station source for the stable kernel.
+The primary-station source for the stable kernel.
 The complete Google BCM4389 vendor Wi-Fi protocol with a separate GS101
 PCIe module. Both modules use exact stable kernel ABI development files. Google
 source, community changes, and Fedora changes are separate Patch sources.
@@ -58,6 +62,10 @@ traffic with USB SSH and timed recovery before testing suspend. The
 package does not change the kernel, Device Tree, or phone partitions.
 The optional s2idle_keep_d0 parameter tests endpoint D0 retention. It is
 disabled by default. Firmware sleep and host-ready remain active.
+A link that was already off before suspend-to-idle stays off at resume.
+This prevents endpoint access while the GS101 PCIe link is off.
+System-sleep preparation completes scans and blocks new GS101 scans.
+A bounded wait lets timed wake locks expire before task freeze.
 The source keeps Broadcom's additional linking exception text.
 
 %package devel
@@ -97,6 +105,8 @@ install -m 0644 %{pcie_dir}/Module.symvers %{buildroot}%{_usrsrc}/pixel6a-vendor
 %check
 python3 %{SOURCE1}
 python3 %{SOURCE2}
+python3 %{SOURCE3}
+python3 %{SOURCE4}
 for module in %{pcie_dir}/pixel6a_vendor_pcie.ko %{driver_dir}/bcmdhd4389.ko; do
     test -s "$module"
     test "$(modinfo -F vermagic "$module" | cut -d ' ' -f 1)" = "%{kver}"
@@ -118,6 +128,16 @@ modinfo -F depends %{driver_dir}/bcmdhd4389.ko | grep -q pixel6a_vendor_pcie
 %{_usrsrc}/pixel6a-vendor-pcie/%{kver}/
 
 %changelog
+* Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-11
+- Complete GS101 scans before system sleep.
+- Wait at most two seconds for normal wake-lock expiry before task freeze.
+- Test scan admission, PM callbacks, and the wait limit.
+
+* Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-10
+- Keep an offline GS101 Wi-Fi link off during suspend-to-idle.
+- Skip endpoint resume when the link was off before system sleep.
+- Test online, offline, reset, and per-cycle callback state.
+
 * Mon Dec 28 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-9
 - Add an optional endpoint D0 test during suspend-to-idle.
 - Keep firmware sleep and normal PCI power control unchanged by default.
