@@ -219,14 +219,14 @@ volume, ringtone, vibration, and SMS have passed.
 | --- | --- | --- |
 | [kernel-pixel6a](drivers/kernel-pixel6a/README.md) | Linux kernel, Bluejay Device Tree, storage, USB, touch, thermal interfaces, and module build files. | Partial. Signed kernel 21 passes normal boot, storage, USB, touch, and repeated camera capture. Its freeze preparation fix records accepted CPU sleep entries on all eight CPUs. Short and ten-minute RTC repeats pass. Cluster power, further thermal checks, and measured low sleep power remain open. |
 | [pixel6a-boot-support](drivers/pixel6a-boot-support/README.md) | Dracut module for USB networking, initramfs SSH, and userdata root checks. | Device tested. USB SSH and userdata root checks pass. The latest slot a checkpoint passes. |
-| [pixel6a-runtime](drivers/pixel6a-runtime/README.md) | Protected hardware startup, firmware extraction, charge policy, desktop helpers, and boot slot confirmation. | Partial. Signed runtime 51 passes normal boot, protection, slot confirmation, front/main startup, and GDC/MCSC/BO power control. Signed runtime 53 adds checked G3AA and TNR startup. All five domains return to off after RTC wake. Thirty-second, Wi-Fi-off two-minute, and ten-minute RTC repeats pass. Native codecs and GNSS chip-version checks pass. The WLAN L1 pair measures 0.486 W on and 0.772 W off. Runtime 54 packages guarded WLAN startup. Normal signed kernel 22 boot and physical charge thresholds need further checks. |
+| [pixel6a-runtime](drivers/pixel6a-runtime/README.md) | Protected hardware startup, firmware extraction, charge policy, desktop helpers, and boot slot confirmation. | Partial. Signed runtime 51 passes normal boot, protection, slot confirmation, front/main startup, and GDC/MCSC/BO power control. Signed runtime 53 adds checked G3AA and TNR startup. All five domains return to off after RTC wake. Thirty-second, Wi-Fi-off two-minute, and ten-minute RTC repeats pass. Native codecs and GNSS chip-version checks pass. The WLAN L1 pair measures 0.486 W on and 0.772 W off. Runtime 54 packages guarded WLAN startup. Signed kernel 22 normal boot, automatic WLAN-only L1, and RTC wake pass. Physical charge thresholds need further checks. |
 | [pixel6a-runtime-modules](drivers/pixel6a-runtime-modules/README.md) | Seven thermal, GSA, speaker, Bluetooth, display, and GPU helper modules. Includes a GPU shader check. | Device tested. Hardware node startup and GPU shader checks passed. |
 | [pixel6a-trusty](drivers/pixel6a-trusty/README.md) | Trusty core, IRQ, Virtio, IPC, and module build files. | Device tested. Trusty startup, Virtio, and IPC passed. |
 | [pixel6a-gsa](drivers/pixel6a-gsa/README.md) | GSA authentication, mailbox control, Trusty HWMGR access, and module build files. | Device tested. Authenticated AOC loading passes. The current modem startup also passes through its separate runtime services. |
 | [pixel6a-aoc](drivers/pixel6a-aoc/README.md) | AOC firmware transport, service drivers, and the Bluejay ALSA card. | Partial. All 69 AOC services are present. Speaker audio, browser microphone input, Bluetooth headset media audio, and native call speech in both directions pass. Speaker and earpiece call volume pass. Headset microphone input and Bluetooth call routing remain untested. |
 | [pixel6a-amplifiers](drivers/pixel6a-amplifiers/README.md) | CS35L41 speaker drivers, protection DSP controls, and the Bluejay speaker node. | Device tested. Speaker playback, both factory calibration checks, and stock gain passed. Native call playback and capture endpoints pass speech in both directions. |
 | [pixel6a-battery](drivers/pixel6a-battery/README.md) | MAX77759 M5 gauge model setup and EEPROM learned state restore. | Partial. Protected gauge startup and battery percentage pass. Earlier image tests reported 100 percent. Runtime 33 checks all five battery readings before charging. Physical USB removal, charge thresholds, and temperature limits need tests. |
-| [pixel6a-wifi-vendor](drivers/pixel6a-wifi-vendor/README.md) | BCM4389 Wi-Fi protocol driver and GS101 PCIe transport. | Client connection, routing, and earlier user traffic tests pass. Signed Wi-Fi 11 fixes offline-link resume and scan preparation. Normal boot and RTC repeats with Wi-Fi on and off pass. Signed Wi-Fi 12 and the WLAN I/A RAM image pass L1.2 and RTC wake. The matched USB-free pair measures 0.486 W with L1 on and 0.772 W off. Automatic signed startup, other Wi-Fi modes, and the remaining sleep power need tests. |
+| [pixel6a-wifi-vendor](drivers/pixel6a-wifi-vendor/README.md) | BCM4389 Wi-Fi protocol driver and GS101 PCIe transport. | Client connection, routing, and earlier user traffic tests pass. Signed Wi-Fi 11 fixes offline-link resume and scan preparation. Normal boot and RTC repeats with Wi-Fi on and off pass. Signed Wi-Fi 12 and the WLAN I/A RAM image pass L1.2 and RTC wake. The matched USB-free pair measures 0.486 W with L1 on and 0.772 W off. Automatic signed startup and RTC wake pass with kernel 22 and runtime 54. Other Wi-Fi modes and the remaining sleep power need tests. |
 | [pixel6a-bluetooth-input](drivers/pixel6a-bluetooth-input/README.md) | UHID support for Bluetooth mice and keyboards. Controller startup uses the kernel and runtime packages. | Partial. Bluetooth mouse input passes. Controller startup and ten-minute discovery with Wi-Fi scans and LAN echoes pass. Wi-Fi remains connected at 5 GHz. Keyboard input needs tests. Headset audio is provided through the audio and Bluetooth stack. |
 | [pixel6a-nfc](drivers/pixel6a-nfc/README.md) | ST21NFC direct NCI transport, mode setup, and idle handling. | Partial. Controller startup, target detection, and read-only ISO-DEP data reading pass. Two tests read a 40-byte card directory response with status `9000`. Thirty standalone polls pass, including twenty without a power cycle. The earlier timeout with neard active remains unexplained. Repeat physical removal and reading. NDEF and card emulation remain untested. PC/SC is not the driver interface. |
 | [pixel6a-display-native](drivers/pixel6a-display-native/README.md) | GS101 DRM, native DSI, Bluejay panel, and SysMMU drivers. | Partial. Native cold boot and display output pass on the latest image. Earlier brightness and screen wake tests pass. Earlier watched long sleep tests restore the desktop. Repeat physical checks after the next image flash. |
@@ -1397,5 +1397,35 @@ Five startup tests and all existing runtime tests pass. Signed runtime
 54 build [11633313](https://copr.fedorainfracloud.org/coprs/build/11633313)
 passes. Host and device signatures pass. Kernel 22 and runtime 54 are
 installed. The packaged helper, exact RAM image check, five domain
-contexts, protection services, and modem policy pass. Normal signed
-boot and automatic startup remain pending.
+contexts, protection services, and modem policy pass. Signed kernel 22
+now passes normal boot with automatic WLAN-only L1. The driver reports
+L1.2. Modem L1 remains off, with zero sequence counts. Kernel and slot
+checks pass. The original packaged kernel guard is restored. No system
+service fails. No userdata or vendor image is flashed.
+
+The signed thirty-second RTC test lasts 29.903 seconds. Timekeeping is
+suspended for 28.261 seconds. The alarm clears, Wi-Fi returns, and all
+five domain contexts restore and return to off. WLAN L1 stays enabled.
+Modem L1 stays off. Protection and service checks pass. USB stays connected
+for this functional test. It does not measure battery power.
+
+
+## Firmware residency check, 31 December 2026
+
+A separate private read-only ACPM RAM diagnostic confirms the public
+firmware counter format. The two-minute RTC test lasts 120.221 seconds.
+Timekeeping is suspended for 118.481 seconds. The alarm clears and Wi-Fi
+returns. All five unused domains restore context and return to off.
+USB stays connected. This is not a battery-power measurement.
+
+Each core records about 119 seconds of completed power-down time at
+49,152,000 firmware ticks per second. Cluster counters do not advance.
+All SoC, MIF, and SLC sleep records remain zero. An AoC MIF assertion has
+no recorded release at either boundary. The active AoC firmware node
+sets force-vnom to zero. The separate VoLTE MIF-release parameter still
+needs source review. No AoC reload or memory-vote write is used.
+
+Cluster preparation and AoC memory requests are the next checks. These
+records do not assign a watt value to either. The diagnostic reuses the
+existing SRAM owner and adds no register write, mailbox command, or IPC
+payload read. It is not packaged. It is absent after signed normal boot.

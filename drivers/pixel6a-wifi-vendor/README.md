@@ -299,5 +299,14 @@ Five startup tests and all existing runtime tests pass. Signed runtime
 54 build [11633313](https://copr.fedorainfracloud.org/coprs/build/11633313)
 passes. Host and device signatures pass. Kernel 22 and runtime 54 are
 installed. The packaged helper, exact RAM image check, five domain
-contexts, protection services, and modem policy pass. Normal signed
-boot and automatic startup remain pending.
+contexts, protection services, and modem policy pass. Signed kernel 22
+now passes normal boot with automatic WLAN-only L1. The driver reports
+L1.2. Modem L1 remains off, with zero sequence counts. Kernel and slot
+checks pass. The original packaged kernel guard is restored. No system
+service fails. No userdata or vendor image is flashed.
+
+The signed thirty-second RTC test lasts 29.903 seconds. Timekeeping is
+suspended for 28.261 seconds. The alarm clears, Wi-Fi returns, and all
+five domain contexts restore and return to off. WLAN L1 stays enabled.
+Modem L1 stays off. Protection and service checks pass. USB stays connected
+for this functional test. It does not measure battery power.
