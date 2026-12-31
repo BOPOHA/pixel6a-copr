@@ -6,7 +6,7 @@ import subprocess
 import sys
 source,output,includes=map(Path,sys.argv[1:4])
 domain=sys.argv[4]
-assert domain in ("gdc","mcsc","bo","g3aa")
+assert domain in ("gdc","mcsc","bo","g3aa","tnr")
 text=subprocess.check_output(['clang','-E','-x','assembler-with-cpp','-nostdinc','-undef','-D__DTS__','-I',str(includes),str(source)])
 data=subprocess.check_output(['dtc','-@','-I','dts','-O','dtb'],input=text)
 lines=['// SPDX-License-Identifier: GPL-2.0-only','static unsigned char DOMAIN_fdt[] __aligned(8) = {']

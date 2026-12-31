@@ -12,7 +12,7 @@ for name in ('clocks_on','clocks_off','secure_power','set_power','save_context',
     while depth:
         depth+=(source[end]=='{')-(source[end]=='}');end+=1
     functions.append(source[start:end])
-for domain,expected_clocks in (('gdc',3),('mcsc',2),('bo',1),('g3aa',1)):
+for domain,expected_clocks in (('gdc',3),('mcsc',2),('bo',1),('g3aa',1),('tnr',1)):
     wrapper=Path('pixel6a_'+domain+'_power.c').read_text()
     audit=json.loads(Path('source-audit.json' if domain=='gdc' else domain+'-source-audit.json').read_text())
     defines='\n'.join(re.findall(r'^#define .*$',wrapper,re.M))+'\n'
@@ -23,6 +23,7 @@ for domain,expected_clocks in (('gdc',3),('mcsc',2),('bo',1),('g3aa',1)):
     header=Path(domain+'-save.h').read_text()
     rows=[(int(region),int(offset,16),int(mask,16)) for region,offset,mask in re.findall(r'\{\s*(\d),\s*(0x[0-9a-f]+),\s*(0x[0-9a-f]+)\s*\}',header)]
     assert rows==[(r['region'],r['offset'],r['mask']) for r in audit['save_registers']]
+    defines += '#undef DOMAIN_PRE_OFF\n#define DOMAIN_PRE_OFF() 0\n'
     code=defines+Path('test-power.c').read_text().replace('/* ACTUAL_FUNCTIONS */','\n'.join(functions))
     path=Path(domain+'-test.c');path.write_text(code)
     subprocess.run(['clang','-std=gnu11','-Wall','-Wextra','-Werror','-Wno-unused-parameter',str(path),'-o',domain+'-test'],check=True)

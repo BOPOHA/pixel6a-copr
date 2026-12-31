@@ -1,8 +1,8 @@
 # Unused local power domains
 
-The driver RPM contains checked GDC, MCSC, BO, and G3AA genpd providers. It keeps
-automatic loading disabled. Runtime 52 owns one protected startup service
-for all four domains. It loads and verifies all modules before it releases
+The driver RPM contains checked GDC, MCSC, BO, G3AA, and TNR genpd providers. It keeps
+automatic loading disabled. Runtime 53 owns one protected startup service
+for all five domains. It loads and verifies all modules before it releases
 unused consumer references. No resident process is needed.
 
 All providers use the Google GS101 PMUCAL tables at revision
@@ -16,6 +16,7 @@ complete saved context, and device tree. GDC behavior stays unchanged.
 | MCSC | 50 | ITSC, MCSC | None |
 | BO | 17 | BUS | None |
 | G3AA | 21 | G3AA | None |
+| TNR | 53 | BUS | None |
 
 Diagnostic read entries are excluded. The Google
 `android-16.0.0_r0.9` power-domain device tree defines the secure-state
@@ -163,3 +164,28 @@ Power 4 and runtime 52 signed builds are
 [11631654](https://copr.fedorainfracloud.org/coprs/build/11631654).
 Both RPM signatures pass on the device. COPR source commit is `92eca43`.
 No userdata or vendor image is flashed during these tests.
+
+
+## TNR power control
+
+The ownership check finds no bound device or owned register region in the
+TNR block. The provider retains all 53 public saved registers and both
+conditional QCH writes. It reads the complete product word through the
+existing OTP driver regmap. The regmap owns clock access. No OTP write or
+second register mapping is added. The exact Google condition is
+`0x09845000`. Other words skip both writes. Read failures reject entry.
+The current phone takes the skip branch. No raw product word is recorded
+in Git. Each QCH write preserves other bits and checks its result.
+
+The shared pre-off hook defaults to success for the other four domains.
+A TNR hook error uses the existing power and full-context restoration.
+Five providers pass 55 callback and error-path cases. Separate tests use
+the actual TNR functions for condition matches, skipped writes, missing
+devices, missing regmaps, read failures, and partial-write restoration.
+Runtime passes 22 startup and restoration cases.
+
+TNR passes six controlled cycles on signed kernel 21. Both native cameras
+capture three buffers while it is off. Thirty-second RTC wake restores
+all saved context and returns TNR to off. The test restores its held-on
+state at completion. The alarm is cleared and Wi-Fi returns. Power 5 and
+runtime 53 add the checked source. Signed startup remains the next check.

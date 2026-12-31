@@ -127,6 +127,10 @@ static int domain_on(struct generic_pm_domain *unused)
     return ret;
 }
 
+#ifndef DOMAIN_PRE_OFF
+#define DOMAIN_PRE_OFF() 0
+#endif
+
 static int domain_off(struct generic_pm_domain *unused)
 {
     int ret;
@@ -137,7 +141,9 @@ static int domain_off(struct generic_pm_domain *unused)
     ret = save_context();
     if (ret)
         goto out;
-    ret = secure_power(false);
+    ret = DOMAIN_PRE_OFF();
+    if (!ret)
+        ret = secure_power(false);
     if (!ret)
         ret = set_power(false);
     if (ret) {

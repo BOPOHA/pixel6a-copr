@@ -185,4 +185,23 @@ class PowerTests(unittest.TestCase):
         self.assertTrue(all(setup.state(p)['status']=='1' for p in params[:2]))
         self.assertEqual(setup.state(params[2])['status'],'0')
 
+    def five_domains(self):
+        params=self.four_domains()
+        fifth=self.base/'fifth';fifth.mkdir()
+        for field,value in {'ready':'Y','held':'Y','status':'1','test_error':'0'}.items():
+            self.original(fifth/field,value)
+        return params+[fifth]
+    def test_five_domains_idle(self):
+        params=self.five_domains()
+        with patch.object(Path,'write_text',lambda path,text,*args,**kwargs:self.update_four(params,path,text)):
+            setup.set_domains_idle(params)
+        self.assertEqual(self.events,[(p.name,'0') for p in params])
+        self.assertTrue(all(setup.state(p)['status']=='0' for p in params))
+    def test_fifth_failure_restores_four(self):
+        params=self.five_domains();(params[4]/'ready').write_text('N')
+        with patch.object(Path,'write_text',lambda path,text,*args,**kwargs:self.update_four(params,path,text)),self.assertRaises(RuntimeError):
+            setup.set_domains_idle(params)
+        self.assertEqual(self.events,[(p.name,'0') for p in params[:4]]+[(p.name,'1') for p in reversed(params[:4])])
+        self.assertTrue(all(setup.state(p)['status']=='1' for p in params))
+
 if __name__=='__main__':unittest.main()

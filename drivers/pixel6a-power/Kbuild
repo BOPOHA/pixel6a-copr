@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
-obj-m += pixel6a_gdc_power.o pixel6a_mcsc_power.o pixel6a_bo_power.o pixel6a_g3aa_power.o
-targets += gdc-fdt.h mcsc-fdt.h bo-fdt.h g3aa-fdt.h
+obj-m += pixel6a_gdc_power.o pixel6a_mcsc_power.o pixel6a_bo_power.o pixel6a_g3aa_power.o pixel6a_tnr_power.o
+targets += gdc-fdt.h mcsc-fdt.h bo-fdt.h g3aa-fdt.h tnr-fdt.h
 quiet_cmd_power_dtb = POWER-DTB $@
       cmd_power_dtb = python3 $(src)/embed-power-dtb.py $(src)/$*.dtso $@ $(srctree)/include $*
 $(obj)/%-fdt.h: $(src)/%.dtso $(src)/embed-power-dtb.py FORCE
@@ -9,3 +9,4 @@ $(obj)/pixel6a_gdc_power.o: $(obj)/gdc-fdt.h $(src)/power-domain.h $(src)/gdc-sa
 $(obj)/pixel6a_mcsc_power.o: $(obj)/mcsc-fdt.h $(src)/power-domain.h $(src)/mcsc-save.h
 $(obj)/pixel6a_bo_power.o: $(obj)/bo-fdt.h $(src)/power-domain.h $(src)/bo-save.h
 $(obj)/pixel6a_g3aa_power.o: $(obj)/g3aa-fdt.h $(src)/power-domain.h $(src)/g3aa-save.h
+$(obj)/pixel6a_tnr_power.o: $(obj)/tnr-fdt.h $(src)/power-domain.h $(src)/tnr-save.h

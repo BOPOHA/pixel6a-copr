@@ -683,11 +683,11 @@ for signed build links, rotation checks, and remaining work.
 
 ## Unused local power control
 
-Runtime 52 requires signed kernel 21, Wi-Fi 11, and pixel6a-power 4.
+Runtime 53 requires signed kernel 21, Wi-Fi 11, and pixel6a-power 5.
 One `pixel6a-power-setup.service` starts after CPU, charge, audio, and
 camera setup. It checks the running kernel, driver RPM, all loaded module
 build notes, and protection services. It then releases unused GDC, MCSC,
-BO, and G3AA references. A failed release restores the powered state. A later
+BO, G3AA, and TNR references. A failed release restores the powered state. A later
 failure attempts every earlier changed domain restoration. Multiple errors
 are reported together. Repeated starts accept already-off domains.
 No resident process is needed.
@@ -737,3 +737,10 @@ Power 4 and runtime 52 signed builds are
 [11631654](https://copr.fedorainfracloud.org/coprs/build/11631654).
 Both RPM signatures pass on the device. COPR source commit is `92eca43`.
 No userdata or vendor image is flashed during these tests.
+
+
+TNR passes six controlled cycles, both native camera captures while off,
+and RTC wake. Runtime 53 verifies all five modules before it changes any
+power reference. A fifth-domain failure restores all four earlier changes.
+The driver RPM owns the conditional hardware sequence. Twenty-two startup
+and restoration tests pass. Signed power 5 startup remains the next check.
