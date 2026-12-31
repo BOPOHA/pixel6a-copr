@@ -32,3 +32,18 @@ Remove the temporary service environment setting after the test.
 The local helper checks confirm the default, transmit, and clock-error
 paths produce no trace. Response, indication, and late-response checks
 confirm that only the selected header fields are recorded.
+
+## Authorization after sleep
+
+Sleep cleanup cancels the manager authorization token. The pinned
+upstream source reuses that token after normal and quick resume. Later
+authorized manager requests fail with Operation was cancelled.
+
+Release 3 creates a new token on both resume paths if the old token is
+cancelled. Pending requests keep the cancelled token. The check uses
+the actual helper and the GLib library for 600 cleanup and resume cycles.
+It also checks that both resume paths call the helper.
+
+This change does not send a new modem command or reset the modem. The
+screen-state response status 22 and the intermittent CP wake remain
+separate issues. Device validation of release 3 is pending.

@@ -1,0 +1,46 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] manager: Renew authorization after sleep cleanup
+
+Sleep cleanup cancels the manager authorization token. Both normal
+startup and quick resume reuse this token. All later authorized manager
+requests then fail with Operation was cancelled.
+
+Create a new token on both resume paths when the old token is cancelled.
+Pending requests keep the cancelled token. Do not reset their token.
+
+--- a/src/mm-base-manager.c
++++ b/src/mm-base-manager.c
+@@ -847,12 +847,24 @@
+     g_free (contents);
+ }
+ 
++static void
++renew_authorization_cancellable (MMBaseManager *self)
++{
++    /* Keep pending requests cancelled. Give new requests a new token. */
++    if (g_cancellable_is_cancelled (self->priv->authp_cancellable)) {
++        g_clear_object (&self->priv->authp_cancellable);
++        self->priv->authp_cancellable = g_cancellable_new ();
++    }
++}
++
+ void
+ mm_base_manager_start (MMBaseManager *self,
+                        gboolean       manual_scan)
+ {
+     g_return_if_fail (self != NULL);
+     g_return_if_fail (MM_IS_BASE_MANAGER (self));
++
++    renew_authorization_cancellable (self);
+ 
+     if (!self->priv->auto_scan && !manual_scan) {
+         /* If we have a list of initial kernel events, process it now */
+@@ -1279,6 +1291,8 @@
+ 
+     g_return_if_fail (self != NULL);
+     g_return_if_fail (MM_IS_BASE_MANAGER (self));
++
++    renew_authorization_cancellable (self);
+ 
+     /* Refresh each device */
+     g_hash_table_iter_init (&iter, self->priv->devices);
