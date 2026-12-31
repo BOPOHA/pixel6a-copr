@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/clock/google,gs101.h>
+
+&{/} {
+    #address-cells = <2>;
+    #size-cells = <1>;
+    gdc_domain: pixel6a-gdc-domain@1ba00000 {
+        compatible = "google,pixel6a-gdc-power-domain";
+        reg = <0 0x1ba00000 0x4000>, <0 0x1ba20000 0x200>;
+        reg-names = "cmu", "sysreg";
+        clocks = <&cmu_top CLK_GOUT_CMU_GDC_GDC0>,
+                 <&cmu_top CLK_GOUT_CMU_GDC_GDC1>,
+                 <&cmu_top CLK_GOUT_CMU_GDC_SCSC>;
+        clock-names = "gdc0", "gdc1", "scsc";
+        #power-domain-cells = <0>;
+    };
+
+    pixel6a-gdc-check {
+        compatible = "google,pixel6a-gdc-power-check";
+        power-domains = <&gdc_domain>;
+    };
+};

@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: MIT
+%global debug_package %{nil}
+%global kver 7.3.0-pixel6a%{?dist}.%{_arch}
+Name:           pixel6a-power
+Version:        7.3.0
+Release:        1%{?dist}
+Summary:        Checked GS101 local power domains for Pixel 6a
+License:        GPL-2.0-only AND MIT
+URL:            https://github.com/BOPOHA/pixel6a-copr
+Source0:        pixel6a_gdc_power.c
+Source1:        Kbuild
+Source2:        README.md
+Source3:        GPL-2.0-only.txt
+Source4:        MIT-LICENSE
+Source5:        test-power.py
+Source6:        gdc-save.h
+Source7:        gdc.dtso
+Source8:        embed-power-dtb.py
+Source9:        test-power.c
+Source10:       source-audit.json
+ExclusiveArch:  aarch64
+BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
+BuildRequires:  kernel-pixel6a-devel >= 7.3.0-21
+BuildRequires:  clang
+BuildRequires:  llvm
+BuildRequires:  lld
+BuildRequires:  make
+BuildRequires:  kmod
+BuildRequires:  python3
+BuildRequires:  dtc
+Requires:       kernel-pixel6a-uname-r = %{kver}
+Requires:       kernel-pixel6a >= 7.3.0-21
+Requires:       kmod
+
+%description
+A checked GS101 GDC genpd provider. The module starts with an active
+consumer reference and rejects automatic power-off before a manual
+request. It saves the complete public context, uses the stock secure
+sequence, checks status, and verifies restoration. Probes require
+enable=1 and Bluejay. No firmware or automatic startup is included.
+
+%prep
+%setup -q -c -T
+cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} .
+
+%build
+%make_build -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 W=1 M="$PWD" modules
+
+%install
+make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$PWD" \
+    INSTALL_MOD_PATH=%{buildroot}%{_prefix} \
+    INSTALL_MOD_DIR=updates/pixel6a-power INSTALL_MOD_STRIP=1 \
+    DEPMOD=/usr/bin/true modules_install
+find %{buildroot} \( -name modules.order -o -name modules.builtin \) -delete
+install -d %{buildroot}%{_prefix}/lib/modprobe.d
+printf 'blacklist pixel6a_gdc_power\n' > %{buildroot}%{_prefix}/lib/modprobe.d/pixel6a-power.conf
+
+%check
+python3 test-power.py
+for module in pixel6a_gdc_power; do
+    test "$(modinfo -F vermagic "$module.ko" | cut -d ' ' -f1)" = '%{kver}'
+    test -z "$(modinfo -F alias "$module.ko")"
+done
+
+%post
+/usr/sbin/depmod -a %{kver} || :
+
+%postun
+/usr/sbin/depmod -a %{kver} || :
+
+%files
+%license GPL-2.0-only.txt MIT-LICENSE
+%doc README.md source-audit.json
+%{_prefix}/lib/modules/%{kver}/updates/pixel6a-power/
+%{_prefix}/lib/modprobe.d/pixel6a-power.conf
+
+%changelog
+* Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-1
+- Add the complete public GDC power sequence and context checks.
+- Reject early power-off and restore failed manual requests.
+- Keep automatic startup disabled during qualification.

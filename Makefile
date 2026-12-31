@@ -20,7 +20,7 @@ endif
 source := $(CURDIR)/build/$(if $(filter pixel6a-libcamera,$(package)),libcamera-0.7.2.tar.gz,$(notdir $(source_url)))
 package ?= kernel-pixel6a
 kernel_source := $(source)
-ifneq ($(filter pixel6a-boot-support pixel6a-runtime pixel6a-runtime-modules pixel6a-camera pixel6a-rtc pixel6a-vibration pixel6a-gnss pixel6a-modem,$(package)),)
+ifneq ($(filter pixel6a-boot-support pixel6a-runtime pixel6a-runtime-modules pixel6a-camera pixel6a-rtc pixel6a-vibration pixel6a-gnss pixel6a-modem pixel6a-power,$(package)),)
 kernel_source :=
 endif
 spec ?= drivers/$(package)/$(package).spec
