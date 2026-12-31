@@ -493,5 +493,11 @@ Release 25 changes IPC_STATS to format 2. A failed channel reports
 valid=0 and its error. It has no queue or busy result. Valid channels
 keep the bounded snapshot checks. One failed channel does not discard
 later valid channels. The reader stays off by default. Fifteen local
-cases and the ARM object build pass. Device validation remains.
-Do not use an invalid result as a SICD entry condition.
+cases and the ARM object build pass. Kernel 25 RAM checks report six
+valid ring channels and nine separate single-slot errors. Both RTC
+wake tests, CPU hotplug, and front/main capture pass.
+Do not use an invalid result as a SICD entry condition. Signed kernel 25
+normal boot and RTC wake pass. Diagnostics stay off in that boot.
+
+See the [signed kernel 25 checkpoint](../../README.md#signed-kernel-25-checkpoint)
+for normal startup, RTC wake, and current power limits.

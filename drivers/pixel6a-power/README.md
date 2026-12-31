@@ -267,4 +267,10 @@ The full ARM64 module build passes with W=1. The text sections of the
 previous five modules match their earlier checked builds. Runtime 55
 requires power 6. It verifies all six modules before releasing references.
 Its 25 tests include sixth-domain failure and earlier-domain restoration.
-Signed RPM installation and normal boot remain pending.
+Signed power 6 and runtime 55 now pass normal boot with kernel 25.
+All six loaded module build notes match the RPM. The normal RTC wake
+and both native cameras pass. All six domains restore context and
+return to off. USB is connected. TPU power savings remain unmeasured.
+
+See the [signed kernel 25 checkpoint](../../README.md#signed-kernel-25-checkpoint)
+for normal startup, RTC wake, and current power limits.

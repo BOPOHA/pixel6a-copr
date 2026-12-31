@@ -850,5 +850,10 @@ A failed later request restores every earlier changed domain. A domain
 that was already off stays off during this recovery. Repeated startup
 leaves the six domains off. The 25 startup tests pass. The private TPU
 module passes controlled cycles, native camera capture, and RTC wake.
-Signed installation and normal boot remain pending. No TPU battery power
-saving is measured.
+Signed runtime 55 and power 6 now pass normal startup with kernel 25.
+All six domains are off. The normal RTC wake restores each domain.
+Both native camera captures and protection checks pass.
+No TPU battery power saving is measured.
+
+See the [signed kernel 25 checkpoint](../../README.md#signed-kernel-25-checkpoint)
+for normal startup, RTC wake, and current power limits.
