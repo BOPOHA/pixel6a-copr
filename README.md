@@ -217,7 +217,7 @@ volume, ringtone, vibration, and SMS have passed.
 
 | Package | Provides | Readiness and remaining work |
 | --- | --- | --- |
-| [kernel-pixel6a](drivers/kernel-pixel6a/README.md) | Linux kernel, Bluejay Device Tree, storage, USB, touch, thermal interfaces, and module build files. | Partial. Signed kernel 22 passes normal boot and accepted per-core power-down. The release 23 RAM candidate passes two 120-second RTC tests with about 118.3–118.6 seconds of middle and big cluster power-down. Cameras, CPU hotplug, Wi-Fi, and protection checks pass. Signed CPD boot, SICD, MIF sleep, and measured low standby power remain open. |
+| [kernel-pixel6a](drivers/kernel-pixel6a/README.md) | Linux kernel, Bluejay Device Tree, storage, USB, touch, thermal interfaces, and module build files. | Partial. Signed kernel 22 passes normal boot and accepted per-core power-down. The CPD RAM candidate passes two-minute and thirty-minute RTC tests. Middle and big clusters record almost the full interval in power-down. The USB-free thirty-minute result is 119.99 mA / 488.28 mW. The target is 20 to 50 mA. Signed kernel 24 RAM checks pass. Normal boot, SICD, MIF sleep, and the power target remain open. |
 | [pixel6a-boot-support](drivers/pixel6a-boot-support/README.md) | Dracut module for USB networking, initramfs SSH, and userdata root checks. | Device tested. USB SSH and userdata root checks pass. The latest slot a checkpoint passes. |
 | [pixel6a-runtime](drivers/pixel6a-runtime/README.md) | Protected hardware startup, firmware extraction, charge policy, desktop helpers, and boot slot confirmation. | Partial. Signed runtime 51 passes normal boot, protection, slot confirmation, front/main startup, and GDC/MCSC/BO power control. Signed runtime 53 adds checked G3AA and TNR startup. All five domains return to off after RTC wake. Thirty-second, Wi-Fi-off two-minute, and ten-minute RTC repeats pass. Native codecs and GNSS chip-version checks pass. The WLAN L1 pair measures 0.486 W on and 0.772 W off. Runtime 54 packages guarded WLAN startup. Signed kernel 22 normal boot, automatic WLAN-only L1, and RTC wake pass. Physical charge thresholds need further checks. |
 | [pixel6a-runtime-modules](drivers/pixel6a-runtime-modules/README.md) | Seven thermal, GSA, speaker, Bluetooth, display, and GPU helper modules. Includes a GPU shader check. | Device tested. Hardware node startup and GPU shader checks passed. |
@@ -1429,3 +1429,21 @@ Cluster preparation and AoC memory requests are the next checks. These
 records do not assign a watt value to either. The diagnostic reuses the
 existing SRAM owner and adds no register write, mailbox command, or IPC
 payload read. It is not packaged. It is absent after signed normal boot.
+
+
+## Current suspend power target
+
+The target is 20 to 50 mA with normal Wi-Fi and modem function. A complete
+thirty-minute USB-free CPD RAM RTC test measures 119.99 mA / 488.28 mW.
+Clusters 1 and 2 record almost the full interval in power-down. The ARM
+timer rate is 0.738 IRQ/s. RTC wake, five-domain restoration, cameras,
+and protection checks pass. SoC, MIF, and SLC sleep counters remain zero.
+The AoC MIF request has no recorded release. This is not a matched CPD
+A/B pair. It does not meet the target or assign power use to one block.
+
+Signed kernel 24 RAM tests confirm RTC wake and modem authorization after
+resume. The modem 18 and AoC 4 loaded notes match their signed RPMs.
+Both cameras, CPU hotplug, and protection checks pass. USB is connected
+for these functional tests. The normal boot flash check is pending.
+Keep SuspendState=freeze. Complete SICD and memory-request ownership
+before another low-power claim.

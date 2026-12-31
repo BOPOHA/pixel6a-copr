@@ -374,7 +374,7 @@
 +}
 --- /dev/null
 +++ b/drivers/firmware/samsung/acpm-ipc-snapshot.h
-@@ -0,0 +1,73 @@
+@@ -0,0 +1,76 @@
 +/* SPDX-License-Identifier: GPL-2.0-only */
 +/* Read channel state through the current ACPM owner. */
 +struct acpm_ipc_snapshot {
@@ -429,18 +429,21 @@
 +
 +	if (!acpm->num_chans || acpm->num_chans > 32)
 +		return -EPROTO;
-+	seq_puts(s, "format=1 scope=per_channel owner=acpm read_only=1\n");
++	seq_puts(s, "format=2 scope=per_channel owner=acpm read_only=1\n");
 +	for (index = 0; index < acpm->num_chans; index++) {
 +		struct acpm_chan *channel = acpm->chans + index;
 +		struct acpm_ipc_snapshot sample;
 +		bool busy;
 +
 +		ret = acpm_ipc_snapshot(channel, &sample);
-+		if (ret)
-+			return ret;
++		if (ret) {
++			seq_printf(s, "channel=%u slots=%u valid=0 error=%d\n",
++				   channel->id, channel->qlen, ret);
++			continue;
++		}
 +		busy = sample.outstanding || sample.tx_locked || sample.rx_locked ||
 +			sample.tx_front != sample.tx_rear || sample.rx_front != sample.rx_rear;
-+		seq_printf(s, "channel=%u slots=%u tx=%u/%u rx=%u/%u outstanding=%lx tx_locked=%u rx_locked=%u busy=%u\n",
++		seq_printf(s, "channel=%u slots=%u valid=1 tx=%u/%u rx=%u/%u outstanding=%lx tx_locked=%u rx_locked=%u busy=%u\n",
 +			   channel->id, channel->qlen, sample.tx_front, sample.tx_rear,
 +			   sample.rx_front, sample.rx_rear, sample.outstanding,
 +			   sample.tx_locked, sample.rx_locked, busy);

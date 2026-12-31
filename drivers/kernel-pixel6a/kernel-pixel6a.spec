@@ -6,7 +6,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3.0
-Release:        24%{?dist}
+Release:        25%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -225,6 +225,10 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 %{_prefix}/lib/modules/%{kver}/build
 
 %changelog
+* Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-25
+- Keep failed ACPM channel snapshots separate from valid results.
+- Test invalid and valid channels in one read.
+
 * Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-24
 - Add default-off read-only GS101 firmware and queue diagnostics.
 - Use the current ACPM owner and bounded snapshots.

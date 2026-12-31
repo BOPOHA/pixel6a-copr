@@ -485,3 +485,13 @@ The private firmware reader passed short RTC device tests. Its format
 test has 39 cases and 50000 bounds cases. The queue reader has 14 actual
 cases and an ARM object build. Normal signed-boot checks remain required.
 Keep SuspendState=freeze. This release adds no SICD entry or reset.
+
+
+## Per-channel diagnostic errors
+
+Release 25 changes IPC_STATS to format 2. A failed channel reports
+valid=0 and its error. It has no queue or busy result. Valid channels
+keep the bounded snapshot checks. One failed channel does not discard
+later valid channels. The reader stays off by default. Fifteen local
+cases and the ARM object build pass. Device validation remains.
+Do not use an invalid result as a SICD entry condition.

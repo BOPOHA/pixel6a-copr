@@ -68,7 +68,11 @@ int main(void) {
         case 12: change = 1; expected = -EAGAIN; break;
         case 13: change = 2; break;
         }
-        assert(acpm_ipc_show(&file, NULL) == expected);
+        assert(acpm_ipc_show(&file, NULL) == (test == 10 || test == 11 ? expected : 0));
+        if (expected && test != 10 && test != 11) {
+            assert(strstr(output, "valid=0 error="));
+            assert(!strstr(output, "busy=0") && !strstr(output, "valid=1"));
+        }
         if (!expected) {
             assert(strstr(output, "scope=per_channel"));
             assert(strstr(output, "channel=7 slots=4"));
@@ -79,5 +83,20 @@ int main(void) {
         if (test == 13) assert(reads == 16);
         assert(!strstr(output, "payload") && !strstr(output, "0x"));
     }
-    puts("14 actual ACPM snapshot cases pass.");
+    {
+        u32 positions[4]={0};
+        struct acpm_chan channels[2]={
+            {.qlen=0,.id=0},
+            {.tx={positions,positions+1},.rx={positions+2,positions+3},.qlen=4,.id=1},
+        };
+        struct acpm_info info={channels,2};
+        struct seq_file file={&info};
+        reads=change=0;moving=NULL;output[0]=0;
+        assert(!acpm_ipc_show(&file,NULL));
+        assert(strstr(output,"channel=0 slots=0 valid=0 error=-22"));
+        assert(strstr(output,"channel=1 slots=4 valid=1 tx=0/0 rx=0/0"));
+        assert(reads==8);
+        assert(strstr(output,"busy=0"));
+    }
+    puts("15 actual ACPM snapshot cases pass.");
 }
