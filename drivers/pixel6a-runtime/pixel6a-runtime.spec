@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        47%{?dist}
+Release:        48%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -169,7 +169,7 @@ Requires:       pixel6a-gpu >= 7.3.0-1
 Requires:       pixel6a-mesa-g78 >= 26.3.2-6
 Requires:       pixel6a-nfc >= 7.3.0-1
 Requires:       pixel6a-gnss >= 7.3.0-8
-Requires:       kernel-pixel6a >= 7.3.0-16
+Requires:       kernel-pixel6a >= 7.3.0-21
 Requires:       pixel6a-modem >= 7.3.0-17
 Requires:       pixel6a-modem-daemon >= 0.1.0-3
 Requires:       pixel6a-modem-tools >= 1.25.95-1
@@ -178,7 +178,7 @@ Requires:       ModemManager
 Requires:       pixel6a-vibration >= 7.3.0-9
 Requires:       pixel6a-rtc >= 7.3.0-4
 Requires:       pixel6a-battery >= 7.3.0-1
-Requires:       pixel6a-wifi-vendor >= 7.3.0-9
+Requires:       pixel6a-wifi-vendor >= 7.3.0-11
 
 %description
 Start the tested S5123 modem after private stock file preparation.
@@ -432,6 +432,10 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-48
+- Require the CPU preparation and Wi-Fi sleep fixes.
+- Keep protected hardware startup and the existing service settings.
+
 * Wed Dec 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-47
 - Require main-camera rotation metadata.
 
