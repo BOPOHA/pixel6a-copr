@@ -1,0 +1,16 @@
+--- a/drivers/soc/google/aoc/aoc_service_core.c
++++ b/drivers/soc/google/aoc/aoc_service_core.c
+@@ -88,8 +88,11 @@
+ 	}
+ 
+ 	msg_size = count;
+-	aoc_service_read_message(service, prvdata->ipc_base, AOC_UP, buffer,
+-				 &msg_size);
++	if (!aoc_service_read_message(service, prvdata->ipc_base, AOC_UP, buffer,
++				      &msg_size)) {
++		ret = -EAGAIN;
++		goto err;
++	}
+ 
+ err:
+ 	atomic_dec(&prvdata->aoc_process_active);

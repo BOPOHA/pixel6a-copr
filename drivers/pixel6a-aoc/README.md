@@ -19,3 +19,11 @@ boot. A second firmware load can stop the phone.
 
 Release 2 used a PCM mixer command for telephony source 8. That command
 caused an AOC watchdog on the phone. Use release 3 or later.
+
+
+Release 4 checks the result of the timed transport read. A failed read
+returns `-EAGAIN` and clears the active-reader state. It cannot return
+a false successful byte count. Sixteen actual wrapper cases pass
+locally. This correction does not explain the FF1 memory-vote reply
+mismatch. Device validation remains required. No AoC command or reset
+is added.

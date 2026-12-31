@@ -1,0 +1,102 @@
+--- a/link_device.c
++++ b/link_device.c
+@@ -5,6 +5,7 @@
+  */
+ 
+ #include <linux/irq.h>
++#include <linux/timekeeping.h>
+ #include <linux/time.h>
+ #include <linux/interrupt.h>
+ #include <linux/timer.h>
+@@ -46,6 +47,8 @@
+ #if IS_ENABLED(CONFIG_BOOT_DEVICE_SPI)
+ #include "boot_device_spi.h"
+ #endif
++
++#include "cpif-wake-rx.h"
+ 
+ #define MIF_TX_QUOTA 64
+ 
+@@ -1483,6 +1486,7 @@
+ 	}
+ #endif
+ 
++	trace_wake_rx(ld, skb, iod, ch);
+ 	ret = iod->recv_skb_single(iod, ld, skb);
+ 	if (unlikely(ret < 0)) {
+ 		struct modem_ctl *mc = ld->mc;
+@@ -1531,6 +1535,7 @@
+ 	}
+ #endif
+ 
++	trace_wake_rx(ld, skb, iod, iod->ch);
+ 	ret = iod->recv_net_skb(iod, ld, skb);
+ 	if (unlikely(ret < 0)) {
+ 		struct modem_ctl *mc = ld->mc;
+--- a/link_device.h
++++ b/link_device.h
+@@ -39,6 +39,8 @@
+ 	return true;
+ }
+ 
++void cpif_wake_rx_arm(void);
++
+ bool check_mem_link_tx_pending(struct mem_link_device *mld);
+ irqreturn_t shmem_tx_state_handler(int irq, void *data);
+ irqreturn_t shmem_irq_handler(int irq, void *data);
+--- a/modem_ctrl_s5100.c
++++ b/modem_ctrl_s5100.c
+@@ -329,6 +329,7 @@
+ 	spin_lock_irqsave(&mc->pcie_pm_lock, flags);
+ 	if (mc->pcie_pm_suspended) {
+ 		if (gpio_val == 1) {
++			cpif_wake_rx_arm();
+ 			/* try to block system suspend */
+ 			if (!cpif_wake_lock_active(mc->ws))
+ 				cpif_wake_lock(mc->ws);
+--- /dev/null
++++ b/cpif-wake-rx.h
+@@ -0,0 +1,43 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Record bounded receive headers through the current CPIF owner. */
++static bool wake_rx_trace;
++module_param(wake_rx_trace, bool, 0600);
++MODULE_PARM_DESC(wake_rx_trace, "Record up to 16 receive headers after a real CP wake");
++static atomic_t wake_rx_budget = ATOMIC_INIT(0);
++static atomic_t wake_rx_event = ATOMIC_INIT(0);
++
++void cpif_wake_rx_arm(void)
++{
++	if (!READ_ONCE(wake_rx_trace))
++		return;
++	atomic_inc(&wake_rx_event);
++	atomic_set(&wake_rx_budget, 16);
++}
++
++static void trace_wake_rx(struct link_device *ld, struct sk_buff *skb,
++			 struct io_device *iod, u8 channel)
++{
++	u8 header[8];
++	unsigned int offset, type = 0, id = 0, length = 0;
++	bool valid = false;
++
++	if (!READ_ONCE(wake_rx_trace) ||
++	    !atomic_add_unless(&wake_rx_budget, -1, 0))
++		return;
++	/* Copy only a SIT header. Do not read or print a packet payload. */
++	if (iod->format == IPC_FMT && ld->protocol == PROTOCOL_SIT) {
++		offset = skbpriv(skb)->lnk_hdr ? EXYNOS_HEADER_SIZE : 0;
++		if (skb->len >= offset + sizeof(header) &&
++		    !skb_copy_bits(skb, offset, header, sizeof(header))) {
++			type = header[0] | (header[1] << 8);
++			id = header[2] | (header[3] << 8);
++			length = header[4] | (header[5] << 8);
++			valid = type <= 2 && length >= sizeof(header) &&
++				length <= skb->len - offset;
++		}
++	}
++	mif_info("CP wake RX metadata: event=%d channel=%u bytes=%u sit_valid=%u type=%u id=0x%04x boottime_ns=%llu\n",
++		atomic_read(&wake_rx_event), channel, skb->len, valid,
++		valid ? type : 0, valid ? id : 0,
++		(unsigned long long)ktime_get_boot_fast_ns());
++}

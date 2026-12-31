@@ -6,7 +6,7 @@
 
 Name:           pixel6a-aoc
 Version:        7.3.0
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Authenticated AOC and ALSA transport for Pixel 6a
 License:        GPL-2.0-only
 URL:            https://android.googlesource.com/kernel/google-modules/aoc/
@@ -16,6 +16,9 @@ Patch73:        0073-aoc-import-pixel6-linux73-port.patch
 Patch74:        0074-aoc-require-authenticated-bluejay-ram-tests.patch
 Patch109:       0109-aoc-mask-early-suspend-wake-channels.patch
 Patch110:       0110-aoc-add-native-call-volume-controls.patch
+Patch111:       0111-aoc-check-timed-read-result.patch
+Source1:        aoc-read-timeout-test.c
+Source2:        test-aoc-read.py
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  pixel6a-gsa-devel-uname-r = %{kver}
@@ -25,6 +28,7 @@ BuildRequires:  lld
 BuildRequires:  make
 BuildRequires:  kmod
 BuildRequires:  glibc-devel
+BuildRequires:  python3
 Requires:       kernel-pixel6a-uname-r = %{kver}
 Requires:       pixel6a-gsa-uname-r = %{kver}
 Requires:       kmod
@@ -61,6 +65,7 @@ make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 \
 find %{buildroot} -name modules.order -o -name modules.builtin | xargs -r rm -f
 
 %check
+python3 %{SOURCE2} %{SOURCE1}
 for module in drivers/soc/google/aoc/*.ko; do
     test "$(modinfo -F vermagic "$module" | cut -d ' ' -f 1)" = '%{kver}'
 done
@@ -79,6 +84,10 @@ done
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-aoc/
 
 %changelog
+* Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-4
+- Reject failed timed reads and preserve read cleanup.
+- Test the actual wrapper on success and error paths.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-3
 - Use native telephony receive gain and preserve it through mute changes.
 

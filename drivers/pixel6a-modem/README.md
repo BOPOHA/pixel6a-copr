@@ -401,3 +401,18 @@ suspend disabled until repeated error-free resume tests pass.
 
 The user confirmed that the desktop is visible after normal reboot.
 The physical desktop check passed for the persistent checkpoint.
+
+
+## Bounded CP wake trace
+
+Release 18 adds `pixel6a_cpif.wake_rx_trace`. The default is false.
+When enabled by root, a real CP-to-AP wake arms a limit of 16 packets.
+The current receive path records channel, length, event number, and
+boot time. It records a command type and ID only for a valid SIT header.
+It does not record packet payloads. It adds no reader or reset.
+
+The packet limit does not have a time limit. A later packet can use a
+remaining slot. These records show receive order after the IRQ. They
+do not prove that each packet caused the IRQ. The ARM module build and
+234 import checks pass. Device validation remains required. Keep the
+trace off during a battery power test.
