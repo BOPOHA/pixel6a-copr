@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
-obj-m += pixel6a_gdc_power.o
-targets += gdc-fdt.h
-quiet_cmd_power_dtb = GDC-DTB $@
-      cmd_power_dtb = python3 $(src)/embed-power-dtb.py $(src)/gdc.dtso $@ $(srctree)/include
-$(obj)/gdc-fdt.h: $(src)/gdc.dtso $(src)/embed-power-dtb.py FORCE
+obj-m += pixel6a_gdc_power.o pixel6a_mcsc_power.o
+targets += gdc-fdt.h mcsc-fdt.h
+quiet_cmd_power_dtb = POWER-DTB $@
+      cmd_power_dtb = python3 $(src)/embed-power-dtb.py $(src)/$*.dtso $@ $(srctree)/include $*
+$(obj)/%-fdt.h: $(src)/%.dtso $(src)/embed-power-dtb.py FORCE
 	$(call if_changed,power_dtb)
-$(obj)/pixel6a_gdc_power.o: $(obj)/gdc-fdt.h
+$(obj)/pixel6a_gdc_power.o: $(obj)/gdc-fdt.h $(src)/power-domain.h $(src)/gdc-save.h
+$(obj)/pixel6a_mcsc_power.o: $(obj)/mcsc-fdt.h $(src)/power-domain.h $(src)/mcsc-save.h

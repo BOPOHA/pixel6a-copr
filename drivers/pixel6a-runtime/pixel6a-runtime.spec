@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        49%{?dist}
+Release:        50%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -173,7 +173,7 @@ Requires:       pixel6a-mesa-g78 >= 26.3.2-6
 Requires:       pixel6a-nfc >= 7.3.0-1
 Requires:       pixel6a-gnss >= 7.3.0-8
 Requires:       kernel-pixel6a >= 7.3.0-21
-Requires:       pixel6a-power >= 7.3.0-1
+Requires:       pixel6a-power >= 7.3.0-2
 Requires:       pixel6a-modem >= 7.3.0-17
 Requires:       pixel6a-modem-daemon >= 0.1.0-3
 Requires:       pixel6a-modem-tools >= 1.25.95-1
@@ -440,6 +440,11 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-50
+- Keep unused GDC and MCSC domains off after protected startup.
+- Verify both modules before power changes.
+- Restore changed domains if a later request fails.
+
 * Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-49
 - Select the checked GDC power-domain driver.
 - Keep the unused GDC domain off after protected startup.

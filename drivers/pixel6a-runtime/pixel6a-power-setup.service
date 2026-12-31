@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 [Unit]
-Description=Turn off the unused Pixel 6a GDC domain
+Description=Turn off unused Pixel 6a local domains
 ConditionPathExists=/.pixel6a-fedora-root
 ConditionKernelVersion=7.3.0-pixel6a.fc45.aarch64
 Requires=pixel6a-cpu-guard.service pixel6a-audio-ready.service

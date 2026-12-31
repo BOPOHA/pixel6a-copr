@@ -681,19 +681,22 @@ after capture. WirePlumber has no restart. No system service has failed.
 See the [camera package](../pixel6a-camera/README.md#main-camera-orientation)
 for signed build links, rotation checks, and remaining work.
 
-## Unused GDC power control
+## Unused local power control
 
-Runtime 49 requires signed kernel 21, Wi-Fi 11, and pixel6a-power 1.
+Runtime 50 requires signed kernel 21, Wi-Fi 11, and pixel6a-power 2.
 The oneshot `pixel6a-power-setup.service` starts after CPU, charge, audio,
-and camera setup. It checks the running kernel, driver RPM, loaded module
-build note, and protection services. It then releases the unused GDC
-consumer reference. A failed release restores the powered state. A
-repeated start accepts an already-off domain. No resident process is
-needed. The driver RPM contains hardware code and keeps automatic loading
-disabled. Runtime owns the startup policy and service preset.
+and camera setup. It checks the running kernel, driver RPM, both loaded
+module build notes, and protection services. It then releases unused GDC
+and MCSC consumer references. A failed release restores the powered state.
+A later failure restores earlier changed domains. A repeated start accepts
+already-off domains. No resident process is needed.
 
-Six controlled GDC cycles, both native cameras, and a ten-minute RTC
-sleep cycle pass before startup is enabled. The kernel powers the domain
-on during resume, then turns it off again. USB-free power measurement
-and signed startup verification remain open. See the
-[GDC driver](../pixel6a-power/README.md).
+The driver RPM contains shared hardware callbacks and separate public
+domain tables. It keeps automatic loading disabled. Runtime owns startup
+policy and the service preset. No hardware sequence is copied here.
+
+Signed GDC startup passes normal boot and a ten-minute RTC repeat.
+MCSC passes six controlled cycles, both native camera captures, and RTC
+wake with both domains off. Signed power 2 startup and USB-free power
+measurement remain open. See the
+[power driver](../pixel6a-power/README.md).

@@ -1,13 +1,13 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: MIT
-"""Keep the unused GDC domain off after protected startup."""
+"""Keep unused local domains off after protected startup."""
 import fcntl
 import os
 from pathlib import Path
 import runpy
 import subprocess
 
-PARAMS=Path('/sys/module/pixel6a_gdc_power/parameters')
+DOMAINS=('gdc','mcsc')
 
 def state(params):
     return {name:(params/name).read_text().strip() for name in ('ready','held','status','test_error')}
@@ -15,23 +15,48 @@ def state(params):
 def set_idle(params):
     values=state(params)
     if values['ready']!='Y' or values['test_error']!='0':
-        raise RuntimeError('The GDC provider is not ready.')
+        raise RuntimeError('The power provider is not ready.')
     if values['held']=='N' and values['status']=='0':
         return
     if values['held']!='Y' or values['status']!='1':
-        raise RuntimeError('The GDC power state is invalid.')
+        raise RuntimeError('The power state is invalid.')
     try:
         (params/'hold').write_text('0')
         values=state(params)
         if values['held']!='N' or values['status']!='0' or values['test_error']!='0':
-            raise RuntimeError('The GDC domain did not turn off.')
+            raise RuntimeError('The power domain did not turn off.')
     except BaseException:
         (params/'hold').write_text('1')
         raise
 
 def verify_module(kernel,path,notes):
     if kernel['build_note'](notes) not in path.read_bytes():
-        raise RuntimeError('The GDC module differs from the installed RPM.')
+        raise RuntimeError('The power module differs from the installed RPM.')
+
+def set_domains_idle(params_list):
+    changed=[]
+    try:
+        for params in params_list:
+            before=state(params)
+            set_idle(params)
+            if before['held']=='Y':
+                changed.append(params)
+    except BaseException:
+        for params in reversed(changed):
+            (params/'hold').write_text('1')
+        raise
+
+def load_module(kernel,domain):
+    name='pixel6a_'+domain+'_power'
+    params=Path('/sys/module')/name/'parameters'
+    module=Path(subprocess.check_output(['modinfo','-n',name],text=True).strip())
+    expected=Path('/usr/lib/modules')/os.uname().release/'updates/pixel6a-power'/(name+'.ko')
+    if module.resolve()!=expected.resolve():
+        raise RuntimeError('Use the installed power driver path.')
+    if not params.exists():
+        subprocess.run(['modprobe',name,'enable=1'],check=True,timeout=10)
+    verify_module(kernel,module,(params.parent/'notes/.note.gnu.build-id').read_bytes())
+    return params
 
 def main():
     if os.geteuid()!=0 or not Path('/.pixel6a-fedora-root').is_file():
@@ -45,15 +70,9 @@ def main():
         for unit in ('pixel6a-cpu-guard','pixel6a-charge-policy.timer','pixel6a-audio-ready'):
             subprocess.run(['systemctl','is-active','--quiet',unit],check=True)
         subprocess.run(['rpm','-V','pixel6a-power'],check=True)
-        module=Path(subprocess.check_output(['modinfo','-n','pixel6a_gdc_power'],text=True).strip())
-        expected=Path('/usr/lib/modules')/os.uname().release/'updates/pixel6a-power/pixel6a_gdc_power.ko'
-        if module.resolve()!=expected.resolve():
-            raise RuntimeError('Use the installed GDC driver path.')
-        if not PARAMS.exists():
-            subprocess.run(['modprobe','pixel6a_gdc_power','enable=1'],check=True,timeout=10)
-        verify_module(kernel,module,Path('/sys/module/pixel6a_gdc_power/notes/.note.gnu.build-id').read_bytes())
-        set_idle(PARAMS)
-        print('The unused GDC domain is off. Protection remains active.')
+        params=[load_module(kernel,domain) for domain in DOMAINS]
+        set_domains_idle(params)
+        print('The unused GDC and MCSC domains are off. Protection remains active.')
 
 if __name__=='__main__':
     main()

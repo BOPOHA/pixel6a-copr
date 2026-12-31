@@ -3,7 +3,7 @@
 %global kver 7.3.0-pixel6a%{?dist}.%{_arch}
 Name:           pixel6a-power
 Version:        7.3.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Checked GS101 local power domains for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -18,6 +18,11 @@ Source7:        gdc.dtso
 Source8:        embed-power-dtb.py
 Source9:        test-power.c
 Source10:       source-audit.json
+Source11:       power-domain.h
+Source12:       pixel6a_mcsc_power.c
+Source13:       mcsc-save.h
+Source14:       mcsc.dtso
+Source15:       mcsc-source-audit.json
 ExclusiveArch:  aarch64
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  kernel-pixel6a-devel >= 7.3.0-21
@@ -33,15 +38,15 @@ Requires:       kernel-pixel6a >= 7.3.0-21
 Requires:       kmod
 
 %description
-A checked GS101 GDC genpd provider. The module starts with an active
-consumer reference and rejects automatic power-off before a manual
-request. It saves the complete public context, uses the stock secure
-sequence, checks status, and verifies restoration. Probes require
+Checked GS101 GDC and MCSC genpd providers. Each module starts with an
+active consumer reference and rejects automatic power-off before a runtime
+request. Shared callbacks save the complete public context, use the stock
+secure sequence, check status, and verify restoration. Probes require
 enable=1 and Bluejay. No firmware or automatic startup is included.
 
 %prep
 %setup -q -c -T
-cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} .
+cp %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} %{SOURCE7} %{SOURCE8} %{SOURCE9} %{SOURCE10} %{SOURCE11} %{SOURCE12} %{SOURCE13} %{SOURCE14} %{SOURCE15} .
 
 %build
 %make_build -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 W=1 M="$PWD" modules
@@ -53,11 +58,11 @@ make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$PWD" \
     DEPMOD=/usr/bin/true modules_install
 find %{buildroot} \( -name modules.order -o -name modules.builtin \) -delete
 install -d %{buildroot}%{_prefix}/lib/modprobe.d
-printf 'blacklist pixel6a_gdc_power\n' > %{buildroot}%{_prefix}/lib/modprobe.d/pixel6a-power.conf
+printf 'blacklist pixel6a_gdc_power\nblacklist pixel6a_mcsc_power\n' > %{buildroot}%{_prefix}/lib/modprobe.d/pixel6a-power.conf
 
 %check
 python3 test-power.py
-for module in pixel6a_gdc_power; do
+for module in pixel6a_gdc_power pixel6a_mcsc_power; do
     test "$(modinfo -F vermagic "$module.ko" | cut -d ' ' -f1)" = '%{kver}'
     test -z "$(modinfo -F alias "$module.ko")"
 done
@@ -70,11 +75,16 @@ done
 
 %files
 %license GPL-2.0-only.txt MIT-LICENSE
-%doc README.md source-audit.json
+%doc README.md source-audit.json mcsc-source-audit.json
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-power/
 %{_prefix}/lib/modprobe.d/pixel6a-power.conf
 
 %changelog
+* Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-2
+- Add the complete public MCSC power sequence and context checks.
+- Share the checked callbacks between GDC and MCSC.
+- Keep startup policy in the runtime package.
+
 * Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-1
 - Add the complete public GDC power sequence and context checks.
 - Reject early power-off and restore failed manual requests.

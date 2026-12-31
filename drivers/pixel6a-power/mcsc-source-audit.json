@@ -1,0 +1,310 @@
+{
+  "revision": "204078758737776959ecc85c527a00fd2cabb62f",
+  "save_registers": [
+    {
+      "name": "CLK_CON_DIV_DIV_CLK_MCSC_BUSP",
+      "region": 0,
+      "offset": 6144,
+      "mask": 4294967295
+    },
+    {
+      "name": "PLL_CON0_MUX_CLKCMU_MCSC_MCSC_USER",
+      "region": 0,
+      "offset": 1552,
+      "mask": 4294967295
+    },
+    {
+      "name": "PLL_CON0_MUX_CLKCMU_MCSC_ITSC_USER",
+      "region": 0,
+      "offset": 1536,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_SYSREG_MCSC_QCH",
+      "region": 0,
+      "offset": 12536,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_SYSMMU_D2_MCSC_QCH_S2",
+      "region": 0,
+      "offset": 12532,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_SYSMMU_D2_MCSC_QCH_S1",
+      "region": 0,
+      "offset": 12528,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_SYSMMU_D1_MCSC_QCH_S2",
+      "region": 0,
+      "offset": 12524,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_SYSMMU_D1_MCSC_QCH_S1",
+      "region": 0,
+      "offset": 12520,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_SYSMMU_D0_MCSC_QCH_S2",
+      "region": 0,
+      "offset": 12516,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_SYSMMU_D0_MCSC_QCH_S1",
+      "region": 0,
+      "offset": 12512,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_SSMT_D1_MCSC_QCH",
+      "region": 0,
+      "offset": 12508,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_SSMT_D1_ITSC_QCH",
+      "region": 0,
+      "offset": 12504,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_SSMT_D0_MCSC_QCH",
+      "region": 0,
+      "offset": 12500,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_SSMT_D0_ITSC_QCH",
+      "region": 0,
+      "offset": 12496,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_QE_D4_MCSC_QCH",
+      "region": 0,
+      "offset": 12492,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_QE_D3_MCSC_QCH",
+      "region": 0,
+      "offset": 12488,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_QE_D2_MCSC_QCH",
+      "region": 0,
+      "offset": 12484,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_QE_D2_ITSC_QCH",
+      "region": 0,
+      "offset": 12480,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_QE_D1_MCSC_QCH",
+      "region": 0,
+      "offset": 12476,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_QE_D1_ITSC_QCH",
+      "region": 0,
+      "offset": 12472,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_QE_D0_MCSC_QCH",
+      "region": 0,
+      "offset": 12468,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_PPMU_D1_MCSC_QCH",
+      "region": 0,
+      "offset": 12460,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_PPMU_D1_ITSC_QCH",
+      "region": 0,
+      "offset": 12456,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_PPMU_D0_MCSC_QCH",
+      "region": 0,
+      "offset": 12452,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_PPMU_D0_ITSC_QCH",
+      "region": 0,
+      "offset": 12448,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_MCSC_QCH_CLK",
+      "region": 0,
+      "offset": 12444,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_MCSC_QCH_C2CLK",
+      "region": 0,
+      "offset": 12440,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_MCSC_CMU_MCSC_QCH",
+      "region": 0,
+      "offset": 12436,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHS_AXI_D_MCSCDNS_QCH",
+      "region": 0,
+      "offset": 12432,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHS_AXI_D2_MCSC_QCH",
+      "region": 0,
+      "offset": 12428,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHS_AXI_D1_MCSC_QCH",
+      "region": 0,
+      "offset": 12424,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHS_AXI_D0_MCSC_QCH",
+      "region": 0,
+      "offset": 12420,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHS_AST_VO_MCSCCSIS_QCH",
+      "region": 0,
+      "offset": 12412,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHS_AST_OTF_MCSCTNR_QCH",
+      "region": 0,
+      "offset": 12408,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHS_AST_INT_ITSCMCSC_QCH",
+      "region": 0,
+      "offset": 12404,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHM_AXI_P_MCSC_QCH",
+      "region": 0,
+      "offset": 12400,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHM_AST_VO_GDCMCSC_QCH",
+      "region": 0,
+      "offset": 12392,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHM_AST_OTF_TNRMCSC_QCH",
+      "region": 0,
+      "offset": 12388,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHM_AST_OTF2_DNSMCSC_QCH",
+      "region": 0,
+      "offset": 12384,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHM_AST_OTF1_DNSMCSC_QCH",
+      "region": 0,
+      "offset": 12380,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHM_AST_OTF0_DNSMCSC_QCH",
+      "region": 0,
+      "offset": 12376,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_LHM_AST_INT_ITSCMCSC_QCH",
+      "region": 0,
+      "offset": 12372,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_ITSC_QCH_CLK",
+      "region": 0,
+      "offset": 12368,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_ITSC_QCH_C2",
+      "region": 0,
+      "offset": 12364,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_GPC_MCSC_QCH",
+      "region": 0,
+      "offset": 12360,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_D_TZPC_MCSC_QCH",
+      "region": 0,
+      "offset": 12356,
+      "mask": 4294967295
+    },
+    {
+      "name": "QCH_CON_C2R_MCSC_QCH",
+      "region": 0,
+      "offset": 12352,
+      "mask": 4294967295
+    },
+    {
+      "name": "MCSC_CMU_MCSC_CONTROLLER_OPTION",
+      "region": 0,
+      "offset": 2048,
+      "mask": 4294967295
+    },
+    {
+      "name": "SYSREG_MCSC_BUS_COMPONENT_DRCG_EN",
+      "region": 1,
+      "offset": 260,
+      "mask": 4294967295
+    },
+    {
+      "name": "SYSREG_MCSC_MEMCLK",
+      "region": 1,
+      "offset": 264,
+      "mask": 4294967295
+    }
+  ],
+  "secure_state_address": "0x1b710204",
+  "config": "0x2700",
+  "status": "0x2704",
+  "parent_domains": [],
+  "stock_dt_tag": "android-16.0.0_r0.9"
+}

@@ -1,36 +1,61 @@
-# GDC power test
+# Unused local power domains
 
-The driver RPM keeps automatic loading disabled. Runtime 49 owns the
-protected startup service. It loads the checked module and releases the
-unused consumer reference after CPU, charge, audio, and camera setup.
+The driver RPM contains checked GDC and MCSC genpd providers. It keeps
+automatic loading disabled. Runtime 50 owns one protected startup service
+for both domains. It loads and verifies both modules before it releases
+unused consumer references. No resident process is needed.
 
-The test uses the Google GS101 PMUCAL GDC table at revision
-`204078758737776959ecc85c527a00fd2cabb62f`. The table has 43 save and
-restore entries. Diagnostic read entries are excluded. The Google
+Both providers use the Google GS101 PMUCAL tables at revision
+`204078758737776959ecc85c527a00fd2cabb62f`. Shared callbacks perform the
+power sequence. Each small module defines its own registers, clocks,
+complete saved context, and device tree. GDC behavior stays unchanged.
+
+| Domain | Saved registers | TOP clocks | Google parent domain |
+| --- | --- | --- | --- |
+| GDC | 43 | GDC0, GDC1, SCSC | None |
+| MCSC | 50 | ITSC, MCSC | None |
+
+Diagnostic read entries are excluded. The Google
 `android-16.0.0_r0.9` power-domain device tree defines the secure-state
-address. GDC has no parent domain in that device tree.
+addresses. Both source audit files list every saved register.
 
-The provider claims three named TOP clocks and both register regions.
-It starts with an active consumer reference. A manual runtime-PM request
-can release that reference. The framework then saves context, calls the
-public secure-state function, requests power-off, and checks status.
-Power-on restores secure state and all saved registers. Error paths
-try to restore the powered state. Each status wait has a 20 ms limit.
+Each provider claims named clocks and both register regions. It starts
+with an active consumer reference. A runtime-PM request can release that
+reference. The framework saves context, calls the public secure-state
+function, requests power-off, and checks status. Power-on restores secure
+state and all saved registers. Error paths try to restore the powered
+state. Each status wait has a 20 ms limit. Probes require `enable=1`,
+Bluejay, and no native consumer.
 
-The module has no removal function. Keep it until a normal reboot.
-Do not use it with a native GDC consumer. Six controlled cycles pass.
-Both native cameras capture three buffers while GDC is off. A ten-minute
-RTC cycle passes on signed kernel 21. Timekeeping is suspended for
-597.980 of 599.723 seconds. GDC is off after wake, and context restoration
-passes. The genpd resume path powers GDC on once, then turns it off again.
-The first test rejected that expected count change. Its RTC and hardware
-checks passed. USB stays connected, so power saving is not measured.
+The modules have no removal function. Keep them until a normal reboot.
+Do not use them with native GDC or MCSC consumers. Runtime checks the
+installed kernel, driver RPM, loaded module build notes, and protection
+services before it releases references. A failed release restores the
+active reference. A later domain failure also restores earlier changed
+domains. A repeated start leaves an already-off domain off.
 
-Runtime checks the installed kernel, driver RPM, loaded module build
-note, and protection services before it releases the reference. A failed
-release restores the active reference. A repeated start leaves an
-already-off domain off. The driver performs no unrequested power-off
-before the runtime request.
+## Device checks
+
+GDC passes six controlled cycles and front/main camera capture while off.
+Signed power 1 and runtime 49 pass normal boot. A ten-minute RTC repeat
+lasts 599.896 seconds. Timekeeping is suspended for 598.469 seconds.
+Context restoration passes, and GDC is off after wake.
+
+MCSC passes six controlled cycles on signed kernel 21. Both native
+cameras capture three buffers while MCSC is off. All 50 saved registers
+restore correctly. A 30.066-second RTC cycle passes with both domains off.
+Timekeeping is suspended for 28.706 seconds. MCSC turns off after wake
+and restores its held reference at test completion. The alarm is cleared,
+Wi-Fi returns, and no system service fails.
+
+The genpd resume path powers an off domain on once, then turns it off
+again. Tests check that expected transition. Both modules pass 11 local
+callback and error-path cases. Runtime passes 15 startup and rollback
+tests. Signed power 2 startup verification is the next check.
+
+USB stays connected for these tests. They do not measure battery power.
+Measure the combined CPU and domain changes with USB disconnected.
+Keep the existing protection, modem, Wi-Fi D0, and freeze settings.
 
 Sources:
 
@@ -41,5 +66,5 @@ Sources:
 - `include/soc/google/exynos-el3_mon.h`
 - `arch/arm64/boot/dts/google/gs101-pm-domains.dtsi`
 
-The source and derived register table use GPL-2.0-only. The original
+The source and derived register tables use GPL-2.0-only. The original
 source notices remain in the downloaded source files under `/tmp/`.

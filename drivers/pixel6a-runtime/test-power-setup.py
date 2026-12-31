@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: MIT
-"""Check GDC startup, module matching, and failed power restoration."""
+"""Check domain startup, module matching, and failed power restoration."""
 import importlib.util
 from pathlib import Path
 import tempfile
@@ -20,24 +20,29 @@ class PowerTests(unittest.TestCase):
         self.writes=[]
         self.original=Path.write_text
         self.mode='pass'
+        self.other=None
+        self.other_mode='pass'
+        self.events=[]
     def tearDown(self):
         self.work.cleanup()
     def values(self,**values):
         for name,value in values.items():
             (self.params/name).write_text(value)
     def update(self,path,text,*args,**kwargs):
-        if path==self.params/'hold':
+        if path==self.params/'hold' or self.other is not None and path==self.other/'hold':
             self.writes.append(text)
-            if text=='0' and self.mode=='raise':
+            self.events.append((path.parent.name,text))
+            mode=self.mode if path.parent==self.params else self.other_mode
+            if text=='0' and mode=='raise':
                 raise OSError('Power-off failed.')
             if text=='0':
                 values={'held':'N','status':'0','test_error':'0'}
-                if self.mode=='status':values['status']='1'
-                if self.mode=='error':values['test_error']='-5'
+                if mode=='status':values['status']='1'
+                if mode=='error':values['test_error']='-5'
             else:
                 values={'held':'Y','status':'1','test_error':'0'}
             for name,value in values.items():
-                self.original(self.params/name,value)
+                self.original(path.parent/name,value)
             return len(text)
         return self.original(path,text,*args,**kwargs)
     def test_idle_request(self):
@@ -79,5 +84,40 @@ class PowerTests(unittest.TestCase):
     def test_wrong_module_rejected(self):
         module=self.base/'driver.ko';module.write_bytes(b'ELF different image')
         with self.assertRaisesRegex(RuntimeError,'differs'):setup.verify_module({'build_note':lambda notes:notes},module,b'GNU-NOTE')
+
+    def second_domain(self):
+        self.other=self.base/'other'
+        self.other.mkdir()
+        for name,value in {'ready':'Y','held':'Y','status':'1','test_error':'0'}.items():
+            (self.other/name).write_text(value)
+    def test_two_domains_idle(self):
+        self.second_domain()
+        with patch.object(Path,'write_text',lambda path,text,*args,**kwargs:self.update(path,text,*args,**kwargs)):
+            setup.set_domains_idle([self.params,self.other])
+        self.assertEqual(self.events,[('parameters','0'),('other','0')])
+        self.assertEqual(setup.state(self.params)['status'],'0')
+        self.assertEqual(setup.state(self.other)['status'],'0')
+    def test_second_failure_restores_first(self):
+        self.second_domain();self.other_mode='status'
+        with patch.object(Path,'write_text',lambda path,text,*args,**kwargs:self.update(path,text,*args,**kwargs)),self.assertRaises(RuntimeError):
+            setup.set_domains_idle([self.params,self.other])
+        self.assertEqual(self.events,[('parameters','0'),('other','0'),('other','1'),('parameters','1')])
+        self.assertEqual(setup.state(self.params)['status'],'1')
+        self.assertEqual(setup.state(self.other)['status'],'1')
+    def test_invalid_second_restores_first(self):
+        self.second_domain();(self.other/'ready').write_text('N')
+        with patch.object(Path,'write_text',lambda path,text,*args,**kwargs:self.update(path,text,*args,**kwargs)),self.assertRaises(RuntimeError):
+            setup.set_domains_idle([self.params,self.other])
+        self.assertEqual(self.events,[('parameters','0'),('parameters','1')])
+    def test_existing_off_stays_off_on_failure(self):
+        self.values(held='N',status='0');self.second_domain();(self.other/'ready').write_text('N')
+        with self.assertRaises(RuntimeError):setup.set_domains_idle([self.params,self.other])
+        self.assertEqual(setup.state(self.params)['status'],'0')
+        self.assertEqual(self.events,[])
+    def test_both_off_are_idempotent(self):
+        self.values(held='N',status='0');self.second_domain()
+        (self.other/'held').write_text('N');(self.other/'status').write_text('0')
+        setup.set_domains_idle([self.params,self.other])
+        self.assertEqual(self.events,[])
 
 if __name__=='__main__':unittest.main()
