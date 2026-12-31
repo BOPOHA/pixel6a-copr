@@ -6,7 +6,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3.0
-Release:        23%{?dist}
+Release:        24%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -22,6 +22,8 @@ Source8:        test-spi-polling.py
 Source9:        test-camera-lifetime.py
 Source10:       test-cpu-preparation.py
 Source11:       test-cpd.py
+Source12:       test-acpm-residency.c
+Source13:       test-acpm-ipc.c
 Patch1:         0001-dt-bindings-add-bluejay.patch
 Patch2:         0002-dts-add-bluejay.patch
 Patch3:         0003-dts-add-bluejay-ramoops.patch
@@ -81,6 +83,7 @@ Patch124:       0124-media-retain-sensor-state-until-final-subdev-close.patch
 Patch125:       0125-pm-prepare-gs101-cpus-for-s2idle.patch
 Patch126:       0126-dts-add-bluejay-wlan-ia-resources.patch
 Patch127:       0127-pm-add-checked-gs101-cluster-power-down.patch
+Patch128:       0128-firmware-add-bounded-gs101-residency-reader.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc
@@ -185,6 +188,10 @@ python3 %{SOURCE8} "$PWD"
 python3 %{SOURCE9} drivers/media/i2c imx355
 python3 %{SOURCE10} "$PWD"
 python3 %{SOURCE11} "$PWD"
+clang -std=c11 -O2 -UNDEBUG -Wall -Wextra -Werror -Idrivers/firmware/samsung %{SOURCE12} -o test-acpm-residency
+./test-acpm-residency
+clang -std=c11 -O2 -UNDEBUG -Wall -Wextra -Werror -Wno-unused-parameter -Idrivers/firmware/samsung %{SOURCE13} -o test-acpm-ipc
+./test-acpm-ipc
 # Build against the packaged files to detect a missing header or tool.
 devel="%{buildroot}%{_usrsrc}/kernels/%{kver}"
 test "$(make -s -C "$devel" ARCH=arm64 LLVM=1 kernelrelease)" = "%{kver}"
@@ -218,6 +225,10 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 %{_prefix}/lib/modules/%{kver}/build
 
 %changelog
+* Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-24
+- Add default-off read-only GS101 firmware and queue diagnostics.
+- Use the current ACPM owner and bounded snapshots.
+
 * Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-23
 - Add checked cluster power-down for the Bluejay middle and big CPUs.
 - Test shared entry, current deadlines, PMU errors, and CPU restoration.

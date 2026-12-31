@@ -1,0 +1,450 @@
+--- a/drivers/firmware/samsung/exynos-acpm.c
++++ b/drivers/firmware/samsung/exynos-acpm.c
+@@ -11,6 +11,9 @@
+ #include <linux/cleanup.h>
+ #include <linux/container_of.h>
+ #include <linux/delay.h>
++#include <linux/debugfs.h>
++#include <linux/seq_file.h>
++#include <linux/unaligned.h>
+ #include <linux/device.h>
+ #include <linux/find.h>
+ #include <linux/firmware/samsung/exynos-acpm-protocol.h>
+@@ -173,11 +176,16 @@
+ struct acpm_info {
+ 	struct acpm_shmem __iomem *shmem;
+ 	void __iomem *sram_base;
++	size_t sram_size;
++	u32 initdata_base;
+ 	struct acpm_chan *chans;
+ 	struct device *dev;
+ 	struct acpm_handle handle;
+ 	u32 num_chans;
+ };
++
++
++#include "acpm-residency-debug.h"
+ 
+ /**
+  * struct acpm_match_data - of_device_id data.
+@@ -731,6 +739,8 @@
+ 		return dev_err_probe(dev, -EINVAL,
+ 				     "Failed to get match data.\n");
+ 
++	acpm->sram_size = size;
++	acpm->initdata_base = match_data->initdata_base;
+ 	acpm->shmem = acpm->sram_base + match_data->initdata_base;
+ 	acpm->dev = dev;
+ 
+@@ -754,7 +764,10 @@
+ 	if (ret)
+ 		return dev_err_probe(dev, ret, "Failed to add devm action.\n");
+ 
+-	return devm_of_platform_populate(dev);
++	ret = devm_of_platform_populate(dev);
++	if (!ret)
++		acpm_res_init(acpm);
++	return ret;
+ }
+ 
+ /**
+--- /dev/null
++++ b/drivers/firmware/samsung/acpm-residency-format.h
+@@ -0,0 +1,205 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Read-only GS101 buffer format. See the source review for the revision. */
++#ifndef ACPM_RESIDENCY_FORMAT_H
++#define ACPM_RESIDENCY_FORMAT_H
++
++#ifdef __KERNEL__
++#include <linux/errno.h>
++#include <linux/string.h>
++#include <linux/types.h>
++#else
++#include <errno.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <string.h>
++typedef uint32_t u32;
++#endif
++
++#define ACPM_RES_PLUGIN_MAX 32
++#define ACPM_RES_BUFFER_MAX 64
++#define ACPM_RES_BUFFER_COUNT 3
++#define ACPM_RES_SNAPSHOT_MAX 688
++
++struct acpm_res_reader {
++	int (*read)(void *context, u32 offset, void *data, size_t length);
++	void *context;
++	size_t size;
++};
++
++struct acpm_res_buffer {
++	u32 offset;
++	u32 size;
++};
++
++static const char * const acpm_res_names[ACPM_RES_BUFFER_COUNT] = {
++	"CORE_STATS", "SOC_STATS", "FLEXPMU_DBG",
++};
++static const u32 acpm_res_sizes[ACPM_RES_BUFFER_COUNT] = { 352, 656, 384 };
++
++static u32 acpm_res_u32(const unsigned char *data)
++{
++	return (u32)data[0] | ((u32)data[1] << 8) |
++	       ((u32)data[2] << 16) | ((u32)data[3] << 24);
++}
++
++static int acpm_res_range(const struct acpm_res_reader *reader,
++			 u32 offset, size_t length)
++{
++	return offset <= reader->size && length <= reader->size - offset;
++}
++
++/* Accept two equal reads. Never poll without a limit. */
++static int acpm_res_read(const struct acpm_res_reader *reader, u32 offset,
++			 void *data, size_t length)
++{
++	unsigned char other[ACPM_RES_SNAPSHOT_MAX];
++	int attempt, ret;
++
++	if (!length || length > sizeof(other) ||
++	    !acpm_res_range(reader, offset, length))
++		return -EINVAL;
++	for (attempt = 0; attempt < 5; attempt++) {
++		ret = reader->read(reader->context, offset, data, length);
++		if (ret)
++			return ret;
++		ret = reader->read(reader->context, offset, other, length);
++		if (ret)
++			return ret;
++		if (!memcmp(data, other, length))
++			return 0;
++	}
++	return -EAGAIN;
++}
++
++/* Read metadata only. Do not read unknown buffer contents. */
++static int acpm_res_find(const struct acpm_res_reader *reader, u32 init,
++			 struct acpm_res_buffer result[ACPM_RES_BUFFER_COUNT])
++{
++	unsigned char header[8], plugin[48], ops[72], buffer[24];
++	u32 visited[ACPM_RES_BUFFER_MAX], seen = 0;
++	u32 plugins, count, p, list, offset, length, i, j;
++	int ret;
++
++	if (reader->size > (u32)~0u)
++		return -EINVAL;
++	memset(result, 0, sizeof(*result) * ACPM_RES_BUFFER_COUNT);
++	ret = acpm_res_read(reader, init, header, sizeof(header));
++	if (ret)
++		return ret;
++	plugins = acpm_res_u32(header);
++	count = acpm_res_u32(header + 4);
++	if (count > ACPM_RES_PLUGIN_MAX ||
++	    (count && (!plugins || (plugins & 3))) ||
++	    !acpm_res_range(reader, plugins, (size_t)count * sizeof(plugin)))
++		return -EINVAL;
++	for (p = 0; p < count; p++) {
++		ret = acpm_res_read(reader, plugins + p * sizeof(plugin),
++				    plugin, sizeof(plugin));
++		if (ret)
++			return ret;
++		offset = acpm_res_u32(plugin + 12);
++		if (!offset)
++			continue;
++		if (offset & 3)
++			return -EINVAL;
++		/* Read the old format before the optional buffers field. */
++		ret = acpm_res_read(reader, offset, ops, 66);
++		if (ret)
++			return ret;
++		if (ops[63] || !ops[64])
++			continue;
++		if (ops[64] != 1)
++			return -EPROTONOSUPPORT;
++		ret = acpm_res_read(reader, offset, ops, sizeof(ops));
++		if (ret)
++			return ret;
++		if (ops[63] || ops[64] != 1)
++			return -EAGAIN;
++		list = acpm_res_u32(ops + 68);
++		while (list) {
++			if ((list & 3) || seen == ACPM_RES_BUFFER_MAX)
++				return -EINVAL;
++			for (j = 0; j < seen; j++)
++				if (visited[j] == list)
++					return -ELOOP;
++			visited[seen++] = list;
++			ret = acpm_res_read(reader, list, buffer, sizeof(buffer));
++			if (ret)
++				return ret;
++			if (!memchr(buffer + 12, 0, 12))
++				return -EINVAL;
++			length = acpm_res_u32(buffer);
++			offset = acpm_res_u32(buffer + 4);
++			for (i = 0; i < ACPM_RES_BUFFER_COUNT; i++) {
++				if (strcmp((const char *)buffer + 12, acpm_res_names[i]))
++					continue;
++				if (result[i].size || !offset || (offset & 3) ||
++				    (i < 2 && length != acpm_res_sizes[i]) ||
++				    length < acpm_res_sizes[i] || length > 4096 ||
++				    !acpm_res_range(reader, offset, length))
++					return -EINVAL;
++				result[i].offset = offset;
++				result[i].size = length;
++			}
++			list = acpm_res_u32(buffer + 8);
++		}
++	}
++	return 0;
++}
++
++/* Read only four public counters. Skip FlexPMU IPC and log fields. */
++static int acpm_res_flex_read(const struct acpm_res_reader *reader,
++			     u32 offset, void *data)
++{
++	static const u32 fields[4] = { 360, 364, 380, 172 };
++	unsigned char other[16];
++	unsigned char *output = data;
++	unsigned int i;
++	int attempt, ret;
++
++	if (!acpm_res_range(reader, offset, 384))
++		return -EINVAL;
++	for (attempt = 0; attempt < 5; attempt++) {
++		for (i = 0; i < 4; i++) {
++			ret = reader->read(reader->context, offset + fields[i], output + i * 4, 4);
++			if (ret)
++				return ret;
++		}
++		for (i = 0; i < 4; i++) {
++			ret = reader->read(reader->context, offset + fields[i], other + i * 4, 4);
++			if (ret)
++				return ret;
++		}
++		if (!memcmp(output, other, sizeof(other)))
++			return 0;
++	}
++	return -EAGAIN;
++}
++
++static int acpm_res_snapshot(const struct acpm_res_reader *reader, u32 init,
++			     unsigned int index, void *data)
++{
++	struct acpm_res_buffer before[ACPM_RES_BUFFER_COUNT];
++	struct acpm_res_buffer after[ACPM_RES_BUFFER_COUNT];
++	int ret;
++
++	if (index >= ACPM_RES_BUFFER_COUNT)
++		return -EINVAL;
++	ret = acpm_res_find(reader, init, before);
++	if (ret)
++		return ret;
++	if (!before[index].size)
++		return -ENOENT;
++	if (index == 2)
++		ret = acpm_res_flex_read(reader, before[index].offset, data);
++	else
++		ret = acpm_res_read(reader, before[index].offset, data,
++				    acpm_res_sizes[index]);
++	if (ret)
++		return ret;
++	ret = acpm_res_find(reader, init, after);
++	if (ret)
++		return ret;
++	return memcmp(before, after, sizeof(before)) ? -EAGAIN : 0;
++}
++#endif
+--- /dev/null
++++ b/drivers/firmware/samsung/acpm-residency-debug.h
+@@ -0,0 +1,113 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* This diagnostic reuses the existing ACPM SRAM mapping. */
++#include "acpm-residency-format.h"
++
++static bool acpm_residency_stats;
++module_param_named(residency_stats, acpm_residency_stats, bool, 0400);
++MODULE_PARM_DESC(residency_stats, "Expose read-only GS101 firmware counters");
++
++#include "acpm-ipc-snapshot.h"
++
++struct acpm_res_file {
++	struct acpm_info *acpm;
++	unsigned int index;
++};
++
++static int acpm_res_io(void *context, u32 offset, void *data, size_t length)
++{
++	struct acpm_info *acpm = context;
++
++	memcpy_fromio(data, acpm->sram_base + offset, length);
++	return 0;
++}
++
++static void acpm_res_resource(struct seq_file *s, const char *kind,
++			      unsigned int index, const unsigned char *data, bool request)
++{
++	seq_printf(s, "%s %u count=%llu ticks=%llu %s=%llu %s=%llu\n",
++		   kind, index, get_unaligned_le64(data),
++		   get_unaligned_le64(data + 8), request ? "last_assert" : "last_down",
++		   get_unaligned_le64(data + 16), request ? "last_release" : "last_up",
++		   get_unaligned_le64(data + 24));
++}
++
++static int acpm_res_show(struct seq_file *s, void *unused)
++{
++	struct acpm_res_file *file = s->private;
++	struct acpm_res_reader reader = {
++		.read = acpm_res_io,
++		.context = file->acpm,
++		.size = file->acpm->sram_size,
++	};
++	unsigned char data[ACPM_RES_SNAPSHOT_MAX];
++	unsigned int i;
++	int ret;
++
++	ret = acpm_res_snapshot(&reader, file->acpm->initdata_base,
++				file->index, data);
++	if (ret)
++		return ret;
++	seq_printf(s, "buffer=%s firmware_hz=49152000 stored_ticks_only=1\n",
++		   acpm_res_names[file->index]);
++	if (file->index == 0) {
++		for (i = 0; i < 3; i++)
++			acpm_res_resource(s, "cluster", i, data + i * 32, false);
++		for (i = 0; i < 8; i++)
++			acpm_res_resource(s, "cpu", i, data + (3 + i) * 32, false);
++	} else if (file->index == 1) {
++		for (i = 0; i < 5; i++) {
++			const unsigned char *p = data + i * 48;
++
++			seq_printf(s, "mode %u success=%llu early=%llu error=%llu ticks=%llu last_in=%llu last_out=%llu\n",
++				   i, get_unaligned_le64(p), get_unaligned_le64(p + 8),
++				   get_unaligned_le64(p + 16), get_unaligned_le64(p + 24),
++				   get_unaligned_le64(p + 32), get_unaligned_le64(p + 40));
++		}
++		for (i = 0; i < 5; i++)
++			acpm_res_resource(s, "mif", i, data + 240 + i * 32, false);
++		for (i = 0; i < 2; i++)
++			acpm_res_resource(s, "mif_request", i, data + 400 + i * 32, true);
++		for (i = 0; i < 5; i++)
++			acpm_res_resource(s, "slc", i, data + 464 + i * 32, false);
++		acpm_res_resource(s, "slc_request", 0, data + 624, true);
++	} else {
++		seq_printf(s, "ap_sleep_early=%u ap_sleep_success=%u mif_sleep=%u mif_requests=%u\n",
++			   acpm_res_u32(data), acpm_res_u32(data + 4),
++			   acpm_res_u32(data + 8), (acpm_res_u32(data + 12) >> 16) & 255);
++	}
++	return 0;
++}
++DEFINE_SHOW_ATTRIBUTE(acpm_res);
++
++static void acpm_res_remove(void *directory)
++{
++	debugfs_remove_recursive(directory);
++}
++
++static void acpm_res_init(struct acpm_info *acpm)
++{
++	struct acpm_res_file *files;
++	struct dentry *directory;
++	unsigned int i;
++	int ret;
++
++	if (!acpm_residency_stats || !of_device_is_compatible(acpm->dev->of_node,
++							   "google,gs101-acpm-ipc"))
++		return;
++	files = devm_kcalloc(acpm->dev, ACPM_RES_BUFFER_COUNT, sizeof(*files), GFP_KERNEL);
++	if (!files)
++		return;
++	directory = debugfs_create_dir("acpm-residency", NULL);
++	if (IS_ERR_OR_NULL(directory))
++		return;
++	ret = devm_add_action_or_reset(acpm->dev, acpm_res_remove, directory);
++	if (ret)
++		return;
++	debugfs_create_file("IPC_STATS", 0400, directory, acpm, &acpm_ipc_fops);
++	for (i = 0; i < ACPM_RES_BUFFER_COUNT; i++) {
++		files[i].acpm = acpm;
++		files[i].index = i;
++		debugfs_create_file(acpm_res_names[i], 0400, directory, files + i,
++				    &acpm_res_fops);
++	}
++}
+--- /dev/null
++++ b/drivers/firmware/samsung/acpm-ipc-snapshot.h
+@@ -0,0 +1,73 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Read channel state through the current ACPM owner. */
++struct acpm_ipc_snapshot {
++	u32 tx_front, tx_rear, rx_front, rx_rear;
++	unsigned long outstanding;
++	bool tx_locked, rx_locked;
++};
++
++static void acpm_ipc_read(struct acpm_chan *channel,
++			  struct acpm_ipc_snapshot *sample)
++{
++	sample->outstanding = READ_ONCE(channel->bitmap_seqnum[0]);
++	sample->tx_front = readl(channel->tx.front);
++	sample->tx_rear = readl(channel->tx.rear);
++	sample->rx_front = readl(channel->rx.front);
++	sample->rx_rear = readl(channel->rx.rear);
++	sample->tx_locked = mutex_is_locked(&channel->tx_lock);
++	sample->rx_locked = mutex_is_locked(&channel->rx_lock);
++}
++
++static int acpm_ipc_snapshot(struct acpm_chan *channel,
++			     struct acpm_ipc_snapshot *sample)
++{
++	struct acpm_ipc_snapshot first = {}, second = {};
++	unsigned int attempt;
++
++	if (channel->qlen < 2 || !channel->tx.front || !channel->tx.rear ||
++	    !channel->rx.front || !channel->rx.rear)
++		return -EINVAL;
++	for (attempt = 0; attempt < 3; attempt++) {
++		acpm_ipc_read(channel, &first);
++		acpm_ipc_read(channel, &second);
++		if (first.tx_front != second.tx_front || first.tx_rear != second.tx_rear ||
++		    first.rx_front != second.rx_front || first.rx_rear != second.rx_rear ||
++		    first.outstanding != second.outstanding ||
++		    first.tx_locked != second.tx_locked || first.rx_locked != second.rx_locked)
++			continue;
++		if (second.tx_front >= channel->qlen || second.tx_rear >= channel->qlen ||
++		    second.rx_front >= channel->qlen || second.rx_rear >= channel->qlen)
++			return -EPROTO;
++		*sample = second;
++		return 0;
++	}
++	return -EAGAIN;
++}
++
++static int acpm_ipc_show(struct seq_file *s, void *unused)
++{
++	struct acpm_info *acpm = s->private;
++	unsigned int index;
++	int ret;
++
++	if (!acpm->num_chans || acpm->num_chans > 32)
++		return -EPROTO;
++	seq_puts(s, "format=1 scope=per_channel owner=acpm read_only=1\n");
++	for (index = 0; index < acpm->num_chans; index++) {
++		struct acpm_chan *channel = acpm->chans + index;
++		struct acpm_ipc_snapshot sample;
++		bool busy;
++
++		ret = acpm_ipc_snapshot(channel, &sample);
++		if (ret)
++			return ret;
++		busy = sample.outstanding || sample.tx_locked || sample.rx_locked ||
++			sample.tx_front != sample.tx_rear || sample.rx_front != sample.rx_rear;
++		seq_printf(s, "channel=%u slots=%u tx=%u/%u rx=%u/%u outstanding=%lx tx_locked=%u rx_locked=%u busy=%u\n",
++			   channel->id, channel->qlen, sample.tx_front, sample.tx_rear,
++			   sample.rx_front, sample.rx_rear, sample.outstanding,
++			   sample.tx_locked, sample.rx_locked, busy);
++	}
++	return 0;
++}
++DEFINE_SHOW_ATTRIBUTE(acpm_ipc);

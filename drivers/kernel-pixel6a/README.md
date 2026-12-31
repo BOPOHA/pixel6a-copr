@@ -463,3 +463,25 @@ The package checks the actual PMU sequence, shared state, eligibility
 boundaries, 50000 condition samples, and 600 CPU PM callback cycles.
 The candidate preserves all 9423 core export checks and 3065 DT
 properties from release 22. Normal signed-boot validation is pending.
+
+
+## Read-only firmware diagnostics
+
+Release 24 adds `acpm_protocol.residency_stats`. Its default is false.
+Set the parameter on the kernel command line for a diagnostic boot.
+Root can read CORE_STATS, SOC_STATS, FLEXPMU_DBG, and IPC_STATS under
+`/sys/kernel/debug/acpm-residency/`. The reader uses the current ACPM
+SRAM mapping. It sends no IPC and changes no firmware or hardware state.
+Unknown layouts fail. Reads have count, size, and retry limits.
+
+CORE_STATS and SOC_STATS store 64-bit completed tick fields. Their
+firmware clock is 49152000 Hz. FLEXPMU event fields are 32-bit. Apply
+unsigned wrap handling to those event deltas. The files are separate
+snapshots. They do not form one atomic record. IPC_STATS also has
+separate stable channel snapshots. It excludes payloads and addresses.
+A quiet queue snapshot is not a safe SICD entry guard.
+
+The private firmware reader passed short RTC device tests. Its format
+test has 39 cases and 50000 bounds cases. The queue reader has 14 actual
+cases and an ARM object build. Normal signed-boot checks remain required.
+Keep SuspendState=freeze. This release adds no SICD entry or reset.
