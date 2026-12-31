@@ -6,7 +6,7 @@
 
 Name:           kernel-pixel6a
 Version:        7.3.0
-Release:        22%{?dist}
+Release:        23%{?dist}
 Summary:        Linux kernel and Device Tree for Google Pixel 6a
 License:        GPL-2.0-only
 URL:            https://www.kernel.org/
@@ -21,6 +21,7 @@ Source7:        test-cpuidle-wfi.py
 Source8:        test-spi-polling.py
 Source9:        test-camera-lifetime.py
 Source10:       test-cpu-preparation.py
+Source11:       test-cpd.py
 Patch1:         0001-dt-bindings-add-bluejay.patch
 Patch2:         0002-dts-add-bluejay.patch
 Patch3:         0003-dts-add-bluejay-ramoops.patch
@@ -79,6 +80,7 @@ Patch123:       0123-spi-respect-polling-for-pio-transfers.patch
 Patch124:       0124-media-retain-sensor-state-until-final-subdev-close.patch
 Patch125:       0125-pm-prepare-gs101-cpus-for-s2idle.patch
 Patch126:       0126-dts-add-bluejay-wlan-ia-resources.patch
+Patch127:       0127-pm-add-checked-gs101-cluster-power-down.patch
 ExclusiveArch:  aarch64
 
 BuildRequires:  dtc
@@ -182,6 +184,7 @@ python3 %{SOURCE7} "$PWD"
 python3 %{SOURCE8} "$PWD"
 python3 %{SOURCE9} drivers/media/i2c imx355
 python3 %{SOURCE10} "$PWD"
+python3 %{SOURCE11} "$PWD"
 # Build against the packaged files to detect a missing header or tool.
 devel="%{buildroot}%{_usrsrc}/kernels/%{kver}"
 test "$(make -s -C "$devel" ARCH=arm64 LLVM=1 kernelrelease)" = "%{kver}"
@@ -215,6 +218,10 @@ test "$(modinfo -F vermagic devel-check/pixel6a_devel_check.ko | cut -d ' ' -f 1
 %{_prefix}/lib/modules/%{kver}/build
 
 %changelog
+* Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.0-23
+- Add checked cluster power-down for the Bluejay middle and big CPUs.
+- Test shared entry, current deadlines, PMU errors, and CPU restoration.
+
 * Thu Dec 31 2026 Pixel 6a maintainers <noreply@github.com> - 7.3.0-22
 - Add tested WLAN I/A resources and clocks.
 - Keep the guarded L1 switch off by default.

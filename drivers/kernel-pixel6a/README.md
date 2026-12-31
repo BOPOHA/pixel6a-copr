@@ -443,3 +443,23 @@ passes. Host and device signatures pass. Kernel 22 and runtime 54 are
 installed. The packaged helper, exact RAM image check, five domain
 contexts, protection services, and modem policy pass. Normal signed
 boot and automatic startup remain pending.
+
+## Cluster power-down
+
+Release 23 adds checked cluster power-down in the existing GS101 PMU
+owner. The Bluejay middle and big CPU clusters use current timer
+deadlines and the stock 10 ms target. Cluster 0 stays excluded.
+Shared state handles the last entry, first exit, CPU hotplug, reboot,
+and complete failed-entry restoration. A restoration error stops new
+requests. The full system suspend path stays separate.
+
+Two 120-second RTC tests pass on the RAM candidate. The middle and big
+clusters record about 118.5 seconds of completed power-down per test.
+Both cameras, one CPU hotplug cycle, Wi-Fi, protection services, and
+the five local domain checks pass. Hardware and restoration errors
+stay at zero. USB is connected, so no power saving is claimed.
+
+The package checks the actual PMU sequence, shared state, eligibility
+boundaries, 50000 condition samples, and 600 CPU PM callback cycles.
+The candidate preserves all 9423 core export checks and 3065 DT
+properties from release 22. Normal signed-boot validation is pending.

@@ -1,0 +1,602 @@
+From: Anatolii Vorona <vorona.tolik@gmail.com>
+Subject: [PATCH] pm: Add checked GS101 cluster power-down
+
+Use current event deadlines and the stock 10 ms target for clusters 1
+and 2. Keep cluster 0 excluded. Track shared last entry and first exit.
+Check every added PMU operation and restore the current CPU on failure.
+Stop new requests after a restoration error, during hotplug, or reboot.
+
+Use the existing PMU owner and regmaps. The Linux cluster tables are
+empty. Do not add firmware sequences, SICD, or full system suspend.
+
+--- a/drivers/soc/samsung/exynos-pmu.c
++++ b/drivers/soc/samsung/exynos-pmu.c
+@@ -6,6 +6,10 @@
+ // Exynos - CPU PMU(Power Management Unit) support
+ 
+ #include <linux/array_size.h>
++#include <linux/cpuidle.h>
++#include <linux/debugfs.h>
++#include <linux/seq_file.h>
++#include <linux/tick.h>
+ #include <linux/bitmap.h>
+ #include <linux/cpuhotplug.h>
+ #include <linux/cpu_pm.h>
+@@ -17,6 +21,7 @@
+ #include <linux/platform_device.h>
+ #include <linux/delay.h>
+ #include <linux/reboot.h>
++#include <linux/panic_notifier.h>
+ #include <linux/regmap.h>
+ #include <linux/suspend.h>
+ 
+@@ -24,6 +29,9 @@
+ #include <linux/soc/samsung/exynos-pmu.h>
+ 
+ #include "exynos-pmu.h"
++
++#include "gs101-cpd-eligibility.h"
++#include "gs101-cpd-control.h"
+ 
+ struct exynos_pmu_context {
+ 	struct device *dev;
+@@ -39,12 +47,23 @@
+ 	unsigned long *in_cpuhp;
+ 	bool sys_insuspend;
+ 	bool sys_inreboot;
++	struct gs101_cpd_control cpd_control;
++	bool cpd_ready;
++	unsigned long cpd_idle;
++	s64 cpd_framework_deadline[GS101_CPD_CPU_COUNT];
++	s64 cpd_event_deadline[GS101_CPD_CPU_COUNT];
++	s64 cpd_last_event_deadline[2][GS101_CPD_CPU_COUNT];
++	u64 cpd_counts[2][2][GS101_CPD_REASON_COUNT];
++	u64 cpd_failed;
++	struct gs101_cpd_snapshot cpd_last[2];
+ };
+ 
+ void __iomem *pmu_base_addr;
+ static struct exynos_pmu_context *pmu_context;
+ /* forward declaration */
+ static struct platform_driver exynos_pmu_driver;
++#include "gs101-cpd-hardware.h"
++#include "gs101-cpd-observe.h"
+ 
+ void pmu_raw_writel(u32 val, u32 offset)
+ {
+@@ -263,13 +282,19 @@
+ 
+ 	raw_spin_lock(&pmu_context->cpupm_lock);
+ 
+-	if (pmu_context->sys_inreboot) {
++	cpu = smp_processor_id();
++	if (pmu_context->sys_inreboot &&
++	    !(gs101_cpd_enabled() && (pmu_context->cpd_control.prepared & BIT(cpu)))) {
+ 		raw_spin_unlock(&pmu_context->cpupm_lock);
+ 		return NOTIFY_OK;
+ 	}
+ 
+-	cpu = smp_processor_id();
+-	__gs101_cpu_pmu_online(cpu);
++	if (gs101_cpd_enabled() && (pmu_context->cpd_control.prepared & BIT(cpu)))
++		gs101_cpd_observe_exit(cpu, false);
++	else {
++		gs101_cpd_observe_exit(cpu, false);
++		__gs101_cpu_pmu_online(cpu);
++	}
+ 	raw_spin_unlock(&pmu_context->cpupm_lock);
+ 
+ 	return NOTIFY_OK;
+@@ -282,6 +307,7 @@
+ 
+ 	raw_spin_lock_irqsave(&pmu_context->cpupm_lock, flags);
+ 
++	gs101_cpd_observe_hotplug(cpu);
+ 	__gs101_cpu_pmu_online(cpu);
+ 	/*
+ 	 * Mark this CPU as having finished the hotplug.
+@@ -323,7 +349,7 @@
+ /* Called from CPU PM notifier (CPUIdle code path) with IRQs disabled */
+ static int gs101_cpu_pmu_offline(void)
+ {
+-	int cpu;
++	int cpu, ret;
+ 
+ 	raw_spin_lock(&pmu_context->cpupm_lock);
+ 	cpu = smp_processor_id();
+@@ -339,10 +365,18 @@
+ 		return NOTIFY_OK;
+ 	}
+ 
+-	__gs101_cpu_pmu_offline(cpu);
++	if (gs101_cpd_enabled())
++		ret = gs101_cpd_start(&pmu_context->cpd_control,
++				      &gs101_cpd_hardware, cpu);
++	else
++		ret = __gs101_cpu_pmu_offline(cpu);
++	if (!ret)
++		ret = gs101_cpd_observe_enter(cpu);
++	if (ret)
++		gs101_cpd_observe_exit(cpu, true);
+ 	raw_spin_unlock(&pmu_context->cpupm_lock);
+ 
+-	return NOTIFY_OK;
++	return ret ? NOTIFY_BAD : NOTIFY_OK;
+ }
+ 
+ /* Called from CPU hot plug callback with IRQs enabled */
+@@ -356,6 +390,7 @@
+ 	 * ACPM the CPU entering hotplug should not enter C2 idle state.
+ 	 */
+ 	set_bit(cpu, pmu_context->in_cpuhp);
++	gs101_cpd_observe_hotplug(cpu);
+ 	__gs101_cpu_pmu_offline(cpu);
+ 
+ 	raw_spin_unlock_irqrestore(&pmu_context->cpupm_lock, flags);
+@@ -372,6 +407,11 @@
+ 
+ 	case CPU_PM_EXIT:
+ 		return gs101_cpu_pmu_online();
++	case CPU_PM_ENTER_FAILED:
++		raw_spin_lock(&pmu_context->cpupm_lock);
++		gs101_cpd_observe_exit(smp_processor_id(), true);
++		raw_spin_unlock(&pmu_context->cpupm_lock);
++		break;
+ 	}
+ 
+ 	return NOTIFY_OK;
+@@ -396,6 +436,7 @@
+ 	case SYS_RESTART:
+ 		raw_spin_lock_irqsave(&pmu_context->cpupm_lock, flags);
+ 		pmu_context->sys_inreboot = true;
++		pmu_context->cpd_control.blocked = true;
+ 		raw_spin_unlock_irqrestore(&pmu_context->cpupm_lock, flags);
+ 		break;
+ 	}
+@@ -406,6 +447,20 @@
+ static struct notifier_block exynos_cpupm_reboot_nb = {
+ 	.priority = INT_MAX,
+ 	.notifier_call = exynos_cpupm_reboot_notifier,
++};
++
++static int gs101_cpd_panic_notify(struct notifier_block *nb,
++				  unsigned long event, void *data)
++{
++	/* Stop new entries. Do not take a lock or write hardware in panic. */
++	if (gs101_cpd_enabled())
++		WRITE_ONCE(pmu_context->sys_inreboot, true);
++	return NOTIFY_DONE;
++}
++
++static struct notifier_block gs101_cpd_panic_nb = {
++	.notifier_call = gs101_cpd_panic_notify,
++	.priority = INT_MAX,
+ };
+ 
+ static int setup_cpuhp_and_cpuidle(struct device *dev)
+@@ -466,6 +521,10 @@
+ 			  NULL, gs101_cpuhp_pmu_offline);
+ 
+ 	/* register CPU PM notifiers for cpuidle */
++	/* Complete setup before any CPU PM entry can use CPD. */
++	gs101_cpd_diag_init(dev);
++	if (gs101_cpd_enabled())
++		atomic_notifier_chain_register(&panic_notifier_list, &gs101_cpd_panic_nb);
+ 	cpu_pm_register_notifier(&gs101_cpu_pm_notifier);
+ 	register_reboot_notifier(&exynos_cpupm_reboot_nb);
+ 	return 0;
+--- /dev/null
++++ b/drivers/soc/samsung/gs101-cpd-control.h
+@@ -0,0 +1,105 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Track core preparation and shared cluster entry. The caller holds a lock. */
++#ifndef GS101_CPD_CONTROL_H
++#define GS101_CPD_CONTROL_H
++
++struct gs101_cpd_ops {
++	int (*offline)(void *data, unsigned int cpu);
++	int (*online)(void *data, unsigned int cpu);
++	int (*hint)(void *data, unsigned int cpu, unsigned int value);
++	void *data;
++};
++
++struct gs101_cpd_control {
++	unsigned long prepared, active;
++	u64 requests[2], exits[2], cancelled[2], failures, rollback_failures;
++	bool blocked;
++};
++
++static int gs101_cpd_finish(struct gs101_cpd_control *state,
++			    const struct gs101_cpd_ops *ops,
++			    unsigned int cpu, bool failed)
++{
++	unsigned int cluster;
++	int ret;
++
++	if (cpu >= 8 || !(state->prepared & BIT(cpu)))
++		return 0;
++	state->prepared &= ~BIT(cpu);
++	if (cpu >= 4) {
++		cluster = (cpu - 4) / 2;
++		if (state->active & BIT(cluster)) {
++			state->active &= ~BIT(cluster);
++			state->exits[cluster]++;
++			if (failed)
++				state->cancelled[cluster]++;
++		}
++	}
++	ret = ops->online(ops->data, cpu);
++	if (ret) {
++		state->rollback_failures++;
++		state->blocked = true;
++	}
++	return ret;
++}
++
++static int gs101_cpd_start(struct gs101_cpd_control *state,
++			   const struct gs101_cpd_ops *ops, unsigned int cpu)
++{
++	int ret;
++
++	if (cpu >= 8)
++		return -EINVAL;
++	if (state->blocked)
++		return -EIO;
++	if (state->prepared & BIT(cpu))
++		return -EALREADY;
++	ret = ops->offline(ops->data, cpu);
++	if (ret) {
++		state->failures++;
++		if (ops->online(ops->data, cpu)) {
++			state->rollback_failures++;
++			state->blocked = true;
++		}
++		return ret;
++	}
++	state->prepared |= BIT(cpu);
++	return 0;
++}
++
++static int gs101_cpd_request(struct gs101_cpd_control *state,
++			     const struct gs101_cpd_ops *ops,
++			     unsigned int cpu, bool eligible)
++{
++	unsigned int cluster;
++	int ret;
++
++	if (cpu < 4 || cpu >= 8 || !eligible || state->blocked)
++		return 0;
++	if (!(state->prepared & BIT(cpu)))
++		return -EINVAL;
++	cluster = (cpu - 4) / 2;
++	if (state->active & BIT(cluster))
++		return 0;
++	ret = ops->hint(ops->data, cpu, 2);
++	if (ret) {
++		state->failures++;
++		gs101_cpd_finish(state, ops, cpu, true);
++		return ret;
++	}
++	state->active |= BIT(cluster);
++	state->requests[cluster]++;
++	return 0;
++}
++
++static void gs101_cpd_hotplug(struct gs101_cpd_control *state,
++			      unsigned int cpu)
++{
++	/* CPU PM exit must complete before the hotplug callback. */
++	if (cpu < 8 && (state->prepared & BIT(cpu))) {
++		state->failures++;
++		state->blocked = true;
++	}
++}
++
++#endif
+--- /dev/null
++++ b/drivers/soc/samsung/gs101-cpd-hardware.h
+@@ -0,0 +1,68 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Use the existing GS101 PMU and interrupt-generator regmaps. */
++#ifndef GS101_CPD_HARDWARE_H
++#define GS101_CPD_HARDWARE_H
++
++static int gs101_cpd_hw_hint(void *data, unsigned int cpu, unsigned int value)
++{
++	if (cpu >= 8 || cpu != smp_processor_id() || value > 2)
++		return -EINVAL;
++	return regmap_write(pmu_context->pmureg, GS101_CPU_INFORM(cpu), value);
++}
++
++static int gs101_cpd_hw_offline(void *data, unsigned int cpu)
++{
++	u32 value, mask;
++	int ret;
++
++	ret = gs101_cpd_hw_hint(data, cpu, 1);
++	if (ret)
++		return ret;
++	mask = BIT(cpu);
++	ret = regmap_update_bits(pmu_context->pmuintrgen,
++		GS101_GRP2_INTR_BID_ENABLE, mask, mask);
++	if (ret)
++		return ret;
++	ret = regmap_read(pmu_context->pmuintrgen, GS101_GRP1_INTR_BID_UPEND, &value);
++	if (ret)
++		return ret;
++	ret = regmap_write(pmu_context->pmuintrgen, GS101_GRP1_INTR_BID_CLEAR, value & mask);
++	if (ret)
++		return ret;
++	mask = BIT(cpu + 8);
++	ret = regmap_read(pmu_context->pmuintrgen, GS101_GRP1_INTR_BID_UPEND, &value);
++	if (ret)
++		return ret;
++	return regmap_write(pmu_context->pmuintrgen, GS101_GRP1_INTR_BID_CLEAR, value & mask);
++}
++
++static int gs101_cpd_hw_online(void *data, unsigned int cpu)
++{
++	u32 value, mask;
++	int first, ret;
++
++	if (cpu >= 8 || cpu != smp_processor_id())
++		return -EINVAL;
++	/* Attempt all restoration steps. Keep the first error. */
++	first = gs101_cpd_hw_hint(data, cpu, 0);
++	mask = BIT(cpu);
++	ret = regmap_update_bits(pmu_context->pmuintrgen,
++		GS101_GRP2_INTR_BID_ENABLE, mask, 0);
++	if (!first)
++		first = ret;
++	ret = regmap_read(pmu_context->pmuintrgen, GS101_GRP2_INTR_BID_UPEND, &value);
++	if (!ret)
++		ret = regmap_write(pmu_context->pmuintrgen,
++			GS101_GRP2_INTR_BID_CLEAR, value & mask);
++	if (!first)
++		first = ret;
++	return first;
++}
++
++static const struct gs101_cpd_ops gs101_cpd_hardware = {
++	.offline = gs101_cpd_hw_offline,
++	.online = gs101_cpd_hw_online,
++	.hint = gs101_cpd_hw_hint,
++};
++
++#endif
+--- /dev/null
++++ b/drivers/soc/samsung/gs101-cpd-eligibility.h
+@@ -0,0 +1,61 @@
++#ifndef GS101_CPD_ELIGIBILITY_H
++#define GS101_CPD_ELIGIBILITY_H
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Check stock GS101 cluster conditions. Do not write a power register. */
++#define GS101_CPD_CPU_COUNT 8
++#define GS101_CPD_TARGET_NS 10000000LL
++
++enum gs101_cpd_reason {
++	GS101_CPD_READY,
++	GS101_CPD_UNSUPPORTED,
++	GS101_CPD_OFFLINE,
++	GS101_CPD_HOTPLUG,
++	GS101_CPD_BUSY,
++	GS101_CPD_SHORT,
++	GS101_CPD_READ_ERROR,
++	GS101_CPD_PEER_HINT,
++	GS101_CPD_REASON_COUNT,
++};
++
++struct gs101_cpd_snapshot {
++	unsigned long online, idle, hotplug, read_errors, read_mask;
++	s64 now, deadline[GS101_CPD_CPU_COUNT];
++	u32 status[GS101_CPD_CPU_COUNT], hint[GS101_CPD_CPU_COUNT];
++};
++
++static enum gs101_cpd_reason
++gs101_cpd_check(unsigned int cpu, const struct gs101_cpd_snapshot *state)
++{
++	unsigned int first, sibling;
++	unsigned long mask;
++
++	/* Stock DT excludes cluster 0. Each other cluster has two CPUs. */
++	if (cpu < 4 || cpu >= GS101_CPD_CPU_COUNT)
++		return GS101_CPD_UNSUPPORTED;
++	if (!(state->online & BIT(cpu)))
++		return GS101_CPD_OFFLINE;
++	first = cpu & ~1U;
++	mask = (BIT(first) | BIT(first + 1)) & state->online;
++	if (state->hotplug & mask)
++		return GS101_CPD_HOTPLUG;
++	if ((state->idle & mask) != mask)
++		return GS101_CPD_BUSY;
++	for (sibling = first; sibling < first + 2; sibling++) {
++		if (!(mask & BIT(sibling)))
++			continue;
++		if (state->now < 0 || state->deadline[sibling] <= state->now ||
++		    state->deadline[sibling] - state->now < GS101_CPD_TARGET_NS)
++			return GS101_CPD_SHORT;
++		if (sibling == cpu)
++			continue;
++		if ((state->read_errors & BIT(sibling)) ||
++		    !(state->read_mask & BIT(sibling)))
++			return GS101_CPD_READ_ERROR;
++		if ((state->status[sibling] & 1) &&
++		    (state->hint[sibling] == 2 || state->hint[sibling] == 3))
++			return GS101_CPD_PEER_HINT;
++	}
++	return GS101_CPD_READY;
++}
++
++#endif
+--- /dev/null
++++ b/drivers/soc/samsung/gs101-cpd-observe.h
+@@ -0,0 +1,169 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Check CPD conditions through the existing PMU owner. */
++#include "gs101-cpd-eligibility.h"
++
++static bool gs101_cpd_prepare = true;
++module_param(gs101_cpd_prepare, bool, 0400);
++MODULE_PARM_DESC(gs101_cpd_prepare, "Enable checked GS101 cluster power-down");
++
++static bool gs101_cpd_enabled(void)
++{
++	return gs101_cpd_prepare && pmu_context->cpd_ready;
++}
++
++static bool gs101_cpd_diag;
++module_param(gs101_cpd_diag, bool, 0400);
++MODULE_PARM_DESC(gs101_cpd_diag, "Read GS101 cluster eligibility without CPD writes");
++
++static void gs101_cpd_observe_exit(unsigned int cpu, bool failed)
++{
++	if (!pmu_context->cpd_ready || cpu >= GS101_CPD_CPU_COUNT)
++		return;
++	pmu_context->cpd_idle &= ~BIT(cpu);
++	pmu_context->cpd_framework_deadline[cpu] = 0;
++	pmu_context->cpd_event_deadline[cpu] = 0;
++	if (failed)
++		pmu_context->cpd_failed++;
++	if (gs101_cpd_enabled())
++		gs101_cpd_finish(&pmu_context->cpd_control,
++				 &gs101_cpd_hardware, cpu, failed);
++}
++
++static void gs101_cpd_observe_hotplug(unsigned int cpu)
++{
++	if (!pmu_context->cpd_ready || cpu >= GS101_CPD_CPU_COUNT)
++		return;
++	pmu_context->cpd_idle &= ~BIT(cpu);
++	pmu_context->cpd_framework_deadline[cpu] = 0;
++	pmu_context->cpd_event_deadline[cpu] = 0;
++	if (gs101_cpd_enabled())
++		gs101_cpd_hotplug(&pmu_context->cpd_control, cpu);
++}
++
++static int gs101_cpd_observe_enter(unsigned int cpu)
++{
++	struct gs101_cpd_snapshot state = { 0 };
++	struct cpuidle_device *device;
++	unsigned int first, sibling, cluster;
++
++	if (!pmu_context->cpd_ready || cpu >= GS101_CPD_CPU_COUNT)
++		return 0;
++	pmu_context->cpd_idle |= BIT(cpu);
++	device = cpuidle_get_device();
++	pmu_context->cpd_framework_deadline[cpu] =
++		device ? READ_ONCE(device->next_hrtimer) : 0;
++	pmu_context->cpd_event_deadline[cpu] = tick_nohz_get_next_hrtimer();
++	if (cpu < 4)
++		return 0;
++	first = cpu & ~1U;
++	cluster = cpu < 6 ? 0 : 1;
++	state.online = *cpumask_bits(cpu_online_mask) & 255;
++	state.idle = pmu_context->cpd_idle;
++	state.hotplug = *pmu_context->in_cpuhp & 255;
++	state.now = ktime_get_mono_fast_ns();
++	for (sibling = first; sibling < first + 2; sibling++) {
++		unsigned int offset;
++
++		if (sibling == cpu || !(state.online & BIT(sibling)))
++			continue;
++		offset = sibling < 6 ?
++			GS101_CLUSTER_CPU_STATUS(GS101_CLUSTER1_OFFSET, sibling - 4) :
++			GS101_CLUSTER_CPU_STATUS(GS101_CLUSTER2_OFFSET, sibling - 6);
++		if (regmap_read(pmu_context->pmureg, offset, &state.status[sibling]) ||
++		    regmap_read(pmu_context->pmureg, GS101_CPU_INFORM(sibling),
++				&state.hint[sibling]))
++			state.read_errors |= BIT(sibling);
++		else
++			state.read_mask |= BIT(sibling);
++	}
++	memcpy(state.deadline, pmu_context->cpd_framework_deadline,
++	       sizeof(state.deadline));
++	pmu_context->cpd_counts[cluster][0][gs101_cpd_check(cpu, &state)]++;
++	pmu_context->cpd_last[cluster] = state;
++	memcpy(state.deadline, pmu_context->cpd_event_deadline,
++	       sizeof(state.deadline));
++	memcpy(pmu_context->cpd_last_event_deadline[cluster], state.deadline,
++	       sizeof(state.deadline));
++	pmu_context->cpd_counts[cluster][1][gs101_cpd_check(cpu, &state)]++;
++	if (gs101_cpd_enabled())
++		return gs101_cpd_request(&pmu_context->cpd_control,
++					 &gs101_cpd_hardware, cpu,
++					 gs101_cpd_check(cpu, &state) == GS101_CPD_READY);
++	return 0;
++}
++
++static int gs101_cpd_status_show(struct seq_file *file, void *unused)
++{
++	static const char * const names[] = {
++		"ready", "unsupported", "offline", "hotplug", "busy", "short",
++		"read_error", "peer_hint",
++	};
++	struct gs101_cpd_control control;
++	u64 counts[2][2][GS101_CPD_REASON_COUNT], failed;
++	struct gs101_cpd_snapshot last[2];
++	s64 event_deadline[2][GS101_CPD_CPU_COUNT];
++	unsigned long flags;
++	unsigned int cluster, timer, reason, cpu;
++
++	raw_spin_lock_irqsave(&pmu_context->cpupm_lock, flags);
++	memcpy(counts, pmu_context->cpd_counts, sizeof(counts));
++	memcpy(last, pmu_context->cpd_last, sizeof(last));
++	memcpy(event_deadline, pmu_context->cpd_last_event_deadline,
++	       sizeof(event_deadline));
++	failed = pmu_context->cpd_failed;
++	control = pmu_context->cpd_control;
++	raw_spin_unlock_irqrestore(&pmu_context->cpupm_lock, flags);
++	seq_printf(file, "format=2 mode=%s cpd_writes=%u target_ns=10000000\n",
++		   gs101_cpd_enabled() ? "prepare" : "observe", gs101_cpd_enabled());
++	seq_printf(file, "prepared=%lx active=%lx blocked=%u hardware_failures=%llu rollback_failures=%llu\n",
++		   control.prepared, control.active, control.blocked,
++		   control.failures, control.rollback_failures);
++	for (cluster = 0; cluster < 2; cluster++)
++		seq_printf(file, "cluster=%u requests=%llu first_exits=%llu cancelled=%llu\n",
++			   cluster + 1, control.requests[cluster], control.exits[cluster],
++			   control.cancelled[cluster]);
++	seq_printf(file, "notifier_failures=%llu\n", failed);
++	for (cluster = 0; cluster < 2; cluster++) {
++		for (timer = 0; timer < 2; timer++) {
++			seq_printf(file, "cluster=%u timer=%s", cluster + 1,
++				   timer ? "event" : "framework");
++			for (reason = 0; reason < GS101_CPD_REASON_COUNT; reason++)
++				seq_printf(file, " %s=%llu", names[reason],
++					   counts[cluster][timer][reason]);
++			seq_putc(file, '\n');
++		}
++		seq_printf(file, "cluster=%u online=%lx idle=%lx hotplug=%lx read_errors=%lx now_ns=%lld\n",
++			   cluster + 1, last[cluster].online, last[cluster].idle,
++			   last[cluster].hotplug, last[cluster].read_errors, last[cluster].now);
++		for (cpu = cluster * 2 + 4; cpu < cluster * 2 + 6; cpu++)
++			seq_printf(file, "cpu=%u framework_deadline_ns=%lld event_deadline_ns=%lld sampled=%u status=%u hint=%u\n",
++				   cpu, last[cluster].deadline[cpu], event_deadline[cluster][cpu],
++				   !!(last[cluster].read_mask & BIT(cpu)), last[cluster].status[cpu],
++				   last[cluster].hint[cpu]);
++	}
++	return 0;
++}
++DEFINE_SHOW_ATTRIBUTE(gs101_cpd_status);
++
++static void gs101_cpd_diag_init(struct device *dev)
++{
++	struct dentry *directory, *file;
++
++	if (!gs101_cpd_diag && !gs101_cpd_prepare)
++		return;
++	if (!of_machine_is_compatible("google,gs101-bluejay") ||
++	    num_possible_cpus() != GS101_CPD_CPU_COUNT) {
++		dev_warn(dev, "CPD requires the eight-CPU Bluejay profile.\n");
++		return;
++	}
++	directory = debugfs_create_dir("gs101-cpd-eligibility", NULL);
++	if (IS_ERR_OR_NULL(directory))
++		return;
++	file = debugfs_create_file("status", 0400, directory, NULL,
++				  &gs101_cpd_status_fops);
++	if (IS_ERR_OR_NULL(file)) {
++		debugfs_remove_recursive(directory);
++		return;
++	}
++	pmu_context->cpd_ready = true;
++}
