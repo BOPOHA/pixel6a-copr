@@ -87,5 +87,13 @@ stay shared. Runtime 51 checks all modules before power changes.
 
 If a later domain request fails, runtime attempts every earlier changed
 domain restoration. It reports multiple errors together. A failure cannot
-stop the remaining restoration attempts. Signed power 3 startup is the
-next check. USB-free power measurement remains open.
+stop the remaining restoration attempts.
+
+Signed power 3 and runtime 51 pass normal boot and all three RTC repeats.
+The ten-minute cycle lasts 599.519 seconds. Timekeeping is
+suspended for 598.155 seconds. All three domains restore context
+and return to off. Both native cameras capture after the repeat. The alarm
+is cleared, Wi-Fi returns, and no service fails. Signed builds are
+[11624426](https://copr.fedorainfracloud.org/coprs/build/11624426) and
+[11624434](https://copr.fedorainfracloud.org/coprs/build/11624434).
+USB remains connected. USB-free power measurement is still required.

@@ -701,6 +701,15 @@ repeat. The cycle lasts 599.991 seconds. Timekeeping is suspended for
 598.604 seconds. GDC and MCSC restore context and return to off.
 
 BO passes six controlled cycles, both native camera captures, and RTC
-wake with all three domains off. Signed power 3 startup is the next check.
-USB-free power measurement remains open. See the
-[power driver](../pixel6a-power/README.md).
+wake with all three domains off.
+
+Signed power 3 and runtime 51 pass normal boot and all three RTC repeats.
+The ten-minute cycle lasts 599.519 seconds. Timekeeping is
+suspended for 598.155 seconds. All three domains restore context
+and return to off. Both native cameras capture after the repeat. The alarm
+is cleared, Wi-Fi returns, and no service fails. Signed builds are
+[11624426](https://copr.fedorainfracloud.org/coprs/build/11624426) and
+[11624434](https://copr.fedorainfracloud.org/coprs/build/11624434).
+USB remains connected. USB-free power measurement is still required.
+
+See the [power driver](../pixel6a-power/README.md).
