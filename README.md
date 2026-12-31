@@ -10,7 +10,7 @@ The image builder installs signed RPMs. It needs no local firmware.
 The kernel and external drivers use version `7.3.0`.
 Their RPM release starts at `1` and increases for each package update.
 The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
-Boot support uses `1.0-2.fc45`. Runtime uses `1.0-54.fc45`.
+Boot support uses `1.0-2.fc45`. Runtime uses `1.0-55.fc45`.
 Runtime modules use `1.0-2.fc45`.
 Mesa, GTK, and GStreamer keep their upstream versions.
 Package names identify the device and function. They have no kernel
@@ -1463,6 +1463,21 @@ The normal RTC cycle lasts 30.474 seconds, with 28.842 seconds of
 timekeeping suspension. The alarm clears. Wi-Fi returns. Each domain
 restores context and returns to off. Both cameras capture three buffers
 after wake. USB is connected. This does not measure battery power.
-Physical display confirmation and USB-free power validation remain.
-The latest valid USB-free result is still 119.99 mA / 488.28 mW.
-The target is 20 to 50 mA. SICD and MIF sleep remain open.
+The complete normal-boot USB-free RTC test lasts 1800.016 seconds.
+Timekeeping is suspended for 1798.473 seconds. It measures 144.00 mA /
+583.31 mW. Temperature changes from 27.9 to 25.9 C. The same-boot RTC
+wake, alarm cleanup, six-domain context restoration, Wi-Fi, modem
+registration, protection services, and front/main capture pass. The
+checked kernel journal has no crash, Wi-Fi trap, or storage failure.
+No systemd unit fails. The ARM timer rate is 0.626 interrupts per second.
+
+The earlier CPD RAM result is 119.99 mA / 488.28 mW. These records are
+not a controlled comparison. Do not infer a kernel regression or TPU
+saving from the difference. The target remains 20 to 50 mA. Physical
+display confirmation, SICD, MIF sleep, and GPU domain control remain open.
+GPU software runtime suspend does not prove either GS101 domain is off.
+The firmware cancellation page is in a reserved range. Its ABI needs
+validation through a native owner. The complete stock initialization
+table has 131 descriptors; the earlier count of 93 missed multiline
+entries. No table write or incomplete SICD hint is applied.
+See the [full power result](https://github.com/BOPOHA/pixel6a-builder/blob/main/docs/idle-power-investigation.md#signed-kernel-25-thirty-minute-power-test).
