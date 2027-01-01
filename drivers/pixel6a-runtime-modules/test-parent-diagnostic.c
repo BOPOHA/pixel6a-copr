@@ -182,7 +182,14 @@ int main(void)
         reset(&m, &state);
         m.fail = i;
         assert(parent_power_off(&state, &ops) == -EIO);
-        assert(m.parent && m.clocks == 1 && !state.off_count && !state.blocked);
+        assert(m.parent && m.clocks == 1 && !state.off_count);
+        assert(state.blocked == (i == off_calls - 2));
+        if (state.blocked) {
+            unsigned int count = m.calls;
+            assert(!m.secure_saved && !m.write_count);
+            assert(parent_power_on(&state, &ops) == -EIO && m.calls == count);
+            assert(parent_power_off(&state, &ops) == -EIO && m.calls == count);
+        }
         assert(state.restore_error == 0);
         cases++;
     }
@@ -221,7 +228,7 @@ int main(void)
     m.child = 1;
     assert(parent_restore_registers(&state, &ops) == 0 && m.waits == 2);
     cases++;
-    for (unsigned int fail = off_calls - 2; fail <= off_calls; fail++) {
+    for (unsigned int fail = off_calls - 1; fail <= off_calls; fail++) {
         for (unsigned int failure = 1; failure <= on_calls - 1; failure++) {
             reset(&m, &state);
             m.fail = fail;
@@ -256,7 +263,8 @@ int main(void)
     unsigned int first_expected = state.mismatch_expected;
     cases++;
     m.corrupt_offset = parent_registers[1].offset;
-    assert(parent_restore(&state, &ops) == -EUCLEAN);
+    unsigned int repeated_calls = m.calls;
+    assert(parent_power_on(&state, &ops) == -EIO && m.calls == repeated_calls);
     assert(state.mismatch_index == 0 && state.mismatch_actual == first_actual);
     assert(state.mismatch_expected == first_expected);
     cases++;

@@ -1509,7 +1509,10 @@ extra runtime reference. Both domains return to off after each job.
 The first new GPU-on power arm measures 108.05 mA / 439.19 mW over
 599.719 seconds. The next arm stops at its GPU state precondition because
 the first RTC wake turns the display on. The helper now turns it off for
-each arm and rejects stale result files. The corrected pair is pending.
+each arm and rejects stale result files. A second GPU-on arm measures 108.04 mA / 435.26 mW. The off arm
+stops after 3.337 seconds because Wi-Fi holds a wake lock. GPU restore
+passes. A third pair adds thirty seconds of settling before each arm.
+Its result is pending.
 Do not assign a GPU saving from this incomplete pair. The target remains
 20 to 50 mA.
 
@@ -1517,3 +1520,19 @@ The existing runtime-modules RPM owns the new provider. The matching
 runtime requires that version and reads its one GPU overlay file.
 Automatic power-off stays disabled until normal packaged startup passes.
 See [GPU power domains](drivers/pixel6a-runtime-modules/README.md#gpu-power-domains).
+
+## GPU failure-path review, 1 January 2027
+
+Module release 4 stops after a failed secure save. It performs no
+unmatched secure restore or register writes. A blocked child or parent
+rejects repeated transitions and keeps the first error. GPU release 2
+checks the native PM domain start result before register access. This
+protects the consumer when synchronous genpd resume reports logical
+power-on after physical restore fails.
+
+The host tests pass 1312 parent cases, 162 child cases, and 13 consumer
+checks. ARM builds pass against the stable kernel interface. Automatic
+GPU power-off stays disabled. Test signed package startup on two fresh
+RAM boots before automatic use. Then run thirty-minute power pairs in
+both orders and a one-hour test with normal radio service. Next inspect
+SICD admission and MIF/SLC residency. No component power budget is proved.

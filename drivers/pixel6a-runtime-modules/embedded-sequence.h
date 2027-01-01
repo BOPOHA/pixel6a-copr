@@ -105,7 +105,11 @@ static int embedded_restore(struct embedded_state *state, const struct embedded_
 
 static int embedded_power_on(struct embedded_state *state, const struct embedded_ops *ops)
 {
-    int ret = embedded_restore(state, ops);
+    int ret;
+
+    if (state->blocked)
+        return -EIO;
+    ret = embedded_restore(state, ops);
     state->last_error = ret;
     if (ret)
         state->blocked = true;

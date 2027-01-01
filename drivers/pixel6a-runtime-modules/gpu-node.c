@@ -66,12 +66,30 @@ static const struct embedded_ops ops = { pmu_read, pmu_update, pmu_atomic_set,
                                        pmu_wait, cmu_read, cmu_update, delay, NULL };
 
 #include "parent-bridge.h"
+#include "gpu-resume-check.h"
+
+static int gpu_start(struct device *dev)
+{
+    int ret;
+
+    if (dev->pm_domain != &domain.domain)
+        return -EXDEV;
+    mutex_lock(&register_lock);
+    ret = gpu_resume_ready(READ_ONCE(ready), &state, &parent_state, &ops);
+    mutex_unlock(&register_lock);
+    return ret;
+}
+
+static int gpu_stop(struct device *dev)
+{
+    return dev->pm_domain == &domain.domain ? 0 : -EXDEV;
+}
 
 static int domain_on(struct generic_pm_domain *unused)
 {
     int ret;
     mutex_lock(&register_lock);
-    ret = READ_ONCE(ready) && !parent_state.blocked ?
+    ret = READ_ONCE(ready) && !state.blocked && !parent_state.blocked ?
           embedded_power_on(&state, &ops) : -EOPNOTSUPP;
     mutex_unlock(&register_lock);
     return ret;
@@ -140,6 +158,8 @@ static int provider_probe(struct platform_device *pdev)
     ret = pm_genpd_init(&parent_domain, NULL, false);
     if (ret)
         goto fail_clocks;
+    domain.dev_ops.start = gpu_start;
+    domain.dev_ops.stop = gpu_stop;
     domain.power_on = domain_on;
     domain.power_off = domain_off;
     ret = pm_genpd_init(&domain, NULL, false);
@@ -178,9 +198,10 @@ static int status_get_locked(char *buffer, const struct kernel_param *unused)
         ret = pmu_read(NULL, 0x2004, &embedded);
     if (ret)
         return ret;
-    if (!(parent & 1))
-        return sysfs_emit(buffer, "ready=%u held=%u allow_off=%u parent=0 embedded=%u blocked=%u error=%d restore_error=%d on_count=%u off_count=%u parent_blocked=%u parent_error=%d parent_restore_error=%d parent_on_count=%u parent_off_count=%u clocks=unavailable\n",
-                          ready, held, allow_off, embedded & 1, state.blocked,
+    if (!(parent & 1) || !parent_state.clocks_active ||
+        parent_state.blocked || state.blocked)
+        return sysfs_emit(buffer, "ready=%u held=%u allow_off=%u parent=%u embedded=%u blocked=%u error=%d restore_error=%d on_count=%u off_count=%u parent_blocked=%u parent_error=%d parent_restore_error=%d parent_on_count=%u parent_off_count=%u clocks=unavailable\n",
+                          ready, held, allow_off, parent & 1, embedded & 1, state.blocked,
                           state.last_error, state.restore_error, state.on_count, state.off_count,
                           parent_state.blocked, parent_state.last_error, parent_state.restore_error,
                           parent_state.on_count, parent_state.off_count);

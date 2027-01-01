@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime-modules
 Version:        1.0
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Checked Bluejay hardware nodes for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -34,6 +34,10 @@ Source20:       embedded-sequence.h
 Source21:       test-parent-diagnostic.c
 Source22:       test-gpu-overlay.py
 Source23:       prepare-gpu-overlay.py
+Source24:       gpu-resume-check.h
+Source25:       test-gpu-resume.c
+Source26:       test-embedded.c
+Source27:       public-embedded-events.h
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  clang
 BuildRequires:  llvm
@@ -50,6 +54,7 @@ Requires:       kernel-pixel6a-uname-r = %{kver}
 Requires:       kmod
 Requires:       python3
 Conflicts:      pixel6a-runtime < 1.0-57
+Conflicts:      pixel6a-gpu < 7.3.0-2
 
 %description
 Build the checked Bluejay thermal, audio, Bluetooth, display, and GPU nodes
@@ -84,6 +89,10 @@ printf 'blacklist pixel6a_thermal_node\nblacklist pixel6a_gsa_node\nblacklist pi
 %check
 %{__cc} -std=gnu11 -Wall -Wextra -Werror -O2 test-parent-diagnostic.c -o test-parent-diagnostic
 ./test-parent-diagnostic
+for test in test-embedded test-gpu-resume; do
+    %{__cc} -std=gnu11 -Wall -Wextra -Werror -O2 "$test.c" -o "$test"
+    ./"$test"
+done
 python3 test-gpu-overlay.py
 for module in *.ko; do
     test "$(modinfo -F vermagic "$module" | cut -d ' ' -f1)" = '%{kver}'
@@ -115,6 +124,10 @@ PYTHON
 %{_datadir}/pixel6a/runtime/
 
 %changelog
+* Fri Jan 01 2027 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-4
+- Stop unmatched secure restore and block failed child transitions.
+- Check physical GPU power before consumer register access.
+
 * Fri Jan 01 2027 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-3
 - Add linked GPU power domains with bounded restore checks.
 - Own the GPU overlay validator and exclude incompatible runtime versions.

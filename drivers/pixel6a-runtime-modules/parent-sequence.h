@@ -27,7 +27,7 @@ struct parent_ops {
 };
 struct parent_state {
     u32 saved[ARRAY_SIZE(parent_registers)];
-    bool saved_valid, blocked, clocks_active;
+    bool saved_valid, secure_saved, blocked, clocks_active;
     int last_error, restore_error;
     unsigned int off_count, on_count;
     bool mismatch_valid;
@@ -118,7 +118,7 @@ static int parent_restore(struct parent_state *state, const struct parent_ops *o
     u32 value, mask;
     int ret;
 
-    if (!state->saved_valid)
+    if (!state->saved_valid || !state->secure_saved)
         return -ENODATA;
     ret = parent_child_off(ops);
     if (ret)
@@ -134,8 +134,10 @@ static int parent_restore(struct parent_state *state, const struct parent_ops *o
         ret = ops->pmu_wait(ops->data, 0x1e04, true);
     if (!ret)
         ret = ops->secure(ops->data, true);
-    if (!ret)
+    if (!ret) {
+        state->secure_saved = false;
         ret = parent_restore_registers(state, ops);
+    }
     if (ret)
         return ret;
     /* cmucal-sfr.c defines PLL_CON3 bit 29 as STABLE, not configuration. */
@@ -191,8 +193,13 @@ static int parent_power_off(struct parent_state *state, const struct parent_ops 
     if (ret)
         goto out;
     ret = ops->secure(ops->data, false);
-    if (!ret)
-        ret = ops->pmu_update(ops->data, 0x1e00, 1, 0);
+    if (ret) {
+        /* A failed secure save has no matching restore. Keep clocks on. */
+        state->blocked = true;
+        goto out;
+    }
+    state->secure_saved = true;
+    ret = ops->pmu_update(ops->data, 0x1e00, 1, 0);
     if (!ret)
         ret = ops->pmu_wait(ops->data, 0x1e04, false);
     if (ret) {

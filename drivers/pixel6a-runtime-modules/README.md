@@ -52,7 +52,8 @@ child to its parent through genpd. It preserves the native GPU clocks,
 interrupts, and operating point. The runtime checks cmu_top, gic, and
 acpm_ipc before it loads the overlay. This package owns the validator and its one gpu.dts file.
 Runtime 57 requires this module version. Older runtime versions conflict
-with it. Upgrade both packages together.
+with it. Module release 4 also requires pixel6a-gpu release 2. Upgrade all three
+packages together.
 
 The parent table preserves all 58 stock descriptors from Google SoC
 revision 204078758737776959ecc85c527a00fd2cabb62f. The source file is
@@ -73,5 +74,14 @@ All protection checks pass. No GPU power saving is confirmed yet.
 Keep automatic power-off disabled in the package until normal startup,
 repeated RTC wake, and matched USB-free power tests pass. The existing
 kernel ABI dependency remains exact. Do not unload the active provider.
-The host model covers 1392 sequence and error cases. Six actual overlay
-checks and all seven ARM module ABI checks pass.
+The host tests cover 1312 parent cases, 162 child cases, and 13 consumer
+checks. A failed secure save stops the sequence. It keeps clocks on and
+blocks further transitions. A blocked parent or child rejects repeated
+calls without hardware operations. The first error stays available.
+
+The native PM domain start callback checks physical power. Panfrost calls
+it before probe and resume register access. This also rejects failed
+physical restore when synchronous genpd resume reports logical power-on.
+Status reads avoid CMU access after a blocked transition. Six actual
+overlay checks and all seven ARM module ABI checks pass. Signed package
+startup and repeated resume checks remain required.
