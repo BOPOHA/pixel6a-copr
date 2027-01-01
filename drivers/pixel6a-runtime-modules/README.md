@@ -85,3 +85,9 @@ physical restore when synchronous genpd resume reports logical power-on.
 Status reads avoid CMU access after a blocked transition. Six actual
 overlay checks and all seven ARM module ABI checks pass. Signed package
 startup and repeated resume checks remain required.
+
+Signed module release 4 and GPU release 2 build and signature checks pass.
+The combined upgrade with runtime 57 passes. Fresh RAM startup remains
+required. The separate private ten-minute pair passes at 108.04 mA with
+GPU on and 95.93 mA with GPU off. Treat the 12.11 mA difference as
+preliminary until longer reversed pairs and transition timing pass.

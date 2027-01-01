@@ -232,7 +232,7 @@ volume, ringtone, vibration, and SMS have passed.
 | [pixel6a-nfc](drivers/pixel6a-nfc/README.md) | ST21NFC direct NCI transport, mode setup, and idle handling. | Partial. Controller startup, target detection, and read-only ISO-DEP data reading pass. Two tests read a 40-byte card directory response with status `9000`. Thirty standalone polls pass, including twenty without a power cycle. The earlier timeout with neard active remains unexplained. Repeat physical removal and reading. NDEF and card emulation remain untested. PC/SC is not the driver interface. |
 | [pixel6a-display-native](drivers/pixel6a-display-native/README.md) | GS101 DRM, native DSI, Bluejay panel, and SysMMU drivers. | Partial. Native cold boot and display output pass on the latest image. Earlier brightness and screen wake tests pass. Earlier watched long sleep tests restore the desktop. Repeat physical checks after the next image flash. |
 | [pixel6a-power](drivers/pixel6a-power/README.md) | Complete GDC, MCSC, BO, G3AA, TNR, and TPU power-off, secure-state, and context restoration through shared genpd callbacks. | Partial. Signed power 5 and runtime 53 pass normal boot. Each domain passes six controlled cycles, both native camera captures while off, and RTC wake. All five domains restore context and return to off in the USB-free ten-minute pair. The coarse power is 0.864 W on and 0.624 W off. The private TPU module passes six cycles, both native camera captures, and a thirty-second RTC wake. Power 6 and runtime 55 add its protected startup. Signed power 6 and runtime 55 pass normal startup, six-domain RTC restoration, and front/main capture with kernel 25. TPU power savings, further domains, and low sleep power remain open. |
-| [pixel6a-gpu](drivers/pixel6a-gpu/README.md) | Mali-G78 Panfrost driver and a helper for GPU temperature and clock readings. | Partial. Startup passes. Fifty further signed runs pass all 150 shader and pixel checks at a fixed 151 MHz. Dynamic clocks and power transitions need implementation and tests. |
+| [pixel6a-gpu](drivers/pixel6a-gpu/README.md) | Mali-G78 Panfrost driver and a helper for GPU temperature and clock readings. | Partial. Startup passes. Fifty further signed runs pass all 150 shader and pixel checks at a fixed 151 MHz. The two-domain RAM provider passes RTC wake and camera checks. The ten-minute GPU-off arm averages 95.93 mA. Signed package startup, longer power pairs, and dynamic clocks remain open. |
 | [pixel6a-mesa-g78](drivers/pixel6a-mesa-g78/pixel6a-mesa-g78.spec) | Private Mesa OpenGL, EGL, and GLES libraries for Mali-G78. | Device tested. Wayland EGL and GPU rendering passed. Vulkan is disabled. Full application coverage remains open. |
 | [pixel6a-phosh-gdk](drivers/pixel6a-phosh-gdk/README.md) | GDK Wayland buffer scale fix and the freeze suspend setting. | Partial. Desktop startup passes. Long sleep cycles pass resume with the current Wi-Fi, modem, UFS, and runtime fixes. Whole-device power reduction remains open. |
 | [pixel6a-mfc](drivers/pixel6a-mfc/README.md) | Native V4L2 H.264, HEVC, VP8, and VP9 decoding, SysMMU, and power control. | Partial. Signed release 3 passes normal reboot. All four codecs pass 900 Full HD frames each, stopped and truncated streams, and full-stream recovery. H.264 and HEVC resolution changes pass. Ten-bit HEVC and VP9 pass native P010 pixel checks. Each codec retains decoder state across RTC-woken sleep and delivers 300 frames after wake. H.264 High and HEVC Main/Main 10 pass 4K checks. Video Player starts in Wayland and uses the native decoder. Physical playback quality and further damaged streams need tests. |
@@ -1536,3 +1536,21 @@ GPU power-off stays disabled. Test signed package startup on two fresh
 RAM boots before automatic use. Then run thirty-minute power pairs in
 both orders and a one-hour test with normal radio service. Next inspect
 SICD admission and MIF/SLC residency. No component power budget is proved.
+
+## Passed GPU power pair, 1 January 2027
+
+A ten-minute pair on one RAM boot without USB passes both RTC wakes.
+GPU-on averages 108.04 mA / 434.40 mW. GPU-off averages 95.93 mA /
+384.93 mW. The paired difference is 12.11 mA / 49.47 mW. Front and main
+camera capture, GPU restore, six unused domains, and protections pass.
+No kernel fault or failed unit is found. The alarm is clear.
+
+This difference is preliminary. Two fuel-gauge steps separate the arms.
+The snapshots do not prove continuous GPU-off residency. Repeat
+thirty-minute pairs in both orders. The upper target remains 50 mA.
+The result does not replace the normal-boot thirty-minute baseline.
+
+Builds 11647860 and 11647862 pass. Module release 4 and GPU release 2
+have verified signatures and kernel exports. Their combined upgrade
+with runtime 57 passes. Fresh signed-package RAM startup remains to be
+tested. Automatic power-off stays disabled.
