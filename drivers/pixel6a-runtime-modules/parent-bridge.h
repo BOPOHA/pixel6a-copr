@@ -98,7 +98,9 @@ static int parent_domain_on(struct generic_pm_domain *unused)
     int ret;
 
     mutex_lock(&register_lock);
+    gpu_trace_event(GPU_PARENT_ON_BEGIN, 0);
     ret = READ_ONCE(ready) ? parent_power_on(&parent_state, &parent_ops) : -EOPNOTSUPP;
+    gpu_trace_event(GPU_PARENT_ON_END, ret);
     mutex_unlock(&register_lock);
     return ret;
 }
@@ -107,8 +109,10 @@ static int parent_domain_off(struct generic_pm_domain *unused)
     int ret;
 
     mutex_lock(&register_lock);
+    gpu_trace_event(GPU_PARENT_OFF_BEGIN, 0);
     ret = READ_ONCE(ready) && READ_ONCE(parent_allow_off) ?
           parent_power_off(&parent_state, &parent_ops) : -EBUSY;
+    gpu_trace_event(GPU_PARENT_OFF_END, ret);
     mutex_unlock(&register_lock);
     return ret;
 }

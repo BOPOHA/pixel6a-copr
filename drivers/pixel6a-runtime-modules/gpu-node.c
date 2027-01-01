@@ -11,6 +11,9 @@
 #include <linux/platform_device.h>
 #include <linux/pm_domain.h>
 #include <linux/pm_runtime.h>
+#include <linux/suspend.h>
+#include <linux/timekeeping.h>
+#include "gpu-event-log.h"
 #include <linux/regmap.h>
 #include "embedded-sequence.h"
 #include "gpu-fdt.h"
@@ -23,6 +26,10 @@ static struct clk_bulk_data clocks[] = { { .id = "busd" }, { .id = "glb" }, { .i
 static DEFINE_MUTEX(control_lock);
 static DEFINE_MUTEX(register_lock);
 static bool ready, held, allow_off;
+static bool auto_off, trace;
+module_param(auto_off, bool, 0400);
+module_param(trace, bool, 0400);
+static void gpu_trace_event(enum gpu_event_id event, int ret);
 static bool enable;
 module_param(enable, bool, 0400);
 static int overlay_id;
@@ -66,6 +73,7 @@ static const struct embedded_ops ops = { pmu_read, pmu_update, pmu_atomic_set,
                                        pmu_wait, cmu_read, cmu_update, delay, NULL };
 
 #include "parent-bridge.h"
+#include "gpu-event-trace.h"
 #include "gpu-resume-check.h"
 
 static int gpu_start(struct device *dev)
@@ -89,8 +97,10 @@ static int domain_on(struct generic_pm_domain *unused)
 {
     int ret;
     mutex_lock(&register_lock);
+    gpu_trace_event(GPU_CHILD_ON_BEGIN, 0);
     ret = READ_ONCE(ready) && !state.blocked && !parent_state.blocked ?
           embedded_power_on(&state, &ops) : -EOPNOTSUPP;
+    gpu_trace_event(GPU_CHILD_ON_END, ret);
     mutex_unlock(&register_lock);
     return ret;
 }
@@ -98,8 +108,10 @@ static int domain_off(struct generic_pm_domain *unused)
 {
     int ret;
     mutex_lock(&register_lock);
+    gpu_trace_event(GPU_CHILD_OFF_BEGIN, 0);
     ret = READ_ONCE(ready) && READ_ONCE(allow_off) && !parent_state.blocked ?
           embedded_power_off(&state, &ops) : -EBUSY;
+    gpu_trace_event(GPU_CHILD_OFF_END, ret);
     mutex_unlock(&register_lock);
     return ret;
 }
@@ -318,7 +330,7 @@ static const struct of_device_id matches[] = {
 static struct platform_driver driver = {
     .probe = provider_probe,
     .driver = { .name = "pixel6a-gpu-power", .of_match_table = matches,
-                .suppress_bind_attrs = true }
+                .suppress_bind_attrs = true, .pm = &provider_pm_ops }
 };
 static int __init gpu_init(void)
 {
@@ -332,9 +344,15 @@ static int __init gpu_init(void)
         of_node_put(gpu);
         return -EBUSY;
     }
-    ret = platform_driver_register(&driver);
+    WRITE_ONCE(allow_off, auto_off);
+    ret = register_pm_notifier(&gpu_pm_notifier);
     if (ret)
         return ret;
+    ret = platform_driver_register(&driver);
+    if (ret) {
+        unregister_pm_notifier(&gpu_pm_notifier);
+        return ret;
+    }
     ret = of_overlay_fdt_apply(gpu_fdt, sizeof(gpu_fdt), &overlay_id, NULL);
     if (ret) {
         /* Keep callback code loaded after a partial overlay failure. */

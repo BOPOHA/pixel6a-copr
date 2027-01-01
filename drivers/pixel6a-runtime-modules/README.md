@@ -91,3 +91,32 @@ The combined upgrade with runtime 57 passes. Fresh RAM startup remains
 required. The separate private ten-minute pair passes at 108.04 mA with
 GPU on and 95.93 mA with GPU off. Treat the 12.11 mA difference as
 preliminary until longer reversed pairs and transition timing pass.
+
+## Transition record candidate
+
+Module release 5 adds optional transition records. The module parameters
+`trace=1` and `auto_off=1` are separate choices at load. Both default to
+zero. `parent_off` remains a separate parent policy. Normal runtime 57
+sets only `enable=1`. Automatic GPU power-off remains disabled.
+
+The root-only `events` parameter contains the last 32 records. The
+`sleep_events` parameter keeps the snapshot at PM_POST_SUSPEND. Later
+rendering does not replace that snapshot. Each record gives sequence,
+boottime nanoseconds, event, provider phase, return code, completed power
+state, and clock/block flags. The total and retained counts expose lost
+history. Reject a residency claim if its required records are absent.
+
+Power fields describe completed transitions from this single owner.
+Phase markers name the PM notifier and this provider's callbacks. They
+do not trace all device callbacks or sample the PMU during sleep. Markers
+read no hardware. No event is printed from a transition callback.
+
+Host ring-order, snapshot, sequence, child, and consumer tests pass. The
+ARM build and signed-kernel export checks pass. Device tests are pending.
+One fresh boot with signed release 4 and GPU release 2 passes startup,
+three shader jobs, thirty/120-second RTC wake, and both camera captures.
+The user confirms the desktop. The second fresh boot is under test.
+
+Keep the tested release 4 available. Test the signed release 5 with its
+default policy before an automatic candidate. Complete transition timing
+and thirty-minute power pairs in both orders before normal automatic use.

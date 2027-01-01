@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime-modules
 Version:        1.0
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Checked Bluejay hardware nodes for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -38,6 +38,9 @@ Source24:       gpu-resume-check.h
 Source25:       test-gpu-resume.c
 Source26:       test-embedded.c
 Source27:       public-embedded-events.h
+Source28:       gpu-event-log.h
+Source29:       gpu-event-trace.h
+Source30:       test-gpu-events.c
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  clang
 BuildRequires:  llvm
@@ -89,7 +92,7 @@ printf 'blacklist pixel6a_thermal_node\nblacklist pixel6a_gsa_node\nblacklist pi
 %check
 %{__cc} -std=gnu11 -Wall -Wextra -Werror -O2 test-parent-diagnostic.c -o test-parent-diagnostic
 ./test-parent-diagnostic
-for test in test-embedded test-gpu-resume; do
+for test in test-embedded test-gpu-resume test-gpu-events; do
     %{__cc} -std=gnu11 -Wall -Wextra -Werror -O2 "$test.c" -o "$test"
     ./"$test"
 done
@@ -124,6 +127,10 @@ PYTHON
 %{_datadir}/pixel6a/runtime/
 
 %changelog
+* Fri Jan 01 2027 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-5
+- Add optional GPU transition times and provider suspend markers.
+- Keep automatic power-off disabled by default.
+
 * Fri Jan 01 2027 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-4
 - Stop unmatched secure restore and block failed child transitions.
 - Check physical GPU power before consumer register access.
