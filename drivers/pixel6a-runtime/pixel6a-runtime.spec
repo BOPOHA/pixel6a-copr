@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        56%{?dist}
+Release:        57%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -51,7 +51,6 @@ Source37:        pixel6a-media-keys.service
 Source38:        pixel6a-nfc-setup.service
 Source39:        pixel6a-wifi-setup.service
 Source40:        prepare-dsi-overlay.py
-Source41:        prepare-gpu-overlay.py
 Source42:        wifi-setup.sh
 Source43:        read-stock-vendor.py
 Source44:        extract-firmware.py
@@ -165,7 +164,7 @@ Requires:       pixel6a-boot-support >= 1.0-2
 Requires:       pixel6a-mfc >= 7.3.0-3
 Requires:       pixel6a-gstreamer-v4l2 >= 1.28.10-4
 Requires:       pixel6a-phosh-gdk >= 3.24.52-5
-Requires:       pixel6a-runtime-modules >= 1.0-2
+Requires:       pixel6a-runtime-modules >= 1.0-3
 Requires:       pixel6a-aoc >= 7.3.0-3
 Requires:       pixel6a-amplifiers >= 7.3.0-2
 Requires:       pixel6a-bluetooth-input >= 7.3.0-1
@@ -275,7 +274,6 @@ install -D -m 0644 pixel6a-media-keys.service "%{buildroot}%{_unitdir}/pixel6a-m
 install -D -m 0644 pixel6a-nfc-setup.service "%{buildroot}%{_unitdir}/pixel6a-nfc-setup.service"
 install -D -m 0644 pixel6a-wifi-setup.service "%{buildroot}%{_unitdir}/pixel6a-wifi-setup.service"
 install -D -m 0755 prepare-dsi-overlay.py "%{buildroot}%{_libexecdir}/pixel6a/prepare-dsi-overlay.py"
-install -D -m 0755 prepare-gpu-overlay.py "%{buildroot}%{_libexecdir}/pixel6a/prepare-gpu-overlay.py"
 install -D -m 0755 wifi-setup.sh "%{buildroot}%{_libexecdir}/pixel6a/wifi-setup.sh"
 install -D -m 0755 gnss-check.sh "%{buildroot}%{_libexecdir}/pixel6a/gnss-check.sh"
 install -D -m 0755 running-kernel.py "%{buildroot}%{_libexecdir}/pixel6a/running-kernel.py"
@@ -449,6 +447,9 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Fri Jan 01 2027 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-57
+- Require the linked GPU power provider and its overlay validator.
+
 * Fri Jan 01 2027 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-56
 - Limit audio retries when the desktop session is absent.
 - Keep camera and power setup active when the desktop stops.

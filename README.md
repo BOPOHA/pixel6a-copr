@@ -1496,3 +1496,24 @@ the active-output-removal test. The corrected source passes. The local
 phone build passes RTC wake and front/main capture. The separate kernel
 subdevice removal race remains open. No suspend power saving is assigned
 to this compositor correction.
+
+## GPU parent qualification, 1 January 2027
+
+The two-domain RAM provider restores the parent G3D and embedded G3D
+state. The first strict check rejected PLL STABLE bit 29 as configuration.
+The corrected check preserves stock writes, waits for stability, and
+retains the failed-transition stop rule. A controlled cycle, RTC wake,
+GPU shaders, and both cameras pass. Three shader jobs pass without an
+extra runtime reference. Both domains return to off after each job.
+
+The first new GPU-on power arm measures 108.05 mA / 439.19 mW over
+599.719 seconds. The next arm stops at its GPU state precondition because
+the first RTC wake turns the display on. The helper now turns it off for
+each arm and rejects stale result files. The corrected pair is pending.
+Do not assign a GPU saving from this incomplete pair. The target remains
+20 to 50 mA.
+
+The existing runtime-modules RPM owns the new provider. The matching
+runtime requires that version and reads its one GPU overlay file.
+Automatic power-off stays disabled until normal packaged startup passes.
+See [GPU power domains](drivers/pixel6a-runtime-modules/README.md#gpu-power-domains).

@@ -20,7 +20,7 @@ Active hardware overlays stay loaded until restart.
 | `pixel6a-bt-baud-probe` | Checked Bluetooth UART speed of 921600 baud. |
 | `display-dsi-node` | Checked native DECON, DSI, and panel nodes. |
 | `display-dsi-read` | Panel power and brightness readback. |
-| `gpu-node` | Mali-G78 at the tested fixed 151 MHz rate. |
+| `gpu-node` | Mali-G78 at 151 MHz with linked parent and embedded power domains. |
 
 The runtime must check live display and GPU phandles before it loads these
 overlays. The overlays use exported Device Tree symbols. The kernel resolves each
@@ -43,3 +43,35 @@ Source records:
 Keep authentication, factory calibration, speaker protection, and all
 thermal checks. Load AOC firmware only once per boot. Use bounded RAM
 tests before enabling each hardware service on a new image.
+
+## GPU power domains
+
+The GPU node now uses one provider for the parent G3D domain and the
+embedded G3D domain. The provider owns both clock regions and links the
+child to its parent through genpd. It preserves the native GPU clocks,
+interrupts, and operating point. The runtime checks cmu_top, gic, and
+acpm_ipc before it loads the overlay. This package owns the validator and its one gpu.dts file.
+Runtime 57 requires this module version. Older runtime versions conflict
+with it. Upgrade both packages together.
+
+The parent table preserves all 58 stock descriptors from Google SoC
+revision 204078758737776959ecc85c527a00fd2cabb62f. The source file is
+flexpmu_cal_local_gs101.h, Linux tables. The secure save and restore call
+comes from exynos-pd_el3.c at the same revision. cmucal-sfr.c defines the
+PLL_CON3 STABLE bit at bit 29. A bounded wait checks this changing status
+bit. The saved configuration check excludes only this status bit at the
+two PLL_CON3 offsets. A configuration mismatch or lock timeout blocks
+further transitions. Status reads do not access clocks when the parent
+is off. One lock protects status and both domain callbacks.
+
+The RAM provider passes a controlled cycle and a thirty-second RTC wake.
+Both domains turn off and restore. Native shaders and both cameras pass.
+Three separate shader jobs also pass without an extra runtime reference.
+Each job restores both domains; automatic idle returns both to off.
+All protection checks pass. No GPU power saving is confirmed yet.
+
+Keep automatic power-off disabled in the package until normal startup,
+repeated RTC wake, and matched USB-free power tests pass. The existing
+kernel ABI dependency remains exact. Do not unload the active provider.
+The host model covers 1392 sequence and error cases. Six actual overlay
+checks and all seven ARM module ABI checks pass.

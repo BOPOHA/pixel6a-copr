@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime-modules
 Version:        1.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Checked Bluejay hardware nodes for Pixel 6a
 License:        GPL-2.0-only AND MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -27,6 +27,13 @@ Source13:       build-overlays.py
 Source14:       Kbuild
 Source15:       GPL-2.0-only.txt
 Source16:       MIT-LICENSE
+Source17:       parent-sequence.h
+Source18:       parent-table.h
+Source19:       parent-bridge.h
+Source20:       embedded-sequence.h
+Source21:       test-parent-diagnostic.c
+Source22:       test-gpu-overlay.py
+Source23:       prepare-gpu-overlay.py
 BuildRequires:  kernel-pixel6a-devel-uname-r = %{kver}
 BuildRequires:  clang
 BuildRequires:  llvm
@@ -41,6 +48,8 @@ BuildRequires:  mesa-libEGL-devel
 BuildRequires:  mesa-libGLES-devel
 Requires:       kernel-pixel6a-uname-r = %{kver}
 Requires:       kmod
+Requires:       python3
+Conflicts:      pixel6a-runtime < 1.0-57
 
 %description
 Build the checked Bluejay thermal, audio, Bluetooth, display, and GPU nodes
@@ -62,6 +71,7 @@ make -C /usr/src/kernels/%{kver} ARCH=arm64 LLVM=1 M="$PWD" \
     INSTALL_MOD_PATH=%{buildroot}%{_prefix} \
     INSTALL_MOD_DIR=updates/pixel6a-runtime INSTALL_MOD_STRIP=1 DEPMOD=/usr/bin/true modules_install
 find %{buildroot} -name modules.order -o -name modules.builtin | xargs -r rm -f
+install -D -m 0755 prepare-gpu-overlay.py "%{buildroot}%{_libexecdir}/pixel6a/prepare-gpu-overlay.py"
 install -D -m 0755 gpu-render-check "%{buildroot}%{_libexecdir}/pixel6a/gpu-render-check"
 install -D -m 0644 display.dts "%{buildroot}%{_datadir}/pixel6a/runtime/display.dts"
 install -D -m 0644 gpu.dts "%{buildroot}%{_datadir}/pixel6a/runtime/gpu.dts"
@@ -72,6 +82,9 @@ printf 'blacklist pixel6a_thermal_node\nblacklist pixel6a_gsa_node\nblacklist pi
     > "%{buildroot}%{_prefix}/lib/modprobe.d/pixel6a-runtime.conf"
 
 %check
+%{__cc} -std=gnu11 -Wall -Wextra -Werror -O2 test-parent-diagnostic.c -o test-parent-diagnostic
+./test-parent-diagnostic
+python3 test-gpu-overlay.py
 for module in *.ko; do
     test "$(modinfo -F vermagic "$module" | cut -d ' ' -f1)" = '%{kver}'
 done
@@ -98,9 +111,15 @@ PYTHON
 %{_prefix}/lib/modules/%{kver}/updates/pixel6a-runtime/
 %{_prefix}/lib/modprobe.d/pixel6a-runtime.conf
 %{_libexecdir}/pixel6a/gpu-render-check
+%{_libexecdir}/pixel6a/prepare-gpu-overlay.py
 %{_datadir}/pixel6a/runtime/
 
 %changelog
+* Fri Jan 01 2027 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-3
+- Add linked GPU power domains with bounded restore checks.
+- Own the GPU overlay validator and exclude incompatible runtime versions.
+- Keep GPU power-off disabled until normal startup tests pass.
+
 * Sun Dec 27 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-2
 - Resolve display and GPU references through Device Tree symbols.
 

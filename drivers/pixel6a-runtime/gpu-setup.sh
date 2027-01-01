@@ -5,7 +5,7 @@ trap 'printf "GPU startup failed at line %s with status %s.\n" "$LINENO" "$?" >&
 test -f /.pixel6a-fedora-root
 test "$(uname -r)" = 7.3.0-pixel6a.fc45.aarch64
 for unit in sshd pixel6a-cpu-guard pixel6a-display-setup pixel6a-audio-setup; do systemctl is-active --quiet "$unit"; done
-rpm -V pixel6a-gpu pixel6a-mesa-g78
+rpm -V pixel6a-runtime-modules pixel6a-gpu pixel6a-mesa-g78
 base=/usr/share/pixel6a/runtime
 rpm -V pixel6a-runtime-modules
 python3 /usr/libexec/pixel6a/prepare-gpu-overlay.py > /run/pixel6a-gpu.dts
