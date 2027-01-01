@@ -115,8 +115,18 @@ Host ring-order, snapshot, sequence, child, and consumer tests pass. The
 ARM build and signed-kernel export checks pass. Device tests are pending.
 One fresh boot with signed release 4 and GPU release 2 passes startup,
 three shader jobs, thirty/120-second RTC wake, and both camera captures.
-The user confirms the desktop. The second fresh boot is under test.
+The user confirms the first desktop. The second fresh boot passes thirty-second
+and repeated 120-second RTC wake, three shader jobs, and both camera checks.
+Its immediate 120-second request is refused before sleep. The failed record
+is retained. The repeat passes after thirty quiet seconds. The second
+physical display check remains pending.
 
 Keep the tested release 4 available. Test the signed release 5 with its
 default policy before an automatic candidate. Complete transition timing
 and thirty-minute power pairs in both orders before normal automatic use.
+
+COPR build 11647935 supplies signed module release 5. Its signature, all
+seven module ABI checks, and combined RPM transaction pass. The package
+is installed. The loaded release 4 provider stays active until the next
+RAM boot. Release 5 startup, transition records, and automatic policy
+remain untested on the phone.

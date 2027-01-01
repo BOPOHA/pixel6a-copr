@@ -1554,3 +1554,19 @@ Builds 11647860 and 11647862 pass. Module release 4 and GPU release 2
 have verified signatures and kernel exports. Their combined upgrade
 with runtime 57 passes. Fresh signed-package RAM startup remains to be
 tested. Automatic power-off stays disabled.
+
+## Signed GPU startup, 1 January 2027
+
+Two fresh RAM boots use signed kernel 25, module release 4, GPU release 2,
+and runtime 57. Startup, three native shader jobs per boot, thirty-second
+RTC wake, repeated 120-second RTC wake, and both camera checks pass.
+The second immediate 120-second request is refused before sleep. Its
+failed record is retained. A quiet repeat passes. The first physical
+desktop check passes; the second remains pending. These USB tests do not
+measure power or prove image persistence.
+
+Build 11647935 supplies signed module release 5 with optional transition
+records. Signature, module exports, and combined transaction checks pass.
+The package is installed. A fresh RAM boot remains required. Automatic
+GPU power-off stays disabled. Longer power pairs and complete SICD
+admission remain open. The target is 20–50 mA.
