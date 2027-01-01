@@ -5,7 +5,7 @@
 
 Name:           pixel6a-runtime
 Version:        1.0
-Release:        55%{?dist}
+Release:        56%{?dist}
 Summary:        Protected hardware startup for Pixel 6a
 License:        MIT
 URL:            https://github.com/BOPOHA/pixel6a-copr
@@ -118,6 +118,7 @@ Source105:      pixel6a-power-setup.service
 Source106:      test-power-setup.py
 Source107:      wifi-l1.py
 Source108:      test-wifi-l1.py
+Source109:      50-pixel6a-power-key.conf
 BuildRequires:  python3
 BuildRequires:  bash
 BuildRequires:  systemd-rpm-macros
@@ -181,6 +182,7 @@ Requires:       pixel6a-modem-daemon >= 0.1.0-3
 Requires:       pixel6a-modem-tools >= 1.25.95-1
 Requires:       libsamsung-sit >= 0.1.0-3
 Requires:       ModemManager
+Requires:       phoc >= 0.57.0-3
 Requires:       pixel6a-vibration >= 7.3.0-9
 Requires:       pixel6a-rtc >= 7.3.0-4
 Requires:       pixel6a-battery >= 7.3.0-1
@@ -210,6 +212,7 @@ The RPM contains no firmware, credentials, or device calibration records.
 cp -p %{sources} .
 
 %install
+install -D -m 0644 50-pixel6a-power-key.conf "%{buildroot}%{_sysconfdir}/systemd/logind.conf.d/50-pixel6a-power-key.conf"
 install -D -m 0755 wifi-l1.py "%{buildroot}%{_libexecdir}/pixel6a/wifi-l1.py"
 install -D -m 0755 power-setup.py "%{buildroot}%{_libexecdir}/pixel6a/power-setup.py"
 install -D -m 0644 pixel6a-power-setup.service "%{buildroot}%{_unitdir}/pixel6a-power-setup.service"
@@ -364,6 +367,7 @@ python3 test-call-audio.py
 /usr/bin/touch -c /usr/lib/clock-epoch
 
 %files
+%config(noreplace) %{_sysconfdir}/systemd/logind.conf.d/50-pixel6a-power-key.conf
 %{_libexecdir}/pixel6a/wifi-l1.py
 %{_unitdir}/pixel6a-power-setup.service
 %{_unitdir}/pixel6a-camera-setup.service
@@ -445,6 +449,11 @@ python3 test-call-audio.py
 %config(noreplace) %{_sysconfdir}/udev/rules.d/90-alsa-restore.rules
 
 %changelog
+* Fri Jan 01 2027 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-56
+- Limit audio retries when the desktop session is absent.
+- Keep camera and power setup active when the desktop stops.
+- Leave short Power presses to Phosh and the display wake service.
+
 * Thu Dec 31 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1.0-55
 - Keep the unused TPU domain off after protected startup.
 - Check all six modules before releasing any reference.

@@ -857,3 +857,19 @@ No TPU battery power saving is measured.
 
 See the [signed kernel 25 checkpoint](../../README.md#signed-kernel-25-checkpoint)
 for normal startup, RTC wake, and current power limits.
+
+## Desktop recovery and short Power press
+
+The audio state helper checks the desktop audio and bus sockets before
+it starts a command. Failed retries increase to thirty seconds. Identical
+errors are logged once. Normal volume polling and protected call-profile
+restoration stay enabled.
+
+Camera and power setup require the stable audio setup service. They keep
+audio-ready startup ordering. Desktop exit does not stop these hardware
+services. A short Power press is handled by Phosh and the display wake
+service. Logind does not power off when the desktop is absent. The new
+logind policy takes effect at the next boot.
+
+This service change does not fix concurrent media-device removal. The
+separate kernel subdev_open shutdown race remains under review.

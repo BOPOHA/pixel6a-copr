@@ -17,6 +17,13 @@ ifeq ($(package),pixel6a-libcamera)
 source_url := https://github.com/libcamera-org/libcamera/archive/refs/tags/v0.7.2.tar.gz
 source_sha256 := edc431e93c5a4030480a0784300486507662fa0bce910e203a5643861828528f
 endif
+ifeq ($(package),phoc)
+source_url := https://gitlab.gnome.org/World/Phosh/phoc/-/archive/v0.57.0/phoc-v0.57.0.tar.gz
+source_sha256 := 0a806146cd494b2bb10ca652025322b521923812d9fc965b94c4b2b115c51232
+extra_source := $(CURDIR)/build/gvdb-4758f6fb7f889e074e13df3f914328f3eecb1fd3.tar.gz
+extra_url := https://gitlab.gnome.org/GNOME/gvdb/-/archive/4758f6fb7f889e074e13df3f914328f3eecb1fd3/gvdb-4758f6fb7f889e074e13df3f914328f3eecb1fd3.tar.gz
+extra_sha256 := da3680bd38314546a915df5ea265f8c963a42ff5ddc7d69dc1b339775f05dbd6
+endif
 source := $(CURDIR)/build/$(if $(filter pixel6a-libcamera,$(package)),libcamera-0.7.2.tar.gz,$(notdir $(source_url)))
 package ?= kernel-pixel6a
 kernel_source := $(source)
@@ -64,11 +71,12 @@ srpm: sources
 	install -d out
 	cp "$(top)"/SRPMS/$(package)-*.src.rpm out/
 
-sources: $(kernel_source)
+sources: $(kernel_source) $(extra_source)
 	if [[ -n "$(kernel_source)" ]]; then echo '$(source_sha256)  $(source)' | sha256sum --check; fi
 	rm -rf -- "$(top)/SOURCES"
 	install -d "$(top)/SOURCES" "$(top)/TMP"
 	if [[ -n "$(kernel_source)" ]]; then ln -f "$(source)" "$(top)/SOURCES/$(notdir $(source))"; fi
+	if [[ -n "$(extra_source)" ]]; then echo '$(extra_sha256)  $(extra_source)' | sha256sum --check; ln -f "$(extra_source)" "$(top)/SOURCES/$(notdir $(extra_source))"; fi
 	bash scripts/stage-sources.sh "$(spec)" "$(top)/SOURCES" "$(top)/TMP"
 
 $(source):
@@ -76,6 +84,14 @@ $(source):
 	curl --fail --location --retry 2 --output "$@.tmp" "$(source_url)"
 	echo '$(source_sha256)  $@.tmp' | sha256sum --check
 	mv "$@.tmp" "$@"
+
+ifneq ($(extra_source),)
+$(extra_source):
+	install -d build
+	curl --fail --location --retry 2 --output "$@.tmp" "$(extra_url)"
+	echo '$(extra_sha256)  $@.tmp' | sha256sum --check
+	mv "$@.tmp" "$@"
+endif
 
 clean:
 	@printf 'Remove all output and RPM build files.\n'

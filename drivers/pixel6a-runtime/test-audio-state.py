@@ -3,6 +3,8 @@
 """Check packaged audio defaults and saved user settings without hardware."""
 import importlib.util
 import json
+import socket
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -125,6 +127,68 @@ class AudioStateTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 audio.restore()
         command.assert_not_called()
+
+
+    def test_session_requires_real_audio_and_bus_sockets(self):
+        sockets = []
+        self.addCleanup(lambda: [sock.close() for sock in sockets])
+        with patch.object(audio.session, 'environment', return_value={
+                'XDG_RUNTIME_DIR': str(self.root)}):
+            self.assertFalse(audio.session_ready())
+            for name in ('bus', 'pipewire-0'):
+                sock = socket.socket(socket.AF_UNIX)
+                sock.bind(str(self.root / name))
+                sockets.append(sock)
+            self.assertTrue(audio.session_ready())
+            (self.root / 'pipewire-0').unlink()
+            (self.root / 'pipewire-0').touch()
+            self.assertFalse(audio.session_ready())
+
+    def test_missing_session_starts_no_audio_commands_and_limits_logs(self):
+        delays = []
+        def sleep(delay):
+            delays.append(delay)
+            if len(delays) == 8:
+                raise KeyboardInterrupt
+        with patch.object(audio, 'session_ready', return_value=False), \
+                patch.object(audio, 'command') as command, \
+                patch.object(audio, 'save') as save, \
+                patch.object(audio.time, 'sleep', side_effect=sleep), \
+                patch('builtins.print') as output:
+            with self.assertRaises(KeyboardInterrupt):
+                audio.watch()
+        command.assert_not_called()
+        save.assert_not_called()
+        self.assertEqual(delays, [1, 2, 4, 8, 16, 30, 30, 30])
+        self.assertEqual(output.call_count, 1)
+
+    def test_audio_error_backoff_resets_when_session_recovers(self):
+        error = subprocess.CalledProcessError(1, ['pw-dump'])
+        with patch.object(audio, 'session_ready', return_value=True), \
+                patch.object(audio, 'save', side_effect=[error, error, None, error]), \
+                patch.object(audio.time, 'sleep', side_effect=[None, None, None, KeyboardInterrupt]) as sleep, \
+                patch('builtins.print') as output:
+            with self.assertRaises(KeyboardInterrupt):
+                audio.watch()
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [1, 2, 1, 1])
+        self.assertEqual(output.call_count, 3)
+
+    def test_call_end_restores_media_without_error_backoff(self):
+        with patch.object(audio, 'session_ready', return_value=True), \
+                patch.object(audio, 'save', side_effect=audio.CallActive), \
+                patch.object(audio, 'nodes'), \
+                patch.object(audio, 'restore') as restore, \
+                patch.object(audio.time, 'sleep', side_effect=[None, KeyboardInterrupt]) as sleep:
+            with self.assertRaises(KeyboardInterrupt):
+                audio.watch()
+        restore.assert_called_once_with()
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [1, 1])
+
+    def test_command_captures_failed_process_stderr(self):
+        with patch.object(audio.session, 'user_command', return_value=['pw-dump']), \
+                patch.object(audio.subprocess, 'check_output', return_value='{}') as command:
+            audio.command('pw-dump')
+        self.assertEqual(command.call_args.kwargs['stderr'], subprocess.PIPE)
 
 
 if __name__ == '__main__':

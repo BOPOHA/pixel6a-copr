@@ -3,10 +3,13 @@
 Description=Turn off unused Pixel 6a local domains
 ConditionPathExists=/.pixel6a-fedora-root
 ConditionKernelVersion=7.3.0-pixel6a.fc45.aarch64
-Requires=pixel6a-cpu-guard.service pixel6a-audio-ready.service
+Requires=pixel6a-cpu-guard.service pixel6a-audio-setup.service
 Wants=pixel6a-charge-policy.timer pixel6a-camera-setup.service
 After=pixel6a-cpu-guard.service pixel6a-audio-ready.service
 After=pixel6a-charge-policy.timer pixel6a-camera-setup.service
+
+# Keep hardware active when the desktop session ends.
+Wants=pixel6a-audio-ready.service
 
 [Service]
 Type=oneshot

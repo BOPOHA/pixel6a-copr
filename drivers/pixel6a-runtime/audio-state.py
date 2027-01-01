@@ -6,6 +6,7 @@ import json
 import math
 import os
 import subprocess
+import stat
 import sys
 import time
 
@@ -24,7 +25,7 @@ ROLES = ('multimedia', 'notification', 'phone', 'alarm', 'ringtone', 'alert')
 def command(*args):
     if args[0] in ('pw-dump', 'wpctl') or (args[0] == 'systemctl' and '--user' in args):
         args = session.user_command(*args)
-    return subprocess.check_output(args, text=True, timeout=8)
+    return subprocess.check_output(args, text=True, timeout=8, stderr=subprocess.PIPE)
 
 
 def protected():
@@ -156,6 +157,51 @@ def restore():
     print('The protected audio settings are restored.', flush=True)
 
 
+def session_ready():
+    runtime = Path(session.environment()['XDG_RUNTIME_DIR'])
+    for name in ('bus', 'pipewire-0'):
+        try:
+            if not stat.S_ISSOCK((runtime / name).stat().st_mode):
+                return False
+        except FileNotFoundError:
+            return False
+    return True
+
+
+def watch():
+    call_active = False
+    delay = 1
+    last_error = None
+    while True:
+        try:
+            if not session_ready():
+                raise RuntimeError('The desktop audio session is unavailable.')
+            if call_active:
+                nodes()
+                restore()
+                call_active = False
+            else:
+                save()
+        except CallActive:
+            call_active = True
+            delay = 1
+            last_error = None
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+            message = str(error)
+            if message != last_error:
+                print(message, flush=True)
+                last_error = message
+            time.sleep(delay)
+            delay = min(30, delay * 2)
+            continue
+        else:
+            if last_error is not None:
+                print('The desktop audio session is available.', flush=True)
+            last_error = None
+            delay = 1
+        time.sleep(1)
+
+
 def main():
     if not Path('/.pixel6a-fedora-root').is_file() or os.geteuid() != 0:
         raise SystemExit('Use the protected Fedora hardware service.')
@@ -166,20 +212,7 @@ def main():
     elif action == 'save':
         save()
     elif action == 'watch':
-        call_active = False
-        while True:
-            try:
-                if call_active:
-                    nodes()
-                    restore()
-                    call_active = False
-                else:
-                    save()
-            except CallActive:
-                call_active = True
-            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
-                print(str(error), flush=True)
-            time.sleep(1)
+        watch()
     else:
         raise SystemExit('Use restore, save, or watch.')
 

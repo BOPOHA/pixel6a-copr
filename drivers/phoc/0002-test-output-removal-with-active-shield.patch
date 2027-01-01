@@ -1,0 +1,49 @@
+--- a/tests/meson.build
++++ b/tests/meson.build
+@@ -40,6 +40,7 @@
+   'layer-shell',
+   'layer-shell-effects',
+   'outputs-states',
++  'output-shield',
+   'phosh-private',
+   'property-easer',
+   'run',
+--- /dev/null
++++ b/tests/test-output-shield.c
+@@ -0,0 +1,36 @@
++/* SPDX-License-Identifier: GPL-3.0-or-later */
++#include "desktop.h"
++#include "output.h"
++#include "server.h"
++#include "testlib.h"
++#include <wlr/types/wlr_output.h>
++
++static void
++test_output_destroy_with_active_shield (void)
++{
++  g_autoptr (PhocServer) server = phoc_server_get_default ();
++  PhocConfig *config = phoc_config_new_from_file (TEST_PHOC_INI);
++  PhocDesktop *desktop;
++  PhocOutput *output;
++
++  g_assert_true (phoc_server_setup (server, config, NULL, NULL,
++                                   PHOC_SERVER_FLAG_NONE));
++  desktop = phoc_server_get_desktop (server);
++  g_assert_false (wl_list_empty (&desktop->outputs));
++  output = wl_container_of (desktop->outputs.next, output, link);
++  phoc_output_raise_shield (output, FALSE);
++  phoc_output_lower_shield (output, PHOC_EASING_NONE, 10000);
++  wlr_output_destroy (output->wlr_output);
++  g_assert_true (wl_list_empty (&desktop->outputs));
++}
++
++int
++main (int argc, char *argv[])
++{
++  g_test_init (&argc, &argv, NULL);
++  g_setenv ("WLR_BACKENDS", "headless", TRUE);
++  g_setenv ("WLR_HEADLESS_OUTPUTS", "1", TRUE);
++  g_setenv ("WLR_RENDERER", "pixman", TRUE);
++  g_test_add_func ("/phoc/output-shield/destroy-active", test_output_destroy_with_active_shield);
++  return g_test_run ();
++}

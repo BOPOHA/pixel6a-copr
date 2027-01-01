@@ -112,8 +112,11 @@ assert 'pixel6a-battery-setup.service' in dependencies('After')
 assert 'pixel6a-charge-policy.timer' in dependencies('Wants')
 assert 'pixel6a-charge-policy.timer' not in required
 assert 'pixel6a-charge-policy.timer' in dependencies('After')
-assert {'pixel6a-cpu-guard.service', 'pixel6a-audio-ready.service',
+assert {'pixel6a-cpu-guard.service', 'pixel6a-audio-setup.service',
         'pixel6a-camera-gpio-setup.service', 'sshd.service'} <= required
+assert 'pixel6a-audio-ready.service' not in required
+assert 'pixel6a-audio-ready.service' in dependencies('Wants')
+assert 'pixel6a-audio-ready.service' in dependencies('After')
 print('Camera startup waits for battery setup and checks the active charge timer.')
 
 with tempfile.TemporaryDirectory(prefix='pixel6a-camera-start-') as work:
